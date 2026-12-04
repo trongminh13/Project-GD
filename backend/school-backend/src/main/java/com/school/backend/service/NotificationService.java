@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.school.backend.entity.*;
 import com.school.backend.enums.AudienceType;
 import com.school.backend.enums.NotificationType;
+import com.school.backend.enums.Role;
 import com.school.backend.payload.dto.NotificationDto;
 import com.school.backend.payload.request.DeviceTokenRequest;
 import com.school.backend.payload.request.SendNotificationRequest;
 import com.school.backend.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,12 @@ public class NotificationService {
 
     @Autowired
     private SchoolClassRepository schoolClassRepository;
+
+    @Autowired
+    private TeacherRepository teacherRepository;
+
+    @Autowired
+    private TeachingAssignmentRepository teachingAssignmentRepository;
 
     private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
@@ -135,13 +143,15 @@ public class NotificationService {
     @Transactional
     public Notification sendNotification(Long senderId, SendNotificationRequest request) {
         User sender = senderId != null ? userRepository.findById(senderId).orElse(null) : null;
-        String senderName = sender != null ? resolveSenderDisplayName(sender) : "Ban Giám Hiệu";
+        AudienceType audienceType = request.getAudienceType() != null ? request.getAudienceType() : AudienceType.ALL;
+        validateSenderAuthorization(sender, audienceType, request.getTargetId());
+        String senderName = resolveSenderDisplayName(sender);
 
         Notification notification = Notification.builder()
                 .title(request.getTitle())
                 .body(request.getBody())
                 .notificationType(request.getNotificationType() != null ? request.getNotificationType() : NotificationType.ANNOUNCEMENT)
-                .audienceType(request.getAudienceType() != null ? request.getAudienceType() : AudienceType.ALL)
+                .audienceType(audienceType)
                 .targetId(request.getTargetId())
                 .sender(sender)
                 .senderName(senderName)
@@ -169,9 +179,10 @@ public class NotificationService {
 
         // Xây dựng và phát FCM Lock Screen Payload cho từng thiết bị
         for (UserDevice dev : devices) {
-            String fcmPayload = buildLockScreenFcmPayload(saved, dev.getDeviceToken());
-            log.info("[FCM PUSH LOCK-SCREEN] Gửi tới {} ({}) payload: {}", dev.getPlatform(), dev.getDeviceName(), fcmPayload);
+            buildLockScreenFcmPayload(saved, dev.getDeviceToken());
         }
+        log.info("[FCM PUSH LOCK-SCREEN] Prepared {} device payload(s) for notificationId={}",
+                devices.size(), saved.getId());
 
         return saved;
     }
@@ -285,6 +296,66 @@ public class NotificationService {
                 }
             }
         }
+    }
+
+    private void validateSenderAuthorization(User sender, AudienceType audienceType, String targetId) {
+        if (sender == null || sender.getRole() == null) {
+            throw new AccessDeniedException("Không xác định được người gửi thông báo.");
+        }
+        if (sender.getRole() == Role.ADMIN) {
+            return;
+        }
+        if (sender.getRole() != Role.TEACHER) {
+            throw new AccessDeniedException("Bạn không có quyền gửi thông báo.");
+        }
+        if (audienceType == AudienceType.ALL || audienceType == AudienceType.GRADE) {
+            throw new AccessDeniedException("Giáo viên không có quyền gửi thông báo toàn trường hoặc toàn khối.");
+        }
+
+        Teacher teacher = teacherRepository.findByUserUsername(sender.getUsername())
+                .orElseThrow(() -> new AccessDeniedException("Hồ sơ giáo viên không tồn tại."));
+
+        if (audienceType == AudienceType.CLASS) {
+            if (targetId == null || targetId.isBlank()) {
+                throw new AccessDeniedException("Thiếu mã hoặc tên lớp nhận thông báo.");
+            }
+            SchoolClass targetClass = schoolClassRepository.findAll().stream()
+                    .filter(sc -> sc.getId().toString().equals(targetId)
+                            || (sc.getName() != null && sc.getName().equalsIgnoreCase(targetId)))
+                    .findFirst()
+                    .orElseThrow(() -> new AccessDeniedException("Lớp học nhận thông báo không tồn tại."));
+            if (!isTeacherAssignedToClass(teacher, targetClass)) {
+                throw new AccessDeniedException("Bạn không có quyền gửi thông báo tới lớp không thuộc phạm vi phụ trách.");
+            }
+            return;
+        }
+
+        if (audienceType == AudienceType.INDIVIDUAL) {
+            if (targetId == null || targetId.isBlank()) {
+                throw new AccessDeniedException("Thiếu thông tin người nhận thông báo.");
+            }
+            User targetUser = userRepository.findByUsername(targetId).orElse(null);
+            if (targetUser == null) {
+                throw new AccessDeniedException("Người nhận thông báo không tồn tại.");
+            }
+            Student targetStudent = studentRepository.findByUserId(targetUser.getId())
+                    .orElseThrow(() -> new AccessDeniedException("Giáo viên chỉ được gửi thông báo cá nhân tới học sinh thuộc lớp phụ trách."));
+            SchoolClass sc = targetStudent.getSchoolClass();
+            if (sc == null || !isTeacherAssignedToClass(teacher, sc)) {
+                throw new AccessDeniedException("Học sinh này không thuộc lớp bạn phụ trách.");
+            }
+        }
+    }
+
+    private boolean isTeacherAssignedToClass(Teacher teacher, SchoolClass sc) {
+        boolean isHomeroom = sc.getEffectiveHomeroomTeacher() != null
+                && sc.getEffectiveHomeroomTeacher().getId().equals(teacher.getId());
+        if (isHomeroom) {
+            return true;
+        }
+        return !teachingAssignmentRepository
+                .findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(teacher.getId(), sc.getId())
+                .isEmpty();
     }
 
     private List<User> resolveTargetUsers(AudienceType audienceType, String targetId) {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,8 +22,16 @@ class AuthService {
     : _httpClient = client,
       _isDemoModeOverride = isDemoMode;
 
-  bool get isDemoMode => _isDemoModeOverride ?? ApiConstants.isDemoMode;
+  bool get isDemoMode =>
+      kDebugMode && (_isDemoModeOverride ?? ApiConstants.isDemoMode);
   http.Client get _client => _httpClient ?? http.Client();
+
+  /// Loại bỏ JWT khỏi payload trước khi lưu metadata người dùng vào SharedPreferences.
+  Map<String, dynamic> _sanitizeUserDataForPrefs(Map<String, dynamic> data) {
+    final sanitized = Map<String, dynamic>.from(data);
+    sanitized.remove('token');
+    return sanitized;
+  }
 
   firebase_auth.FirebaseAuth? get _firebaseAuth {
     try {
@@ -60,7 +69,10 @@ class AuthService {
         }
         currentSessionUser = data;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_data', jsonEncode(data));
+        await prefs.setString(
+          'user_data',
+          jsonEncode(_sanitizeUserDataForPrefs(Map<String, dynamic>.from(data))),
+        );
 
         return {
           'success': true,
@@ -79,8 +91,9 @@ class AuthService {
       } else {
         // Trong môi trường debug/demo fallback, nếu tài khoản demo chuẩn chưa kịp nạp vào DB
         final allowFallback =
-            isDemoMode ||
-            (_isDemoModeOverride != false && FeatureFlags.useDemoFallback);
+            kDebugMode &&
+            (isDemoMode ||
+                (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
         if (allowFallback) {
           final u = username.trim().toLowerCase();
           if (u == 'student01' ||
@@ -104,10 +117,11 @@ class AuthService {
       }
     } catch (e) {
       // TUYỆT ĐỐI KHÔNG SILENT FALLBACK TRÊN BẢN PRODUCTION:
-      // Kích hoạt demo login khi có cờ isDemoMode hoặc khi _isDemoModeOverride != false và FeatureFlags.useDemoFallback
+      // Chỉ kích hoạt demo login trong môi trường debug khi có cờ isDemoMode hoặc FeatureFlags.useDemoFallback
       final allowFallback =
-          isDemoMode ||
-          (_isDemoModeOverride != false && FeatureFlags.useDemoFallback);
+          kDebugMode &&
+          (isDemoMode ||
+              (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
       if (allowFallback) {
         return _tryDemoLogin(username, password);
       }
@@ -119,11 +133,17 @@ class AuthService {
     }
   }
 
-  /// Cơ chế xác thực dự phòng cho môi trường Demo và Offline
+  /// Cơ chế xác thực dự phòng cho môi trường Demo và Offline (chỉ chạy trong Debug)
   Future<Map<String, dynamic>> _tryDemoLogin(
     String username,
     String password,
   ) async {
+    if (!kDebugMode) {
+      return {
+        'success': false,
+        'message': 'Chế độ demo không khả dụng trên bản phát hành.',
+      };
+    }
     final u = username.trim().toLowerCase();
 
     Map<String, dynamic>? demoUserData;
@@ -198,11 +218,22 @@ class AuthService {
     } else if (u == 't001' || u == 'giaovien.demo') {
       expectedPass = 'teacher123';
       demoUserData = {
-        'id': '1',
+        'id': 'GV-DEMO',
         'username': 'Cô Lê Thu Hà',
+        'loginUsername': 'T001',
+        'name': 'Cô Lê Thu Hà',
         'roles': ['ROLE_TEACHER'],
+        'role': 'TEACHER',
         'token': 'mock_jwt_token_teacher01',
         'mustChangePassword': false,
+        'grade': '3',
+        'section': 'A',
+        'className': 'Lớp 3A',
+        'schoolName': 'Trường Tiểu học Đại Việt',
+        'educationLevel': 'PRIMARY',
+        'email': 'lethuhagv@truongdaiviet.edu.vn',
+        'phone': '0912 345 678',
+        'address': '125 Trần Phú, Hà Đông, Hà Nội',
       };
     } else if (u == 'admin') {
       expectedPass = 'admin123';
@@ -236,7 +267,10 @@ class AuthService {
         }
         currentSessionUser = demoUserData;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_data', jsonEncode(demoUserData));
+        await prefs.setString(
+          'user_data',
+          jsonEncode(_sanitizeUserDataForPrefs(demoUserData)),
+        );
 
         return {
           'success': true,
@@ -320,14 +354,6 @@ class AuthService {
       final token = await _storage.read(key: 'jwt_token');
       if (token != null && token.isNotEmpty) return token;
     } catch (_) {}
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final userDataStr = prefs.getString('user_data');
-      if (userDataStr != null) {
-        final data = jsonDecode(userDataStr);
-        return data['token'] as String?;
-      }
-    } catch (_) {}
     return null;
   }
 
@@ -390,8 +416,12 @@ class AuthService {
             await _storage.write(key: 'jwt_token', value: user.token);
           } catch (_) {}
         }
+        currentSessionUser = Map<String, dynamic>.from(data);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_data', jsonEncode(data));
+        await prefs.setString(
+          'user_data',
+          jsonEncode(_sanitizeUserDataForPrefs(Map<String, dynamic>.from(data))),
+        );
 
         return {'success': true, 'user': user};
       } else {
@@ -462,6 +492,172 @@ class AuthService {
       return {'success': true, 'message': 'Firebase Login Success'};
     } catch (e) {
       return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  /// Gửi yêu cầu đặt lại mật khẩu (sinh OTP gửi về SĐT đã đăng ký/liên kết)
+  Future<Map<String, dynamic>> forgotPassword(String usernameOrPhone) {
+    if (isDemoMode) {
+      return Future.value({
+        'success': true,
+        'message': 'Chế độ Demo: Mã OTP đặt lại mật khẩu mẫu là 123456.',
+      });
+    }
+    return _postAuthAction(
+      endpoint: '/auth/forgot-password',
+      body: {'usernameOrPhone': usernameOrPhone.trim()},
+      fallbackSuccessMessage:
+          'Nếu tài khoản hợp lệ, mã OTP đặt lại mật khẩu đã được gửi.',
+      fallbackErrorMessage: 'Không thể gửi yêu cầu đặt lại mật khẩu.',
+    );
+  }
+
+  /// Xác thực OTP và cập nhật mật khẩu mới
+  Future<Map<String, dynamic>> resetPassword({
+    required String usernameOrPhone,
+    required String otp,
+    required String newPassword,
+  }) {
+    if (isDemoMode) {
+      return Future.value({
+        'success': otp.trim() == '123456',
+        'message': otp.trim() == '123456'
+            ? 'Đặt lại mật khẩu thành công (Demo)!'
+            : 'Mã OTP demo phải là 123456.',
+      });
+    }
+    return _postAuthAction(
+      endpoint: '/auth/reset-password',
+      body: {
+        'usernameOrPhone': usernameOrPhone.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      },
+      fallbackSuccessMessage: 'Đặt lại mật khẩu thành công!',
+      fallbackErrorMessage: 'Mã OTP không hợp lệ hoặc mật khẩu chưa đạt chuẩn.',
+    );
+  }
+
+  /// Admin cấp lại mật khẩu tạm thời cho tài khoản userId
+  Future<Map<String, dynamic>> adminResetUserPassword(int userId) async {
+    if (isDemoMode) {
+      return {
+        'success': true,
+        'temporaryPassword': 'Demo@${(userId % 900) + 100}a',
+        'message': 'Đã cấp lại mật khẩu tạm thời (Chế độ Demo).',
+      };
+    }
+    return _postAuthorizedAdminAction(
+      endpoint: '/auth/admin/users/$userId/reset-password',
+      fallbackSuccessMessage: 'Đã cấp lại mật khẩu tạm thời.',
+      fallbackErrorMessage: 'Không thể cấp lại mật khẩu cho tài khoản này.',
+    );
+  }
+
+  /// Admin mở khóa tài khoản đang bị tạm khóa do nhập sai mật khẩu
+  Future<Map<String, dynamic>> adminUnlockUser(int userId) async {
+    if (isDemoMode) {
+      return {
+        'success': true,
+        'message': 'Đã mở khóa tài khoản thành công (Chế độ Demo).',
+      };
+    }
+    return _postAuthorizedAdminAction(
+      endpoint: '/auth/admin/users/$userId/unlock',
+      fallbackSuccessMessage: 'Đã mở khóa tài khoản.',
+      fallbackErrorMessage: 'Không thể mở khóa tài khoản.',
+    );
+  }
+
+  Future<Map<String, dynamic>> _postAuthorizedAdminAction({
+    required String endpoint,
+    required String fallbackSuccessMessage,
+    required String fallbackErrorMessage,
+  }) async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      };
+    }
+    final url = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+    try {
+      final response = await _client
+          .post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(ApiTimeoutPolicy.mutation.duration);
+
+      Map<String, dynamic> parsedMap = {};
+      if (response.body.isNotEmpty) {
+        try {
+          final parsed = jsonDecode(response.body);
+          if (parsed is Map<String, dynamic>) {
+            parsedMap = parsed;
+          }
+        } catch (_) {}
+      }
+
+      return {
+        ...parsedMap,
+        'success': response.statusCode == 200,
+        'statusCode': response.statusCode,
+        'message': parsedMap['message']?.toString() ??
+            (response.statusCode == 200
+                ? fallbackSuccessMessage
+                : fallbackErrorMessage),
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Không thể kết nối đến máy chủ xác thực.',
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> _postAuthAction({
+    required String endpoint,
+    required Map<String, dynamic> body,
+    required String fallbackSuccessMessage,
+    required String fallbackErrorMessage,
+  }) async {
+    final url = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+    try {
+      final response = await _client
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(ApiTimeoutPolicy.mutation.duration);
+
+      String message = response.statusCode == 200
+          ? fallbackSuccessMessage
+          : fallbackErrorMessage;
+      if (response.body.isNotEmpty) {
+        try {
+          final parsed = jsonDecode(response.body);
+          if (parsed is Map<String, dynamic> && parsed['message'] != null) {
+            message = parsed['message'].toString();
+          }
+        } catch (_) {}
+      }
+
+      return {
+        'success': response.statusCode == 200,
+        'statusCode': response.statusCode,
+        'message': message,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Không thể kết nối đến máy chủ xác thực.',
+      };
     }
   }
 }

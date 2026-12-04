@@ -13,9 +13,12 @@ import com.school.backend.payload.RazorpayVerifyRequest;
 import com.school.backend.repository.FeePaymentRepository;
 import com.school.backend.repository.FeeStructureRepository;
 import com.school.backend.repository.StudentRepository;
+import com.school.backend.security.SchoolAccessPolicy;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,9 @@ public class FeeService {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private SchoolAccessPolicy accessPolicy;
 
     @Value("${razorpay.key.id:rzp_test_placeholder}")
     private String razorpayKeyId;
@@ -83,18 +89,21 @@ public class FeeService {
                 .orElseThrow(() -> new RuntimeException("Student not found with ID: " + request.getStudentId()));
 
         FeeStructure feeStructure = null;
-        BigDecimal finalAmount = request.getAmount();
+        BigDecimal finalAmount;
 
         if (request.getFeeStructureId() != null) {
-            feeStructure = feeStructureRepository.findById(request.getFeeStructureId()).orElse(null);
-            if (feeStructure != null) {
-                // Server-Authoritative: Override amount with DB source of truth
-                finalAmount = feeStructure.getAmount();
-            }
+            feeStructure = feeStructureRepository.findById(request.getFeeStructureId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy cấu trúc học phí ID: " + request.getFeeStructureId()));
+            // Server-Authoritative: Luôn lấy số tiền từ DB, bỏ qua amount do client gửi
+            finalAmount = feeStructure.getAmount();
+        } else {
+            // Server-Authoritative: Tính từ tổng dư nợ thực tế trong DB
+            finalAmount = getFeeStatement(student.getId()).getTotalPending();
         }
 
         if (finalAmount == null || finalAmount.compareTo(BigDecimal.ZERO) <= 0) {
-            finalAmount = BigDecimal.valueOf(100); // Minimum fallback
+            throw new IllegalArgumentException("Không có khoản học phí hợp lệ cần thanh toán.");
         }
 
         // External Network I/O is performed OUTSIDE of database transaction
@@ -131,14 +140,45 @@ public class FeeService {
 
     @Transactional(rollbackFor = Exception.class)
     public FeePayment verifyRazorpayPayment(RazorpayVerifyRequest request) throws RazorpayException {
-        if (request.getRazorpayOrderId() == null || request.getRazorpayPaymentId() == null || request.getRazorpaySignature() == null) {
+        return verifyRazorpayPaymentInternal(request, null, false);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FeePayment verifyRazorpayPayment(RazorpayVerifyRequest request, Authentication auth) throws RazorpayException {
+        if (auth == null) {
+            throw new AccessDeniedException("Yêu cầu xác thực để xác minh thanh toán.");
+        }
+        return verifyRazorpayPaymentInternal(request, auth, true);
+    }
+
+    private FeePayment verifyRazorpayPaymentInternal(
+            RazorpayVerifyRequest request,
+            Authentication auth,
+            boolean enforceAccessPolicy) throws RazorpayException {
+        if (request == null || request.getRazorpayOrderId() == null
+                || request.getRazorpayPaymentId() == null
+                || request.getRazorpaySignature() == null) {
             throw new IllegalArgumentException("Missing Razorpay signature or payment details");
         }
 
-        // Idempotency: Check if this payment ID was already processed
+        // Idempotency: Kiểm tra giao dịch đã xử lý trước đó
         FeePayment alreadyProcessed = feePaymentRepository.findFirstByTransactionId(request.getRazorpayPaymentId()).orElse(null);
         if (alreadyProcessed != null && "PAID".equalsIgnoreCase(alreadyProcessed.getStatus())) {
+            if (enforceAccessPolicy && alreadyProcessed.getStudent() != null) {
+                accessPolicy.verifyCanAccessStudent(auth, alreadyProcessed.getStudent().getId());
+            }
             return alreadyProcessed;
+        }
+
+        // Chống TOCTOU: Tra cứu bản ghi PENDING theo orderId và kiểm tra quyền TRƯỚC khi xác thực & ghi PAID
+        FeePayment payment = feePaymentRepository.findFirstByTransactionId(request.getRazorpayOrderId())
+                .orElseThrow(() -> new IllegalStateException("Payment record not found for Order ID: " + request.getRazorpayOrderId()));
+
+        if (enforceAccessPolicy) {
+            if (payment.getStudent() == null) {
+                throw new AccessDeniedException("Giao dịch không gắn với học sinh hợp lệ.");
+            }
+            accessPolicy.verifyCanAccessStudent(auth, payment.getStudent().getId());
         }
 
         JSONObject options = new JSONObject();
@@ -147,41 +187,14 @@ public class FeeService {
         options.put("razorpay_signature", request.getRazorpaySignature());
 
         boolean status = Utils.verifyPaymentSignature(options, razorpayKeySecret);
-
-        if (status) {
-            // Server-authoritative lookup by order ID
-            FeePayment payment = feePaymentRepository.findFirstByTransactionId(request.getRazorpayOrderId()).orElse(null);
-
-            if (payment != null) {
-                payment.setStatus("PAID");
-                payment.setTransactionId(request.getRazorpayPaymentId());
-                payment.setPaymentDate(LocalDate.now());
-                return feePaymentRepository.save(payment);
-            }
-
-            // Fallback for legacy requests with studentId
-            if (request.getStudentId() != null) {
-                Student student = studentRepository.findById(request.getStudentId()).orElseThrow();
-                FeeStructure feeStructure = null;
-                if (request.getFeeStructureId() != null) {
-                    feeStructure = feeStructureRepository.findById(request.getFeeStructureId()).orElse(null);
-                }
-
-                FeePayment fallbackPayment = new FeePayment();
-                fallbackPayment.setStudent(student);
-                fallbackPayment.setFeeStructure(feeStructure);
-                fallbackPayment.setAmountPaid(feeStructure != null ? feeStructure.getAmount() : BigDecimal.ZERO);
-                fallbackPayment.setPaymentDate(LocalDate.now());
-                fallbackPayment.setTransactionId(request.getRazorpayPaymentId());
-                fallbackPayment.setStatus("PAID");
-                fallbackPayment.setMode("ONLINE");
-                return feePaymentRepository.save(fallbackPayment);
-            }
-
-            throw new IllegalStateException("Payment record not found for Order ID: " + request.getRazorpayOrderId());
-        } else {
+        if (!status) {
             throw new IllegalArgumentException("Invalid Razorpay Signature");
         }
+
+        payment.setStatus("PAID");
+        payment.setTransactionId(request.getRazorpayPaymentId());
+        payment.setPaymentDate(LocalDate.now());
+        return feePaymentRepository.save(payment);
     }
 
     public List<FeePayment> getFeesByStudent(Long studentId) {

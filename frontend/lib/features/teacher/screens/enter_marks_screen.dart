@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/assessment.dart';
-import 'package:ashadeep/models/student.dart';
-
-import 'package:ashadeep/core/services/student_service.dart';
 import 'package:ashadeep/core/services/marks_service.dart';
+import 'package:ashadeep/core/services/student_service.dart';
+import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
+import 'package:ashadeep/core/models/assessment.dart';
+import 'package:ashadeep/core/models/student.dart';
 
 class EnterMarksScreen extends StatefulWidget {
   final Assessment assessment;
@@ -15,9 +15,9 @@ class EnterMarksScreen extends StatefulWidget {
 }
 
 class _EnterMarksScreenState extends State<EnterMarksScreen> {
-  // Use StudentService to fetch students dynamically
   List<Student> _filteredStudents = [];
   final Map<String, TextEditingController> _marksControllers = {};
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -26,8 +26,8 @@ class _EnterMarksScreenState extends State<EnterMarksScreen> {
   }
 
   Future<void> _loadStudents() async {
+    setState(() => _isLoading = true);
     final cName = widget.assessment.className;
-
     final fetchedStudents = await StudentService().getStudentsByClass(cName);
     if (mounted) {
       setState(() {
@@ -35,6 +35,7 @@ class _EnterMarksScreenState extends State<EnterMarksScreen> {
         for (var s in _filteredStudents) {
           _marksControllers[s.id] = TextEditingController();
         }
+        _isLoading = false;
       });
     }
   }
@@ -49,196 +50,238 @@ class _EnterMarksScreenState extends State<EnterMarksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
+
+    final scaffold = Scaffold(
       appBar: AppBar(
-        title: Text(
-          '${widget.assessment.title} Marks',
-        ),
+        title: Text('Nhập điểm: ${widget.assessment.title}'),
+        backgroundColor: cardBg,
+        foregroundColor: textMain,
         elevation: 0,
       ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Theme.of(context).colorScheme.surface,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
               children: [
-                Text(
-                  'Class: ${widget.assessment.className}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  color: TeacherUiStyle.surfaceAlt(context),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Lớp: ${widget.assessment.className} — Môn: ${widget.assessment.subject}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: textMain,
+                        ),
+                      ),
+                      Text(
+                        'Thang điểm: ${widget.assessment.maxMarks}',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  'Max Marks: ${widget.assessment.maxMarks}',
-                  style: AppTextStyles.heading2(context).copyWith(
-                    color: AppColors.primaryOf(context),
-                    fontSize: 16,
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _filteredStudents.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final student = _filteredStudents[index];
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          border: Border.all(
+                            color: TeacherUiStyle.cardBorder(context),
+                            width: AppColors.cardBorderWidth,
+                          ),
+                          borderRadius: AppColors.cardBorderRadius,
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: AppColors.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                              child: Text(
+                                '${index + 1}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    student.name,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                      color: textMain,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    student.admissionNumber.isNotEmpty
+                                        ? student.admissionNumber
+                                        : 'HS${student.id}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: textSub,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: 80,
+                              child: TextField(
+                                controller: _marksControllers[student.id],
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: '/${widget.assessment.maxMarks}',
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 8,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppColors.cardBorderRadius,
+                        ),
+                      ),
+                      onPressed: widget.assessment.isLocked
+                          ? null
+                          : () async {
+                              bool isValid = true;
+                              for (var controller in _marksControllers.values) {
+                                final text = controller.text.trim().replaceAll(
+                                  ',',
+                                  '.',
+                                );
+                                if (text.isNotEmpty) {
+                                  final val = double.tryParse(text);
+                                  if (val == null ||
+                                      val < 0 ||
+                                      val > widget.assessment.maxMarks) {
+                                    isValid = false;
+                                    break;
+                                  }
+                                }
+                              }
+
+                              if (!isValid) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Vui lòng kiểm tra lại điểm. Điểm không được vượt quá thang điểm.',
+                                    ),
+                                    backgroundColor: AppColors.error,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final Map<String, double> marksData = {};
+                              for (var entry in _marksControllers.entries) {
+                                final normalized = entry.value.text
+                                    .trim()
+                                    .replaceAll(',', '.');
+                                if (normalized.isNotEmpty) {
+                                  marksData[entry.key] = double.parse(
+                                    normalized,
+                                  );
+                                }
+                              }
+
+                              final success = await MarksService()
+                                  .uploadClassMarks(
+                                    widget.assessment.className,
+                                    widget.assessment.id,
+                                    marksData,
+                                    subject: widget.assessment.subject,
+                                    maxMarks: widget.assessment.maxMarks,
+                                  );
+
+                              if (!context.mounted) return;
+                              if (success) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Đã lưu điểm cho học sinh thành công!',
+                                    ),
+                                    backgroundColor: AppColors.success,
+                                  ),
+                                );
+                                Navigator.pop(context);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Không thể lưu điểm lên hệ thống.',
+                                    ),
+                                    backgroundColor: AppColors.error,
+                                  ),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.check, color: Colors.white),
+                      label: const Text(
+                        'Lưu điểm',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _filteredStudents.length,
-              itemBuilder: (context, index) {
-                final student = _filteredStudents[index];
-                return Card(
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                          child: Text(
-                            student.admissionNumber,
-                            style: TextStyle(
-                              color: AppColors.primaryOf(context),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            student.admissionNumber,
-                            style: AppTextStyles.body(context).copyWith(
-                              color: AppColors.secondary,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 80,
-                          child: TextFormField(
-                            controller: _marksControllers[student.id],
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            decoration: InputDecoration(
-                              hintText: '/${widget.assessment.maxMarks}',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value != null && value.isNotEmpty) {
-                                final mark = int.tryParse(value);
-                                if (mark != null &&
-                                    mark > widget.assessment.maxMarks) {
-                                  return 'Err';
-                                }
-                              }
-                              return null;
-                            },
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryOf(context),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: widget.assessment.isLocked
-                    ? null
-                    : () async {
-                        // Validate all inputs
-                        bool isValid = true;
-                        for (var controller in _marksControllers.values) {
-                          final text = controller.text;
-                          if (text.isNotEmpty) {
-                            final val = int.tryParse(text);
-                            if (val == null ||
-                                val > widget.assessment.maxMarks) {
-                              isValid = false;
-                              break;
-                            }
-                          }
-                        }
-
-                        if (isValid) {
-                          // Extract marks map
-                          Map<String, int> marksData = {};
-                          for (var entry in _marksControllers.entries) {
-                            if (entry.value.text.isNotEmpty) {
-                              marksData[entry.key] = int.parse(
-                                entry.value.text,
-                              );
-                            }
-                          }
-
-                          // Use MarksService to upload to backend
-                          final success = await MarksService()
-                              .uploadClassMarks(
-                                widget.assessment.className,
-                                widget.assessment.id,
-                                marksData,
-                                subject: widget.assessment.subject,
-                                maxMarks: widget.assessment.maxMarks,
-                              );
-                                if (!context.mounted) return;
-                                if (success) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Marks Saved Successfully!',
-                                      ),
-                                      backgroundColor: AppColors.success,
-                                    ),
-                                  );
-                                  Navigator.pop(context);
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Failed to save marks.'),
-                                      backgroundColor: AppColors.error,
-                                    ),
-                                  );
-                                }
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Please check marks. Cannot exceed Max Marks.',
-                              ),
-                              backgroundColor: AppColors.error,
-                            ),
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.check, color: Colors.white),
-                label: const Text(
-                  'Save Marks',
-                  style: TextStyle(fontSize: 18, color: Colors.white),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
+
+    return TeacherUiStyle.wrapWebFrame(context, scaffold);
   }
 }

@@ -12,6 +12,8 @@
 # Optional variables (have defaults):
 #   DB_URL             - JDBC URL (default: jdbc:postgresql://localhost:5432/ashadeep_school_db)
 #   DB_USERNAME        - Database user (default: postgres)
+#   DB_BLIND_INDEX_KEY - Optional separate 256-bit Base64 HMAC key for Blind Indexes (derived from DB_ENCRYPTION_KEY if blank)
+#   JPA_DDL_AUTO       - Hibernate DDL mode (default: validate; set update only for local schema prototyping)
 #   FAST2SMS_KEY       - Fast2SMS API key (for SMS notifications)
 #   RAZORPAY_KEY_ID    - Razorpay merchant key ID
 #   RAZORPAY_KEY_SECRET - Razorpay merchant secret

@@ -33,5 +33,13 @@ public interface MarksRepository extends JpaRepository<Marks, Long> {
     Optional<Marks> findByStudentIdAndSubjectIdAndSemesterAndAcademicYearIdAndExamType(
             Long studentId, Long subjectId, int semester,
             Long academicYearId, ExamType examType);
+
+    /** Lấy toàn bộ điểm của một danh sách học sinh theo môn, học kỳ và năm học (tránh N+1 query). */
+    List<Marks> findByStudentIdInAndSubjectIdAndSemesterAndAcademicYearId(
+            List<Long> studentIds, Long subjectId, int semester, Long academicYearId);
+
+    /** Lấy toàn bộ điểm của một danh sách học sinh theo môn và học kỳ. */
+    List<Marks> findByStudentIdInAndSubjectIdAndSemester(
+            List<Long> studentIds, Long subjectId, int semester);
 }
 

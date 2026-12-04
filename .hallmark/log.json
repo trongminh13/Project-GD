@@ -1,0 +1,184 @@
+[
+  {
+    "mode": "redesign",
+    "depth": "polish",
+    "scope": "app",
+    "at": "2026-11-30",
+    "entry": "Polish 4 HTML surfaces after render audit: tokenise colours/fonts, clip horizontal overflow, restore focus/active/disabled states the state sweep caught, follow-up contrast fix for animal-card text and input, scope reveals under .js, name SVG mascot, replace dot-joined meta, add document metadata",
+    "files": [
+      "../Web School Admin-html/App-Web.dc.html",
+      "Demo ứng dụng giáo dục.html",
+      "frontend/web/index.html",
+      "frontend/animal-card.html"
+    ],
+    "before": {
+      "fails": 139,
+      "reflex": 21,
+      "warns": 6,
+      "dominant_gate": "48 (99)"
+    },
+    "waived": [
+      {
+        "gate": "80",
+        "scope": "frontend/animal-card.html + frontend/web/index.html",
+        "guard": "mascot/động vật có aria-label mô tả sản phẩm",
+        "reason": "nhận diện thẻ lớp và chú sách chờ Flutter do người dùng xác nhận giữ"
+      }
+    ],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học, thẻ lớp theo con vật và web shell chờ Flutter",
+    "fingerprint": ["admin table", "identity card", "loading shell", "demo board"],
+    "sweep": {
+      "at": "2026-11-30",
+      "command": "CHROME_PATH=/usr/bin/google-chrome node /home/dotrongminh/.agents/skills/hallmark/scripts/sloplint.mjs \"../Web School Admin-html/App-Web.dc.html\" \"Demo ứng dụng giáo dục.html\" frontend/web/index.html frontend/animal-card.html --scope app --render --kept",
+      "summary": "sloplint: 0 FAIL, 0 REFLEX, 0 WARN, 2 WAIVED across 4 file(s).",
+      "kept": "kept: fields 7/7, handlers 26/26, script hooks 4/4, headings 7/7, figures 4/4; before 139 FAIL, 21 REFLEX, now 0 FAIL, 0 REFLEX",
+      "waived": "gate 80 on frontend/animal-card.html and frontend/web/index.html, each with a guard comment in the first 40 lines of its stylesheet",
+      "root_cause_fixed": "unescaped quotes in the Demo bundler template JSON made unpacking fail, which had dropped the rendered iframes and headings"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "restyle",
+    "scope": "app",
+    "at": "2026-12-01",
+    "entry": "Restyle Admin bundle trong Demo sang Cobalt tươi sáng: token hoá toàn bộ màu/font inline vào :root, giữ nguyên sidebar/bảng học sinh và mọi handler/id/binding; sửa overflow dialog footer trên phone, disabled state, badge contrast và giảm nút đỏ về outline",
+    "files": [
+      "Demo ứng dụng giáo dục.html"
+    ],
+    "before": {
+      "fails": 81,
+      "reflex": 7,
+      "warns": 2,
+      "dominant_gate": "48 (76)"
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học, bảng học sinh và điều hướng sidebar, tươi sáng",
+    "fingerprint": [
+      "admin sidebar",
+      "student table",
+      "dialog footer"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "modern-minimal",
+      "deal": "3/3, seed dashboard-sinh-sidebar-35c5·dd1ff4ea·2026-12-01·r0"
+    },
+    "sweep": {
+      "at": "2026-12-01",
+      "command": "node .../sloplint.mjs /tmp/opencode/admin-hallmark/inner.html --genre modern-minimal --scope app --render --kept",
+      "summary": "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).",
+      "kept": "kept: fields 6/6, headings 6/6; before 81 FAIL, 7 REFLEX, now 0 FAIL, 0 REFLEX",
+      "parity": "handlers 27/27, handler_names 2/2, ids 7/7, bindings 142/142, scripts 2/2; teacher bundle byte-identical; only manifest line 394 changed"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "restyle",
+    "scope": "app",
+    "at": "2026-12-02",
+    "entry": "Senior-review fixes in Admin bundle: load Familjen/IBM Plex via Google Fonts, two dashboard counts as 56px tabular figures without repeated numerals, one controlled Cobalt keycap on the primary student action, responsive type scale, phone sidebar drawer with scroll, per-screen skeletons, honest state stamp",
+    "files": [
+      "Demo ứng dụng giáo dục.html"
+    ],
+    "before": {
+      "fails": 0,
+      "reflex": 0,
+      "warns": 0,
+      "dominant_gate": null
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học, bảng học sinh và điều hướng sidebar, tươi sáng",
+    "fingerprint": [
+      "admin sidebar",
+      "student table",
+      "dashboard figures"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "modern-minimal",
+      "deal": "3/3, seed dashboard-sinh-sidebar-35c5·dd1ff4ea·2026-12-01·r0"
+    },
+    "sweep": {
+      "at": "2026-12-02",
+      "command": "node .../sloplint.mjs /tmp/opencode/admin-qa2/inner.html --genre modern-minimal --scope app --render --kept",
+      "summary": "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).",
+      "kept": "kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX",
+      "parity": "teacher bundle byte-identical; embedded template round-trip exact; only manifest line 394 changed; runtime drawer/skeleton/figure checks passed"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "polish",
+    "scope": "app",
+    "at": "2026-12-02",
+    "entry": "Settled gate 16: approve/reject leave and deactivate no longer raise a visible toast for a change already shown in the table; the confirmation survives as a visually-hidden role=status live region, and creating a student keeps its visible toast because the new row lands on page two",
+    "files": [
+      "Demo ứng dụng giáo dục.html"
+    ],
+    "before": {
+      "fails": 0,
+      "reflex": 0,
+      "warns": 0,
+      "dominant_gate": null
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học, bảng học sinh và điều hướng sidebar, tươi sáng",
+    "fingerprint": [
+      "admin sidebar",
+      "student table",
+      "dashboard figures"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "modern-minimal",
+      "deal": "3/3, seed dashboard-sinh-sidebar-35c5·dd1ff4ea·2026-12-01·r0"
+    },
+    "sweep": {
+      "at": "2026-12-02",
+      "command": "node .../sloplint.mjs /tmp/opencode/admin-qa2/inner.html --genre modern-minimal --scope app --render --kept",
+      "summary": "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).",
+      "kept": "kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX",
+      "parity": "teacher bundle byte-identical; embedded template round-trip exact; only manifest line 394 changed; runtime approve/deactivate show a hidden 1x1 status only, creating a student keeps the visible toast"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "restyle",
+    "scope": "app",
+    "at": "2026-12-02",
+    "entry": "Restyle the lead dashboard block: merge the two counts into one paper-2 well (two cells split by a 1px rule, no nested card), anchor the Xem đơn action to the well base, and drop the bracketed monitor placeholders.",
+    "files": [
+      "Demo ứng dụng giáo dục.html"
+    ],
+    "before": {
+      "fails": 0,
+      "reflex": 0,
+      "warns": 0,
+      "dominant_gate": null
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học, bảng học sinh và điều hướng sidebar, tươi sáng",
+    "fingerprint": [
+      "admin sidebar",
+      "student table",
+      "dashboard figures"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "modern-minimal",
+      "deal": "3/3, seed dashboard-sinh-sidebar-35c5·dd1ff4ea·2026-12-01·r0"
+    },
+    "sweep": {
+      "at": "2026-12-02",
+      "command": "node .../sloplint.mjs /tmp/opencode/admin-qa2/inner.html --genre modern-minimal --scope app --render --kept",
+      "summary": "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).",
+      "kept": "kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX",
+      "parity": "teacher bundle byte-identical; embedded template round-trip exact; only manifest line 394 changed; runtime: 2 paper-2 cells split by a 1px rule, 0 nested border, B2 text 2/2, Xem đơn navigates, drawer/skeleton/toast unchanged"
+    }
+  }
+]

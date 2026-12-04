@@ -1,5 +1,5 @@
 import 'package:ashadeep/core/network/api_client.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 
 class StudentPortalService {
   static final StudentPortalService _instance = StudentPortalService._internal();

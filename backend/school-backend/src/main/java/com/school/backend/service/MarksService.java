@@ -61,6 +61,9 @@ public class MarksService {
     private AcademicYearRepository academicYearRepository;
 
     @Autowired
+    private SchoolClassRepository schoolClassRepository;
+
+    @Autowired
     private SchoolAccessPolicy schoolAccessPolicy;
 
     public void verifyTeacherAuthorizedForStudent(Student student, String teacherUsername) {
@@ -184,9 +187,22 @@ public class MarksService {
                     }
                 }
 
-                if (mark == null) {
+                if (mark == null && (request.getExamId() != null
+                        || (request.getAssessmentId() != null && !request.getAssessmentId().isBlank()))) {
                     mark = marksRepository.findByStudentIdAndExamIdAndSubjectId(student.getId(), exam.getId(), subject.getId())
-                            .orElse(new Marks());
+                            .orElse(null);
+                }
+
+                boolean hasRemarks = rec.getRemarks() != null && !rec.getRemarks().isBlank();
+                if (examType != ExamType.NHAN_XET && score == null && !hasRemarks) {
+                    if (mark != null && mark.getId() != null) {
+                        marksRepository.delete(mark);
+                    }
+                    continue;
+                }
+
+                if (mark == null) {
+                    mark = new Marks();
                 }
 
                 mark.setStudent(student);
@@ -198,7 +214,7 @@ public class MarksService {
                 mark.setSemester(semester);
                 mark.setExamType(examType);
                 mark.setTxIndex(txIndex);
-                if (rec.getRemarks() != null && !rec.getRemarks().isBlank()) {
+                if (hasRemarks) {
                     mark.setComment(rec.getRemarks());
                 }
 
@@ -207,6 +223,161 @@ public class MarksService {
         }
 
         return savedMarks;
+    }
+
+    /**
+     * Lấy bảng điểm điện tử của cả lớp theo môn học & học kỳ (chuẩn TT22/TT27).
+     * Tối ưu 1 query duy nhất cho toàn bộ học sinh lớp học (tránh N+1 API requests).
+     */
+    public List<Map<String, Object>> getClassGradebook(
+            String className,
+            String subjectName,
+            Integer semester,
+            Long academicYearId,
+            Authentication auth) {
+        if (className == null || className.isBlank()) {
+            throw new IllegalArgumentException("Tên lớp học không được để trống.");
+        }
+
+        SchoolClass schoolClass = resolveSchoolClass(className);
+        if (schoolClass == null) {
+            return Collections.emptyList();
+        }
+
+        Subject subject = (subjectName != null && !subjectName.isBlank())
+                ? subjectRepository.findByName(subjectName.trim()).orElse(null)
+                : null;
+
+        schoolAccessPolicy.verifyTeacherCanViewClassGradebook(auth, schoolClass, subject);
+
+        int resolvedSemester = (semester != null && (semester == 1 || semester == 2)) ? semester : 1;
+
+        AcademicYear year = null;
+        if (academicYearId != null) {
+            year = academicYearRepository.findById(academicYearId).orElse(null);
+        } else {
+            year = academicYearRepository.findAll().stream()
+                    .filter(y -> Boolean.TRUE.equals(y.getIsCurrent()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        Map<Long, Student> mergedStudents = new LinkedHashMap<>();
+        List<Student> legacyStudents = studentRepository.findBySchoolClassId(schoolClass.getId());
+        if (legacyStudents != null) {
+            for (Student s : legacyStudents) {
+                if (s != null && s.getId() != null) {
+                    mergedStudents.put(s.getId(), s);
+                }
+            }
+        }
+
+        List<Enrollment> enrollments = (year != null)
+                ? enrollmentRepository.findBySchoolClassIdAndAcademicYearId(schoolClass.getId(), year.getId())
+                : enrollmentRepository.findBySchoolClassIdAndAcademicYearIsCurrentTrue(schoolClass.getId());
+        if (enrollments != null) {
+            for (Enrollment e : enrollments) {
+                Student s = e != null ? e.getStudent() : null;
+                if (s != null && s.getId() != null) {
+                    mergedStudents.put(s.getId(), s);
+                }
+            }
+        }
+
+        if (mergedStudents.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Student> students = new ArrayList<>(mergedStudents.values());
+        students.sort(Comparator.comparing(s -> s.getName() != null ? s.getName() : ""));
+
+        Map<Long, List<Marks>> marksByStudent = Collections.emptyMap();
+        if (subject != null) {
+            List<Long> studentIds = students.stream().map(Student::getId).toList();
+            List<Marks> allMarks = year != null
+                    ? marksRepository.findByStudentIdInAndSubjectIdAndSemesterAndAcademicYearId(
+                            studentIds, subject.getId(), resolvedSemester, year.getId())
+                    : marksRepository.findByStudentIdInAndSubjectIdAndSemester(
+                            studentIds, subject.getId(), resolvedSemester);
+            marksByStudent = allMarks.stream()
+                    .filter(m -> m.getStudent() != null)
+                    .collect(Collectors.groupingBy(m -> m.getStudent().getId()));
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Student student : students) {
+            List<Marks> stuMarks = marksByStudent.getOrDefault(student.getId(), Collections.emptyList());
+
+            Double[] txSlots = new Double[4];
+            Double gkScore = null;
+            Double ckScore = null;
+            String note = "";
+
+            for (Marks m : stuMarks) {
+                if (m.getComment() != null && !m.getComment().isBlank() && note.isEmpty()) {
+                    note = m.getComment();
+                }
+                if (m.getExamType() == ExamType.THUONG_XUYEN && m.getScore() != null) {
+                    Integer idx = m.getTxIndex();
+                    if (idx != null && idx >= 1 && idx <= 4) {
+                        txSlots[idx - 1] = m.getScore().doubleValue();
+                    } else {
+                        for (int k = 0; k < txSlots.length; k++) {
+                            if (txSlots[k] == null) {
+                                txSlots[k] = m.getScore().doubleValue();
+                                break;
+                            }
+                        }
+                    }
+                } else if (m.getExamType() == ExamType.GIUA_KY && m.getScore() != null) {
+                    gkScore = m.getScore().doubleValue();
+                } else if (m.getExamType() == ExamType.CUOI_KY && m.getScore() != null) {
+                    ckScore = m.getScore().doubleValue();
+                }
+            }
+
+            List<BigDecimal> txBd = Arrays.stream(txSlots)
+                    .filter(Objects::nonNull)
+                    .map(BigDecimal::valueOf)
+                    .toList();
+            BigDecimal avg = MarksCalculationHelper.calcSemesterAvg(
+                    txBd,
+                    gkScore != null ? BigDecimal.valueOf(gkScore) : null,
+                    ckScore != null ? BigDecimal.valueOf(ckScore) : null);
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("studentId", student.getId().toString());
+            row.put("studentName", student.getName());
+            row.put("admissionNumber", student.getAdmissionNumber() != null ? student.getAdmissionNumber() : "");
+            row.put("txScores", Arrays.asList(txSlots[0], txSlots[1], txSlots[2], txSlots[3]));
+            row.put("gkScore", gkScore);
+            row.put("ckScore", ckScore);
+            row.put("avg", avg != null ? avg.doubleValue() : null);
+            row.put("note", note);
+            result.add(row);
+        }
+
+        return result;
+    }
+
+    private SchoolClass resolveSchoolClass(String rawClassName) {
+        String cleaned = rawClassName.trim().replaceFirst("(?i)^lớp\\s*", "").trim();
+        String[] parts = cleaned.split("[-\\s]+");
+        if (parts.length >= 2) {
+            Optional<SchoolClass> exact = schoolClassRepository.findByGradeAndSection(parts[0].trim(), parts[1].trim());
+            if (exact.isPresent()) {
+                return exact.get();
+            }
+        }
+        String normalizedTarget = cleaned.replaceAll("[-\\s]+", "").toUpperCase(Locale.ROOT);
+        return schoolClassRepository.findAll().stream()
+                .filter(sc -> {
+                    String g = sc.getGrade() != null ? sc.getGrade() : "";
+                    String s = sc.getSection() != null ? sc.getSection() : "";
+                    String candidate = (g + s).replaceAll("[-\\s]+", "").toUpperCase(Locale.ROOT);
+                    return candidate.equals(normalizedTarget);
+                })
+                .findFirst()
+                .orElse(null);
     }
 
     public List<StudentMarkResponse> getMarksByStudentId(Long studentId, String currentUsername, boolean isParent, boolean isTeacher) {

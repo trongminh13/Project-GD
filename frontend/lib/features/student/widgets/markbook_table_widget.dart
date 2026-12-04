@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
@@ -10,8 +10,13 @@ import 'package:ashadeep/core/theme/app_typography.dart';
 /// - Cấp 1 lớp 4–5, THCS, THPT: bảng điểm số TX/GK/CK/DTB.
 class MarkbookTableWidget extends StatelessWidget {
   final StudentMarkbook markbook;
+  final int selectedSemester;
 
-  const MarkbookTableWidget({super.key, required this.markbook});
+  const MarkbookTableWidget({
+    super.key,
+    required this.markbook,
+    this.selectedSemester = 3,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -142,24 +147,34 @@ class MarkbookTableWidget extends StatelessWidget {
   /// Bảng điểm chuẩn TX/GK/CK (Cấp 1 lớp 4-5, THCS, THPT).
   Widget _buildScoreTable(BuildContext context, Color borderColor,
       Color bgColor, Color headerBg, EducationLevel level) {
+    final Map<int, TableColumnWidth> colWidths = selectedSemester == 3
+        ? const {
+            0: FlexColumnWidth(3),   // Môn học
+            1: FlexColumnWidth(1.2), // TX HK1
+            2: FlexColumnWidth(1),   // GK HK1
+            3: FlexColumnWidth(1),   // CK HK1
+            4: FlexColumnWidth(1.2), // DTB HK1
+            5: FlexColumnWidth(1.2), // TX HK2
+            6: FlexColumnWidth(1),   // GK HK2
+            7: FlexColumnWidth(1),   // CK HK2
+            8: FlexColumnWidth(1.2), // DTB HK2
+            9: FlexColumnWidth(1.2), // DTB Năm
+            10: FlexColumnWidth(1.8),// Xếp loại
+          }
+        : const {
+            0: FlexColumnWidth(3),
+            1: FlexColumnWidth(1.5),
+            2: FlexColumnWidth(1.2),
+            3: FlexColumnWidth(1.2),
+            4: FlexColumnWidth(1.4),
+          };
+
     return ClipRRect(
       borderRadius: AppColors.cardBorderRadius,
       child: Table(
         border: TableBorder.all(color: borderColor, width: 0.8),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const {
-          0: FlexColumnWidth(3),   // Môn học
-          1: FlexColumnWidth(1.2), // TX HK1
-          2: FlexColumnWidth(1),   // GK HK1
-          3: FlexColumnWidth(1),   // CK HK1
-          4: FlexColumnWidth(1.2), // DTB HK1
-          5: FlexColumnWidth(1.2), // TX HK2
-          6: FlexColumnWidth(1),   // GK HK2
-          7: FlexColumnWidth(1),   // CK HK2
-          8: FlexColumnWidth(1.2), // DTB HK2
-          9: FlexColumnWidth(1.2), // DTB Năm
-          10: FlexColumnWidth(1.8),// Xếp loại
-        },
+        columnWidths: colWidths,
         children: [
           _headerRow(headerBg, context, level),
           ...markbook.subjects.map((s) => _subjectRow(s, bgColor, context, level)),
@@ -175,21 +190,28 @@ class MarkbookTableWidget extends StatelessWidget {
       fontWeight: FontWeight.bold,
       color: AppColors.textSecondaryOf(context),
     );
-    return TableRow(
-      decoration: BoxDecoration(color: headerBg),
-      children: [
-        _cell('Môn học', style),
+    final List<Widget> cells = [
+      _cell('Môn học', style),
+      if (selectedSemester == 1 || selectedSemester == 3) ...[
         _cell('TX\nHK1', style, center: true),
         _cell('GK\nHK1', style, center: true),
         _cell('CK\nHK1', style, center: true),
         _cell('DTB\nHK1', style, center: true),
+      ],
+      if (selectedSemester == 2 || selectedSemester == 3) ...[
         _cell('TX\nHK2', style, center: true),
         _cell('GK\nHK2', style, center: true),
         _cell('CK\nHK2', style, center: true),
         _cell('DTB\nHK2', style, center: true),
+      ],
+      if (selectedSemester == 3) ...[
         _cell('DTB\nNăm', style, center: true),
         _cell('Xếp\nloại', style, center: true),
       ],
+    ];
+    return TableRow(
+      decoration: BoxDecoration(color: headerBg),
+      children: cells,
     );
   }
 
@@ -217,16 +239,22 @@ class MarkbookTableWidget extends StatelessWidget {
       decoration: BoxDecoration(color: bgColor),
       children: [
         _cell(s.subjectName, baseStyle.copyWith(fontWeight: FontWeight.w600)),
-        _cell(txHk1, scoreStyle, center: true),
-        _cell(_fmt(s.semester1?.gkScore), scoreStyle, center: true),
-        _cell(_fmt(s.semester1?.ckScore), scoreStyle, center: true),
-        _cell(_fmt(s.semester1?.avg), avgStyle, center: true),
-        _cell(txHk2, scoreStyle, center: true),
-        _cell(_fmt(s.semester2?.gkScore), scoreStyle, center: true),
-        _cell(_fmt(s.semester2?.ckScore), scoreStyle, center: true),
-        _cell(_fmt(s.semester2?.avg), avgStyle, center: true),
-        _cell(_fmt(s.yearAvg), avgStyle, center: true),
-        _classCell(s.academicClassification, context, level),
+        if (selectedSemester == 1 || selectedSemester == 3) ...[
+          _cell(txHk1, scoreStyle, center: true),
+          _cell(_fmt(s.semester1?.gkScore), scoreStyle, center: true),
+          _cell(_fmt(s.semester1?.ckScore), scoreStyle, center: true),
+          _cell(_fmt(s.semester1?.avg), avgStyle, center: true),
+        ],
+        if (selectedSemester == 2 || selectedSemester == 3) ...[
+          _cell(txHk2, scoreStyle, center: true),
+          _cell(_fmt(s.semester2?.gkScore), scoreStyle, center: true),
+          _cell(_fmt(s.semester2?.ckScore), scoreStyle, center: true),
+          _cell(_fmt(s.semester2?.avg), avgStyle, center: true),
+        ],
+        if (selectedSemester == 3) ...[
+          _cell(_fmt(s.yearAvg), avgStyle, center: true),
+          _classCell(s.academicClassification, context, level),
+        ],
       ],
     );
   }
@@ -240,24 +268,33 @@ class MarkbookTableWidget extends StatelessWidget {
       fontSize: 12,
       color: AppColors.textSecondaryOf(context),
     );
+    final Map<int, TableColumnWidth> colWidths = selectedSemester == 3
+        ? const {
+            0: FlexColumnWidth(3),
+            1: FlexColumnWidth(3),
+            2: FlexColumnWidth(3),
+            3: FlexColumnWidth(2),
+          }
+        : const {
+            0: FlexColumnWidth(3),
+            1: FlexColumnWidth(4),
+            2: FlexColumnWidth(2),
+          };
     return ClipRRect(
       borderRadius: AppColors.cardBorderRadius,
       child: Table(
         border: TableBorder.all(color: borderColor, width: 0.8),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const {
-          0: FlexColumnWidth(3),
-          1: FlexColumnWidth(3),
-          2: FlexColumnWidth(3),
-          3: FlexColumnWidth(2),
-        },
+        columnWidths: colWidths,
         children: [
           TableRow(
             decoration: BoxDecoration(color: headerBg),
             children: [
               _cell('Môn học', headerStyle),
-              _cell('Nhận xét HK1', headerStyle, center: true),
-              _cell('Nhận xét HK2', headerStyle, center: true),
+              if (selectedSemester == 1 || selectedSemester == 3)
+                _cell('Nhận xét HK1', headerStyle, center: true),
+              if (selectedSemester == 2 || selectedSemester == 3)
+                _cell('Nhận xét HK2', headerStyle, center: true),
               _cell('Kết quả', headerStyle, center: true),
             ],
           ),
@@ -269,8 +306,10 @@ class MarkbookTableWidget extends StatelessWidget {
               decoration: BoxDecoration(color: bgColor),
               children: [
                 _cell(s.subjectName, bodyStyle),
-                _cell(hk1Comments, bodyStyle, center: true),
-                _cell(hk2Comments, bodyStyle, center: true),
+                if (selectedSemester == 1 || selectedSemester == 3)
+                  _cell(hk1Comments, bodyStyle, center: true),
+                if (selectedSemester == 2 || selectedSemester == 3)
+                  _cell(hk2Comments, bodyStyle, center: true),
                 _classCell(s.academicClassification, context, level),
               ],
             );

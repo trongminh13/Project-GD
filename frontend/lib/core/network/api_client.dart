@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:ashadeep/core/network/api_exceptions.dart';
@@ -162,6 +161,12 @@ class ApiClient {
     } catch (_) {}
   }
 
+  bool _isRetryableNetworkError(Object error) {
+    return error is TimeoutException ||
+        error is http.ClientException ||
+        error.runtimeType.toString().contains('SocketException');
+  }
+
   /// Thực thi HTTP request với cơ chế Exponential Backoff Retry cho các lỗi mạng gián đoạn
   Future<http.Response> _executeWithRetry(
     Future<http.Response> Function() action, {
@@ -171,15 +176,8 @@ class ApiClient {
     while (true) {
       try {
         return await action();
-      } on SocketException catch (_) {
-        attempt++;
-        if (attempt > maxRetries) rethrow;
-        await Future.delayed(Duration(milliseconds: 500 * attempt));
-      } on TimeoutException catch (_) {
-        attempt++;
-        if (attempt > maxRetries) rethrow;
-        await Future.delayed(Duration(milliseconds: 500 * attempt));
-      } on http.ClientException catch (_) {
+      } on Object catch (e) {
+        if (!_isRetryableNetworkError(e)) rethrow;
         attempt++;
         if (attempt > maxRetries) rethrow;
         await Future.delayed(Duration(milliseconds: 500 * attempt));

@@ -1,5 +1,6 @@
 package com.school.backend.entity;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.util.EncryptedStringConverter;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -24,8 +25,12 @@ public class Teacher {
     private String name;
 
     @Convert(converter = EncryptedStringConverter.class)
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
+
+    // Blind index HMAC-SHA256 để tra cứu & kiểm soát UNIQUE khi email được mã hóa AES-GCM
+    @Column(name = "email_hash", length = 64)
+    private String emailHash;
 
     @Convert(converter = EncryptedStringConverter.class)
     @Column(nullable = false)
@@ -42,4 +47,13 @@ public class Teacher {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    @PreUpdate
+    private void syncEmailHash() {
+        String computed = BlindIndexHelper.hashEmailStatic(this.email);
+        if (computed != null) {
+            this.emailHash = computed;
+        }
+    }
 }

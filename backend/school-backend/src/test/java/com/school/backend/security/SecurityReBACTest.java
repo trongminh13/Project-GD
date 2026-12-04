@@ -772,7 +772,7 @@ public class SecurityReBACTest {
     }
 
     @Test
-    @DisplayName("P0 Hardening: Đăng ký công khai không được phép chọn vai trò ADMIN -> Phải trả về 400 Bad Request")
+    @DisplayName("P0 Hardening: Đăng ký công khai bị vô hiệu hóa hoàn toàn (không thể đăng ký ADMIN) -> 410 Gone")
     void testSignup_CannotRegisterAsAdmin() throws Exception {
         String payload = """
                 {
@@ -786,8 +786,8 @@ public class SecurityReBACTest {
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Lỗi bảo mật")));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Endpoint này đã bị vô hiệu hóa")));
     }
 
     @Test

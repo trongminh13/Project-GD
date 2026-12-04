@@ -1,5 +1,6 @@
 package com.school.backend.security;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.*;
 import com.school.backend.repository.*;
 import org.slf4j.Logger;
@@ -35,6 +36,9 @@ public class SchoolAccessPolicy {
 
     @Autowired
     private TeacherRepository teacherRepository;
+
+    @Autowired
+    private BlindIndexHelper blindIndexHelper;
 
     @Autowired
     private SchoolClassRepository schoolClassRepository;
@@ -113,7 +117,7 @@ public class SchoolAccessPolicy {
 
         if (isParent(auth)) {
             boolean isAuthorized = false;
-            Optional<Parent> parentOpt = parentRepository.findByPhone(username)
+            Optional<Parent> parentOpt = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(username))
                     .or(() -> parentRepository.findAll().stream()
                             .filter(p -> p.getUser() != null && username.equals(p.getUser().getUsername()))
                             .findFirst());
@@ -409,7 +413,7 @@ public class SchoolAccessPolicy {
                 throw new AccessDeniedException("Học liệu này chưa được phân phối cho bất kỳ lớp học nào.");
             }
 
-            Parent parent = parentRepository.findByPhone(username)
+            Parent parent = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(username))
                     .or(() -> userRepository.findByUsername(username).flatMap(u -> parentRepository.findByUserId(u.getId())))
                     .orElseThrow(() -> new AccessDeniedException("Hồ sơ phụ huynh không tồn tại."));
 
@@ -497,5 +501,51 @@ public class SchoolAccessPolicy {
         }
 
         throw new AccessDeniedException("Chỉ giáo viên phụ trách hoặc ban giám hiệu mới có quyền nhập điểm.");
+    }
+
+    /**
+     * Xác thực quyền giáo viên xem sổ điểm điện tử của một lớp học theo môn học.
+     * - ADMIN: Toàn quyền
+     * - TEACHER: Phải là GVCN của lớp hoặc có phân công giảng dạy tại lớp (ưu tiên đúng môn nếu subject != null)
+     */
+    public void verifyTeacherCanViewClassGradebook(Authentication auth, SchoolClass schoolClass, Subject subject) {
+        if (auth == null) {
+            throw new AccessDeniedException("Yêu cầu xác thực tài khoản.");
+        }
+        if (isAdmin(auth)) {
+            return;
+        }
+        if (isTeacher(auth)) {
+            Teacher teacher = teacherRepository.findByUserUsername(auth.getName())
+                    .orElseThrow(() -> new AccessDeniedException("Hồ sơ giáo viên không tồn tại trong hệ thống."));
+
+            boolean isHomeroom = schoolClass.getEffectiveHomeroomTeacher() != null
+                    && schoolClass.getEffectiveHomeroomTeacher().getId().equals(teacher.getId());
+            if (isHomeroom) {
+                return;
+            }
+
+            if (subject != null && subject.getId() != null) {
+                boolean isAssignedSubject = !teachingAssignmentRepository
+                        .findByTeacherIdAndSchoolClassIdAndSubjectIdAndAcademicYearIsCurrentTrue(
+                                teacher.getId(), schoolClass.getId(), subject.getId())
+                        .isEmpty();
+                if (isAssignedSubject) {
+                    return;
+                }
+            } else {
+                boolean isAssignedClass = !teachingAssignmentRepository
+                        .findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(
+                                teacher.getId(), schoolClass.getId())
+                        .isEmpty();
+                if (isAssignedClass) {
+                    return;
+                }
+            }
+
+            throw new AccessDeniedException("Giáo viên không có phân công giảng dạy hoặc chủ nhiệm lớp này.");
+        }
+
+        throw new AccessDeniedException("Chỉ giáo viên phụ trách hoặc ban giám hiệu mới có quyền xem sổ điểm lớp học.");
     }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:ashadeep/core/page_flip/page_flip_view.dart';
@@ -248,9 +249,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             color: _isDarkMode
                 ? AppColors.primary.withValues(alpha: 0.15)
                 : AppColors.primary.withValues(alpha: 0.06),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.3),
-            ),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,8 +603,10 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(4),
@@ -778,33 +779,6 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
       ),
     );
 
-    // Bọc toàn bộ trong khung giả lập điện thoại di động (Mobile Viewport Shell)
-    return Container(
-      color: const Color(0xFFF5F6F7),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Container(
-            decoration: BoxDecoration(
-              color: _isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-              border: Border.symmetric(
-                vertical: BorderSide(
-                  color: AppColors.border.withValues(alpha: 0.8),
-                  width: 1.0,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRect(child: scaffold),
-          ),
-        ),
-      ),
-    );
+    return ResponsiveWebFrame.wrap(context, ClipRect(child: scaffold));
   }
 }

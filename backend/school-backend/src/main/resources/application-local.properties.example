@@ -1,0 +1,17 @@
+# =====================================================================
+# School Backend - Local Profile Configuration Template
+# =====================================================================
+# Copy this file to `application-local.properties` (ignored by Git)
+# and run with:
+#   SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
+# NEVER commit `application-local.properties` or real credentials.
+# =====================================================================
+
+# PostgreSQL (local)
+spring.datasource.url=jdbc:postgresql://localhost:5432/ashadeep_school_db
+spring.datasource.username=postgres
+spring.datasource.password=CHANGE_ME_LOCAL_DB_PASSWORD
+
+# Security keys (generate with: openssl rand -base64 64 / 32)
+jwt.secret=CHANGE_ME_BASE64_JWT_SECRET
+app.encryption.key=CHANGE_ME_BASE64_AES256_KEY

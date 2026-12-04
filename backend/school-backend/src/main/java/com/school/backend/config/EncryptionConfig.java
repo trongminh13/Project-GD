@@ -1,11 +1,13 @@
 package com.school.backend.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -15,38 +17,53 @@ import java.util.Base64;
 @Configuration
 public class EncryptionConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(EncryptionConfig.class);
     private static final String AES_ALGORITHM = "AES";
     private static final String AES_TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int GCM_TAG_LENGTH = 128;
     private static final int GCM_IV_LENGTH = 12;
     private static final int AES_KEY_LENGTH = 256;
 
-    @Value("${school.app.dbEncryptionKey:#{null}}")
+    @Value("${school.app.dbEncryptionKey:}")
     private String base64Key;
+
+    @Value("${school.app.dbBlindIndexKey:}")
+    private String blindIndexBase64Key;
 
     @Bean
     public SecretKey secretKey() {
-        if (base64Key != null && !base64Key.isEmpty()) {
-            byte[] decodedKey = Base64.getDecoder().decode(base64Key);
-            return new SecretKeySpec(decodedKey, AES_ALGORITHM);
+        if (base64Key == null || base64Key.isBlank()) {
+            throw new IllegalStateException(
+                    "DB_ENCRYPTION_KEY (school.app.dbEncryptionKey) is required and must not be blank.");
         }
-        // Generate a new key if not configured (for development)
+        byte[] decodedKey;
         try {
-            KeyGenerator keyGen = KeyGenerator.getInstance(AES_ALGORITHM);
-            keyGen.init(AES_KEY_LENGTH);
-            SecretKey key = keyGen.generateKey();
-            System.out.println("WARNING: No encryption key configured. Generated temporary key: "
-                    + Base64.getEncoder().encodeToString(key.getEncoded()));
-            System.out.println("Set school.app.dbEncryptionKey in application.properties or DB_ENCRYPTION_KEY env var");
-            return key;
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to generate encryption key", e);
+            decodedKey = Base64.getDecoder().decode(base64Key.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("DB_ENCRYPTION_KEY must be a valid Base64-encoded string.", e);
         }
+        if (decodedKey.length != AES_KEY_LENGTH / 8) {
+            throw new IllegalStateException(
+                    "DB_ENCRYPTION_KEY must decode to exactly 32 bytes (256 bits), got " + decodedKey.length + " bytes.");
+        }
+        return new SecretKeySpec(decodedKey, AES_ALGORITHM);
     }
 
     @Bean
     public StringEncryptor stringEncryptor(SecretKey secretKey) {
         return new StringEncryptor(secretKey);
+    }
+
+    @Bean
+    public BlindIndexHelper blindIndexHelper(SecretKey secretKey) {
+        if (blindIndexBase64Key != null && !blindIndexBase64Key.isBlank()) {
+            try {
+                return BlindIndexHelper.fromBase64Key(blindIndexBase64Key);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("DB_BLIND_INDEX_KEY must be a valid Base64-encoded string.", e);
+            }
+        }
+        return BlindIndexHelper.deriveFromEncryptionKey(secretKey);
     }
 
     public static class StringEncryptor {
@@ -88,14 +105,24 @@ public class EncryptionConfig {
             if (cipherText == null || cipherText.isEmpty()) {
                 return cipherText;
             }
+            byte[] combined;
             try {
-                byte[] combined = Base64.getDecoder().decode(cipherText);
+                combined = Base64.getDecoder().decode(cipherText);
+            } catch (IllegalArgumentException e) {
+                log.warn("Value is not valid Base64, treating as legacy unencrypted data.");
+                return cipherText;
+            }
 
-                // Extract IV
+            // AES-GCM minimum payload = 12-byte IV + 16-byte authentication tag
+            if (combined.length < GCM_IV_LENGTH + (GCM_TAG_LENGTH / 8)) {
+                log.warn("Decoded payload too short for AES-GCM, treating as legacy unencrypted data.");
+                return cipherText;
+            }
+
+            try {
                 byte[] iv = new byte[GCM_IV_LENGTH];
                 System.arraycopy(combined, 0, iv, 0, iv.length);
 
-                // Extract encrypted data
                 byte[] encrypted = new byte[combined.length - iv.length];
                 System.arraycopy(combined, iv.length, encrypted, 0, encrypted.length);
 
@@ -105,11 +132,10 @@ public class EncryptionConfig {
 
                 byte[] decrypted = cipher.doFinal(encrypted);
                 return new String(decrypted);
+            } catch (AEADBadTagException e) {
+                throw new IllegalStateException("Decryption failed: invalid DB_ENCRYPTION_KEY or tampered ciphertext.", e);
             } catch (Exception e) {
-                // If decryption fails, assume data is unencrypted legacy data
-                // This allows mixed encrypted/unencrypted data during migration
-                System.out.println("Warning: Could not decrypt value, returning as-is (legacy unencrypted data): " + e.getMessage());
-                return cipherText;
+                throw new IllegalStateException("Decryption failed unexpectedly.", e);
             }
         }
     }

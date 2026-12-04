@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.Parent;
 import com.school.backend.entity.SchoolClass;
 import com.school.backend.entity.Student;
@@ -27,18 +28,24 @@ public class DataMigrationService {
     private final StudentRepository studentRepository;
     private final SchoolClassRepository schoolClassRepository;
     private final PasswordEncoder passwordEncoder;
+    private final BlindIndexHelper blindIndexHelper;
+    private final StudentRelationSyncService studentRelationSyncService;
 
     public DataMigrationService(
             UserRepository userRepository,
             ParentRepository parentRepository,
             StudentRepository studentRepository,
             SchoolClassRepository schoolClassRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            BlindIndexHelper blindIndexHelper,
+            StudentRelationSyncService studentRelationSyncService) {
         this.userRepository = userRepository;
         this.parentRepository = parentRepository;
         this.studentRepository = studentRepository;
         this.schoolClassRepository = schoolClassRepository;
         this.passwordEncoder = passwordEncoder;
+        this.blindIndexHelper = blindIndexHelper;
+        this.studentRelationSyncService = studentRelationSyncService;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -93,7 +100,8 @@ public class DataMigrationService {
                     continue; // Skip this sheet
                 }
 
-                log.info("Found header row at index {} in sheet '{}'. Column map: {}", headerRowIndex, sheetName, columnMap);
+                log.info("Found header row at index {} in sheet '{}'. Column map: {}", headerRowIndex, sheetName,
+                        columnMap);
 
                 // Process data rows below the header
                 for (int i = headerRowIndex + 1; i <= sheet.getLastRowNum(); i++) {
@@ -163,7 +171,8 @@ public class DataMigrationService {
                         }
 
                         if (schoolClass == null) {
-                            log.warn("Skipping student {} - could not resolve class (classNameRaw={}, grade={}, sheetName={})",
+                            log.warn(
+                                    "Skipping student {} - could not resolve class (classNameRaw={}, grade={}, sheetName={})",
                                     studentName, classNameRaw, grade, sheetName);
                             skippedCount++;
                             continue;
@@ -199,7 +208,8 @@ public class DataMigrationService {
                             student.setParent(parent);
                         }
 
-                        studentRepository.save(student);
+                        Student savedStudent = studentRepository.save(student);
+                        studentRelationSyncService.syncStudent(savedStudent);
 
                     } catch (Exception e) {
                         log.error("Error processing row " + i + " in sheet " + sheetName + ": " + e.getMessage(), e);
@@ -212,7 +222,8 @@ public class DataMigrationService {
                     studentCount, updatedCount, skippedCount, parentCount);
 
             return "Import Success! Inserted " + studentCount + " new students, Updated " + updatedCount
-                    + " existing students, Skipped " + skippedCount + " rows, and registered " + parentCount + " parents.";
+                    + " existing students, Skipped " + skippedCount + " rows, and registered " + parentCount
+                    + " parents.";
 
         } catch (Exception e) {
             log.error("Failed to parse Excel file", e);
@@ -289,7 +300,7 @@ public class DataMigrationService {
     }
 
     private Parent resolveParent(String phone, String parentName) {
-        Optional<Parent> existing = parentRepository.findByPhone(phone);
+        Optional<Parent> existing = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(phone));
         if (existing.isPresent()) {
             Parent p = existing.get();
             // Update name if it was previously empty/generic and we have a new real name
@@ -301,11 +312,13 @@ public class DataMigrationService {
             return p;
         }
 
-        // Create User for Parent
+        // Create User for Parent (OTP auth only; never static "123456")
         User user = new User();
         user.setUsername(phone);
-        user.setPassword(passwordEncoder.encode("123456")); // Default password
+        user.setPassword(passwordEncoder.encode(
+                com.school.backend.util.PasswordGeneratorUtil.generateRandomPassword()));
         user.setRole(Role.PARENT);
+        user.setMustChangePassword(false);
         user = userRepository.save(user);
 
         // Create Parent

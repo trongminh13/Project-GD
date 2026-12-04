@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:ashadeep/utils/constants.dart';
 
@@ -46,6 +47,10 @@ class _ParentPerformanceScreenState extends State<ParentPerformanceScreen>
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     // Get data for selected term
     final currentData = _termData[_selectedTerm]!;
     final subjectMarks = currentData['marks'] as Map<String, double>;
@@ -112,10 +117,7 @@ class _ParentPerformanceScreenState extends State<ParentPerformanceScreen>
               const SizedBox(height: 20),
 
               // 1. Performance Chart
-              Text(
-                "Subject Analysis",
-                style: AppTextStyles.heading2(context),
-              ),
+              Text("Subject Analysis", style: AppTextStyles.heading2(context)),
               const SizedBox(height: 16),
               Container(
                 height: 300,
@@ -257,8 +259,12 @@ class _ParentPerformanceScreenState extends State<ParentPerformanceScreen>
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                _getGradeColor(exam['grade']).withValues(alpha: 0.2),
-                                _getGradeColor(exam['grade']).withValues(alpha: 0.05),
+                                _getGradeColor(
+                                  exam['grade'],
+                                ).withValues(alpha: 0.2),
+                                _getGradeColor(
+                                  exam['grade'],
+                                ).withValues(alpha: 0.05),
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,

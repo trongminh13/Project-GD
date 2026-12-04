@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
 /// Sổ điểm điện tử dạng bảng cuộn ngang (Grid Table View)

@@ -1,7 +1,7 @@
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/models/paginated_response.dart';
-import 'package:ashadeep/models/teacher.dart';
+import 'package:ashadeep/core/models/teacher.dart';
 
 class TeacherService {
   static final TeacherService _instance = TeacherService._internal();

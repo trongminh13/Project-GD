@@ -11,11 +11,13 @@ class FeatureFlags {
   static bool useDemoFallback = _initDemoFallback();
 
   static bool _initDemoFallback() {
+    if (!kDebugMode) return false;
+
     // 1. Ưu tiên cờ biên dịch chính thức --dart-define=DEMO_MODE=true
     const isDemo = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
     if (isDemo) return true;
 
-    // 2. Cấu hình cục bộ trong .env
+    // 2. Cấu hình cục bộ trong .env (chỉ đọc trong môi trường debug)
     try {
       final envVal = dotenv.env['ENABLE_DEMO_DATA'];
       if (envVal != null) {
@@ -23,7 +25,7 @@ class FeatureFlags {
       }
     } catch (_) {}
 
-    return kDebugMode;
+    return true;
   }
 
   /// Khôi phục trạng thái cờ về mặc định

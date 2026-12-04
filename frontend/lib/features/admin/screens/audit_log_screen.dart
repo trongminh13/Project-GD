@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:intl/intl.dart';
 import 'package:ashadeep/features/admin/screens/teacher_attendance_screen.dart';
@@ -9,13 +10,17 @@ class AuditLogScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     // Mock Audit Data
     final List<Map<String, String>> logs = [];
 
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
-        title: const Text('Admin Audit Logs'),
+        title: const Text('Nhật ký kiểm toán hệ thống'),
         elevation: 0,
       ),
       body: ListView.builder(
@@ -56,7 +61,9 @@ class AuditLogScreen extends StatelessWidget {
                     : AppColors.primaryOf(context).withValues(alpha: 0.1),
                 child: Icon(
                   isSystem ? Icons.settings : Icons.security,
-                  color: isSystem ? AppColors.warning : AppColors.primaryOf(context),
+                  color: isSystem
+                      ? AppColors.warning
+                      : AppColors.primaryOf(context),
                 ),
               ),
               title: Text(
@@ -71,7 +78,11 @@ class AuditLogScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.person, size: 12, color: AppColors.textTertiaryOf(context)),
+                      Icon(
+                        Icons.person,
+                        size: 12,
+                        color: AppColors.textTertiaryOf(context),
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -92,7 +103,9 @@ class AuditLogScreen extends StatelessWidget {
                   log['type']!,
                   style: const TextStyle(fontSize: 10, color: Colors.white),
                 ),
-                backgroundColor: isSystem ? AppColors.warning : AppColors.primaryOf(context),
+                backgroundColor: isSystem
+                    ? AppColors.warning
+                    : AppColors.primaryOf(context),
                 padding: EdgeInsets.zero,
               ),
             ),

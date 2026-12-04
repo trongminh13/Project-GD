@@ -94,13 +94,15 @@ class ApiConstants {
       return _envBaseUrl;
     }
 
-    // 2. Nếu có trong .env cục bộ (khi dev chạy local)
-    try {
-      final envVal = dotenv.env['API_BASE_URL'];
-      if (envVal != null && envVal.isNotEmpty) {
-        return envVal;
-      }
-    } catch (_) {}
+    // 2. Nếu có trong .env cục bộ (chỉ dùng khi dev chạy debug local)
+    if (kDebugMode) {
+      try {
+        final envVal = dotenv.env['API_BASE_URL'];
+        if (envVal != null && envVal.isNotEmpty) {
+          return envVal;
+        }
+      } catch (_) {}
+    }
 
     // 3. Nếu đang chạy với cờ DEMO_MODE thì không bắt buộc URL thật
     if (isDemoMode) {

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/teacher.dart';
+import 'package:ashadeep/core/models/teacher.dart';
 import 'package:ashadeep/core/services/teacher_service.dart';
 
 class AddTeacherScreen extends StatefulWidget {
-  const AddTeacherScreen({super.key});
+  final Future<bool> Function(Teacher)? addTeacherFn;
+
+  const AddTeacherScreen({super.key, this.addTeacherFn});
 
   @override
   State<AddTeacherScreen> createState() => _AddTeacherScreenState();
@@ -33,7 +36,7 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
     'Computer Science',
   ];
 
-  void _saveTeacher() {
+  Future<void> _saveTeacher() async {
     if (_formKey.currentState!.validate()) {
       final newTeacher = Teacher(
         id: 'T${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}', // Simple ID
@@ -47,13 +50,27 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
         isPresent: true,
       );
 
-      TeacherService().addTeacher(newTeacher);
+      final success = await (widget.addTeacherFn != null
+          ? widget.addTeacherFn!(newTeacher)
+          : TeacherService().addTeacher(newTeacher));
+      if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Teacher Added Successfully!')),
-      );
-
-      Navigator.pop(context, true); // Return true to indicate success
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Thêm giáo viên thành công!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể thêm giáo viên. Vui lòng kiểm tra kết nối hoặc dữ liệu.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
   }
 
@@ -69,11 +86,15 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
         title: const Text(
-          'Add New Teacher',
+          'Thêm giáo viên mới',
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         backgroundColor: Colors.transparent,
@@ -96,7 +117,10 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
               width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AppColors.primaryOf(context), const Color(0xFF8E84FF)],
+                  colors: [
+                    AppColors.primaryOf(context),
+                    const Color(0xFF8E84FF),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -124,104 +148,111 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildSectionCard(
-                      context: context,
-                      title: 'Professional Details',
-                      icon: Icons.work,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildTextField(
-                          context,
-                          'Full Name',
-                          _nameController,
-                          Icons.person,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildDropdown(
-                          context,
-                          'Subject',
-                          _subjects,
-                          _selectedSubject,
-                          (val) => setState(() => _selectedSubject = val!),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
+                        _buildSectionCard(
+                          context: context,
+                          title: 'Professional Details',
+                          icon: Icons.work,
                           children: [
-                            Expanded(
-                              child: _buildTextField(
-                                context,
-                                'Qualification',
-                                _qualificationController,
-                                Icons.school,
-                              ),
+                            _buildTextField(
+                              context,
+                              'Full Name',
+                              _nameController,
+                              Icons.person,
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildTextField(
-                                context,
-                                'Experience',
-                                _experienceController,
-                                Icons.timeline,
-                              ),
+                            const SizedBox(height: 16),
+                            _buildDropdown(
+                              context,
+                              'Subject',
+                              _subjects,
+                              _selectedSubject,
+                              (val) => setState(() => _selectedSubject = val!),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildTextField(
+                                    context,
+                                    'Qualification',
+                                    _qualificationController,
+                                    Icons.school,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: _buildTextField(
+                                    context,
+                                    'Experience',
+                                    _experienceController,
+                                    Icons.timeline,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
+                        const SizedBox(height: 20),
+                        _buildSectionCard(
+                          context: context,
+                          title: 'Contact Information',
+                          icon: Icons.contact_mail,
+                          children: [
+                            _buildTextField(
+                              context,
+                              'Email Address',
+                              _emailController,
+                              Icons.email,
+                              isEmail: true,
+                            ),
+                            const SizedBox(height: 16),
+                            _buildTextField(
+                              context,
+                              'Phone Number',
+                              _phoneController,
+                              Icons.phone,
+                              isNumber: true,
+                              maxLength: 10,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 30),
+                        ElevatedButton(
+                          onPressed: _saveTeacher,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryOf(context),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 5,
+                            shadowColor: AppColors.primaryOf(
+                              context,
+                            ).withValues(alpha: 0.5),
+                          ),
+                          child: const Text(
+                            'SAVE TEACHER',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 30),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    _buildSectionCard(
-                      context: context,
-                      title: 'Contact Information',
-                      icon: Icons.contact_mail,
-                      children: [
-                        _buildTextField(
-                          context,
-                          'Email Address',
-                          _emailController,
-                          Icons.email,
-                          isEmail: true,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          context,
-                          'Phone Number',
-                          _phoneController,
-                          Icons.phone,
-                          isNumber: true,
-                          maxLength: 10,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 30),
-                    ElevatedButton(
-                      onPressed: _saveTeacher,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryOf(context),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 5,
-                        shadowColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
-                      ),
-                      child: const Text(
-                        'SAVE TEACHER',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -290,7 +321,10 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: AppColors.textSecondaryOf(context)),
-        prefixIcon: Icon(icon, color: AppColors.primaryOf(context).withValues(alpha: 0.7)),
+        prefixIcon: Icon(
+          icon,
+          color: AppColors.primaryOf(context).withValues(alpha: 0.7),
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: AppColors.borderOf(context)),
@@ -342,7 +376,10 @@ class _AddTeacherScreenState extends State<AddTeacherScreen> {
           vertical: 16,
         ),
       ),
-      icon: Icon(Icons.keyboard_arrow_down, color: AppColors.primaryOf(context)),
+      icon: Icon(
+        Icons.keyboard_arrow_down,
+        color: AppColors.primaryOf(context),
+      ),
     );
   }
 }

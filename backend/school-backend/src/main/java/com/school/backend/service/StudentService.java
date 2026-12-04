@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.AcademicYear;
 import com.school.backend.entity.Enrollment;
 import com.school.backend.entity.GuardianStudent;
@@ -55,6 +56,12 @@ public class StudentService {
     private EnrollmentRepository enrollmentRepository;
 
     @Autowired
+    private StudentRelationSyncService studentRelationSyncService;
+
+    @Autowired
+    private BlindIndexHelper blindIndexHelper;
+
+    @Autowired
     private GuardianStudentRepository guardianStudentRepository;
 
     public Page<Student> getAllStudents(Pageable pageable) {
@@ -67,18 +74,21 @@ public class StudentService {
 
     /**
      * Dual-Read: Ưu tiên đọc danh sách con từ bảng quan hệ guardian_students.
-     * Nếu thiếu dữ liệu, ghi log cảnh báo WARN rõ ràng và fallback về students.parent_id cũ.
+     * Nếu thiếu dữ liệu, ghi log cảnh báo WARN rõ ràng và fallback về
+     * students.parent_id cũ.
      */
     public List<Student> getMyWards(String username) {
-        Parent parent = parentRepository.findByPhone(username)
+        Parent parent = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(username))
                 .orElseThrow(() -> new RuntimeException("Parent profile not found for phone: " + username));
-        
+
         List<Long> studentIds = guardianStudentRepository.findStudentIdsByGuardianId(parent.getId());
         if (studentIds != null && !studentIds.isEmpty()) {
             return studentRepository.findAllById(studentIds);
         }
 
-        log.warn("[DUAL-READ FALLBACK DETECTED] Parent phone={} (id={}) has NO records in guardian_students! Falling back to legacy students.parent_id. Please run reconciliation audit!", username, parent.getId());
+        log.warn(
+                "[DUAL-READ FALLBACK DETECTED] Parent phone={} (id={}) has NO records in guardian_students! Falling back to legacy students.parent_id. Please run reconciliation audit!",
+                username, parent.getId());
         return studentRepository.findByParentId(parent.getId());
     }
 
@@ -109,8 +119,8 @@ public class StudentService {
             List<SchoolClass> classes = schoolClassRepository.findAll();
             for (SchoolClass c : classes) {
                 if (req.getClassName().equalsIgnoreCase(c.getGrade()) ||
-                    req.getClassName().equalsIgnoreCase(c.getGrade() + "-" + c.getSection()) ||
-                    req.getClassName().equalsIgnoreCase(c.getGrade() + " " + c.getSection())) {
+                        req.getClassName().equalsIgnoreCase(c.getGrade() + "-" + c.getSection()) ||
+                        req.getClassName().equalsIgnoreCase(c.getGrade() + " " + c.getSection())) {
                     student.setSchoolClass(c);
                     break;
                 }
@@ -120,8 +130,9 @@ public class StudentService {
         // Resolve Parent
         if (req.getParentId() != null) {
             parentRepository.findById(req.getParentId()).ifPresent(student::setParent);
-        } else if (req.getMobileNumber() != null && !req.getMobileNumber().isBlank() && !req.getMobileNumber().equals("0")) {
-            Parent parent = parentRepository.findByPhone(req.getMobileNumber())
+        } else if (req.getMobileNumber() != null && !req.getMobileNumber().isBlank()
+                && !req.getMobileNumber().equals("0")) {
+            Parent parent = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(req.getMobileNumber()))
                     .orElseGet(() -> {
                         Parent newP = new Parent();
                         newP.setName(req.getFatherName() != null ? req.getFatherName() : "Parent");
@@ -159,55 +170,7 @@ public class StudentService {
      * Dual-Write: Đồng bộ bản ghi sang Enrollments và GuardianStudents
      */
     private void syncEnrollmentAndGuardian(Student student) {
-        if (student == null || student.getId() == null) return;
-
-        // 1. Đồng bộ Enrollment cho năm học hiện tại
-        if (student.getSchoolClass() != null) {
-            AcademicYear currentYear = academicYearRepository.findByIsCurrentTrue()
-                    .orElseGet(() -> {
-                        AcademicYear fallback = new AcademicYear();
-                        fallback.setName("2026-2027");
-                        fallback.setStartDate(java.time.LocalDate.of(2026, 9, 1));
-                        fallback.setEndDate(java.time.LocalDate.of(2027, 6, 30));
-                        fallback.setIsCurrent(true);
-                        return academicYearRepository.save(fallback);
-                    });
-
-            enrollmentRepository.findByStudentIdAndAcademicYearId(student.getId(), currentYear.getId())
-                    .ifPresentOrElse(
-                            existing -> {
-                                existing.setSchoolClass(student.getSchoolClass());
-                                enrollmentRepository.save(existing);
-                            },
-                            () -> {
-                                Enrollment enrollment = new Enrollment();
-                                enrollment.setStudent(student);
-                                enrollment.setSchoolClass(student.getSchoolClass());
-                                enrollment.setAcademicYear(currentYear);
-                                enrollment.setStatus("ENROLLED");
-                                enrollmentRepository.save(enrollment);
-                            }
-                    );
-        }
-
-        // 2. Đồng bộ GuardianStudent (mặc định relationship = GUARDIAN, isPrimary = true)
-        if (student.getParent() != null) {
-            guardianStudentRepository.findByGuardianIdAndStudentId(student.getParent().getId(), student.getId())
-                    .ifPresentOrElse(
-                            existing -> {
-                                existing.setIsPrimary(true);
-                                guardianStudentRepository.save(existing);
-                            },
-                            () -> {
-                                GuardianStudent gs = new GuardianStudent();
-                                gs.setGuardian(student.getParent());
-                                gs.setStudent(student);
-                                gs.setRelationship("GUARDIAN");
-                                gs.setIsPrimary(true);
-                                guardianStudentRepository.save(gs);
-                            }
-                    );
-        }
+        studentRelationSyncService.syncStudent(student);
     }
 
     /**
@@ -223,7 +186,8 @@ public class StudentService {
 
         List<Long> unlinkedStudentFromGuardian = new ArrayList<>();
         for (Student s : studentsWithLegacyParent) {
-            boolean hasGs = guardianStudentRepository.findByGuardianIdAndStudentId(s.getParent().getId(), s.getId()).isPresent();
+            boolean hasGs = guardianStudentRepository.findByGuardianIdAndStudentId(s.getParent().getId(), s.getId())
+                    .isPresent();
             if (!hasGs) {
                 unlinkedStudentFromGuardian.add(s.getId());
             }
@@ -243,7 +207,8 @@ public class StudentService {
         List<Long> unlinkedStudentFromEnrollment = new ArrayList<>();
         if (currentYear != null) {
             for (Student s : studentsWithLegacyClass) {
-                boolean hasEnr = enrollmentRepository.findByStudentIdAndAcademicYearId(s.getId(), currentYear.getId()).isPresent();
+                boolean hasEnr = enrollmentRepository.findByStudentIdAndAcademicYearId(s.getId(), currentYear.getId())
+                        .isPresent();
                 if (!hasEnr) {
                     unlinkedStudentFromEnrollment.add(s.getId());
                 }
@@ -252,11 +217,18 @@ public class StudentService {
 
         report.put("current_academic_year", currentYear != null ? currentYear.getName() : "NONE");
         report.put("legacy_students_with_class_count", studentsWithLegacyClass.size());
-        report.put("current_year_enrollments_count", currentYear != null ? enrollmentRepository.findAll().stream().filter(e -> e.getAcademicYear().getId().equals(currentYear.getId())).count() : 0);
+        report.put("current_year_enrollments_count",
+                currentYear != null
+                        ? enrollmentRepository.findAll().stream()
+                                .filter(e -> e.getAcademicYear().getId().equals(currentYear.getId())).count()
+                        : 0);
         report.put("missing_in_enrollments", unlinkedStudentFromEnrollment);
         report.put("class_enrollment_synced", unlinkedStudentFromEnrollment.isEmpty());
 
-        report.put("overall_status", unlinkedStudentFromGuardian.isEmpty() && unlinkedStudentFromEnrollment.isEmpty() ? "HEALTHY_AND_SYNCHRONIZED" : "DESYNCHRONIZED");
+        report.put("overall_status",
+                unlinkedStudentFromGuardian.isEmpty() && unlinkedStudentFromEnrollment.isEmpty()
+                        ? "HEALTHY_AND_SYNCHRONIZED"
+                        : "DESYNCHRONIZED");
 
         return report;
     }

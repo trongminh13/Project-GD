@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
+import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
 
 class TeacherGradeSubmissionScreen extends StatefulWidget {
   final int submissionId;
@@ -8,18 +9,22 @@ class TeacherGradeSubmissionScreen extends StatefulWidget {
   const TeacherGradeSubmissionScreen({super.key, required this.submissionId});
 
   @override
-  State<TeacherGradeSubmissionScreen> createState() => _TeacherGradeSubmissionScreenState();
+  State<TeacherGradeSubmissionScreen> createState() =>
+      _TeacherGradeSubmissionScreenState();
 }
 
-class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScreen> {
+class _TeacherGradeSubmissionScreenState
+    extends State<TeacherGradeSubmissionScreen> {
   final _service = HomeworkService();
   bool _isLoading = true;
   bool _isSaving = false;
 
   Map<String, dynamic>? _submission;
   final TextEditingController _feedbackController = TextEditingController();
-  final Map<int, TextEditingController> _scoreControllers = {}; // answerId -> score
-  final Map<int, TextEditingController> _noteControllers = {}; // answerId -> note
+  final Map<int, TextEditingController> _scoreControllers =
+      {}; // answerId -> score
+  final Map<int, TextEditingController> _noteControllers =
+      {}; // answerId -> note
 
   @override
   void initState() {
@@ -54,7 +59,9 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
         final score = a['score'];
         final note = a['teacherNote'] ?? '';
 
-        _scoreControllers[aId] = TextEditingController(text: score != null ? score.toString() : '');
+        _scoreControllers[aId] = TextEditingController(
+          text: score != null ? score.toString() : '',
+        );
         _noteControllers[aId] = TextEditingController(text: note);
       }
     }
@@ -69,9 +76,31 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
 
     for (final a in answers) {
       final aId = a['id'] as int;
-      final scoreText = _scoreControllers[aId]?.text.trim() ?? '';
+      final isAuto = a['isAutoGraded'] == true;
+      final q = a['question'] as Map<String, dynamic>? ?? {};
+      final maxPoints = (q['points'] as num?)?.toDouble() ?? 10.0;
+      final scoreText = (_scoreControllers[aId]?.text ?? '').trim().replaceAll(
+        ',',
+        '.',
+      );
       final note = _noteControllers[aId]?.text.trim() ?? '';
-      final scoreVal = double.tryParse(scoreText);
+
+      double? scoreVal;
+      if (scoreText.isNotEmpty) {
+        scoreVal = double.tryParse(scoreText);
+        if (!isAuto &&
+            (scoreVal == null || scoreVal < 0 || scoreVal > maxPoints)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Điểm câu tự luận phải nằm trong khoảng 0 đến $maxPoints.',
+              ),
+              backgroundColor: AppColors.error,
+            ),
+          );
+          return;
+        }
+      }
 
       answerGrades.add({
         'answerId': aId,
@@ -91,35 +120,59 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
 
     if (res['success'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã lưu kết quả chấm điểm!'), backgroundColor: AppColors.success),
+        const SnackBar(
+          content: Text('Đã lưu kết quả chấm điểm!'),
+          backgroundColor: AppColors.success,
+        ),
       );
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res['message'] ?? 'Lỗi khi lưu điểm.'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(res['message'] ?? 'Lỗi khi lưu điểm.'),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final textMain = TeacherUiStyle.textMain(context);
+
     if (_isLoading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Chấm bài học sinh')),
+      final loadingScaffold = Scaffold(
+        backgroundColor: TeacherUiStyle.surfaceAlt(context),
+        appBar: AppBar(
+          title: const Text('Chấm bài học sinh'),
+          backgroundColor: cardBg,
+          foregroundColor: textMain,
+          elevation: 0,
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
+      return TeacherUiStyle.wrapWebFrame(context, loadingScaffold);
     }
 
     if (_submission == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Chấm bài học sinh')),
+      final errorScaffold = Scaffold(
+        backgroundColor: TeacherUiStyle.surfaceAlt(context),
+        appBar: AppBar(
+          title: const Text('Chấm bài học sinh'),
+          backgroundColor: cardBg,
+          foregroundColor: textMain,
+          elevation: 0,
+        ),
         body: const Center(child: Text('Không thể tải bài làm.')),
       );
+      return TeacherUiStyle.wrapWebFrame(context, errorScaffold);
     }
 
     final student = _submission!['student'] as Map<String, dynamic>? ?? {};
     final studentName = student['name'] ?? 'Học sinh';
-    final assignment = _submission!['assignment'] as Map<String, dynamic>? ?? {};
+    final assignment =
+        _submission!['assignment'] as Map<String, dynamic>? ?? {};
     final homework = assignment['homework'] as Map<String, dynamic>? ?? {};
     final hwTitle = homework['title'] ?? 'Bài tập';
     final answers = _submission!['answers'] as List<dynamic>? ?? [];
@@ -127,9 +180,12 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
     final finalScore = _submission!['finalScore'];
     final status = _submission!['status'] ?? 'SUBMITTED';
 
-    return Scaffold(
+    final scaffold = Scaffold(
+      backgroundColor: TeacherUiStyle.surfaceAlt(context),
       appBar: AppBar(
         title: Text('Chấm bài: $studentName'),
+        backgroundColor: cardBg,
+        foregroundColor: textMain,
         elevation: 0,
       ),
       body: Column(
@@ -141,19 +197,39 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(hwTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 4),
-                    Text('Điểm trắc nghiệm tự chấm: $autoScore đ',
-                        style: const TextStyle(fontSize: 13, color: Colors.grey)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hwTitle,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Điểm trắc nghiệm tự chấm: $autoScore đ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: TeacherUiStyle.textSub(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: status == 'GRADED' ? Colors.green.withValues(alpha: 0.15) : Colors.purple.withValues(alpha: 0.15),
+                    color: status == 'GRADED'
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : Colors.purple.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -173,18 +249,29 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                for (int i = 0; i < answers.length; i++) _buildAnswerItem(answers[i], i + 1),
+                for (int i = 0; i < answers.length; i++)
+                  _buildAnswerItem(answers[i], i + 1),
                 const SizedBox(height: 16),
-                const Text('Lời phê chung của giáo viên:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                Text(
+                  'Lời phê chung của giáo viên:',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: textMain,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _feedbackController,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: 'Nhập nhận xét tổng quan cho bài làm của học sinh...',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    hintText:
+                        'Nhập nhận xét tổng quan cho bài làm của học sinh...',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     filled: true,
-                    fillColor: AppColors.surfaceAltOf(context),
+                    fillColor: cardBg,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -196,9 +283,16 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
+              color: cardBg,
+              border: Border(
+                top: BorderSide(color: TeacherUiStyle.subtleBorder(context)),
+              ),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -4)),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, -4),
+                ),
               ],
             ),
             child: SizedBox(
@@ -206,14 +300,26 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
               child: ElevatedButton.icon(
                 onPressed: _isSaving ? null : _submitGrade,
                 icon: _isSaving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Icon(Icons.check_circle_rounded),
-                label: const Text('Hoàn tất chấm điểm', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'Hoàn tất chấm điểm',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -221,6 +327,8 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
         ],
       ),
     );
+
+    return TeacherUiStyle.wrapWebFrame(context, scaffold);
   }
 
   Widget _buildAnswerItem(Map<String, dynamic> ans, int order) {
@@ -233,84 +341,116 @@ class _TeacherGradeSubmissionScreenState extends State<TeacherGradeSubmissionScr
     final ansText = ans['answerText'] as String?;
     final selectedOpts = ans['selectedOptions'] as List<dynamic>? ?? [];
 
-    return Card(
-      elevation: 1,
-      margin: const EdgeInsets.only(bottom: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Câu $order ($qType)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                Text('Tối đa: $maxPoints đ', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(content, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-            const SizedBox(height: 10),
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final cardBorder = TeacherUiStyle.cardBorder(context);
+    final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
 
-            if (isAuto) ...[
-              // Trắc nghiệm
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        border: Border.all(color: cardBorder, width: AppColors.cardBorderWidth),
+        borderRadius: AppColors.cardBorderRadius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text(
-                'Lựa chọn của học sinh: ${selectedOpts.map((o) => o['option']?['content']).join(', ')}',
-                style: const TextStyle(fontSize: 13, color: Colors.black87),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Điểm tự chấm: ${_scoreControllers[aId]?.text ?? 0.0} đ',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green),
-              ),
-            ] else ...[
-              // Tự luận
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceAltOf(context),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  (ansText != null && ansText.isNotEmpty) ? ansText : '(Học sinh không nhập nội dung)',
-                  style: const TextStyle(fontSize: 13),
+                'Câu $order ($qType)',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: textMain,
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 120,
-                    child: TextFormField(
-                      controller: _scoreControllers[aId],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'Điểm câu này',
-                        hintText: 'VD: 7.5',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _noteControllers[aId],
-                      decoration: InputDecoration(
-                        labelText: 'Ghi chú cho học sinh',
-                        hintText: 'Nhận xét câu này...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                'Tối đa: $maxPoints đ',
+                style: TextStyle(fontSize: 12, color: textSub),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            content,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: textMain,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (isAuto) ...[
+            Text(
+              'Lựa chọn của học sinh: ${selectedOpts.map((o) => o['option']?['content']).join(', ')}',
+              style: TextStyle(fontSize: 13, color: textMain),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Điểm tự chấm: ${_scoreControllers[aId]?.text ?? 0.0} đ',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.green,
+              ),
+            ),
+          ] else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: TeacherUiStyle.surfaceAlt(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                (ansText != null && ansText.isNotEmpty)
+                    ? ansText
+                    : '(Học sinh không nhập nội dung)',
+                style: TextStyle(fontSize: 13, color: textMain),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: TextFormField(
+                    controller: _scoreControllers[aId],
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Điểm câu này',
+                      hintText: 'VD: 4.5',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _noteControllers[aId],
+                    decoration: InputDecoration(
+                      labelText: 'Ghi chú cho học sinh',
+                      hintText: 'Nhận xét câu này...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

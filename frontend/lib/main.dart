@@ -20,10 +20,12 @@ void main() async {
     debugPrint('Firebase initializeApp skipped/error: $e');
     }
   }
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (e) {
-    debugPrint('.env load skipped/error: $e');
+  if (kDebugMode) {
+    try {
+      await dotenv.load(fileName: ".env");
+    } catch (e) {
+      debugPrint('.env load skipped/error: $e');
+    }
   }
   runApp(const AdminApp());
 }

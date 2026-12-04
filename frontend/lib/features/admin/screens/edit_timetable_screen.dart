@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/school_class.dart';
+import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 
 class EditTimetableScreen extends StatefulWidget {
@@ -68,7 +69,7 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
       );
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Timetable Saved!')));
+      ).showSnackBar(const SnackBar(content: Text('Đã lưu thời khóa biểu!')));
     }
   }
 
@@ -76,12 +77,12 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
     if (_selectedClass == null) return;
 
     // Available subjects + Free Period
-    final options = ['Free Period', ..._selectedClass!.subjects];
+    final options = ['Tiết trống', ..._selectedClass!.subjects];
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Select Subject for Period ${periodIndex + 1}'),
+        title: Text('Chọn môn học cho Tiết ${periodIndex + 1}'),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
@@ -107,12 +108,13 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: const Text('Manage Timetable'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Quản lý thời khóa biểu'), elevation: 0),
       body: Column(
         children: [
           // Filters Section
@@ -124,14 +126,14 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
                 DropdownButtonFormField<SchoolClass>(
                   initialValue: _selectedClass,
                   decoration: const InputDecoration(
-                    labelText: 'Select Class',
+                    labelText: 'Chọn lớp học',
                     border: OutlineInputBorder(),
                   ),
                   items: _classes
                       .map(
                         (c) => DropdownMenuItem(
                           value: c,
-                          child: Text('Timetable for Class ${c.grade}'),
+                          child: Text('Thời khóa biểu lớp ${c.grade}'),
                         ),
                       )
                       .toList(),
@@ -166,7 +168,9 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
                         },
                         selectedColor: AppColors.primaryOf(context),
                         labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : AppColors.textPrimaryOf(context),
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.textPrimaryOf(context),
                         ),
                       );
                     },
@@ -193,7 +197,9 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
                   ),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: AppColors.secondaryOf(context).withValues(alpha: 0.1),
+                      backgroundColor: AppColors.secondaryOf(
+                        context,
+                      ).withValues(alpha: 0.1),
                       child: Text(
                         '${index + 1}',
                         style: TextStyle(
@@ -203,19 +209,24 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
                       ),
                     ),
                     title: Text(
-                      'Period ${index + 1}',
+                      'Tiết ${index + 1}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     subtitle: Text(
-                      subject,
+                      subject == 'Free Period' ? 'Tiết trống' : subject,
                       style: TextStyle(
-                        color: subject == 'Free Period'
+                        color:
+                            (subject == 'Free Period' ||
+                                subject == 'Tiết trống')
                             ? AppColors.textTertiaryOf(context)
                             : AppColors.primaryOf(context),
                         fontSize: 16,
                       ),
                     ),
-                    trailing: Icon(Icons.edit, color: AppColors.textTertiaryOf(context)),
+                    trailing: Icon(
+                      Icons.edit,
+                      color: AppColors.textTertiaryOf(context),
+                    ),
                     onTap: () => _showSubjectPicker(index),
                   ),
                 );
@@ -229,7 +240,7 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
         backgroundColor: AppColors.primaryOf(context),
         icon: const Icon(Icons.save, color: Colors.white),
         label: const Text(
-          'Save Timetable',
+          'Lưu thời khóa biểu',
           style: TextStyle(color: Colors.white),
         ),
       ),

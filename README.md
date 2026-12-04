@@ -174,12 +174,12 @@ curl -X PUT http://localhost:8081/api/notifications/read-all \
 ### 1. Database
 
 ```bash
-# Create the database
+# Create an empty database (Flyway in backend/school-backend/src/main/resources/db/migration/
+# applies V1..V8 automatically when the backend starts)
 createdb ashadeep_school_db
-
-# Run the schema
-psql -d ashadeep_school_db -f database/schema.sql
 ```
+
+> **Note:** `backend/school-backend/src/main/resources/db/migration/` is the single source of truth for database migrations. `database/schema.sql` and `database/migrations/` are legacy pre-Flyway reference files and should not be executed on Flyway-managed databases.
 
 ### 2. Backend
 

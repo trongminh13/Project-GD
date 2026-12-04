@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/config/feature_flags.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -6,7 +8,14 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/attendance_service.dart';
 
 class ParentAttendanceScreen extends StatefulWidget {
-  const ParentAttendanceScreen({super.key});
+  final String? studentId;
+  final AttendanceService? attendanceService;
+
+  const ParentAttendanceScreen({
+    super.key,
+    this.studentId,
+    this.attendanceService,
+  });
 
   @override
   State<ParentAttendanceScreen> createState() => _ParentAttendanceScreenState();
@@ -21,20 +30,68 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
   // Loaded Attendance Data
   Map<DateTime, String> _attendanceData = {};
   bool _isLoading = true;
+  bool _hasLoaded = false;
+  String? _errorMsg;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-    _loadAttendance();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasLoaded) {
+      _hasLoaded = true;
+      _loadAttendance();
+    }
+  }
+
+  String _normalizeStatus(String rawStatus) {
+    switch (rawStatus.trim().toUpperCase()) {
+      case 'PRESENT':
+        return 'Present';
+      case 'ABSENT':
+        return 'Absent';
+      case 'LATE':
+        return 'Late';
+      case 'LEAVE':
+        return 'Leave';
+      case 'HOLIDAY':
+        return 'Holiday';
+      default:
+        return rawStatus.trim();
+    }
   }
 
   Future<void> _loadAttendance() async {
-    // Calling backend service (or mock callback)
-    final data = await AttendanceService().getStudentAttendance('student123');
+    final routeArg = ModalRoute.of(context)?.settings.arguments;
+    final resolvedId = widget.studentId ?? routeArg?.toString();
+    final isDemo = ApiConstants.isDemoMode || FeatureFlags.useDemoFallback;
+    if (resolvedId == null || resolvedId.isEmpty) {
+      if (!isDemo) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMsg = 'Không xác định được học sinh.';
+          });
+        }
+        return;
+      }
+    }
+
+    final targetStudentId =
+        (resolvedId != null && resolvedId.isNotEmpty) ? resolvedId : 'student123';
+    final rawData = await (widget.attendanceService ?? AttendanceService())
+        .getStudentAttendance(targetStudentId);
+    final normalizedData = <DateTime, String>{
+      for (final entry in rawData.entries)
+        entry.key: _normalizeStatus(entry.value),
+    };
     if (mounted) {
       setState(() {
-        _attendanceData = data;
+        _attendanceData = normalizedData;
         _isLoading = false;
       });
     }
@@ -43,19 +100,21 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
   List<String> _getEventsForDay(DateTime day) {
     final status = _attendanceData[DateTime.utc(day.year, day.month, day.day)];
     if (status != null) {
-      return [status];
+      return [_normalizeStatus(status)];
     }
     return [];
   }
 
   Color _getStatusColor(String status) {
-    switch (status) {
+    switch (_normalizeStatus(status)) {
       case 'Present':
         return AppColors.success;
       case 'Absent':
         return AppColors.error;
       case 'Holiday':
         return AppColors.warning;
+      case 'Leave':
+        return const Color(0xFF7E57C2); // Purple
       case 'Late':
         return const Color(0xFF42A5F5); // Blue
       default:
@@ -65,6 +124,10 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -76,6 +139,13 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _errorMsg != null
+          ? Center(
+              child: Text(
+                _errorMsg!,
+                style: TextStyle(color: AppColors.textSecondaryOf(context)),
+              ),
+            )
           : SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Column(
@@ -180,10 +250,15 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
 
   Widget _buildAttendanceChart() {
     int totalPresent = _attendanceData.values
-        .where((s) => s == 'Present')
+        .where((s) => _normalizeStatus(s) == 'Present')
         .length;
-    int totalAbsent = _attendanceData.values.where((s) => s == 'Absent').length;
-    int totalDays = totalPresent + totalAbsent;
+    int totalAbsent = _attendanceData.values
+        .where((s) => _normalizeStatus(s) == 'Absent')
+        .length;
+    int totalLate = _attendanceData.values
+        .where((s) => _normalizeStatus(s) == 'Late')
+        .length;
+    int totalDays = totalPresent + totalAbsent + totalLate;
     double presentPercent = totalDays == 0
         ? 0
         : (totalPresent / totalDays) * 100;
@@ -249,6 +324,14 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                         radius: 15,
                         showTitle: false,
                       ),
+                      if (totalLate > 0)
+                        PieChartSectionData(
+                          color: const Color(0xFF42A5F5),
+                          value: totalLate.toDouble(),
+                          title: '',
+                          radius: 15,
+                          showTitle: false,
+                        ),
                     ],
                   ),
                 ),
@@ -261,7 +344,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
             children: [
               _buildLegendItem("Present", "$totalPresent", AppColors.success),
               _buildLegendItem("Absent", "$totalAbsent", AppColors.error),
-              _buildLegendItem("Late", "1", const Color(0xFF42A5F5)),
+              _buildLegendItem("Late", "$totalLate", const Color(0xFF42A5F5)),
             ],
           ),
         ],
@@ -298,7 +381,10 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
   Widget _buildHistoryList() {
     final historyEvents =
         _attendanceData.entries
-            .where((e) => e.value == 'Absent' || e.value == 'Late')
+            .where((e) {
+              final s = _normalizeStatus(e.value);
+              return s == 'Absent' || s == 'Late' || s == 'Leave';
+            })
             .toList()
           ..sort((a, b) => b.key.compareTo(a.key));
 

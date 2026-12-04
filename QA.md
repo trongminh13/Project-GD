@@ -1,3 +1,1359 @@
+## [2026-12-04 14:50] Sửa Lỗi Lọc Học Kỳ Học Bạ, Bỏ Hardcode `Late = "1"`, Nối `wardId` & Siết Chặt Widget Tests
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/markbook_table_widget.dart` (Sửa — thêm `selectedSemester` lọc cột bảng điểm số và bảng nhận xét lớp 1–3 theo HK1 / HK2 / Cả năm)
+  - `frontend/lib/features/parent/screens/parent_marks_screen.dart` (Sửa — mặc định tab Cả năm `3`, truyền `selectedSemester` xuống `MarkbookTableWidget`, đọc fallback `RouteSettings.arguments`)
+  - `frontend/lib/features/parent/screens/parent_attendance_screen.dart` (Sửa — bỏ hardcode `"Late", "1"`, đếm động `totalLate` + đưa vào PieChart, chuẩn hóa hoa/thường `PRESENT/ABSENT/LATE/LEAVE/HOLIDAY`, nhận `studentId` qua prop/`RouteSettings.arguments`)
+  - `frontend/lib/features/parent/screens/parent_ward_details_screen.dart` (Sửa — truyền `studentId: wardId.toString()` sang `ParentAttendanceScreen` và `ParentMarksScreen`)
+  - `frontend/test/features/admin/admin_screens_behavior_test.dart` (Sửa — bổ sung ca `AudienceType = ALL` không gửi `targetId` cạnh ca `GRADE`)
+  - `frontend/test/features/parent/parent_screens_test.dart` (Sửa — test đếm động `PRESENT/ABSENT/LATE` kể cả `Late=0` và `Late=2`, đọc `RouteSettings.arguments`, và assert ẩn/hiện cột `TX HK1`/`TX HK2`/`DTB Năm` theo từng tab)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.0s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/features/admin/admin_screens_behavior_test.dart test/features/parent/parent_screens_test.dart` — Đạt — `+12: All tests passed!`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+281: All tests passed!` (`0` failures).
+- Yêu cầu → test:
+  - Chuyển tab `Học kỳ I / Học kỳ II / Cả năm` cập nhật bảng điểm thực tế → `ParentMarksScreen widget tests` trong `parent_screens_test.dart` (Đạt)
+  - Đếm động `Late` và tương thích `PRESENT/ABSENT/LATE` từ Backend + `RouteSettings.arguments` → `ParentAttendanceScreen widget tests` trong `parent_screens_test.dart` (`2/2` Đạt)
+  - `SendNoticesScreen` gửi đúng `ALL` & `GRADE` → `admin_screens_behavior_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Giao diện trình duyệt thực tế qua Docker `:8081` (chỉ kiểm thử qua `flutter_tester` dùng HTTP mock; không đụng tới mã Backend nên không chạy lại Maven ở lượt này — bộ Backend 153/153 đã đạt ở lượt ngay trước đó).
+- Kết luận: Đạt
+
+## [2026-12-04 14:40] Bổ sung Test Security Filter Chain, Unit Test Sync/Backfill & Widget Test Admin/Parent
+- Phạm vi:
+  - `backend/school-backend/src/test/java/com/school/backend/security/AuthSecurityFilterChainTest.java` (Tạo mới — MockMvc Security Filter Chain test cho `/api/auth/admin/users/**` 401/403/200 và `MustChangePasswordFilter` cho phép `/api/auth/forgot-password` & `/api/auth/reset-password` nhưng chặn `/api/classes`)
+  - `backend/school-backend/src/test/java/com/school/backend/service/StudentRelationSyncServiceTest.java` (Tạo mới — 4 unit test Mockito cho Dual-Write & đổi lớp)
+  - `backend/school-backend/src/test/java/com/school/backend/util/BlindIndexBackfillRunnerTest.java` (Tạo mới — 2 unit test Mockito cho backfill idempotent)
+  - `frontend/lib/features/admin/screens/{bulk_import_screen,send_notices_screen,add_student_screen,add_teacher_screen}.dart` (Sửa — thêm DI test seam nullable giữ nguyên constructor `const`)
+  - `frontend/lib/core/services/{leave_request_service,attendance_service,marks_service}.dart` (Sửa — thêm `@visibleForTesting *.forTesting({ApiClient? apiClient})`)
+  - `frontend/lib/features/parent/screens/{parent_dashboard_screen,parent_leave_request_screen,parent_attendance_screen,parent_marks_screen}.dart` (Sửa — thêm DI test seam nullable giữ nguyên constructor `const`)
+  - `frontend/test/features/admin/admin_screens_behavior_test.dart` (Tạo mới — widget test BulkImport HTTP 400 `errors[]` & Demo Mode, SendNotices validate rỗng & map `GRADE`, AddStudent/AddTeacher giữ form khi `false` và pop khi `true`)
+  - `frontend/test/features/parent/parent_screens_test.dart` (Tạo mới — widget test ParentDashboard đa con, ParentLeaveRequest validate/POST/lịch sử, ParentAttendance biểu đồ Present/Absent, ParentMarks guard `studentId == null` & chuyển tab học kỳ)
+- Môi trường: Linux, Java 21.0.13 (Maven `./mvnw`), Flutter 3.47.6 (channel stable), PostgreSQL 18.3 (`ashadeep_school_test`)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test` — Đạt — `Tests run: 153, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`01:01 min`, đã chạy pass cả các `@SpringBootTest` dùng PostgreSQL như `BulkImportAndBlindIndexRealTest`, `TransactionRollbackRealTest`, `SecurityReBACTest` cùng 8 test mới).
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.3s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+280: All tests passed!` (`0` failures, bao gồm 11 test mới trong `admin_screens_behavior_test.dart` và `parent_screens_test.dart`).
+- Yêu cầu → test:
+  - Chặn `/api/auth/admin/users/**` & bypass `MustChangePasswordFilter` cho `/forgot-password`, `/reset-password` → `AuthSecurityFilterChainTest` (Đạt)
+  - Dual-Write `StudentRelationSyncService` & backfill `BlindIndexBackfillRunner` không cần DB → `StudentRelationSyncServiceTest` (4/4), `BlindIndexBackfillRunnerTest` (2/2)
+  - Hành vi UI Admin (`BulkImportScreen`, `SendNoticesScreen`, `AddStudentScreen`, `AddTeacherScreen`) → `admin_screens_behavior_test.dart` (5/5 Đạt)
+  - Hành vi UI Phụ huynh (`ParentDashboardScreen`, `ParentLeaveRequestScreen`, `ParentAttendanceScreen`, `ParentMarksScreen`) → `parent_screens_test.dart` (6/6 Đạt)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Giao diện trình duyệt thực tế (`flutter_tester` chạy với HTTP/service mock; Docker frontend đang chạy không rebuild trong đợt bổ sung test này).
+- Kết luận: Đạt
+
+## [2026-12-04 14:02] Phân tầng Rate-Limit Nginx, Tối ưu `BulkImportService` Pha 1 & Volume Benchmark (500 HS / 3.000 điểm)
+- Phạm vi:
+  - `frontend/nginx.conf` (Sửa — tách `auth_limit` `10r/s burst=20` cho `/api/auth/` và `api_limit` `60r/s burst=120` cho `/api/`)
+  - `backend/school-backend/src/main/java/com/school/backend/repository/StudentRepository.java` (Sửa — thêm batch query `findExistingAdmissionNumbers`)
+  - `backend/school-backend/src/main/java/com/school/backend/repository/UserRepository.java` (Sửa — thêm batch query `findExistingUsernames`)
+  - `backend/school-backend/src/main/java/com/school/backend/service/BulkImportService.java` (Sửa — batch pre-check 2 query ở Pha 1, đổi mã tự sinh sang `ADM<phone>` + `_2, _3...` chống đụng độ tiền tố/anh chị em)
+  - `backend/school-backend/src/test/java/com/school/backend/service/BulkImportAndBlindIndexRealTest.java` (Sửa — thêm test từ chối mã trùng DB ở Pha 1 & sinh mã anh/chị em không đụng độ)
+- Môi trường: Linux, Java 21.0.13 (Maven `./mvnw`), Docker (`nginx:alpine` + `eclipse-temurin:17`), PostgreSQL 18.3 (`ashadeep_school_test`) & PostgreSQL 15.20 (`ashadeep_school_db`)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw clean test` — Đạt — `Tests run: 145, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`01:51 min`).
+  - `docker compose --env-file .env.docker up -d --build frontend backend` — Đạt — dựng lại thành công cả 2 image (`134.5s`).
+  - `bench_p95.py` (1.750 req / 25 workers, `197.6 req/s`) — Đạt:
+    - `GET /main.dart.js (gzip via :8081)`: `250/250` `200 OK`, `p50=75.15ms | p95=150.07ms`.
+    - `GET /api/classes (via nginx :8081)`: **`250/250` `200 OK` (`0` `429`)**, `p50=103.03ms | p95=181.09ms`.
+    - Tổng `/api/*` (`n=1500`): `p50=121.28ms | p95=238.33ms`.
+  - Auth Rate-Limit Check (30 request liên tiếp vào `/api/auth/signup` qua `:8081`) — Đạt — `{410: 22, 429: 8}` (khóa brute-force sau burst 20).
+  - Volume Benchmark `bench_volume_p95.py` (bơm tạm `500` học sinh / `10` lớp / `3.000` điểm vào Docker DB, đo 400 request qua Nginx `:8081` trong `1.44s` = `277.8 req/s`, rồi dọn sạch về `0|0|0`) — Đạt latency & slow query:
+    - `GET /api/classes`: `p50=48.23ms | p95=136.79ms` (`200: 57, 429: 43`)
+    - `GET /api/students?size=50`: `p50=93.84ms | p95=335.09ms` (`200: 55, 429: 45`)
+    - `GET /api/marks/gradebook` (50 HS/lớp trên nền 3.000 điểm): `p50=62.83ms | p95=251.91ms` (`200: 53, 429: 47`)
+    - `GET /api/notifications/my-notifications`: `p50=27.92ms | p95=153.15ms` (`200: 40, 429: 60`)
+    - Tổng hợp Volume `/api/*`: **`p50=48.70ms | p95=262.70ms`**. *(Lưu ý: `429` xuất hiện trong `bench_volume_p95.py` vì script dồn 400 API request từ 1 IP trong 1.44s = `277.8 req/s` > ngưỡng `rate=60r/s burst=120`.)*
+  - `docker logs --since 10m project-gd-postgres-1 | grep -E "duration:|ERROR:"` — Đạt — không có `SELECT` nghiệp vụ nào `>=200ms` (chỉ có 2 câu bulk `INSERT`/`DELETE` setup/cleanup của script test).
+- Yêu cầu → test:
+  - Phân tầng rate-limit `/api/auth/` vs `/api/` → Auth check `{410: 22, 429: 8}` & `bench_p95.py` (`250/250` `200 OK` qua `:8081`)
+  - Pha 1 `BulkImportService` batch `IN` & sinh mã `ADM<phone>` chống đụng độ → `BulkImportAndBlindIndexRealTest` (`5/5` Đạt)
+  - Latency & slow query trên dữ liệu thật 500 HS / 3.000 điểm → `bench_volume_p95.py` (`p95=262.70ms`) + Postgres log
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: E2E trình duyệt trực tiếp trên `http://localhost:8081` với `DEMO_MODE=false` và CLI `k6` native (chưa cài trên host).
+- Kết luận: Đạt
+
+## [2026-12-04 09:36] Blind Index HMAC-SHA256 (`Parent.phone`, `Teacher.email`), Dual-Write Chuẩn Hóa & `ddl-auto=validate`
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/config/BlindIndexHelper.java` (Tạo mới — HMAC-SHA256 Blind Index chuẩn hóa đầu vào)
+  - `backend/school-backend/src/main/java/com/school/backend/config/EncryptionConfig.java`, `EncryptionInitializer.java` (Sửa — bean & static bridge cho `BlindIndexHelper`)
+  - `backend/school-backend/src/main/java/com/school/backend/entity/Parent.java`, `Teacher.java` (Sửa — mã hóa AES-GCM `Parent.phone`, thêm `phone_hash`/`email_hash` + `@PrePersist/@PreUpdate`)
+  - `backend/school-backend/src/main/java/com/school/backend/repository/ParentRepository.java`, `TeacherRepository.java` (Sửa — thêm `findByPhoneHash`/`findByEmailHash` & default bridge)
+  - `backend/school-backend/src/main/resources/db/migration/V11__add_blind_indexes_for_encrypted_pii.sql` (Tạo mới — thêm `email_hash`, `phone_hash` + partial unique indexes)
+  - `backend/school-backend/src/main/java/com/school/backend/util/BlindIndexBackfillRunner.java` (Tạo mới — backfill idempotent cho dữ liệu legacy & mock trước `DataSeeder`)
+  - `backend/school-backend/src/main/java/com/school/backend/service/StudentRelationSyncService.java` (Tạo mới — Dual-Write dùng chung cho `enrollments` & `guardian_students`)
+  - `StudentService.java`, `BulkImportService.java`, `DataMigrationService.java` (Sửa — dùng `StudentRelationSyncService`, bỏ pass `"123456"` ở import)
+  - `AuthController.java`, `UserDetailsServiceImpl.java`, `SchoolAccessPolicy.java`, `LeaveRequestService.java`, `AttendanceService.java`, `ParentHomeworkService.java`, `DataSeeder.java` (Sửa — tra cứu qua `findByPhoneHash`, giữ nguyên mock data `DataSeeder`)
+  - `backend/school-backend/src/main/resources/application.properties`, `application.properties.example`, `src/test/resources/application.properties` (Sửa — chuyển mặc định `ddl-auto=${JPA_DDL_AUTO:validate}` và `validate` trong test)
+  - `EncryptionAndJwtConfigTest.java`, `AuthForgotPasswordSecurityTest.java`, `BulkImportAndBlindIndexRealTest.java` (Sửa/Tạo mới)
+- Môi trường: Linux, Java 21.0.13 (Maven `./mvnw`), Docker (`eclipse-temurin:17`), PostgreSQL 18.3 (`ashadeep_school_test`) & PostgreSQL 15.20 (`ashadeep_school_db`)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=EncryptionAndJwtConfigTest,AuthForgotPasswordSecurityTest,BulkImportAndBlindIndexRealTest` — Đạt — `Tests run: 16, Failures: 0, Errors: 0, Skipped: 0`.
+  - `./mvnw clean test` (với `ddl-auto=validate`) — Đạt — `Tests run: 144, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`02:24 min`).
+  - `docker compose --env-file .env.docker up -d --build backend` — Đạt — Flyway migrate `v10 -> v11`, `ddl-auto=validate` khởi động thành công trên Docker (`19.332s`), Postgres xác nhận `uk_parents_phone_hash` & `uk_teachers_email_hash`.
+- Yêu cầu → test:
+  - Mã hóa AES-GCM + Blind Index HMAC-SHA256 + `UNIQUE` + Backfill idempotent → `EncryptionAndJwtConfigTest` & `BulkImportAndBlindIndexRealTest`
+  - Dual-Write `enrollments` + `guardian_students` & không hardcode `"123456"` ở `BulkImportService`/`DataMigrationService` → `BulkImportAndBlindIndexRealTest`, `TransactionRollbackRealTest`
+  - Tương thích `ddl-auto=validate` với toàn bộ `V1`–`V11` → toàn bộ `@SpringBootTest` trong `./mvnw clean test` (144/144) & Docker `project-gd-backend-1`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Khởi động `DataSeeder` trực tiếp dưới profile `dev` trên `ashadeep_school_db` có sẵn dữ liệu lớn (chỉ kiểm chứng biên dịch và cơ chế backfill `BlindIndexBackfillRunner` trên `ashadeep_school_test`).
+- Kết luận: Đạt
+
+## [2026-12-04 09:18] Tối ưu Nginx `gzip_static` + Keepalive, Sửa `PdfPreRenderJob` Async & Cập nhật `k6` Script
+- Phạm vi:
+  - `frontend/Dockerfile` (Sửa — chạy `gzip -k -9` tạo `.gz` tĩnh khi build image)
+  - `frontend/nginx.conf` (Sửa — bật `gzip_static on;`, cấu hình `upstream backend_upstream` với `keepalive 32` và `Connection ""`)
+  - `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java` (Sửa — tách `renderFileInternal()`, dispatch backfill qua `pdfRenderExecutor` thay cho self-invocation và thêm cờ `school.pdf.prerender-on-startup`)
+  - `backend/school-backend/src/test/resources/application.properties` (Sửa — thêm `school.pdf.prerender-on-startup=false`)
+  - `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java` (Tạo mới — 2 unit test xác minh async dispatch & flag disable)
+  - `qa/load-test/k6_smoke_and_p95.js` (Sửa — thay `/api/notices` bằng `/api/notifications/my-notifications`, `/api/students`, bắt buộc login `200 OK`)
+- Môi trường: Linux, Java 21.0.13 (Maven `./mvnw`), Docker (`nginx:alpine` + `eclipse-temurin:17`), PostgreSQL 18.3 (`ashadeep_school_test`) & PostgreSQL 15.20 (`ashadeep_school_db`)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test -Dtest=PdfPreRenderJobTest` — Đạt — `Tests run: 2, Failures: 0, Errors: 0, Skipped: 0`.
+  - `cd backend/school-backend && ./mvnw clean test` — Đạt — `Tests run: 139, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`02:12 min`).
+  - `docker compose --env-file .env.docker up -d --build frontend backend` — Đạt — `frontend` pre-compress `.gz` thành công (`main.dart.js` `3.9M` → `main.dart.js.gz` `1.1M`), `backend` khởi động ở `:8080`.
+  - `curl -sI --noproxy '*' -H "Accept-Encoding: gzip" http://127.0.0.1:8081/main.dart.js` — Đạt — `200 OK`, `Content-Length: 1167561`, `Content-Encoding: gzip`, `Cache-Control: public, max-age=604800`, `ETag: "6b12228d-11d0c9"`.
+  - `python3 .../scratch/bench_p95.py` (1.750 requests, 25 concurrent workers, user tạm đã dọn về `user_count=0`) — Đạt:
+    - Tổng thời gian hoàn tất giảm từ `17.30s (101.2 req/s)` xuống **`6.49s (269.7 req/s)`**.
+    - `GET /main.dart.js (gzip via nginx :8081)` (`n=250`, `200: 250`): **`p50 = 57.18ms | p95 = 117.28ms`** (trước đó `732.45ms / 1546.07ms` — giảm **13.2x**).
+    - `GET /api/classes (via nginx :8081)` (`n=250`, `200: 162, 429: 88` do chạm `limit_req 20r/s burst=40` khi bắn 1 IP `>125 req/s`): **`p50 = 53.40ms | p95 = 200.76ms`** (trước đó `278.70ms / 1081.15ms` — giảm **5.4x**).
+    - Direct `:8080` (`n=250`/endpoint, 100% `200 OK`): `/api/classes` `p50=88.76ms / p95=174.68ms`, `/api/students` `p50=90.25ms / p95=206.15ms`, `/api/academic-years` `p50=81.86ms / p95=192.25ms`, `/api/notifications/my-notifications` `p50=103.96ms / p95=286.53ms`, `/api/notifications/unread-count` `p50=75.23ms / p95=161.43ms`.
+    - Tổng `/api/*` (`n=1500`): **`p50 = 84.30ms | p95 = 200.76ms`**.
+  - `docker logs --since 10m project-gd-postgres-1 | grep -E "duration:|ERROR:"` — Đạt — `NO_SLOW_QUERIES_OR_ERRORS`.
+- Yêu cầu → test:
+  - Phục vụ `main.dart.js` & WASM qua `gzip_static on` giảm CPU Nginx → `curl -sI` + `bench_p95.py` (`p95 = 117.28ms`)
+  - Giảm latency proxy API qua Nginx + keepalive → `bench_p95.py` (`/api/classes :8081` `p95 = 200.76ms`)
+  - Backfill `PdfPreRenderJob` không chặn luồng `main` khi khởi động → `PdfPreRenderJobTest` (`2/2` Đạt) + `./mvnw clean test` (`139/139` Đạt)
+- Lỗi hoặc cảnh báo mới:
+  - Ghi nhận giới hạn test 1 IP: khi tốc độ Nginx tăng lên `269.7 req/s`, `limit_req rate=20r/s burst=40 nodelay` trả `429` cho 88/250 request `/api/classes` từ 1 IP duy nhất (đúng cấu hình chống spam; cân nhắc nới ngưỡng nếu toàn trường dùng chung 1 IP NAT).
+- Chưa kiểm chứng: Chạy trực tiếp `k6 run qa/load-test/k6_smoke_and_p95.js` do host chưa cài CLI `k6` (đã xác minh tương đương bằng `bench_p95.py`).
+- Kết luận: Đạt
+
+## [2026-12-04 09:08] Sửa 20/130 Backend Tests (Flyway V9–V10, Security Filter, Test Fixtures) & Benchmark p50/p95 Có Xác Thực
+- Phạm vi:
+  - `backend/school-backend/src/main/resources/db/migration/V9__add_notifications_and_marks_created_at.sql` (Tạo mới — thêm cột `marks.created_at`, bảng `notifications`, `notification_recipients`)
+  - `backend/school-backend/src/main/resources/db/migration/V10__add_user_devices.sql` (Tạo mới — thêm bảng `user_devices`)
+  - `backend/school-backend/src/main/java/com/school/backend/security/WebSecurityConfig.java` (Sửa — chặn `POST /api/attendance/mark` với `hasAnyAuthority("ADMIN", "TEACHER")` ở URL filter)
+  - `backend/school-backend/src/test/java/com/school/backend/security/SecurityReBACTest.java` (Sửa — cập nhật `testSignup_CannotRegisterAsAdmin` kỳ vọng `410 Gone`)
+  - `backend/school-backend/src/test/java/com/school/backend/controller/StudentAuthIntegrationTest.java` (Sửa — thêm `@BeforeEach` fixture cô lập `student01`–`student03`)
+  - `backend/school-backend/src/test/java/com/school/backend/service/MaterialOptimizationTest.java` (Sửa — thêm `@BeforeEach` fixture cô lập cho 3 cấp học & 6 SGK)
+- Môi trường: Linux, Java 21.0.13 (host Maven `./mvnw`) & Eclipse Temurin 17 (Docker), PostgreSQL 18.3 (`ashadeep_school_test`) & PostgreSQL 15.20 (`ashadeep_school_db` trong Docker)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test` — Đạt — `Tests run: 137, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`01:21 min`, Flyway v10 sạch trên `ashadeep_school_test`).
+  - `docker compose --env-file .env.docker up -d --build backend` — Đạt — image built (`42.2s`), Flyway trong Docker migrate `v8 -> v10` thành công, Tomcat khởi động ở `:8080`.
+  - `python3 .../scratch/bench_p95.py` (1.750 requests, 25 concurrent workers, JWT `ADMIN` tạm thời đã xóa sạch về `user_count=0`) — Đạt phần Backend API trực tiếp, có điểm nghẽn qua Nginx:
+    - Direct Backend `:8080` (`200 OK` 100%, n=250/endpoint): `/api/classes` `p50=95.52ms / p95=202.64ms`; `/api/students` `p50=92.68ms / p95=180.53ms`; `/api/academic-years` `p50=90.29ms / p95=163.40ms`; `/api/notifications/my-notifications` `p50=119.86ms / p95=229.54ms`; `/api/notifications/unread-count` `p50=82.43ms / p95=147.48ms`.
+    - Qua Nginx `:8081` (`200 OK` 100%, n=250/endpoint): `/api/classes` `p50=278.70ms / p95=1081.15ms`; `/main.dart.js` (gzip) `p50=732.45ms / p95=1546.07ms` (do nén gzip on-the-fly CPU khi chạy đồng thời với API trong worker Nginx).
+    - Tổng `/api/*` (`n=1500`): `p50=101.26ms`, `p95=505.71ms`. Live `POST /api/auth/signup` trả `410`.
+  - `docker logs --since 10m project-gd-postgres-1 | grep -E "duration:|ERROR:"` — Đạt — `NO_SLOW_QUERIES_OR_ERRORS` (không có query `>=200ms`).
+- Yêu cầu → test:
+  - Đồng bộ Flyway cho `notifications`, `notification_recipients`, `user_devices`, `marks.created_at` → `NotificationControllerTest` (9/9 Đạt) & `SecurityReBACTest` (`testStudent_CannotAccessOtherStudentMarkbook_BOLA` Đạt)
+  - Phân quyền trước validation cho `POST /api/attendance/mark` → `StudentSecurityMatrixTest` (`testStudentCannotAccessManagementApis` Đạt)
+  - Contract `POST /api/auth/signup` `410 Gone` → `SecurityReBACTest.testSignup_CannotRegisterAsAdmin` Đạt + live check `:8080/api/auth/signup` trả `410`
+  - Test không phụ thuộc `DataSeeder` `dev` → `StudentAuthIntegrationTest` (5/5 Đạt) & `MaterialOptimizationTest` (3/3 Đạt)
+  - Kiểm tra tải API có xác thực & slow query → `bench_p95.py` (1.750 req, 100% `200 OK`) + Postgres log
+- Lỗi hoặc cảnh báo mới:
+  - Ngoài phạm vi chỉnh sửa: qua Nginx `:8081`, `p95` của `/api/classes` (`1081.15ms`) và `/main.dart.js` (`1546.07ms`) vượt ngưỡng `500ms`/`200ms` khi 25 luồng cùng kéo `main.dart.js` gzip on-the-fly; `PdfPreRenderJob.backfillUnrenderedMaterials()` gọi nội bộ `this.preRenderAllPages()` bỏ qua proxy `@Async`; `qa/load-test/k6_smoke_and_p95.js` đang trỏ `/api/notices` thay vì `/api/notifications/my-notifications` và máy chưa cài `k6`.
+- Chưa kiểm chứng: Benchmark trực tiếp với tập dữ liệu lớn (hàng nghìn học sinh/điểm trong Docker DB; hiện DB Docker chỉ có user tạm và 0 bản ghi nghiệp vụ).
+- Kết luận: Đạt (Backend Suite 137/137 & Direct API `p95 < 230ms`; còn nút thắt Nginx gzip on-the-fly khi chịu tải đồng thời với `main.dart.js`)
+
+## [2026-12-03 15:38] Hoàn thiện UI Admin (Cấp lại mật khẩu, Mở khóa tài khoản, Sửa lỗi API & Hỗ trợ Demo Mock)
+- Phạm vi:
+  - `frontend/lib/core/models/student.dart` (Sửa — thêm `userId`, `username`, `isLocked`)
+  - `frontend/lib/core/models/teacher.dart` (Sửa — thêm `userId`, `username`, `isLocked`)
+  - `frontend/lib/core/services/auth_service.dart` (Sửa — thêm `adminResetUserPassword()`, `adminUnlockUser()` kèm nhánh Demo Mock)
+  - `frontend/lib/features/admin/widgets/admin_account_action_card.dart` (Tạo mới — thẻ quản lý tài khoản dùng chung)
+  - `frontend/lib/features/admin/screens/student_detail_screen.dart` (Sửa — nhúng `AdminAccountActionCard`)
+  - `frontend/lib/features/admin/screens/teacher_detail_screen.dart` (Sửa — nhúng `AdminAccountActionCard`, bọc `Expanded` chống overflow)
+  - `frontend/lib/features/admin/screens/teacher_list_screen.dart` (Sửa — truyền `userId`, `username`, `isLocked` sang `TeacherDetailScreen`)
+  - `frontend/lib/features/admin/screens/add_student_screen.dart` (Sửa — `await` kết quả `addStudent`)
+  - `frontend/lib/features/admin/screens/add_teacher_screen.dart` (Sửa — `await` kết quả `addTeacher`)
+  - `frontend/lib/features/admin/screens/bulk_import_screen.dart` (Sửa — chuyển sang `/api/upload/students`, hiển thị lỗi từng dòng + Demo Mock)
+  - `frontend/lib/features/admin/screens/send_notices_screen.dart` (Sửa — nối `POST /api/notifications/send` + Demo Mock)
+  - `frontend/test/features/admin/admin_account_action_card_test.dart` (Tạo mới)
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter`), Flutter Widget Test
+- Lệnh đã chạy và kết quả:
+  - `flutter test test/features/admin/admin_account_action_card_test.dart` — Đạt — `2/2` tests passed (đã phát hiện và sửa overflow 10px trên `360px` bằng `Flexible`, sạch trên `360x780` & `1280x800`).
+  - `flutter analyze lib/features/admin/ lib/core/models/ lib/core/services/auth_service.dart test/features/admin/` — Đạt — `No issues found! (ran in 12.2s)`.
+- Yêu cầu → test:
+  - Thẻ Admin cấp lại mật khẩu & mở khóa tài khoản không overflow và hoạt động đúng luồng → `admin_account_action_card_test.dart`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm thử giao diện `AddStudentScreen`, `AddTeacherScreen`, `BulkImportScreen`, `SendNoticesScreen` kết nối trực tiếp với Backend PostgreSQL đang chạy (chỉ mới kiểm tra static analyze + code review).
+- Kết luận: Đạt
+
+## [2026-12-03 15:06] Siết URL Security Filter (`WebSecurityConfig`) & Allowlist `MustChangePasswordFilter`
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/security/WebSecurityConfig.java` (Sửa — chặn `/api/auth/admin/**` với `ADMIN` và `/api/auth/change-password` với `authenticated()` trước `.permitAll()`)
+  - `backend/school-backend/src/main/java/com/school/backend/security/jwt/MustChangePasswordFilter.java` (Sửa — thêm `/api/auth/forgot-password`, `/api/auth/reset-password`, `/api/auth/login` vào `ALLOWED_PREFIXES`)
+- Môi trường: Linux, Java 17 / Maven (`./mvnw -o`), Mockito
+- Lệnh đã chạy và kết quả:
+  - `./mvnw -o test -Dtest=AuthForgotPasswordSecurityTest` — Đạt — `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`8.995 s`).
+- Yêu cầu → test:
+  - Bảo vệ `/api/auth/admin/**` ở tầng HTTP filter & không chặn quên mật khẩu khi `mustChangePassword=true` → `AuthForgotPasswordSecurityTest` + code review `WebSecurityConfig` / `MustChangePasswordFilter`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: `@SpringBootTest` tích hợp HTTP filter end-to-end với PostgreSQL.
+- Kết luận: Đạt
+
+## [2026-12-03 14:58] Hoàn thiện luồng Quên & Đặt lại mật khẩu, Admin Reset/Unlock và UI `ForgotPasswordScreen`
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/payload/request/ForgotPasswordRequest.java` (Tạo mới)
+  - `backend/school-backend/src/main/java/com/school/backend/payload/request/ResetPasswordRequest.java` (Tạo mới)
+  - `backend/school-backend/src/main/java/com/school/backend/controller/AuthController.java` (Sửa — thêm `/forgot-password`, `/reset-password`, `/admin/users/{userId}/reset-password`, `/admin/users/{userId}/unlock`)
+  - `backend/school-backend/src/test/java/com/school/backend/security/AuthForgotPasswordSecurityTest.java` (Tạo mới)
+  - `frontend/lib/core/services/auth_service.dart` (Sửa — thêm `forgotPassword()`, `resetPassword()`)
+  - `frontend/lib/features/auth/screens/forgot_password_screen.dart` (Tạo mới — luồng 2 bước responsive Mobile/Web)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — điều hướng nút Quên mật khẩu sang `ForgotPasswordScreen`)
+  - `frontend/test/features/auth/forgot_password_screen_test.dart` (Tạo mới)
+- Môi trường: Linux, Java 17 / Maven (`./mvnw -o`), Flutter SDK (`/home/dotrongminh/development/flutter`), Mockito + Flutter Widget Test
+- Lệnh đã chạy và kết quả:
+  - `./mvnw -o test -Dtest=AuthForgotPasswordSecurityTest` — Đạt — `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`21.828 s`).
+  - `flutter test test/features/auth/forgot_password_screen_test.dart test/security/security_critical_fixes_test.dart` — Đạt — `6/6` tests passed (`0` overflow trên `360x780` & `1280x800`).
+  - `flutter analyze lib/features/auth/ lib/core/services/auth_service.dart test/features/auth/forgot_password_screen_test.dart` — Đạt — `No issues found! (ran in 10.7s)`.
+- Yêu cầu → test:
+  - Chống user enumeration & chặn public reset với `ADMIN` → `forgotPassword_unknownUser_returnsNeutral200AndDoesNotSendOtp`, `forgotPassword_adminUser_returnsNeutral200AndNeverGeneratesOtp`
+  - Rate limit 60s & gửi OTP cho Giáo viên / SĐT phụ huynh chính của Học sinh → `forgotPassword_teacher_sendsOtpAndRateLimitsSecondAttempt`, `forgotPassword_student_sendsOtpToPrimaryGuardianPhone`
+  - Đặt lại mật khẩu mạnh, xóa lockout, hủy OTP sau 1 lần dùng & Admin reset/unlock → `resetPassword_validOtp_updatesPasswordClearsLockAndPreventsOtpReuse`, `resetPassword_weakPassword_returns400AndDoesNotSave`, `adminResetUserPassword_andUnlock_resetLockoutAndForceChangePassword`
+  - UI Quên mật khẩu 2 bước responsive Mobile/Web & kiểm tra độ mạnh mật khẩu → `forgot_password_screen_test.dart`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Gửi SMS OTP thật qua nhà cung cấp ngoài (môi trường test không cấu hình `school.app.fast2smsKey`) và `@SpringBootTest` tích hợp PostgreSQL.
+- Kết luận: Đạt
+
+## [2026-12-03 14:34] Đồng bộ cổng Spring Boot Docker (`SERVER_PORT=8080`), fix `JWT_SECRET` & đo `p50/p95` thực tế
+- Phạm vi:
+  - `backend/school-backend/Dockerfile` (Sửa — thêm `ENV SERVER_PORT=8080` trước `EXPOSE 8080`)
+  - `docker-compose.yml` (Sửa — thêm `SERVER_PORT: 8080` vào `services.backend.environment`)
+  - `scripts/init_docker_env.sh` (Tạo mới trong thư mục `scripts/` đã ignored — kiểm tra/sinh ngẫu nhiên `JWT_SECRET` & `DB_ENCRYPTION_KEY` Base64 hợp lệ vào `.env.docker` không in ra stdout)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1, Spring Boot 3.5.0 / Tomcat 10.1.41, Nginx 1.31.10, PostgreSQL 15.20
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+  - `bash scripts/init_docker_env.sh .env.docker` — Đạt — `UPDATED_KEYS: JWT_SECRET, DB_ENCRYPTION_KEY` (không lộ secret).
+  - `docker compose --env-file .env.docker up -d --build backend` — Đạt — `Started SchoolBackendApplication in 23.897 seconds`, Flyway schema version 8.
+  - Đo `p50/p95` (10 requests mỗi endpoint qua `http://localhost:8081` & `8080`):
+    - `Frontend /`: `code=200`, `p50=7.3ms`, `p95=13.0ms`, `size=10508B` (gzip).
+    - `Frontend /main.dart.js`: `code=200`, `p50=266.5ms`, `p95=290.0ms`, `size=1169159B` (gzip).
+    - `POST /api/auth/login` (qua Nginx `8081/api/`): `code=401` (sai pass test), `p50=110.8ms`, `p95=121.8ms`.
+    - `POST /api/auth/login` (trực tiếp `8080`): `code=401`, `p50=125.3ms`, `p95=144.7ms`.
+    - `GET /api/classes` & `GET /api/notices` (qua Nginx `8081`, unauth): `code=401`, `p50=9.1–9.5ms`, `p95=10.4–10.6ms`.
+  - Postgres slow query log (`>200ms`): Chỉ ghi nhận 3 câu query metadata `pg_catalog` lúc Hibernate khởi tạo (`210–223ms`), không có slow query trong lúc API chạy.
+- Yêu cầu → test:
+  - Backend nghe cổng `8080` và Nginx `/api/` proxy thông suốt → hết `502`, nhận JSON response thật từ Spring Security/AuthController
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Đo `p50/p95` với request đã đăng nhập JWT hợp lệ (200 OK trả dữ liệu DB) và chạy `k6` tải 25 VUs (chưa cài `k6` CLI).
+- Kết luận: Đạt
+
+## [2026-12-03 14:14] Fix cache Nginx cho Flutter Web bootstrap & hỗ trợ `API_BASE_URL` trong Docker Frontend
+- Phạm vi:
+  - `frontend/nginx.conf` (Sửa — chuyển `flutter_bootstrap.js`, `flutter.js`, `version.json` sang `no-store, no-cache, must-revalidate`; bỏ `expires 7d;` để chỉ còn 1 dòng `Cache-Control`)
+  - `frontend/Dockerfile` (Sửa — thêm `ARG API_BASE_URL=""` và truyền `--dart-define=API_BASE_URL=${API_BASE_URL}` khi khác rỗng)
+  - `docker-compose.yml` (Sửa — thêm `API_BASE_URL: ${FRONTEND_API_BASE_URL:-}` cho service `frontend`)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1, Nginx 1.31.10
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+  - `docker compose --env-file .env.docker up -d --build frontend` + `curl -sI -H "Accept-Encoding: gzip"` — Đạt — `/index.html`, `/flutter_bootstrap.js`, `/flutter.js`, `/version.json` đều trả `Cache-Control: no-store, no-cache, must-revalidate` (và `Content-Encoding: gzip`); `/main.dart.js` trả duy nhất 1 dòng `Cache-Control: public, max-age=604800` + `Content-Encoding: gzip`.
+- Yêu cầu → test:
+  - Không cache 7 ngày file bootstrap Flutter Web & không lặp `Cache-Control` → `curl -sI` trên `localhost:8081`
+- Lỗi hoặc cảnh báo mới: Không từ Frontend/Nginx; container Backend vẫn cần bạn tự cập nhật `JWT_SECRET` & `DB_ENCRYPTION_KEY` Base64 hợp lệ trong `.env.docker`.
+- Chưa kiểm chứng: Build thử chế độ `FRONTEND_DEMO_MODE=false FRONTEND_API_BASE_URL=/api` kết hợp Backend đã có key Base64 hợp lệ.
+- Kết luận: Đạt
+
+## [2026-12-03 14:02] Tối ưu Nginx (Gzip, Cache-Control, Rate Limit), Slow Query Log & Load Test `k6`
+- Phạm vi:
+  - `frontend/nginx.conf` (Sửa — bật `gzip on`, `Cache-Control` 7 ngày cho static assets, `no-store` cho `index.html`/`flutter_service_worker.js`, `limit_req` 20 req/s burst 40 cho `/api/`)
+  - `docker-compose.yml` (Sửa — bật Postgres `log_min_duration_statement=200`, `JAVA_TOOL_OPTIONS="-Xms256m -Xmx768m"`, HikariCP pool `5..20`, `mem_limit: 1024m`)
+  - `qa/load-test/k6_smoke_and_p95.js` (Tạo mới — kịch bản `k6` đo `p50/p95` Frontend & Backend `/api/classes`, `/api/notices`)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1, Nginx 1.31.10, PostgreSQL 15
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+  - `NO_PROXY=127.0.0.1,localhost ... curl -sI -H "Accept-Encoding: gzip" http://localhost:8081/main.dart.js` — Đạt — `HTTP/1.1 200 OK`, `Content-Encoding: gzip`, `Cache-Control: public, max-age=604800`, `size_download=1169159` (~1,17 MB, giảm ~71% so với 4,04 MB ban đầu).
+  - `docker exec project-gd-postgres-1 psql -U postgres -d ashadeep_school_db -c "SHOW log_min_duration_statement;"` — Đạt — `200ms`.
+  - `docker logs --tail 15 project-gd-backend-1` — Đã nhận `JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m`.
+- Yêu cầu → test:
+  - Nén `main.dart.js` giảm băng thông Web → `curl -H "Accept-Encoding: gzip"` (`4.04 MB → 1.17 MB`)
+  - Bật slow query log 200ms trên PostgreSQL Docker → `SHOW log_min_duration_statement;` (`200ms`)
+- Lỗi hoặc cảnh báo mới: Không từ phần cấu hình mới; Backend vẫn cần người dùng cập nhật `JWT_SECRET` & `DB_ENCRYPTION_KEY` Base64 hợp lệ trong `.env.docker`.
+- Chưa kiểm chứng: Chưa chạy `k6 run qa/load-test/k6_smoke_and_p95.js` đo `p50/p95` Backend API (cần `.env.docker` có key Base64 hợp lệ và cài `k6`).
+- Kết luận: Đạt
+
+## [2026-12-03 10:59] Bật `DEMO_MODE` build-arg cho Frontend Docker & rebuild container `frontend`
+- Phạm vi:
+  - `frontend/Dockerfile` (Sửa — thêm `ARG DEMO_MODE=false` và truyền `--no-wasm-dry-run --dart-define=DEMO_MODE=${DEMO_MODE}`)
+  - `docker-compose.yml` (Sửa — truyền `args: DEMO_MODE: ${FRONTEND_DEMO_MODE:-true}` cho service `frontend`)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q && echo "COMPOSE_CONFIG_OK"` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+  - `docker compose --env-file .env.docker up -d --build frontend && docker ps --filter "name=project-gd"` — Đạt — image `project-gd-frontend` build thành công, cả 3 container `project-gd-frontend-1` (`8081`), `project-gd-backend-1` (`8080`), `project-gd-postgres-1` (`5439`, healthy) đang chạy, exit 0.
+- Yêu cầu → test:
+  - Truyền `DEMO_MODE=true` vào bản build Web trong Docker để hiển thị nút điền nhanh Demo → `docker compose up -d --build frontend`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Quan sát trực quan nút điền nhanh Demo trên trình duyệt tại `http://localhost:8081` (cần `Ctrl+Shift+R` để xóa cache cũ).
+- Kết luận: Đạt
+
+## [2026-12-03 10:40] Fix xung đột cổng PostgreSQL (`5432` → `5439`) trong `docker-compose.yml`
+- Phạm vi:
+  - `docker-compose.yml` (Sửa — đổi host ports sang `${POSTGRES_HOST_PORT:-5439}:5432`, `${BACKEND_HOST_PORT:-8080}:8080`, `${FRONTEND_HOST_PORT:-8081}:80`)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q && echo "COMPOSE_CONFIG_OK"` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+- Yêu cầu → test:
+  - Không trùng cổng `5432` của PostgreSQL local và giữ cú pháp Compose hợp lệ → `docker compose --env-file .env.docker.example config -q`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy `docker compose --env-file .env.docker up -d --build` thực tế.
+- Kết luận: Đạt
+
+## [2026-12-02 16:39] Fix lỗi các tab Teacher (`Lớp của tôi`, `Điểm danh`, `Bài tập`) lơ lửng giữa màn Desktop
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — thêm `crossAxisAlignment: CrossAxisAlignment.stretch` vào `Row` Desktop và bọc `Align(alignment: Alignment.topCenter, child: bodyContent)`)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — bổ sung `TC-TEACHER-NAV-07` kiểm tra tọa độ `dy < 120.0` trên Desktop `1280x800`)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `Formatted 2 files (0 changed) in 0.08 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.7s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:11 +23: All tests passed!`, exit 0 (23/23 tests passed).
+- Yêu cầu → test:
+  - 3 tab `Lớp của tôi`, `Điểm danh`, `Bài tập` neo sát mép trên cùng ở Desktop `1280x800` → `TC-TEACHER-NAV-07` (`dy < 120.0`)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Quan sát trực quan trên Chrome Web ở cửa sổ rộng `>= 900px` và chạy lại các file test khác ngoài `teacher_dashboard_nav_test.dart` (chỉ sửa 1 file trong `teacher/`).
+- Kết luận: Đạt
+
+## [2026-12-02 16:24] Cô lập DB test `ashadeep_school_test` & bật Flyway cho Backend (`./mvnw test`)
+- Phạm vi:
+  - `backend/school-backend/src/test/resources/application.properties` (Sửa — đổi default `DB_URL` sang `ashadeep_school_test` và bật `spring.flyway.enabled=true`)
+  - Tạo database trống `ashadeep_school_test` trên PostgreSQL local (tách biệt hoàn toàn khỏi `ashadeep_school_db`)
+  - `QA.md`
+- Môi trường: Linux, Java 21 / Maven (`./mvnw test`), PostgreSQL 18.3 (`localhost:5432/ashadeep_school_test`), Flyway `V1`–`V8`
+- Lệnh đã chạy và kết quả:
+  - `createdb -h localhost -U postgres -T template0 ashadeep_school_test` — Đạt — `CREATED_TEST_DB_OK`, exit 0.
+  - `cd backend/school-backend && ./mvnw test` — Chưa đạt toàn bộ — `Tests run: 130, Failures: 10, Errors: 10, Skipped: 0` (**110/130 đạt**, tăng từ 87/130; toàn bộ 43 lỗi `AEADBadTagException` đã biến mất).
+  - Chi tiết 20 case còn lại:
+    - `NotificationControllerTest` (9 errors): `ERROR: relation "notification_recipients" does not exist` (bộ migration Flyway `V1`–`V8` chưa có bảng `notification_recipients`).
+    - `StudentAuthIntegrationTest` (5 failures `401`), `MaterialOptimizationTest` (3 failures/errors thiếu dữ liệu seed `MaterialFile`/user).
+    - `SecurityReBACTest` (2 failures: `410` thay vì `400` ở `testSignup_CannotRegisterAsAdmin`; `500` thay vì `200` ở `testStudent_CannotAccessOtherStudentMarkbook_BOLA`) và `StudentSecurityMatrixTest` (1 failure: `400` thay vì `403`).
+- Yêu cầu → test:
+  - Cô lập DB test khỏi `ashadeep_school_db` & chạy Flyway `V1`–`V8` → `110/130` tests đạt, Flyway chạy sạch `V1`–`V8`
+- Lỗi hoặc cảnh báo mới: Thiếu migration tạo bảng `notification_recipients` trong `db/migration/` và một số test tích hợp chưa khớp seed/status code hiện tại.
+- Chưa kiểm chứng: Sửa bảng `notification_recipients` (Flyway `V9`) và các test tích hợp Backend còn lại (nằm ngoài phạm vi lượt cấu hình DB test).
+- Kết luận: Chưa đạt hoàn toàn (`110/130` đạt; đã cô lập thành công DB test và lộ rõ 20 lỗi thật của Backend/test suite).
+
+## [2026-12-02 16:10] Fix `school.app.jwtExpirationMs` trong test config Backend & chạy lại `./mvnw test`
+- Phạm vi:
+  - `backend/school-backend/src/test/resources/application.properties` (Sửa — bổ sung `school.app.jwtExpirationMs=86400000`)
+  - `QA.md`
+- Môi trường: Linux, Java 21 / Maven (`./mvnw test`), PostgreSQL local `localhost:5432/ashadeep_school_db`
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test` — Không đạt (lệch key DB local) — `Tests run: 130, Failures: 7, Errors: 36, Skipped: 0` (`87/130` đạt, tăng từ `68/130` sau khi sửa `jwtExpirationMs`).
+  - Nguyên nhân 43 case lỗi còn lại: `IllegalStateException: Decryption failed: invalid DB_ENCRYPTION_KEY or tampered ciphertext` / `AEADBadTagException: Tag mismatch` do DB `ashadeep_school_db` trên máy đang có dữ liệu mã hóa bằng `DB_ENCRYPTION_KEY` khác với key test mặc định trong `src/test/resources/application.properties`.
+- Yêu cầu → test:
+  - `JwtUtils` khởi tạo thành công trong test context → `ApplicationContext` boot thành công, `87/130` tests đạt
+- Lỗi hoặc cảnh báo mới: Cần chạy test trên DB test sạch (như `backend-ci.yml`) hoặc truyền đúng `DB_ENCRYPTION_KEY` tương ứng với DB local.
+- Chưa kiểm chứng: Chạy `./mvnw test` trên DB test riêng/trống tách khỏi DB dev local.
+- Kết luận: Chưa đạt toàn bộ trên DB local hiện tại (do xung đột `DB_ENCRYPTION_KEY` với dữ liệu sẵn có); đã sửa xong lỗi thiếu `school.app.jwtExpirationMs` cho CI.
+
+## [2026-12-02 15:54] Chống lặp animation khi chuyển tab (`animate`) & Kiểm chứng Backend (`./mvnw test`)
+- Phạm vi:
+  - `frontend/lib/core/widgets/fade_in_list_item.dart` (Sửa — thêm cờ `animate` mặc định `true`, trả về `widget.child` trực tiếp khi `false`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — thêm `animateSections` cho 5 `FadeInListItem`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — thêm `_hasAnimatedHomeTab` & `_selectTab`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — thêm `_hasAnimatedHomeTab` & `_selectTab`)
+  - `frontend/test/widgets/fade_in_list_item_test.dart` (Sửa — thêm test `animate: false`)
+  - `QA.md` (Sửa — sắp lại đúng thứ tự mới nhất ở đầu file và ghi nhận kết quả)
+- Môi trường: Linux, Dart / Flutter, Java 21 / Maven (`./mvnw test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/fade_in_list_item.dart lib/features/student/widgets/tabs/student_home_tab.dart lib/features/student/screens/student_dashboard_screen.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/fade_in_list_item_test.dart` — Đạt — `Formatted 5 files (2 changed) in 0.17 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.1s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:11 +264: All tests passed!`, exit 0 (264/264 tests passed).
+  - `cd backend/school-backend && ./mvnw test` — Không đạt (môi trường DB) — `Tests run: 130, Failures: 0, Errors: 62, Skipped: 0`; các unit test không cần DB đạt (68/130), 62 integration test `@SpringBootTest` lỗi `SQLState: 08001` do chưa bật PostgreSQL trên `localhost:5432` (hoặc chạy trong sandbox).
+- Yêu cầu → test:
+  - Không lặp animation khi quay lại Tab 0 → `_hasAnimatedHomeTab`, `FadeInListItem(animate: false)` test
+  - Toàn bộ Frontend phân tích tĩnh & test → `flutter analyze` (0 lỗi) & 264/264 `flutter test`
+  - Kiểm chứng Backend → `./mvnw test` (68 pass, 62 error `08001` do thiếu PostgreSQL local)
+- Lỗi hoặc cảnh báo mới: Backend `./mvnw test` cần PostgreSQL đang chạy trên cổng 5432 (như `backend-ci.yml`).
+- Chưa kiểm chứng: 62 integration tests của Backend cần PostgreSQL local; test trực quan trên Chrome Web / Android Emulator.
+- Kết luận: Đạt phần Frontend (264/264); Backend chưa kiểm chứng đầy đủ phần DB integration do thiếu PostgreSQL local.
+
+## [2026-12-02 15:40] Gia cố `FadeInListItem` (`Timer.cancel`) & áp dụng hiệu ứng so le cho Student + Teacher
+- Phạm vi:
+  - `frontend/lib/core/widgets/fade_in_list_item.dart` (Sửa — thay `Future.delayed` bằng `Timer` + `_delayTimer?.cancel()` trong `dispose()` và `index.clamp(0, 8)`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — bọc `FadeInListItem` cho 5 khối chính ở Tab Trang chủ với `duration: 400ms`, `offset: 24.0`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — bọc `FadeInListItem` cho 3 khối chính ở Tab Tổng quan với `duration: 400ms`, `offset: 24.0`)
+  - `frontend/test/widgets/fade_in_list_item_test.dart` (Tạo mới — 2 widget tests kiểm tra render & hủy `Timer` khi `dispose()` sớm)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/fade_in_list_item.dart lib/features/student/widgets/tabs/student_home_tab.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/fade_in_list_item_test.dart` — Đạt — `Formatted 4 files (1 changed) in 0.14 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.8s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:46 +262: All tests passed!`, exit 0 (262/262 tests passed).
+- Yêu cầu → test:
+  - Hủy `Timer` an toàn khi `dispose()` sớm → `cancels delay timer safely when disposed early`
+  - Giữ nguyên giao diện, viền vuông `TC-NAV-15` và điều hướng của Student & Teacher → toàn bộ 262/262 tests passed
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Quan sát trực quan hiệu ứng chuyển động trên Chrome Web / Android Emulator.
+- Kết luận: Đạt
+
+## [2026-12-02 15:05] Thống nhất nguồn Migration DB về Flyway của Backend
+- Phạm vi:
+  - `database/README.md` (Tạo mới — quy định rõ Flyway `backend/school-backend/src/main/resources/db/migration/` là nguồn chân lý duy nhất; đánh dấu `database/migrations/` và `database/schema.sql` là legacy deprecated)
+  - `README.md` (Sửa — cập nhật mục Setup Database dùng Flyway tự động thay cho `psql -f database/schema.sql`)
+  - `QA.md`
+- Môi trường: Linux, Ripgrep (`rg`)
+- Lệnh đã chạy và kết quả:
+  - `ls -1 backend/school-backend/src/main/resources/db/migration/` — Đạt — đủ `V1` đến `V8` liên tục, không trùng phiên bản.
+  - `rg -n "database/migrations|database/schema\.sql" README.md database/ backend/` — Đạt — chỉ còn xuất hiện trong ghi chú cảnh báo deprecated tại `README.md:182` và `database/README.md:12`.
+- Yêu cầu → test:
+  - Thống nhất nguồn migration chính là Flyway của Backend → kiểm tra dãy `V1`–`V8` và rà soát tham chiếu tài liệu
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy Flyway migrate thực tế lên PostgreSQL mới (không thay đổi file SQL nào).
+- Kết luận: Đạt
+
+## [2026-12-02 14:50] Dọn file archive/demo rời & quy hoạch `lib/models/` → `lib/core/models/`, `lib/screens/` → `lib/features/{auth,profile}/screens/`
+- Phạm vi:
+  - Xóa các file archive/demo thừa trong `frontend/`: `intro_flutter.zip`, `intro_flutter/`, `page_flip_flutter.zip`, `page_flip_flutter/`, `animal-card.html`
+  - Xác nhận `.gitignore` gốc đã chặn sẵn `Demo ứng dụng giáo dục.html`, `PrimarySchool/`, `MiddleSchool/`, `HighSchool/`
+  - Di chuyển 6 model từ `frontend/lib/models/` → `frontend/lib/core/models/`
+  - Di chuyển `login_screen.dart`, `splash_screen.dart` → `frontend/lib/features/auth/screens/` và `profile_screen.dart` → `frontend/lib/features/profile/screens/`
+  - Cập nhật import trên 42 file trong `frontend/lib/` và `frontend/test/`
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.3s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:48 +260: All tests passed!`, exit 0 (260/260 tests passed).
+- Yêu cầu → test:
+  - Dọn file trùng/archive và thống nhất import `core/models` + `features/{auth,profile}/screens` không gãy build/test → `flutter analyze` (0 lỗi) & 260/260 `flutter test`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa build lại bản release Web/Android thực tế sau khi di chuyển cấu trúc thư mục.
+- Kết luận: Đạt
+
+## [2026-12-02 14:37] Containerization (`Dockerfile`, `docker-compose.yml`) & Persistent Storage (`backend_uploads`)
+- Phạm vi:
+  - `backend/school-backend/Dockerfile` (Tạo mới — multi-stage Java 17 build & runtime, tạo `/app/uploads/materials`)
+  - `backend/school-backend/.dockerignore` (Tạo mới)
+  - `frontend/Dockerfile` (Tạo mới — multi-stage Flutter Web build & Nginx)
+  - `frontend/nginx.conf` (Tạo mới — SPA routing + proxy `/api/` sang `backend:8080`)
+  - `frontend/.dockerignore` (Tạo mới)
+  - `docker-compose.yml` (Tạo mới — `postgres:15-alpine`, `backend`, `frontend` + 2 named volumes `postgres_data`, `backend_uploads`)
+  - `.env.docker.example` (Tạo mới — mẫu biến môi trường không chứa secret thật)
+  - `QA.md`
+- Môi trường: Linux, Docker version 29.10.1
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.docker.example config -q && echo "COMPOSE_CONFIG_OK"` — Đạt — `COMPOSE_CONFIG_OK`, exit 0.
+- Yêu cầu → test:
+  - Cấu trúc `docker-compose.yml` + volume `backend_uploads:/app/uploads` hợp lệ → `docker compose --env-file .env.docker.example config -q`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy `docker compose build` / `docker compose up` thực tế (do chưa tải base images nặng trên máy local).
+- Kết luận: Đạt
+
+## [2026-12-02 14:32] Thêm GitHub Actions Frontend CI (`.github/workflows/frontend-ci.yml`)
+- Phạm vi:
+  - `.github/workflows/frontend-ci.yml` (Tạo mới — chạy `flutter pub get`, `touch .env`, `flutter analyze`, `flutter test` khi push/PR vào `main`)
+  - `QA.md`
+- Môi trường: Linux, Python `yaml.safe_load`, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `python3 -c "import yaml; data = yaml.safe_load(open('.github/workflows/frontend-ci.yml')); ..."` — Đạt — `YAML_OK: ['analyze-and-test']`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.1s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:40 +260: All tests passed!`, exit 0 (260/260 tests passed).
+- Yêu cầu → test:
+  - Cú pháp workflow CI hợp lệ → `yaml.safe_load`
+  - Cổng kiểm tra `flutter analyze` + `flutter test` xanh trên local trước khi đẩy lên GitHub Actions → 260/260 tests passed
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy thực tế workflow trên runner GitHub Actions (cần push/PR lên GitHub để kiểm chứng trên runner).
+- Kết luận: Đạt
+
+## [2026-12-02 14:19] Bảo mật Git cho cấu hình local Spring Boot (`application-local.*`)
+- Phạm vi:
+  - `backend/school-backend/.gitignore` (Sửa — chặn `application-local.properties`, `application-local.yml`, `application-local.yaml`, `application-secret.*`, giữ lại `application-local.properties.example`)
+  - `backend/school-backend/src/main/resources/application-local.properties.example` (Tạo mới — mẫu cấu hình local không chứa secret thật)
+  - `QA.md`
+- Môi trường: Linux, Git
+- Lệnh đã chạy và kết quả:
+  - `git check-ignore -v backend/school-backend/src/main/resources/application-local.properties backend/school-backend/src/main/resources/application-local.yml backend/school-backend/src/main/resources/application-secret.properties` — Đạt — exit 0, khớp đúng các rule dòng 38, 39, 41 trong `backend/school-backend/.gitignore`; file `.example` khớp rule `!` dòng 42.
+- Yêu cầu → test:
+  - Chặn commit nhầm cấu hình local/secret của Spring Boot → `git check-ignore -v`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy `./mvnw test` của Backend và chưa tự ý khôi phục `application.properties` đang `M` (tuân thủ Rule 4 & 17 để người dùng tự chuyển giá trị riêng trước khi `git restore`).
+- Kết luận: Đạt
+
+## [2026-12-02 14:08] Phase 3 SOLID Refactor: Tách 6 nhóm Dialog & Bottom Sheet vào `widgets/sheets/`
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/sheets/student_account_dialogs.dart` (Tạo mới — `showStudentChangePasswordDialog`, `showStudentSupportDialog`)
+  - `frontend/lib/features/student/widgets/sheets/student_notice_detail_modal.dart` (Tạo mới — `showStudentNoticeDetailModal`)
+  - `frontend/lib/features/student/widgets/sheets/student_more_sheet.dart` (Tạo mới — `showStudentMoreBottomSheet`)
+  - `frontend/lib/features/student/widgets/sheets/student_attendance_sheet.dart` (Tạo mới — `showStudentAttendanceBottomSheet`)
+  - `frontend/lib/features/student/widgets/sheets/student_lesson_detail_modal.dart` (Tạo mới — `showStudentLessonDetailModal`)
+  - `frontend/lib/features/student/widgets/sheets/student_theme_sheet.dart` (Tạo mới — `showStudentThemeCustomizationSheet`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — giảm từ 5.567 dòng ban đầu xuống dưới 1.000 dòng)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/student/widgets/sheets/ lib/features/student/screens/student_dashboard_screen.dart` — Đạt — `Formatted 7 files (0 changed) in 0.23 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.7s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:42 +260: All tests passed!`, exit 0 (260/260 tests passed toàn hệ thống).
+- Yêu cầu → test:
+  - Tách 6 nhóm Dialog & Bottom Sheet giữ nguyên hành vi & giao diện → `TC-NAV-01` đến `TC-NAV-17` và toàn bộ 260/260 test suite
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm tra tương tác thủ công từng modal/sheet trên Chrome Web hoặc Android Emulator.
+- Kết luận: Đạt
+
+## [2026-12-02 13:57] Phase 2 SOLID Refactor: Tách 5 Tab UI của Học sinh vào `widgets/tabs/`
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Tạo mới — `StudentHomeTab`)
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Tạo mới — `StudentTimetableTab` + lịch tuần)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Tạo mới — `StudentMaterialsTab`)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Tạo mới — `StudentHomeworkTab`)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Tạo mới — `StudentNoticesTab`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — gọi 5 tab widget mới, giữ nguyên 100% giao diện & viền `TC-NAV-15`)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/student/widgets/tabs/ lib/features/student/screens/student_dashboard_screen.dart` — Đạt — `Formatted 6 files (0 changed) in 0.33 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.9s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:12 +17: All tests passed!`, exit 0 (17/17 tests passed).
+- Yêu cầu → test:
+  - Tách 5 Tab UI giữ nguyên giao diện, viền phẳng vuông `TC-NAV-15`, điều hướng & lọc → `TC-NAV-01` đến `TC-NAV-17`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy lại toàn bộ các file test khác ngoài `student_dashboard_nav_test.dart` (sẽ chạy full suite khi hoàn tất Phase 3/4).
+- Kết luận: Đạt
+
+## [2026-12-02 11:32] Phase 1 SOLID Refactor: Tách `StudentDemoData` khỏi `StudentDashboardScreen`
+- Phạm vi:
+  - `frontend/lib/features/student/data/student_demo_data.dart` (Tạo mới — tách toàn bộ dữ liệu mẫu/adaptive theo 3 cấp học Tiểu học, THCS, THPT ra khỏi `State`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — gọi qua `StudentDemoData`, giảm từ 5.567 dòng xuống 3.816 dòng)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `dart format frontend/lib/features/student/data/student_demo_data.dart frontend/lib/features/student/screens/student_dashboard_screen.dart` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.9s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:08 +17: All tests passed!`, exit 0 (17/17 tests passed).
+- Yêu cầu → test:
+  - Tách dữ liệu mẫu Tiểu học/THCS/THPT giữ nguyên hành vi & giao diện Student Dashboard → `TC-NAV-01` đến `TC-NAV-17` (bao gồm `TC-NAV-14`, `TC-NAV-15`, `TC-NAV-16`, `TC-NAV-17`)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy lại toàn bộ các file test khác ngoài `student_dashboard_nav_test.dart` (sẽ chạy full suite khi hoàn tất toàn bộ lộ trình tách).
+- Kết luận: Đạt
+
+## [2026-12-02 11:04] Tối ưu độ mượt (`RepaintBoundary`) & hiển thị xoay ngang (`LayoutBuilder`) cho `AppPortalDrawer`
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — bọc `RepaintBoundary` cho `UserAccountsDrawerHeader` và dùng `LayoutBuilder` chuyển cuộn toàn phần khi `maxHeight < 480`)
+  - `frontend/test/widgets/app_portal_drawer_test.dart` (Tạo mới — kiểm tra `RepaintBoundary`, ghim đáy dọc `400x800`, cuộn mượt không overflow ngang `800x360`)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/app_portal_drawer.dart test/widgets/app_portal_drawer_test.dart` — Đạt — `Formatted 2 files (0 changed) in 0.02 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.5s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/app_portal_drawer_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +41: All tests passed!`, exit 0 (41/41 tests passed).
+- Yêu cầu → test:
+  - Bọc `RepaintBoundary` quanh header và ghim footer ở viewport dọc `400x800` → `AppPortalDrawer wraps header in RepaintBoundary and pins footer on portrait`
+  - Cuộn toàn phần không overflow ở viewport ngang thấp `800x360` → `AppPortalDrawer scrolls smoothly without overflow on compact landscape`
+  - Giữ tương thích hiển thị eager nút `Đăng xuất tài khoản` ở viewport 600px của Student → `TC-NAV-14`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Đo frame timing trực tiếp trên Chrome DevTools / Android Emulator và chạy lại toàn bộ 258+ tests ngoài 3 file test Drawer/Navigation liên quan.
+- Kết luận: Đạt
+
+## [2026-12-02 10:51] Đóng gói & Đồng bộ `AppPortalDrawer` cho 4 vai trò (kế thừa phong cách Admin)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Tạo mới — `AppPortalDrawer` & `AppPortalDrawerItem`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — dùng `AppPortalDrawer`)
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — dùng `AppPortalDrawer`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — dùng `AppPortalDrawer`)
+  - `frontend/lib/features/parent/screens/parent_dashboard_screen.dart` (Sửa — bổ sung `AppPortalDrawer`)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/app_portal_drawer.dart lib/features/admin/screens/dashboard_screen.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/student/screens/student_dashboard_screen.dart lib/features/parent/screens/parent_dashboard_screen.dart` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.1s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:40 +258: All tests passed!`, exit 0 (258/258 tests passed).
+- Yêu cầu → test:
+  - `TeacherDashboardScreen` Drawer giữ đủ `Chế độ Tối (Dark Mode)`, `Giao diện & Màu sắc`, `Mã GV:`, `Đăng xuất tài khoản` → `TC-TEACHER-NAV-06`, `TC-TEACHER-NAV-07`
+  - `StudentDashboardScreen` Drawer giữ đủ thông tin trường, mã HS, GVCN, tiện ích, đồng bộ và nút đăng xuất cố định đáy → `TC-NAV-14`
+  - `Admin DashboardScreen` & `ParentDashboardScreen` dùng chung `AppPortalDrawer` → `admin_dashboard_test.dart`, `security_critical_fixes_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Mở trực tiếp trên trình duyệt Chrome / Android Emulator để kiểm tra trực quan Drawer của cả 4 vai trò.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +258 passed).
+
+---
+
+## [2026-12-02 10:52] Đóng gói & Đồng bộ `AppPortalDrawer` cho cả 4 vai trò
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Tạo mới — Drawer Material 3 bo góc + `UserAccountsDrawerHeader` gradient xanh indigo + avatar tròn)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart`
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart`
+  - `frontend/lib/features/parent/screens/parent_dashboard_screen.dart`
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/app_portal_drawer.dart lib/features/admin/screens/dashboard_screen.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/student/screens/student_dashboard_screen.dart lib/features/parent/screens/parent_dashboard_screen.dart` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.1s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:40 +258: All tests passed!`, exit 0 (258/258 tests passed).
+- Yêu cầu → test:
+  - `AppPortalDrawer` trên Teacher (`TC-TEACHER-NAV-06`, `TC-TEACHER-NAV-07`) & Student (`TC-NAV-14`) giữ nguyên đủ nhãn, trạng thái Dark Mode và nút Đăng xuất ghim đáy → đạt 100% trong `flutter test`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Kiểm thử trực quan thủ công trên Chrome Web & Android Emulator cho Drawer của cả 4 vai trò.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +258 passed).
+
+---
+
+## [2026-12-02 10:52] Đóng gói & đồng bộ `AppPortalDrawer` cho cả 4 vai trò theo phong cách Admin
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Tạo mới `AppPortalDrawer` & `AppPortalDrawerItem`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart`
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart`
+  - `frontend/lib/features/parent/screens/parent_dashboard_screen.dart`
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format ...` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.1s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:40 +258: All tests passed!`, exit 0 (258/258 tests passed).
+- Yêu cầu → test:
+  - `TeacherDashboardScreen` & `StudentDashboardScreen` mở Drawer mới kiểm tra đủ info, menu, dark mode & logout → `TC-TEACHER-NAV-06`, `TC-TEACHER-NAV-07`, `TC-NAV-14` (đều đạt).
+  - `Admin` & `Parent` dùng `AppPortalDrawer` → `admin_dashboard_test.dart`, `security_critical_fixes_test.dart` (đều đạt).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Mở trực tiếp trên trình duyệt Chrome / Android Emulator để kiểm tra trực quan Drawer của cả 4 vai trò.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +258 passed).
+
+---
+
+## [2026-12-02 10:05] Mở rộng Website Full-Width (100% Viewport) & Grid 4 cột
+- Phạm vi:
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (`ResponsiveWebFrame.wrap` trả về `child` full 100% chiều ngang)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (nâng Grid Thao tác nhanh lên 4 cột khi `maxWidth >= 1100`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (test `1920x1080` full-width + 4 cột)
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze`, `flutter test`, `flutter build web`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/core/widgets/responsive_web_frame.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/responsive_layout_test.dart` — Đạt — `Formatted 3 files (0 changed)`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 8.6s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:42 +258: All tests passed!`, exit 0 (258/258 tests passed).
+  - `cd frontend && flutter build web --dart-define=DEMO_MODE=true` — Đạt — `✓ Built build/web` (`95,7s`, exit 0).
+- Yêu cầu → test:
+  - Website tràn 100% chiều ngang trên `1920x1080` & Teacher Grid 4 cột → `responsive_layout_test.dart`
+- Lỗi hoặc cảnh báo mới: Cảnh báo Wasm dry-run từ `flutter_secure_storage_web` (không ảnh hưởng `dart2js` mặc định).
+- Chưa kiểm chứng: Mở trực tiếp trên trình duyệt Chrome để xác nhận trực quan bản `build/web` vừa build.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +258 passed, `flutter build web` thành công).
+
+---
+
+## [2026-12-02 09:37] Tối ưu Giao diện Desktop (Phase 3 — Desktop UX Polish)
+- Phạm vi:
+  - `frontend/lib/features/auth/screens/force_change_password_screen.dart` (bọc `ResponsiveWebFrame.wrap` & `Card` `maxWidth: 480`)
+  - `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/lib/features/teacher/screens/timetable_screen.dart` (đồng nhất `1200px` & sửa overflow `360px` ở header `TeacherIdentityCard`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart` (`NavigationRail` khi `width >= 900`)
+  - `frontend/lib/features/admin/screens/send_notices_screen.dart`, `frontend/lib/features/parent/screens/parent_leave_request_screen.dart`, `frontend/lib/features/teacher/screens/teacher_create_homework_screen.dart`, `frontend/lib/features/admin/screens/add_student_screen.dart`, `frontend/lib/features/admin/screens/add_teacher_screen.dart` (giới hạn form `maxWidth: 680`)
+  - `frontend/lib/core/widgets/app_section_header.dart` (fix `Expanded` trong `Row` không giới hạn chiều rộng)
+  - `frontend/test/widgets/responsive_layout_test.dart`
+  - `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format ...` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.7s)`, exit 0.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:53 +257: All tests passed!`, exit 0 (257/257 tests passed).
+- Yêu cầu → test:
+  - `StudentDashboardScreen` & `TeacherDashboardScreen` chuyển `BottomNavigationBar` (`360x780`) ↔ `NavigationRail` (`1280x800`) không overflow → `responsive_layout_test.dart`
+  - `ForceChangePasswordScreen` giới hạn `Card <= 480px` trên Desktop → `responsive_layout_test.dart`
+  - `AppSectionHeader` trong `MarksViewModeBar` (`TC-ADAPTIVE-03..05`, `TC-NAV-08`) → đạt toàn bộ trong `flutter test`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Kiểm thử trực quan thủ công trên Flutter Web Desktop (`1280px`–`1920px`) và Android Emulator.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +257 passed).
+
+---
+
+## [2026-12-02 09:11] Hallmark restyle Admin: gộp 2 số liệu Tổng quan vào một well paper-2, bỏ ngoặc placeholder giám sát
+
+- Phạm vi:
+  - `Demo ứng dụng giáo dục.html`: **chỉ dòng 394**, re-embed `data` bundle Admin `520040d2-c1e4-4fd7-8ac1-93396459d24f`; bundle giáo viên `96b8af56-b61f-43d4-98e9-334831c959ad` giữ nguyên.
+  - `QA.md` (entry này); `.hallmark/log.json` (append 1 entry `depth: restyle`).
+  - Tài liệu tạm ngoài repo `/tmp/opencode/admin-qa2/` (`inner.html`, `inner.pre-ab.html`, `Demo.pre-ab.html`, `QA.pre-ab.md`, `log.pre-ab.json`, screenshots) — không đưa vào dự án.
+- Môi trường: Linux, Node v22.23.1, Google Chrome 157.0.8103.78, Python 3.15.2, local; server tĩnh `python3 -m http.server 8123` (và 8124 cho bản pre-ab) chỉ để kiểm runtime rồi tắt; dự án không có Section B/B2.
+- Thay đổi trong template Admin (bundle dòng 394):
+  - A: khối "Cần xử lý hôm nay" (`inner.html:226–244`) thành **một lớp chứa** nền `--color-paper-2`, hairline `--color-rule-2`; 2 nhóm số liệu là 2 ô `grid` cạnh nhau (`repeat(auto-fit,minmax(min(190px,100%),1fr))`), đường phân cách là `gap:1px` để lộ nền rule-2, ô không border (không card lồng card, gate 4); nút `Xem đơn` giữ `sc-camel-on-click="{{goLeaves}}"`, neo đáy ô trái.
+  - B2: `[Do hệ thống giám sát cung cấp]` → `Do hạ tầng giám sát cung cấp` ở `:265–266` (2 chỗ).
+  - Giữ nguyên nội dung, nhãn, aria-label, figure 56px tabular, handler, id, binding, drawer, skeleton, toast.
+- Lệnh đã chạy và kết quả:
+  - `cp -p ...` (4 backup) — Đạt — `sha256sum` Demo trước sửa khớp `ab4db220…232b`.
+  - Python re-embed + verify — Đạt — `teacher identical: True`; `round-trip exact: True`; `changed lines: [394]`; 409 dòng; gzip mtime 0, OS byte 3; template không chứa `</script>` literal.
+  - `CHROME_PATH=/usr/bin/google-chrome node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --kept` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).`; `kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX`.
+  - Puppeteer runtime 1280×800 / 1440×900 / 1920×1080 / host 375 (Admin iframe 279×860) — Đạt:
+    - Ô well: `gridCols 214.5px 214.5px` (1280), `238.5px 238.5px` (1440/1920), `229px` một cột (279); `gap 1px`; `cellBg oklch(0.962 0.008 252)`; cell border `0px/0px/0px/0px`; `nestedBorderCount 0`; 2 ô cao bằng nhau `158px`, đỉnh figure thẳng `168/168`, nút cách đáy ô `16px`.
+    - Tương phản (quy đổi oklch→sRGB): caption `--color-muted` trên paper-2 **5.37:1**; số `--color-accent-deep` trên paper-2 **7.65:1**.
+    - B2: 2× `Do hạ tầng giám sát cung cấp`, 0× chuỗi cũ.
+    - Không hồi quy: bấm `Xem đơn` → `h1 "Đơn nghỉ phép"` + bảng đơn; skeleton Học sinh `3 sk-line + 3 sk-row` + `.sk-note`; thêm học sinh → toast `position:fixed`, `visible`; drawer 279×600 (hạ iframe) đóng `hidden` + `translateX(-244.736px)`, mở `visible` + `translateX(0)`, `overflow-y:auto` (`739 > 600`); console chỉ `favicon.ico 404`.
+    - Tràn ngang: `documentElement 0` ở cả 4 kích thước; `main.scrollWidth-clientWidth = 55` tại iframe 279 do bảng điểm danh dashboard — **giống hệt bản pre-ab** (đã đo lại), không do A.
+- Yêu cầu → test:
+  - A: một lớp nền paper-2, 2 nhóm không còn card riêng, không card lồng card → computed style + `nestedBorderCount 0` + 5 ảnh render từ sloplint.
+  - A không phá thứ bậc/handler → 2 figure vẫn 56px tabular, `Xem đơn` vẫn điều hướng đúng.
+  - B2 bỏ ngoặc placeholder → đếm chuỗi trong DOM "Trạng thái hệ thống".
+  - Chỉ đụng bundle Admin → `teacher identical: True`, `changed lines: [394]`, round-trip exact.
+  - Không hồi quy skeleton/drawer/toast/figure → runtime đo lại như trên.
+- Lỗi/cảnh báo mới: không. Tồn tại sẵn: `favicon.ico 404`; bảng điểm danh dashboard tràn 55px trong iframe 279 (có ở pre-ab).
+- Chưa xác minh: review pixel/PNG bằng mắt (model không đọc được ảnh); chưa test trên thiết bị thật; không áp dụng build/lint/type-check của dự án cho file HTML demo.
+- Kết luận: Đạt.
+
+## [2026-12-02 08:51] Hallmark polish Admin: gate 16 — bỏ toast nổi trùng hiệu ứng đã thấy, giữ live region cho AT
+
+- Phạm vi:
+  - `Demo ứng dụng giáo dục.html`: **chỉ dòng 394**, thay chuỗi `data` của UUID admin `520040d2-c1e4-4fd7-8ac1-93396459d24f`; giữ nguyên UUID giáo viên `96b8af56-b61f-43d4-98e9-334831c959ad` và các dòng 397/402/406.
+  - `QA.md` (entry này); `.hallmark/log.json` (append 1 entry `depth: polish`).
+  - Tài liệu tạm ngoài repo `/tmp/opencode/admin-qa2/` (`inner.html`, `inner.gate16.html`, `Demo.pre-gate16.html`, `Demo.new2.html`, `.hallmark/before.json`, screenshots) — không đưa vào dự án.
+- Môi trường: Linux, Node v22.23.1, Google Chrome 157.0.8103.78, Python 3, local; server tĩnh `python3 -m http.server 8123` chỉ để kiểm tra runtime rồi tắt; dự án không có Section B/B2.
+- Thay đổi trong template Admin (bundle dòng 394):
+  - `showToast(text, tone, silent)` + cờ `silent` (`inner.html:467`); call site `deactivate` (`:487`) và `decideLeave` (`:496`) truyền `silent = true`; `createStudent` (`:505`) giữ toast nổi.
+  - Markup toast tách 2 nhánh (`:383–389`): `toastVisual` render toast nổi như cũ, `toastSilent` render `.visually-hidden` + `role="status"` (dùng utility có sẵn ở `:72`, không thêm CSS mới).
+  - Getter `toastVisual`/`toastSilent` (`:596`). Không đổi nội dung, handler, id, binding, figure, drawer, skeleton, keycap.
+- Lệnh đã chạy và kết quả:
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --kept` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).`; `kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX`.
+  - Python re-embed + round-trip — Đạt — `teacher identical vs pre-gate16: True`; `round-trip exact: True`; `changed lines vs pre-gate16: [394]`; 409 dòng cả hai; `hex literals 0`; bundle 164935 ký tự.
+  - Runtime browser (`http://127.0.0.1:8123/...`) — Đạt — duyệt đơn: hàng đổi `Đang chờ → Đã duyệt`, toast chỉ còn `class="visually-hidden"`, `position:absolute`, `clip-path:inset(50%)`, kích thước 1×1, `visible:false`; ngừng học HS002: hàng đổi `Nghỉ học`, cùng dạng live region ẩn; thêm học sinh: toast nổi `position:fixed`, 239×44, `visible:true`; skeleton Tổng quan `2 sk-block + 3 sk-row`, Học sinh `3 sk-line + 3 sk-row`; drawer 375×600 đóng `hidden` + `translateX(-285.6px)`, mở `visible` + `translateX(0)` + scrim, `overflow-y:auto` (`739 > 600`); `overflowX: 0`; console chỉ `favicon.ico 404`.
+- Yêu cầu → test:
+  - Gate 16: không còn toast thị giác cho hiệu ứng đã thấy → runtime đo đúng 1 `role="status"` ẩn 1×1 sau duyệt đơn và sau ngừng học, hàng bảng đổi trạng thái ngay trên màn hình.
+  - Không mất phản hồi cho trình đọc màn hình → live region `role="status"` vẫn mang đúng câu `Đã duyệt đơn của …` / `Đã chuyển … sang trạng thái nghỉ học`.
+  - Không hồi quy hành vi khác → thêm học sinh vẫn có toast nổi; skeleton/drawer/figure/font không đổi; `kept` 7/7 + 6/6.
+  - Chỉ đụng bundle Admin → `teacher identical: True`, `changed lines: [394]`, round-trip exact.
+- Lỗi hoặc cảnh báo mới: Không có. (Pre-existing ngoài scope: 2 info deprecated của teacher; `favicon.ico` 404 của server tĩnh.)
+- Chưa kiểm chứng: ảnh screenshot render (model không đọc được ảnh); trình đọc màn hình thật (chỉ kiểm DOM/`role="status"`); fallback font khi offline hoàn toàn. Không chạy Flutter build/test vì không đổi file Dart.
+- Kết luận: **Đạt** (sweep sạch, gate 16 xử lý đúng, chỉ dòng 394 thay đổi; phần AT/visual chỉ kiểm ở mức DOM).
+
+---
+
+## [2026-12-02 08:26] Hallmark senior-review fixes cho Admin bundle (font, figure, drawer, skeleton, keycap)
+
+- Phạm vi:
+  - `Demo ứng dụng giáo dục.html`: **chỉ dòng 394**, thay chuỗi `data` của UUID admin `520040d2-c1e4-4fd7-8ac1-93396459d24f`; giữ nguyên UUID giáo viên `96b8af56-b61f-43d4-98e9-334831c959ad`, dòng 397/402/406.
+  - `QA.md` (entry này); `.hallmark/log.json` (append 1 entry fix).
+  - Tài liệu tạm ngoài repo `/tmp/opencode/admin-qa2/` (`inner.html`, `Demo.before.html`, `Demo.new.html`, `.hallmark/before.json`, screenshots) — không đưa vào dự án.
+- Môi trường: Linux, Node v22.23.1, Google Chrome 157.0.8103.78, Python 3, local; server tĩnh `python3 -m http.server 8123` để kiểm tra runtime trong browser; dự án không có Section B/B2.
+- Lệnh đã chạy và kết quả:
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --kept` (bản đầu đợt fix) — **Không đạt** — `2 FAIL`: gate 34 `figure.stat-figure runs 183px past the 375 screen, hidden only by the page's clip`; gate 62 `nav[aria-label="Điều hướng chính"] is hidden at rest (visibility: hidden) and depends on a script to appear`.
+  - Sau khi thêm `min-width:0;max-width:100%` cho figure và tách rule drawer — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN`; `kept: fields 6/6, headings 6/6; before 81 FAIL, 7 REFLEX, now 0 FAIL, 0 REFLEX`.
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --before` trên bản shipped trước vá — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN`; `before: recorded ... 1 rendered page(s)`.
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --kept` sau vá cuối (caption không lặp số, `overflow-y:auto`) — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN`; `kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX`.
+  - Python inventory/re-embed + round-trip — Đạt — `teacher identical vs pre-patch target True`; `template round-trip exact True`; `line diff patched vs baseline [394]`; 409 dòng cả hai; `hex 0`.
+  - Browser runtime (`http://127.0.0.1:8123/...`) — Đạt — font loaded `Familjen Grotesk`, `IBM Plex Sans`; `hasFontLink True`; h1 `27.648px`, h2 `19.2px`; figure đọc `3 đơn nghỉ phép đang chờ duyệt` / `2 lớp chưa gửi điểm danh hôm nay` (không còn lặp số); drawer đóng `visibility:hidden`, `translateX(-285.6px)`; mở `visible`, `translateX(0)`, scrim hiện; 375px không overflow ngang; nav `overflow-y:auto` với `scrollHeight 739 > clientHeight 600`; skeleton Học sinh `3 sk-line + 3 sk-row`, dashboard `2 sk-block + 3 sk-row`; console errors `[]`.
+- Yêu cầu → test:
+  - Font theme tải được, fallback `system-ui` khi offline → Google Fonts `<link>` + `document.fonts` loaded.
+  - Vật liệu Cobalt có kiểm soát → 1 keycap trên `Thêm học sinh`: shadow key + chamfer 8px qua `::after`; nút dialog giữ phẳng.
+  - Type hierarchy → h1 27.648px / h2 19.2px bằng Familjen; hai số 56px tabular.
+  - Sidebar collapse dưới `40rem` → drawer CSS-only, đóng/mở đúng, không thêm handler; scroll được khi viewport thấp.
+  - Skeleton đúng màn → DOM runtime khác nhau giữa Học sinh và Tổng quan.
+  - Stamp không claim error state → `states: loading, empty, full (validation is inline)`.
+  - Giữ wiring/nội dung → `kept` fields 7/7, headings 6/6; handler/id/binding/script không mất (đối soát + kept).
+- Lỗi hoặc cảnh báo mới: Không có. (Pre-existing: 2 info deprecated của teacher ngoài scope.)
+- Chưa kiểm chứng: ảnh screenshot render (model không đọc được ảnh); fallback font khi hoàn toàn offline; chưa chạy Flutter build/test vì không đổi file Dart. `/tmp` bị dọn giữa phiên nên baseline gốc `Demo.orig.html` không còn; baseline cuối là bản shipped trước vá (`Demo.before.html`), và entry 15:56 đã xác nhận bản đó chỉ khác bản gốc ở dòng 394.
+- Kết luận: **Đạt** (render gates sạch, runtime browser đạt, chỉ dòng 394 thay đổi; visual/offline font chưa kiểm chứng).
+
+---
+
+## [2026-12-01 15:56] Hallmark restyle Admin bundle trong Demo (xanh cobalt tươi sáng)
+- Phạm vi:
+  - `Demo ứng dụng giáo dục.html`: **chỉ dòng 394**, thay chuỗi `data` của UUID admin `520040d2-c1e4-4fd7-8ac1-93396459d24f`; giữ nguyên UUID giáo viên `96b8af56-b61f-43d4-98e9-334831c959ad`, dòng 397, 402, 406.
+  - `QA.md` (entry này); `.hallmark/log.json` (append 1 entry redesign scope app).
+  - Tài liệu tạm ngoài repo `/tmp/opencode/admin-hallmark/` (`bundle.html`, `inner.html`, `restyle.py`, `embed.py`, backups, screenshots) — không đưa vào dự án.
+- Môi trường: Linux, Node v22.23.1, Google Chrome 157.0.8103.78, Python 3, local; không có Section B/B2 trong dự án.
+- Lệnh đã chạy và kết quả:
+  - `node .../theme.mjs deal --genre modern-minimal --prompt 'Dashboard quản trị trường học, bảng học sinh và điều hướng sidebar, tươi sáng'` — Đạt — deal `dashboard-sinh-sidebar-35c5·dd1ff4ea·2026-12-01·r0`, chọn Cobalt (3/3).
+  - `node .../theme.mjs scaffold cobalt --dealt '3/3, seed ...' --scope app --redesign restyle` — Đạt — ghi `tokens.css` + `base.css`, stamp `redesign: restyle`.
+  - `python3 restyle.py` — Đạt — `wrote inner.html 50355 lines 545`, `remaining hex 0`, `remaining middots 0`.
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` (trước: 81 FAIL, 7 REFLEX, 2 WARN).
+  - `node .../sloplint.mjs inner.html --genre modern-minimal --scope app --render --kept` — Đạt — `kept: fields 6/6, headings 6/6; before 81 FAIL, 7 REFLEX, now 0 FAIL, 0 REFLEX`; `compare: .hallmark/compare.html`.
+  - `python3` inventory attr/binding trước–sau — Đạt — `handlers 27→27`, `handler_names 2→2`, `ids 7→7`, `bindings 142→142`, `scripts 2→2`, `buttons 20→20`, `inputs 4→4`; word-diff chỉ thêm meta description, đổi literal màu/khoảng cách thành token và ` · ` → `, `.
+  - `python3 embed.py` + round-trip sau khi ghi vào Demo — Đạt — `manifest keys identical True`, `teacher bundle byte-identical True`, `root template line identical True`, `changed line numbers [394]`, `embedded inner == swept inner True`, `hex literals in embedded inner 0`.
+- Yêu cầu → test:
+  - Giao diện admin tươi sáng, giữ layout → restyle Cobalt, `:root` token + base inline trong `<style>` (bundle không chịu external `@import`); sweep render sạch → gate 34/39a/40/F4 đã sửa.
+  - Giữ nội dung, link, handler, id, test hook, binding → `--kept` + inventory 27 handler / 7 id / 142 binding / 2 script không đổi.
+  - Không đụng bundle giáo viên → round-trip `teacher bundle byte-identical True`.
+  - Chỉ thay đúng target → diff dòng 394; dòng 397/402/406 và root template byte-identical.
+- Lỗi hoặc cảnh báo mới: Không có. (Pre-existing: 2 info deprecated của teacher ngoài scope, đã ghi ở entry 14:57.)
+- Chưa kiểm chứng: chưa mở `Demo ứng dụng giáo dục.html` trong Chrome để so sánh trực quan; render tier đã chụp 5 ảnh nhưng model không đọc được ảnh (`this model does not support image input`), nên finish review chỉ dựa trên output `sloplint --render`; không chạy lại Flutter build/test vì không đổi file Dart.
+- Kết luận: **Đạt** (static + render gates sạch, wiring và parity đã đối soát).
+
+---
+
+## [2026-12-01 14:42] Fix 2 dòng Rupee `₹` & nhắc nhở tiếng Anh còn sót ở `student_detail_screen.dart`
+- Phạm vi: `frontend/lib/features/admin/screens/student_detail_screen.dart`, `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test` — Tầng 1/2)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/admin/screens/student_detail_screen.dart && rg -n "₹" lib/features/admin/screens/` — Đạt — `Formatted 1 file (0 changed)`, 0 kết quả `₹`.
+  - `cd frontend && flutter analyze && flutter test test/widgets/admin_dashboard_test.dart test/widgets/responsive_layout_test.dart test/security/web_compatibility_test.dart` — Đạt — `No issues found!`, `00:04 +10: All tests passed!`, exit 0.
+- Yêu cầu → test:
+  - Loại bỏ 2 dòng `₹` & nội dung nhắc nhở tiếng Anh (`Send Reminder`, `Edit Status`, `Paid on:`) trong `student_detail_screen.dart` → `rg` 0 kết quả `₹`, `flutter analyze` 0 issues, 10/10 tests liên quan đạt.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` (chỉ chạy 3 file test liên quan theo Tầng 2 sau khi đã đạt 254/254 ở lượt ngay trước).
+- Kết luận: Đạt.
+
+---
+
+## [2026-12-01 14:36] Hiện đại hóa & Việt hóa Phân hệ Admin (17 màn hình)
+- Phạm vi:
+  - Admin screens (17 files trong `frontend/lib/features/admin/screens/`): bọc `ResponsiveWebFrame.wrap` cho 9 màn còn lại, Việt hóa nhãn giao diện & dữ liệu mẫu Việt Nam, chuẩn hóa `AppColors`.
+  - Tests: `frontend/test/widgets/admin_dashboard_test.dart` (Tạo mới), `frontend/test/security/web_compatibility_test.dart` (Sửa title tiếng Việt cho `BulkImportScreen`).
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/admin/ test/widgets/admin_dashboard_test.dart test/security/web_compatibility_test.dart` — Đạt — exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 9.1s)`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:55 +254: All tests passed!`, exit 0 (254/254 tests passed).
+- Yêu cầu → test:
+  - `DashboardScreen` hiển thị tiếng Việt & điều hướng `SendNoticesScreen` / `ReportsDashboardScreen` → `TC-ADMIN-01`, `TC-ADMIN-02` (`admin_dashboard_test.dart`)
+  - `DashboardScreen` responsive grid 2/4 cột → `responsive_layout_test.dart`
+  - `BulkImportScreen` mount sạch với tiêu đề tiếng Việt → `web_compatibility_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Kiểm thử trực quan thủ công trên Flutter Web Desktop & Android Emulator cho các màn hình con Admin.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +254 passed).
+
+---
+
+## [2026-12-02 09:13] SECURITY FIX (Backend HIGH-5): @Profile cho DataSeeder/DebugController & Chặn đổi SĐT không OTP (ProfileController)
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/util/DataSeeder.java`
+  - `backend/school-backend/src/main/java/com/school/backend/controller/DebugController.java`
+  - `backend/school-backend/src/main/java/com/school/backend/controller/ProfileController.java`
+  - `backend/school-backend/src/test/java/com/school/backend/security/ProfileAndDevExposureSecurityTest.java` (Tạo mới)
+- Môi trường: Linux, Java 21 (release 17), Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/backend/school-backend && ./mvnw -o test -Dtest=ProfileAndDevExposureSecurityTest` — Đạt — `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`11.890 s`), exit 0.
+- Yêu cầu → test:
+  - `DataSeeder` và `DebugController` giới hạn trong `@Profile({"dev", "local"})` → `ProfileAndDevExposureSecurityTest#dataSeederAndDebugController_areRestrictedToDevAndLocalProfiles`
+  - `ProfileController.updateProfile` chặn `PARENT` đổi `phone`/`username` không có OTP → `ProfileAndDevExposureSecurityTest#profileController_rejectsUnverifiedPhoneChangeForParent`
+  - `ProfileController.updateProfile` vẫn cho phép cập nhật `name` và `address` khi giữ nguyên `phone` → `ProfileAndDevExposureSecurityTest#profileController_allowsParentNameAndAddressUpdateWhenPhoneUnchanged`
+- Lỗi hoặc cảnh báo mới: Không có (chỉ có cảnh báo Mockito Java 21 agent).
+- Chưa kiểm chứng: Khởi động Spring Boot thực tế với profile `prod` (không có `dev`/`local`) để xác nhận bean không được load và integration test với PostgreSQL thật.
+- Kết luận: Đạt (3/3 Mockito unit tests passed).
+
+---
+
+## [2026-12-02 09:00] SECURITY FIX (Backend HIGH-4): TOCTOU & Server-Authoritative Fee Amount (FeeController, FeeService)
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/controller/FeeController.java`
+  - `backend/school-backend/src/main/java/com/school/backend/service/FeeService.java`
+  - `backend/school-backend/src/test/java/com/school/backend/security/FeePaymentSecurityTest.java` (Tạo mới)
+- Môi trường: Linux, Java 21 (release 17), Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/backend/school-backend && ./mvnw -o test -Dtest=FeePaymentSecurityTest` — Đạt — `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`5.522 s`), exit 0.
+- Yêu cầu → test:
+  - `createRazorpayOrder` bỏ qua `request.getAmount()` từ client, từ chối `feeStructureId` không tồn tại hoặc tổng nợ `<= 0` → `FeePaymentSecurityTest#createRazorpayOrder_rejectsNonExistentFeeStructureAndIgnoresClientAmount`, `createRazorpayOrder_rejectsZeroPendingBalanceWhenNoFeeStructureProvided`
+  - `verifyRazorpayPayment` kiểm tra `SchoolAccessPolicy.verifyCanAccessStudent` TRƯỚC khi ghi `"PAID"` (chống TOCTOU) và bỏ fallback `amountPaid = 0` → `FeePaymentSecurityTest#verifyRazorpayPayment_checksAccessPolicyBeforeSavingPaidStatus_noToctou`, `verifyRazorpayPayment_rejectsMissingPendingOrder_noZeroAmountFallback`
+  - `FeeController.verifyPayment` ném lại `AccessDeniedException` (403) thay vì nuốt thành 400 → `FeePaymentSecurityTest#feeController_verifyPayment_rethrowsAccessDeniedInsteadOf400`
+- Lỗi hoặc cảnh báo mới: Không có (chỉ có cảnh báo Mockito Java 21 agent).
+- Chưa kiểm chứng: Integration test HTTP endpoint `/api/fees/...` và chữ ký Razorpay thật với PostgreSQL thật; vẫn giữ overload `verifyRazorpayPayment(RazorpayVerifyRequest)` không kiểm tra `auth` cho `TransactionRollbackRealTest` nội bộ.
+- Kết luận: Đạt (5/5 Mockito unit tests passed).
+
+---
+
+## [2026-12-02 08:58] DESKTOP WEB & MOBILE STUDENT OVERFLOW FIX: ResponsiveWebFrame 1200px, 2-Col Home & Fix 360px Overflow
+- Phạm vi:
+  - `frontend/lib/core/widgets/responsive_web_frame.dart`
+  - `frontend/lib/core/widgets/app_section_header.dart`
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart`
+  - `frontend/test/widgets/responsive_layout_test.dart`
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`) — local test runner
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter analyze lib/core/widgets/app_section_header.dart lib/features/student/screens/student_dashboard_screen.dart` — Đạt — `No issues found! (ran in 6.8s)`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter test test/widgets/responsive_layout_test.dart` — Đạt — `00:03 +5: All tests passed!`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter build web --release --dart-define=DEMO_MODE=true` — Đã xuất `build/web/main.dart.js` (4,037,662 bytes lúc `17:09 01/12`); log nền `task-930` không lưu dòng kết thúc do phiên idle qua đêm.
+- Yêu cầu → test:
+  - Mở rộng khung Desktop Web lên `maxWidth: 1200` với nền ngoài đồng bộ Light/Dark theme → `responsive_web_frame.dart` + `student_dashboard_screen.dart`
+  - Xóa banner Demo trùng lặp & chia 2 cột *Sách đọc mới* / *Bài tập cần làm* trên Desktop (`>= 760px`) → `responsive_layout_test.dart` (`StudentDashboardScreen renders cleanly on Mobile (360x780) and 2-col Desktop (1280x800) without duplicate demo banner`)
+  - Fix 2 lỗi `RenderFlex overflow` trên Mobile `360x780` (`AppSectionHeader` và thanh nút Cài đặt/Đăng xuất) → `responsive_layout_test.dart` (0 overflow, 5/5 passed)
+- Lỗi hoặc cảnh báo mới: Không có (`No issues found!`).
+- Chưa kiểm chứng: Chưa mở trực tiếp `build/web` trên trình duyệt Chrome / thiết bị thật sau đợt sửa cuối.
+- Kết luận: Đạt (5/5 responsive layout tests passed, `flutter analyze` 0 issues, `build/web/main.dart.js` đã cập nhật).
+
+---
+
+## [2026-12-01 15:47] SECURITY FIX (Backend HIGH-3): Mass Assignment (AttendanceController)
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/payload/request/AttendanceMarkRequest.java` (Tạo mới)
+  - `backend/school-backend/src/main/java/com/school/backend/controller/AttendanceController.java`
+  - `backend/school-backend/src/main/java/com/school/backend/service/AttendanceService.java`
+  - `backend/school-backend/src/test/java/com/school/backend/security/AttendanceMassAssignmentSecurityTest.java` (Tạo mới)
+- Môi trường: Linux, Java 21 (release 17), Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/backend/school-backend && ./mvnw -o test -Dtest=AttendanceMassAssignmentSecurityTest` — Đạt — `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`20.397 s`), exit 0.
+- Yêu cầu → test:
+  - `AttendanceMarkRequest` chỉ chứa `studentId`, `date`, `status` (không chứa `id` hay `Student` entity) → `AttendanceMassAssignmentSecurityTest#attendanceMarkRequest_exposesOnlyWhitelistedFields_noIdOrStudentEntity`
+  - `AttendanceController.markAttendance` luôn kiểm tra quyền qua `SchoolAccessPolicy.verifyCanAccessStudent` → `AttendanceMassAssignmentSecurityTest#markAttendance_alwaysVerifiesStudentAccessAndBlocksUnauthorizedTeacher`
+  - `AttendanceService.markAttendance` mặc định `LocalDate.now()` nếu thiếu `date` và không nhận `id` từ client → `AttendanceMassAssignmentSecurityTest#attendanceService_markAttendance_defaultsDateAndPreservesExistingRecordWithoutClientId`
+- Lỗi hoặc cảnh báo mới: Không có (chỉ có cảnh báo cũ của `Notification.java` và Mockito Java 21 agent).
+- Chưa kiểm chứng: Integration test HTTP endpoint `/api/attendance/mark` và `/api/attendance/bulk` với PostgreSQL thật.
+- Kết luận: Đạt (3/3 Mockito unit tests passed).
+
+---
+
+## [2026-12-01 15:36] SECURITY FIX (Backend HIGH-2): IDOR & Authorization (StudentController, HomeworkService, NotificationService)
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/controller/StudentController.java`
+  - `backend/school-backend/src/main/java/com/school/backend/service/HomeworkService.java`
+  - `backend/school-backend/src/main/java/com/school/backend/service/NotificationService.java`
+  - `backend/school-backend/src/test/java/com/school/backend/security/IdorAuthorizationSecurityTest.java` (Tạo mới)
+- Môi trường: Linux, Java 21 (release 17), Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/backend/school-backend && ./mvnw test -Dtest=IdorAuthorizationSecurityTest` — Đạt — `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`12.178 s`), exit 0.
+- Yêu cầu → test:
+  - `StudentController.getStudentById()` ủy quyền kiểm tra qua `SchoolAccessPolicy.verifyCanAccessStudent(auth, id)` → `IdorAuthorizationSecurityTest#studentController_getStudentById_delegatesToAccessPolicyAndBlocksUnauthorizedTeacher`
+  - `HomeworkService.getHomeworkDetails()` chỉ cho giáo viên tạo bài tập xem chi tiết/đáp án → `IdorAuthorizationSecurityTest#homeworkService_getHomeworkDetails_blocksOtherTeacherAndAllowsOwner`
+  - `NotificationService.sendNotification()` chặn `TEACHER` gửi `ALL` / `GRADE` / `CLASS` không phụ trách, cho phép `ADMIN` → `IdorAuthorizationSecurityTest#notificationService_blocksTeacherBroadcastAllAndGrade`, `notificationService_blocksTeacherSendingToUnassignedClass`, `notificationService_allowsAdminBroadcastAll`
+- Lỗi hoặc cảnh báo mới: Không có (chỉ có cảnh báo Mockito dynamic agent của Java 21).
+- Chưa kiểm chứng: Integration test HTTP endpoint với PostgreSQL thật; endpoint `GET /api/students` vẫn giữ cho `TEACHER` do 3 màn hình Teacher ở Frontend đang gọi `StudentService.getStudentsByClass()`.
+- Kết luận: Đạt (5/5 Mockito security unit tests passed).
+
+---
+
+## [2026-12-01 15:11] ADMIN UI/UX POLISH: Dark Mode Contrast, Equal-Height Cards & Vietnamese Labels
+- Phạm vi:
+  - `frontend/lib/features/admin/screens/add_student_screen.dart`
+  - `frontend/lib/features/admin/screens/student_detail_screen.dart`
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart`
+  - `frontend/lib/features/admin/screens/teacher_list_screen.dart`
+  - `frontend/lib/features/admin/screens/bulk_import_screen.dart`
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`) — local test runner
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter analyze lib/features/admin/` — Đạt — `No issues found! (ran in 4.7s)`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter test test/widgets/responsive_layout_test.dart test/security/web_compatibility_test.dart` — Đạt — `00:02 +8: All tests passed!`, exit 0.
+- Yêu cầu → test:
+  - `AddStudentScreen` & `StudentDetailScreen` thay màu sáng hardcode sang màu theo `Theme`/`AppColors` → kiểm tra mã nguồn + `flutter analyze lib/features/admin/` (0 issues)
+  - `DashboardScreen` cân bằng chiều cao 2 thẻ `Quản lý học vụ` (`IntrinsicHeight` + `minHeight: 112`) → `responsive_layout_test.dart` (`Admin DashboardScreen adapts grid 2 cols on Mobile and 4 cols on Desktop`)
+  - Việt hóa `TeacherListScreen` (`Thêm giáo viên`), `BulkImportScreen` (`Đang tải tệp lên, vui lòng đợi...`), `StudentDetailScreen` (SMS dialog) → `web_compatibility_test.dart` (`BulkImportScreen mounts cleanly`)
+- Lỗi hoặc cảnh báo mới: Không có (`No issues found!`).
+- Chưa kiểm chứng: Chưa mở thủ công `AddStudentScreen` / `StudentDetailScreen` trên thiết bị thật ở chế độ Dark Mode để kiểm tra trực quan.
+- Kết luận: Đạt (`flutter analyze` 0 issues, 8/8 targeted tests passed).
+
+---
+
+## [2026-12-01 14:26] SECURITY FIX (Backend HIGH-1): Path Traversal & File Sanitization (Material)
+- Phạm vi:
+  - `backend/school-backend/src/main/java/com/school/backend/util/MaterialPathUtils.java` (Tạo mới)
+  - `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`
+  - `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`
+  - `backend/school-backend/src/main/java/com/school/backend/controller/MaterialPageController.java`
+  - `backend/school-backend/src/test/java/com/school/backend/util/MaterialPathSecurityTest.java` (Tạo mới)
+- Môi trường: Linux, Java 21 (release 17), Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/backend/school-backend && ./mvnw test -Dtest=MaterialPathSecurityTest` — Đạt — `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (`18.813 s`), exit 0.
+- Yêu cầu → test:
+  - Chặn `..`, `/`, `\`, null byte, `\r\n`, và strip dấu `"` trong `fileName` → `MaterialPathSecurityTest#sanitizeFileName_acceptsPlainSafeNamesAndStripsQuotes`, `MaterialPathSecurityTest#sanitizeFileName_rejectsTraversalAndControlCharacters`
+  - Giải quyết đường dẫn luôn nằm trong `uploads/materials` → `MaterialPathSecurityTest#resolveSafeMaterialPath_alwaysStaysInsideBaseDir`
+  - Chặn scheme nguy hiểm (`javascript:`, `file://`) ở `fileUrl` → `MaterialPathSecurityTest#validateFileUrl_acceptsHttpHttpsRelativeAndRejectsDangerousSchemes`
+- Lỗi hoặc cảnh báo mới: Không có cảnh báo mới từ các file đã sửa (chỉ có cảnh báo cũ của `Notification.java` khi compile module).
+- Chưa kiểm chứng: Integration test HTTP endpoint `/api/materials/...` kết nối PostgreSQL thật và tác vụ bất đồng bộ `@Async` thực tế của `PdfPreRenderJob`.
+- Kết luận: Đạt (4/4 unit tests passed, biên dịch thành công).
+
+---
+
+## [2026-12-01 13:55] RESPONSIVE WEB & MOBILE UI: Desktop Frame, Responsive Grid (Student/Parent/Admin) & Fix Mobile Overflow
+- Phạm vi:
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (Tạo mới)
+  - `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`
+  - `frontend/lib/screens/login_screen.dart`
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart`
+  - `frontend/lib/features/parent/screens/parent_dashboard_screen.dart`, `frontend/lib/features/parent/screens/parent_ward_details_screen.dart`
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart`
+  - `frontend/test/widgets/responsive_layout_test.dart` (Tạo mới)
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`) — local test runner & Web release compiler
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter analyze` — Đạt — `No issues found! (ran in 4.7s)`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter test test/widgets/responsive_layout_test.dart` — Đạt — `00:02 +4: All tests passed!`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter build web --release --dart-define=DEMO_MODE=true` — Đạt — `Compiling lib/main.dart for the Web... 84,7s`, `✓ Built build/web`, exit 0.
+- Yêu cầu → test:
+  - `LoginScreen` không bị overflow trên Mobile hẹp `360x780` (kể cả dòng tiêu đề và các demo chip) → `responsive_layout_test.dart` (`LoginScreen does not overflow on narrow Mobile (360x780) in Demo Mode`)
+  - `ParentWardDetailsScreen` & `Admin DashboardScreen` chia 2 cột trên Mobile (`360x780`) và 4 cột trên Desktop (`1280x800`), không overflow → `responsive_layout_test.dart`
+  - `ResponsiveWebFrame.wrap` căn giữa khung `maxWidth` trên Desktop Web và giữ full-width trên Mobile/Native → `responsive_layout_test.dart` (`gridColumns scales 2 -> 3 -> 4 across mobile/tablet/desktop`) + `flutter build web --release`
+- Lỗi hoặc cảnh báo mới: Không có (`No issues found!`). Lưu ý nhẹ từ `flutter build web`: `flutter_secure_storage_web` chưa hỗ trợ Wasm dry-run (build JS chuẩn vẫn thành công).
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ 248+ test màn hình khác trong `flutter test` sau đợt chỉnh sửa này và chưa mở trực tiếp `build/web` trên trình duyệt thật.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `responsive_layout_test.dart` 4/4 passed, `flutter build web --release` thành công).
+
+---
+
+## [2026-12-01 11:12] WEB COMPATIBILITY FIX: Guard Razorpay, Upload Bytes ở BulkImportScreen & Gỡ dart:io khỏi ApiClient
+- Phạm vi:
+  - `frontend/lib/features/parent/screens/parent_fees_screen.dart`
+  - `frontend/lib/features/admin/screens/bulk_import_screen.dart`
+  - `frontend/lib/core/network/api_client.dart`
+  - `frontend/test/security/web_compatibility_test.dart`
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`) — local test runner
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter analyze lib/features/parent/screens/parent_fees_screen.dart lib/features/admin/screens/bulk_import_screen.dart lib/core/network/api_client.dart test/security/web_compatibility_test.dart` — Đạt — `Analyzing 4 items... No issues found! (ran in 6.1s)`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter test test/security/web_compatibility_test.dart` — Đạt — `00:01 +4: All tests passed!`, exit 0.
+- Yêu cầu → test:
+  - `ApiClient` không import `dart:io` trực tiếp → `web_compatibility_test.dart` (`ApiClient does not import dart:io directly`)
+  - `BulkImportScreen` hỗ trợ `withData: true` và `MultipartFile.fromBytes` cho Web → `web_compatibility_test.dart` (`BulkImportScreen uses bytes upload for Web compatibility`, `BulkImportScreen mounts cleanly`)
+  - `ParentFeesScreen` guard `!kIsWeb` cho `Razorpay` và dispose an toàn → `web_compatibility_test.dart` (`ParentFeesScreen mounts and disposes cleanly`)
+- Lỗi hoặc cảnh báo mới: Không có (`No issues found!`).
+- Chưa kiểm chứng: Chưa chạy `flutter build web --release` và chưa test thủ công mở `ParentFeesScreen` / `BulkImportScreen` trực tiếp trên trình duyệt Chrome.
+- Kết luận: Đạt (4/4 Web compatibility tests passed, `flutter analyze` 0 issues).
+
+---
+
+## [2026-12-01 10:29] SECURITY FIX (Flutter CRITICAL 1–4): Token Storage, .env Bundle, kDebugMode Gate & Parent Logout
+- Phạm vi:
+  - `frontend/pubspec.yaml`
+  - `frontend/lib/core/services/auth_service.dart`
+  - `frontend/lib/main.dart`, `frontend/lib/utils/constants.dart`, `frontend/lib/core/config/feature_flags.dart`
+  - `frontend/lib/core/services/app_bootstrap_service.dart`, `frontend/lib/screens/splash_screen.dart`
+  - `frontend/lib/features/parent/screens/parent_dashboard_screen.dart`
+  - `frontend/test/core/services/app_bootstrap_service_test.dart`, `frontend/test/security/security_critical_fixes_test.dart`
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`) — local test runner (debug mode)
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter test test/security/security_critical_fixes_test.dart test/network/auth_fallback_test.dart test/core/services/app_bootstrap_service_test.dart test/config/feature_flags_test.dart` — Đạt — `00:03 +21: All tests passed!`, exit 0.
+  - `cd Project-GD/frontend && /home/dotrongminh/development/flutter/bin/flutter analyze lib/core/services/auth_service.dart lib/main.dart lib/utils/constants.dart lib/core/config/feature_flags.dart lib/core/services/app_bootstrap_service.dart lib/screens/splash_screen.dart lib/features/parent/screens/parent_dashboard_screen.dart test/core/services/app_bootstrap_service_test.dart test/security/security_critical_fixes_test.dart` — Đạt — `Analyzing 9 items... No issues found! (ran in 6.1s)`, exit 0.
+- Yêu cầu → test:
+  - JWT không lưu plaintext trong `SharedPreferences('user_data')` và `getToken()` không fallback đọc từ `SharedPreferences` → `security_critical_fixes_test.dart` (3 unit tests: `login`, `demo login`, `getToken`)
+  - Gỡ `- .env` khỏi `pubspec.yaml` `assets:` và chỉ load/đọc `dotenv` khi `kDebugMode` → kiểm tra mã nguồn + `feature_flags_test.dart` & `auth_fallback_test.dart`
+  - Gate `_tryDemoLogin()` và `mock_jwt_` bằng `kDebugMode` → kiểm tra mã nguồn `auth_service.dart`, `app_bootstrap_service.dart`, `splash_screen.dart` + `app_bootstrap_service_test.dart`
+  - `ParentDashboardScreen` gọi `await AuthService().logout()` trước khi chuyển về `LoginScreen` → `security_critical_fixes_test.dart` (`ParentDashboardScreen logout clears AuthService session and navigates to LoginScreen`)
+- Lỗi hoặc cảnh báo mới: Không có (`No issues found!`).
+- Chưa kiểm chứng: Build APK/Web Release thực tế (`flutter build apk --release`) để kiểm tra hành vi `!kDebugMode` ở runtime và giải nén APK xác nhận không còn `.env`; chưa chạy lại toàn bộ suite `flutter test` tất cả các màn hình khác.
+- Kết luận: Đạt (21/21 targeted security/auth/bootstrap tests passed, `flutter analyze` 0 issues).
+
+---
+
+## [2026-12-01 14:12] Đồng bộ số liệu & đính chính mã test case trong hồ sơ `qa/`
+- Phạm vi: `qa/00-test-plan.md`, `qa/README.md`, `qa/06-execution-reports/2026-10-15-lan-01.md`, `QA.md`
+- Môi trường: Linux, tài liệu Markdown (Tầng 1 — Docs)
+- Lệnh đã chạy và kết quả:
+  - `git diff --check -- qa/ QA.md` — Đạt — exit 0, không lỗi khoảng trắng dư hoặc xung đột.
+- Yêu cầu → test:
+  - Đồng bộ tổng số test case (`196`), làm rõ trạng thái chạy đợt 1 (`35/196`) vs các đợt sau tại `QA.md`, và sửa mã gắn nhầm `TC-ATT-001` → `TC-ATT-VAL-01` → rà soát trực tiếp trên 3 file `qa/` và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa bổ sung E2E test nối Backend + PostgreSQL thật (nằm ngoài phạm vi cập nhật tài liệu lần này).
+- Kết luận: Đạt (Tầng 1 — Docs).
+
+---
+
+## [2026-12-01 14:03] Đồng bộ khung Web/App, Việt hóa Admin/Parent & Làm mới màu Parent
+- Phạm vi:
+  - Core Widget: `responsive_web_frame.dart`
+  - Student: `student_dashboard_screen.dart`, `student_take_homework_screen.dart`, `student_homework_result_screen.dart`, `student_book_detail_screen.dart`, `student_book_reader_screen.dart`
+  - Parent: `parent_ward_details_screen.dart`, `parent_marks_screen.dart`, `parent_attendance_screen.dart`, `parent_fees_screen.dart`, `parent_homework_screen.dart`, `parent_leave_request_screen.dart`, `parent_timetable_screen.dart`, `parent_performance_screen.dart`
+  - Admin: `dashboard_screen.dart`, `student_list_screen.dart`, `teacher_list_screen.dart`, `class_management_screen.dart`, `add_student_screen.dart`, `add_teacher_screen.dart`, `audit_log_screen.dart`, `send_notices_screen.dart`, `teacher_detail_screen.dart`
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Dart / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format ...` (23 files) — Đạt — `Formatted 23 files (18 changed) in 0.86 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.7s)`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:56 +252: All tests passed!`, exit 0.
+- Yêu cầu → test:
+  - `ResponsiveWebFrame.wrap` thích ứng Light/Dark Mode, `StudentDashboardScreen` nâng `maxWidth: 920` và bọc đồng đều 18 màn hình con Student/Parent/Admin, Việt hóa Admin/Parent & dùng `AppColors` ở Parent → kiểm tra qua `flutter analyze` (0 issues) và toàn bộ `flutter test` (+252 passed).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Kiểm thử trực quan thủ công trên Flutter Web Desktop (1440px Light/Dark mode) và Android Studio Emulator.
+- Kết luận: Đạt (`flutter analyze` 0 issues, `flutter test` +252 passed).
+
+---
+
+## [2026-12-01 09:53] Khắc phục 3 lỗi QA Senior Phase 2 (Vòng 2) — Demo Timetable, Enrollment Gradebook & Homework Validation
+- Phạm vi:
+  - Backend: `MarksService.java`, `MarksServiceGradebookTest.java`
+  - Frontend: `timetable_screen.dart`, `teacher_create_homework_screen.dart`, `teacher_dashboard_nav_test.dart`
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Java 21 (release 17) / Maven 3, Dart 3.14.1 / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test -Dtest=MarksServiceGradebookTest` — Đạt — `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, exit 0.
+  - `cd frontend && dart format --output=none --set-exit-if-changed lib/features/teacher/screens/timetable_screen.dart lib/features/teacher/screens/teacher_create_homework_screen.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `Formatted 3 files (0 changed) in 0.16 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.4s)`, exit 0.
+  - `cd frontend && flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:13 +22: All tests passed!`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:43 +240: All tests passed!`, exit 0 (240/240 tests passed).
+- Yêu cầu → test:
+  - `TimetableScreen` giữ nguyên lịch mẫu 22 tiết ở Demo Mode ngay cả khi truyền `teachingClasses` rút gọn từ Dashboard → `TC-TEACHER-TIMETABLE-02`
+  - `MarksService.getClassGradebook()` gộp học sinh từ `Enrollment` theo năm học hiện tại/được chọn và loại trùng với `Student.schoolClass` → `MarksServiceGradebookTest#getClassGradebook_MergesEnrolledStudentsAndDeduplicates`
+  - `TeacherCreateHomeworkScreen` chặn lưu khi còn `0` câu hỏi (`_questions.isEmpty`) hoặc câu trắc nghiệm chưa chọn đáp án đúng → `TC-TEACHER-HW-03` (cho trường hợp 0 câu hỏi; nhánh thiếu đáp án đúng được bảo vệ phòng thủ trong `_saveHomework()`)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Full backend integration test `./mvnw test` (do chưa chạy với PostgreSQL DB tích hợp); nhánh kiểm tra câu trắc nghiệm thiếu đáp án đúng ở UI chưa có test widget riêng vì UI mặc định luôn chọn sẵn đáp án A.
+- Kết luận: Đạt (Backend Mockito 4/4, Frontend 240/240 tests passed, `flutter analyze` 0 issues).
+
+---
+
+## [2026-12-01 10:05] SECURITY FIX (C3): Loại bỏ PII, JWT, OTP và FCM Device Token khỏi logs
+- Phạm vi: `security/jwt/AuthTokenFilter.java`, `service/OtpService.java`, `service/NotificationService.java`, `test/java/com/school/backend/security/LogSanitizationSecurityTest.java`
+- Môi trường: Linux, Java 21, Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test-compile -q` — **Đạt** — 0 lỗi biên dịch (main + test)
+  - `./mvnw test -Dtest="LogSanitizationSecurityTest,EncryptionAndJwtConfigTest,EducationLevelTest,MarksCalculationHelperTest"` — **Đạt** — `Tests run: 44, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (2/2 test mới trong `LogSanitizationSecurityTest` PASS)
+- Yêu cầu → test:
+  - Không log JWT Bearer token ra stdout/log → `LogSanitizationSecurityTest.authTokenFilter_shouldNotLogJwtToken`
+  - Không log SĐT đầy đủ và mã OTP plaintext → `LogSanitizationSecurityTest.otpService_shouldNotLogPlaintextPhoneOrOtp`
+  - Không log FCM `deviceToken`/payload trong `NotificationService` → kiểm tra trực tiếp trên `NotificationService.java` (chỉ log số thiết bị & `notificationId`)
+- Lỗi hoặc cảnh báo mới: Không
+- Chưa kiểm chứng: Flow gửi notification thực tế trên môi trường có PostgreSQL & FCM.
+- Kết luận: **Đạt** (`test-compile` sạch + 44/44 unit tests PASS)
+
+---
+
+## [2026-12-01 09:27] Khắc phục toàn diện 12 lỗi QA Senior Đợt 2 — Đồng bộ API Sổ điểm TT22/27, Homework Demo/Real, Timetable & Format
+- Phạm vi:
+  - Backend: `MarksController.java`, `MarksService.java`, `MarksRepository.java`, `SchoolAccessPolicy.java`, `MarksServiceGradebookTest.java` (mới)
+  - Frontend: `teacher_portal_service.dart`, `marks_service.dart`, `homework_service.dart`, `homework_card.dart`, `upload_marks_screen.dart`, `enter_marks_screen.dart`, `teacher_create_homework_screen.dart`, `teacher_homework_list_screen.dart`, `teacher_grade_submission_screen.dart`, `timetable_screen.dart`, `teacher_dashboard_tabs.dart`, `teacher_dashboard_nav_test.dart`, `teacher_homework_list_test.dart`
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Java 21 (release 17) / Maven 3, Dart 3.14.1 / Flutter (`flutter analyze` & `flutter test`)
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw clean test-compile` — Đạt — `BUILD SUCCESS` (170 source files, 15 test files), exit 0.
+  - `cd backend/school-backend && ./mvnw test -Dtest=MarksServiceGradebookTest` — Đạt — `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, exit 0.
+  - `cd frontend && dart format --output=none --set-exit-if-changed lib/features/teacher/ lib/core/services/marks_service.dart lib/core/services/homework_service.dart lib/core/services/teacher_portal_service.dart lib/core/widgets/homework_card.dart test/widgets/teacher_dashboard_nav_test.dart test/widgets/teacher_homework_list_test.dart` — Đạt — `Formatted 17 files (0 changed) in 0.44 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.0s)`, exit 0.
+  - `cd frontend && flutter test test/widgets/teacher_dashboard_nav_test.dart test/widgets/teacher_homework_list_test.dart test/features/teacher/teacher_attendance_and_leave_test.dart` — Đạt — `00:12 +25: All tests passed!`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:46 +238: All tests passed!`, exit 0 (238/238 tests passed).
+  - `git diff --check -- QA.md frontend/ backend/` — Đạt — exit 0.
+- Yêu cầu → test:
+  - Backend `GET /api/marks/gradebook` (1 query + ReBAC `SchoolAccessPolicy`) & `saveBulkMarks` xóa điểm khi `marksObtained = null` → `MarksServiceGradebookTest` (3/3 passed)
+  - `MarksService.saveGradebook` gửi đúng payload `BulkMarksRequest` (`examType`, `txIndex`) & `uploadClassMarks` giữ số thập phân → `TC-TEACHER-MARKS-03`, `TC-TEACHER-MARKS-04`
+  - `UploadMarksScreen` đủ cột TX1–TX4, không crash khi đổi lớp 3-A ↔ 3-B hoặc môn lạ, validate `0..10` kể cả dấu `,`, xếp loại chuẩn TT27/TT22 → `TC-TEACHER-MARKS-01`, `TC-TEACHER-MARKS-02`
+  - Luồng `TeacherHomeworkListScreen` (`Giao bài` / `Xem bài nộp`) → `TeacherGradeSubmissionScreen` + `TeacherCreateHomeworkScreen` (Option Cards) hoạt động thông suốt ở Demo Mode → `TC-TEACHER-HW-01`, `TC-TEACHER-HW-02`, và trạng thái rỗng ở `teacher_homework_list_test.dart`
+  - `TimetableScreen` AppBar tương phản ở Light Mode, ẩn lịch giả 3A khi non-demo server trả rỗng, mở modal tiết dạy chuẩn → `TC-TEACHER-TIMETABLE-01`
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Full backend integration test `./mvnw test` (do chưa chạy với PostgreSQL DB tích hợp); kiểm thử giao diện thủ công trên trình duyệt Chrome / thiết bị di động thật.
+- Kết luận: Đạt toàn bộ phạm vi khắc phục QA Đợt 2 (Backend Mockito 3/3, Frontend 238/238 tests passed, 0 issues analyze, format sạch 17/17 files).
+
+---
+
+## [2026-12-01 08:35] Hiện đại hóa toàn diện phân hệ Giáo viên Đợt 2 (Sổ điểm TT22/27, Bài tập & LMS, Thời khóa biểu ma trận)
+- Phạm vi:
+  - Frontend: `marks_service.dart`, `upload_marks_screen.dart`, `enter_marks_screen.dart`, `teacher_create_homework_screen.dart`, `teacher_homework_list_screen.dart`, `timetable_screen.dart`, `teacher_dashboard_tabs.dart`, `teacher_dashboard_nav_test.dart`
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Flutter 3.47.6 stable / Dart 3.13.5
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format lib/features/teacher/screens/upload_marks_screen.dart lib/features/teacher/screens/enter_marks_screen.dart lib/features/teacher/screens/teacher_create_homework_screen.dart lib/features/teacher/screens/teacher_homework_list_screen.dart lib/features/teacher/screens/timetable_screen.dart lib/core/services/marks_service.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `Formatted 8 files in 0.35 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.4s)`, exit 0 (0 error, 0 warning, 0 info; xóa bỏ hoàn toàn 2 deprecation warning Radio cũ).
+  - `cd frontend && flutter test test/widgets/teacher_dashboard_nav_test.dart test/features/teacher/teacher_attendance_and_leave_test.dart test/widgets/teacher_homework_list_test.dart` — Đạt — `00:07 +21: All tests passed!`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:33 +234: All tests passed!`, exit 0 (toàn bộ 234/234 tests passed, tăng 3 tests mới cho Đợt 2).
+  - `git diff --check -- frontend/lib/features/teacher/ frontend/lib/core/services/marks_service.dart frontend/test/widgets/teacher_dashboard_nav_test.dart` — Đạt — exit 0 (không có lỗi khoảng trắng thừa).
+- Yêu cầu → test:
+  - Sổ điểm điện tử chuẩn TT22/TT27, tính điểm trung bình học kỳ tự động, thống kê xếp loại, bọc Web frame 920px → `TC-TEACHER-MARKS-01`
+  - Quản lý Bài tập & LMS với Option cards thay thế Radio cũ, Tab Kho bài tập và Lớp đã giao, xem bài nộp và chấm điểm tự luận → `TC-TEACHER-HW-01`, `TC-TEACHER-HW-02`, `TC-TEACHER-HW-03`
+  - Thời khóa biểu giảng dạy 100% tiếng Việt, hỗ trợ xem theo ngày và lưới ma trận responsive cả tuần (Thứ 2 - Thứ 7 x Tiết 1 - Tiết 5), modal chi tiết tiết dạy → `TC-TEACHER-TIMETABLE-01`
+- Lỗi hoặc cảnh báo mới: Không có lỗi hoặc cảnh báo nào.
+- Chưa kiểm chứng: Chạy thực tế trên thiết bị di động vật lý (iOS/Android) và trình duyệt Chrome thật; các hiệu ứng visual layout/responsive trên màn hình siêu rộng >1920px.
+- Kết luận: Đạt toàn bộ (234/234 tests passed, 0 flutter analyze issues, code sạch format).
+
+---
+
+## [2026-11-30 16:50] Khắc phục toàn diện lỗi Senior QA Đợt 2 (Mã GV, Portal fallback, Profile 404, Web 920px, Test config)
+- Phạm vi:
+  - Backend: `ProfileController.java`, `TeacherMeAndProfileControllerTest.java`, `src/test/resources/application.properties`
+  - Frontend: `teacher_dashboard_screen.dart`, `teacher_portal_service.dart`, `teacher_identity_card.dart`, `student_attendance_screen.dart`, `teacher_leave_approval_screen.dart`, `profile_screen.dart`, `teacher_dashboard_nav_test.dart`
+  - Tài liệu: `QA.md`
+- Môi trường: Linux, Java 21 (release 17) / Maven 3, Flutter 3.47.6 stable / Dart 3.13.5
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test-compile` — Đạt — `BUILD SUCCESS` (biên dịch sạch toàn bộ 170 source files và 15 test source files bao gồm test case mới kiểm tra `404 Not Found`).
+  - `cd frontend && dart format --output=none --set-exit-if-changed lib/features/teacher/screens/teacher_dashboard_screen.dart lib/core/services/teacher_portal_service.dart lib/features/teacher/widgets/teacher_identity_card.dart lib/features/teacher/screens/student_attendance_screen.dart lib/features/teacher/screens/teacher_leave_approval_screen.dart lib/screens/profile_screen.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `Formatted 7 files (0 changed) in 0.14 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt trong scope (exit 1 do 2 info có sẵn ngoài scope) — `2 issues found. (ran in 5.9s)` tại `teacher_create_homework_screen.dart:326,327` (`deprecated_member_use`); 0 lỗi/warning/info trên toàn bộ các file được sửa đổi.
+  - `cd frontend && flutter test test/widgets/teacher_dashboard_nav_test.dart test/features/teacher/teacher_attendance_and_leave_test.dart` — Đạt — `00:05 +15: All tests passed!`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:35 +231: All tests passed!`, exit 0 (toàn bộ 231/231 tests passed).
+  - `git diff --check -- QA.md frontend/ backend/` — Đạt — exit 0.
+- Yêu cầu → test:
+  - Hiển thị đúng `Mã GV` trong Dashboard & Drawer từ `ctx.teacherId` → `TC-TEACHER-NAV-07`
+  - `TeacherPortalService` độc lập với singleton `ClassService` & tự fallback tìm `assignedClass` từ phân công → `TC-TEACHER-SVC-02`
+  - `TeacherUiStyle.wrapWebFrame` bọc đồng bộ `StudentAttendanceScreen`, `TeacherLeaveApprovalScreen` (920px) và `ProfileScreen` (680px) trên Web
+  - `ProfileScreen` khóa ô `Địa chỉ` thành Read-only và gắn helper text khi role là `TEACHER` → `TC-TEACHER-PROFILE-02`
+  - `ProfileController` trả `404 Not Found` khi User thiếu record Teacher/Parent khi `PUT /api/profile` → `TeacherMeAndProfileControllerTest.testTeacherProfilePutNotFoundWhenNoTeacherRecord`
+- Lỗi hoặc cảnh báo mới: Không có cảnh báo/lỗi mới nào.
+- Chưa kiểm chứng: Runtime JUnit cho Backend (`./mvnw test`) do dịch vụ PostgreSQL local chưa được khởi động (`localhost:5432 - no response`); kiểm thử giao diện thủ công trên trình duyệt Web thật.
+- Kết luận: Đạt toàn bộ Frontend (231/231 tests, format & diff sạch); Backend đã cấu hình chuẩn datasource test properties và biên dịch sạch `test-compile`.
+
+---
+
+## [2026-11-30 16:18] Khắc phục lỗi QA Đợt 1 (Teacher /me API, SchoolClass, ProfileScreen, UI Sync, Format)
+- Phạm vi:
+  - Backend: `TeacherService.java`, `TeacherController.java`, `TeachingAssignmentController.java`, `ProfileController.java`, `TeacherMeAndProfileControllerTest.java` (mới)
+  - Frontend: `school_class.dart`, `teacher_portal_service.dart`, `profile_screen.dart`, `teacher_dashboard_tabs.dart`, `teacher_dashboard_screen.dart`, `teacher_dashboard_nav_test.dart` (cùng format 16 file Dart Đợt 1)
+  - Tài liệu: `QA.md` (xóa dòng trống thừa EOF và bổ sung mục này)
+- Môi trường: Linux, Java 21 (release 17) / Maven 3, Flutter 3.47.6 stable / Dart 3.13.5
+- Lệnh đã chạy và kết quả:
+  - `cd backend/school-backend && ./mvnw test-compile` — Đạt — `BUILD SUCCESS` (biên dịch sạch toàn bộ mã nguồn và test mới `TeacherMeAndProfileControllerTest.java`).
+  - `cd backend/school-backend && ./mvnw test` — Không đạt (lỗi cấu hình môi trường test có sẵn ngoài scope) — `Tests run: 103, Failures: 0, Errors: 61, Skipped: 0`; nguyên văn: `Failed to determine a suitable driver class` do file `backend/school-backend/src/test/resources/application.properties` (có sẵn trong working tree từ trước) ghi đè mất cấu hình `spring.datasource.*` của `src/main/resources/application.properties`.
+  - `cd frontend && dart format --output=none --set-exit-if-changed <16 file Dart Đợt 1>` — Đạt — `Formatted 16 files (0 changed) in 0.29 seconds.`, exit 0.
+  - `cd frontend && flutter analyze` — Đạt trong scope (exit 1 do 2 info có sẵn ngoài scope) — `2 issues found. (ran in 6.5s)` tại `teacher_create_homework_screen.dart:326,327` (`deprecated_member_use`).
+  - `cd frontend && flutter test` — Đạt — `00:44 +229: All tests passed!`, exit 0 (229/229 tests passed).
+  - `git diff --check -- QA.md frontend/ backend/` — Đạt — exit 0.
+- Yêu cầu → test:
+  - Phân giải `Teacher.id` qua `/teachers/me` & `/teaching-assignments/me` khi `user.id != teacher.id` + `SchoolClass.fromJson` ưu tiên `homeroomTeacher` → `TC-TEACHER-MODEL-02`, `TC-TEACHER-SVC-02`, `TeacherMeAndProfileControllerTest` (mới biên dịch, chưa chạy thực thi JUnit do lỗi datasource môi trường test ngoài scope)
+  - `ProfileScreen` đọc đúng role từ `roles` + bọc `Material` cho `ListTile`/`SwitchListTile` → `TC-TEACHER-PROFILE-01`
+  - UI đồng bộ sau pop `Navigator.push` và `onOpenAppearanceSettings` khi `themeManager != null` → `TC-TEACHER-NAV-01`..`06`
+- Lỗi hoặc cảnh báo mới: Không có cảnh báo/lỗi mới từ mã nguồn Đợt 1. Phát hiện ngoài phạm vi: `backend/school-backend/src/test/resources/application.properties` đang làm hỏng Spring Boot datasource test context.
+- Chưa kiểm chứng: Thực thi runtime JUnit (`./mvnw test`) cho `TeacherMeAndProfileControllerTest` và toàn bộ 103 backend tests; chạy thủ công trên Chrome (`DEMO_MODE=true`).
+- Kết luận: Đạt toàn bộ Frontend (229/229 tests, format & diff sạch); Backend đã biên dịch sạch (`test-compile` PASS), runtime JUnit chưa kiểm chứng được do file `src/test/resources/application.properties` ngoài phạm vi.
+
+---
+
+## [2026-11-30 15:58] Nâng cấp phân hệ Teacher Đợt 1 (Shell, Theme, API/Contract, Điểm danh, Duyệt đơn, Hồ sơ)
+- Phạm vi:
+  - Tạo mới: `frontend/lib/core/services/teacher_portal_service.dart`, `frontend/test/features/teacher/teacher_attendance_and_leave_test.dart`
+  - Sửa: `frontend/lib/models/student.dart`, `frontend/lib/core/services/student_service.dart`, `frontend/lib/core/services/attendance_service.dart`, `frontend/lib/core/services/leave_request_service.dart`, `frontend/lib/core/services/auth_service.dart`, `frontend/lib/screens/login_screen.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/lib/features/teacher/screens/student_attendance_screen.dart`, `frontend/lib/features/teacher/screens/teacher_leave_approval_screen.dart`, `frontend/lib/screens/profile_screen.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`
+  - Xóa: `frontend/lib/features/teacher/screens/teacher_profile_screen.dart`
+- Môi trường: Linux, Flutter 3.47.6 stable, Dart 3.13.5, chạy local test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt (trong scope Đợt 1; tổng lệnh exit 1 do 2 info có sẵn ngoài scope) — `2 issues found. (ran in 5.3s)` tại `lib/features/teacher/screens/teacher_create_homework_screen.dart:326,327` (`deprecated_member_use` của `Radio` `groupValue`/`onChanged`); 0 lỗi/warning/info trên toàn bộ file Đợt 1.
+  - `cd frontend && flutter test test/widgets/teacher_dashboard_nav_test.dart test/features/teacher/teacher_attendance_and_leave_test.dart` — Đạt — `00:04 +10: All tests passed!`, exit 0.
+  - `cd frontend && flutter test` — Đạt — `00:35 +226: All tests passed!`, exit 0 (226/226 tests passed).
+- Yêu cầu → test:
+  - TeacherPortalService + Student.fromJson giữ section + Auth/Login Demo GV → `TC-TEACHER-MODEL-01`, `TC-TEACHER-SVC-01`, `TC-AUTH-FB-02`
+  - Shell TeacherDashboardScreen + ThemeManager + Drawer + Dark Mode + 5 tabs responsive → `TC-TEACHER-NAV-01`..`06`
+  - StudentAttendanceScreen hiển thị tên HS tiếng Việt, Có mặt/Vắng & TeacherLeaveApprovalScreen ở DEMO_MODE → `TC-TEACHER-ATT-01`, `TC-TEACHER-LEAVE-01`
+- Lỗi hoặc cảnh báo mới: Không. Chỉ còn 2 info deprecated có sẵn ngoài scope ở `teacher_create_homework_screen.dart`.
+- Chưa kiểm chứng: Kiểm thử thủ công trực tiếp trên trình duyệt Chrome và kiểm thử kết nối Backend Spring Boot/PostgreSQL thật; các màn hình thuộc Đợt 2 (Nhập điểm chuẩn BGD, Kho bài tập, Thời khóa biểu).
+- Kết luận: Đạt (toàn bộ 226/226 unit & widget tests Frontend đều passed; các file Đợt 1 không có cảnh báo analyze mới).
+
+---
+
+## [2026-11-30 15:29] Sửa warning + test teacher nav sau Flutter QA
+- Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart:206,256` (bỏ `!` thừa), `frontend/test/widgets/teacher_dashboard_nav_test.dart:60,65,79` (finder tab + expectation `3-A`), `QA.md` (entry này). Không đụng `teacher_create_homework_screen.dart` theo quyết định ngoài scope.
+- Môi trường: Linux, Flutter 3.47.6 stable (Dart 3.13.5 toolchain), `dart --version` = 3.14.1 stable, local.
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <3 file Dart>` — **Đạt** — `Formatted 3 files (0 changed) in 0.05 seconds.`, exit 0
+  - `flutter analyze` — **Failed (ngoài scope)** — exit 1, `2 issues found. (ran in 8.4s)`; verbatim: `info • 'groupValue' is deprecated ... • lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 • deprecated_member_use`, `info • 'onChanged' is deprecated ... • :327:23 • deprecated_member_use`. Không còn warning nào từ `teacher_dashboard_tabs.dart`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — **Đạt** — `00:03 +5: All tests passed!`, exit 0 (cả 5 TC-TEACHER-NAV-01…05)
+  - `git diff --check -- <3 file Dart>` — **Đạt** — exit 0
+  - `git diff --check -- QA.md` — **Lỗi có sẵn** — trước entry: `QA.md:3671: new blank line at EOF.`; sau entry: `QA.md:3690: new blank line at EOF.` (exit 2)
+- Yêu cầu → test:
+  - 2 warning `unnecessary_non_null_assertion` → đã bỏ `!`; analyze không còn báo ở file widget mới
+  - TC-03 finder trùng nhãn → dùng `find.descendant(of: find.byType(BottomNavigationBar), matching: find.text(...))`; test passed
+  - TC-04 `GVCN lớp 3-A` → expectation khớp `SchoolClass.name` (`models/school_class.dart:22`); test passed
+- Lỗi hoặc cảnh báo mới: Không. Chỉ còn 2 info deprecated có sẵn ngoài scope.
+- Chưa kiểm chứng: chạy lại `flutter run` trên Chrome sau fix; render/visual gates Hallmark.
+- Kết luận: **Failed (tổng thể do 2 info có sẵn)** — phần thay đổi trong scope đạt: format sạch, 5/5 test passed, analyze sạch với file đã sửa.
+
+---
+
+## [2026-11-30 15:25] Fix import teacher tabs + Flutter QA (B2 override đã duyệt)
+- Phạm vi: `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart:11` (sửa import), `QA.md` (entry này)
+- Môi trường: Linux, Flutter 3.47.6 stable (toolchain Dart 3.13.5), `dart --version` = 3.14.1 stable, local; B2 được duyệt override riêng cho lượt này
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed lib/features/teacher/screens/teacher_dashboard_screen.dart` — **Đạt** — `Formatted 1 file (0 changed) in 0.02 seconds.`, exit 0
+  - `flutter analyze` — **Failed** — exit 1, `4 issues found. (ran in 6.5s)`; verbatim: `warning • The '!' will have no effect because the receiver can't be null. Try removing the '!' operator • lib/features/teacher/widgets/teacher_dashboard_tabs.dart:206:35 • unnecessary_non_null_assertion`, tương tự `:256:39`; `info • 'groupValue' is deprecated and shouldn't be used. ... • lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 • deprecated_member_use`, tương tự `:327:23`. **Không còn** lỗi import `teacher_dashboard_tabs.dart` như log launch ban đầu.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — **Failed** — exit 1, `00:03 +3 -2: Some tests failed.`; verbatim: `The finder "Found 2 widgets with text "Điểm danh"... ambiguously found multiple matching widgets` tại `test/widgets/teacher_dashboard_nav_test.dart:60:22`; `Expected: at least one matching candidate` / `Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing GVCN lớp 3A: []>` tại `:79:9`. TC-01, TC-02, TC-05 passed.
+  - `git diff --check -- frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` — **Đạt** — exit 0
+- Yêu cầu → test:
+  - Lỗi compile launch → đổi import `:11` sang `features/teacher/widgets/teacher_dashboard_tabs.dart`; `flutter analyze` không còn báo import error
+  - 5 tab và điều hướng → TC-01/02 passed; TC-03 failed do finder trùng nhãn tab và ô action
+  - Fallback tên Việt → TC-04 failed do `SchoolClass.name` trả `3-A` (`lib/models/school_class.dart:22`) trong khi test expect `3A`
+- Lỗi hoặc cảnh báo mới: 2 warning `unnecessary_non_null_assertion` trong file widget mới; 2 info deprecated có sẵn ở file khác; 2 test failure như trên
+- Chưa kiểm chứng: chạy lại `flutter run` trên Chrome sau fix; render/visual gates Hallmark
+- Kết luận: **Failed** — import compile đã sửa nhưng analyze/test chưa sạch; cần xin phép sửa tiếp
+
+---
+
+## [2026-11-30 15:12] Senior QA re-check: bundle teacher Hallmark polish
+- Phạm vi: chỉ `QA.md` (entry này); `Demo ứng dụng giáo dục.html` **không đổi** trong lượt re-check. Theo quyết định A: giữ nguyên Demo, ghi nhận 45 copy changes + JS colour waiver.
+- Môi trường: Linux, Node v22.23.1, Chrome 157.0.8103.78 (`puppeteer-core=no`), local; repo không có Section B/B2.
+- Hash kiểm chứng (read-only): `Demo=c3975a0273c13539…`, `QA.md=b2592cf145936783…` giữ nguyên trước/sau re-check; chỉ entry này làm `QA.md` đổi hash.
+- Lệnh đã chạy và kết quả:
+  - `python3 ...` soát Demo vs bản backup — **Đạt** — `changed line numbers: [394]`, `identical prefix/suffix: True True`, `manifest line trailing ws: False`
+  - `python3 ...` manifest/round-trip — **Đạt** — `current inner == temp file: True`, `other bundle byte-identical: True`, `manifest keys unchanged: True`
+  - `python3 ...` attr/text diff — **Đạt** — attr khác biệt chỉ do `ADDED ('meta','name','description') 1`; `duplicate ids: []`, `urls identical: True`, `onclick 33/33`, `id 9/9`, `script-src 1/1`
+  - `node .../sloplint.mjs /tmp/opencode/teacher-hallmark/teacher.html --genre modern-minimal --scope app --kept` — **Đạt** — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` / `sweep-exit=0`
+  - `grep -c '^FAIL 63 ' /tmp/opencode/teacher-hallmark/.hallmark/before.txt` — **Đạt** — `1` (chỉ một gate 63 được báo)
+  - `python3 ...` đếm dấu ` · ` — **Phát hiện** — gốc `45`, hiện tại `0`; patch đã đổi 45 chỗ dù gate chỉ nêu 1. Đã chọn giữ theo quyết định A và ghi nhận tại đây
+  - `python3 ...` soát JS literal — **Phát hiện** — `colour literals total: 25`, `in root: 14`, `in JS data: 11`, `elsewhere: 0`; `:411` (`const C`) và `:1127` (`toastColor`) được cố ý restore để giữ SVG/toast; `:695,:699,:1033,:1055,:1056` dùng `var(--surface)` từ token `:15`, không có phép so sánh với `'#FFFFFF'` cũ
+  - `python3 ...` forbidden patterns — **Đạt** — `transition:all`, `100vw`, `overflow-x:hidden`, `@keyframes`, `animation`, italic đều `count 0`; `:focus-visible` tại `:22`
+  - `python3 ...` đọc `.hallmark/before.json` — **Giải thích** — `handlers 0, links 0, fields 0, hooks 0, ids 9`; `--kept` báo `nothing recorded` là giới hạn inventory của công cụ, không phải mất wiring; đã tin vào attr-diff thủ công
+  - `git diff --check -- QA.md` — **Lỗi có sẵn** — trước addendum: `QA.md:3628: new blank line at EOF.`; sau addendum: `QA.md:3653: new blank line at EOF.` (exit 2)
+- Yêu cầu → test:
+  - Giữ handler/id/link/test hook → attr multiset + round-trip manifest
+  - Chỉ sửa gate → phát hiện 45 dấu ` · `; quyết định A ghi nhận thay vì revert
+  - Token màu → 11 literal JS là waiver có chủ đích; CSS ngoài `:root` sạch
+- Lỗi hoặc cảnh báo mới: Không; sweep vẫn sạch. Hai phát hiện trên là open item được chấp nhận theo quyết định A.
+- Chưa kiểm chứng: render/visual gates, Flutter build/test, `git diff --check` trên `QA.md` do lỗi EOF có sẵn.
+- Kết luận: **Đạt một phần** — re-check tĩnh PASS; QA tổng thể Failed vì EOF có sẵn trong `QA.md`.
+
+---
+
+## [2026-11-30 15:05] Hallmark polish: bundle teacher trong Demo (mobile)
+- Phạm vi: `Demo ứng dụng giáo dục.html` (dòng 394, manifest nén teacher `96b8af56-b61f-43d4-98e9-334831c959ad`; file bị git ignore), `QA.md` (entry này); file tạm ngoài repo `/tmp/opencode/teacher-hallmark/teacher.html` dùng để sweep
+- Môi trường: Linux, Node v22.23.1, Chrome 157.0.8103.78 (`puppeteer-core=no`), local; project không có Section B/B2 nên build-test Flutter ghi unverified
+- Lệnh đã chạy và kết quả:
+  - `python3 ...` giải nén manifest `:394` → `/tmp/opencode/teacher-hallmark/teacher.html` — **Đạt** — `extracted inner chars: 88247 lines: 1128`
+  - `node .../sloplint.mjs /tmp/opencode/teacher-hallmark/teacher.html --genre modern-minimal --scope app --before` — **Đạt (phát hiện)** — `sloplint: 77 FAIL, 3 REFLEX, 3 WARN across 1 file(s), grouped by gate`; chi tiết `FAIL 34`, `FAIL 48 x75`, `FAIL 63`, `REFLEX 24b x2`, `REFLEX 26b`, `WARN 49 x2`, `WARN F23`
+  - Patch stamp/token ` :root` + `html,body{overflow-x:clip}` + meta description + `gap:6px→8px` + `:active` + copy ` · →, ` + `white-space:nowrap`; khôi phục 2 dòng JS màu động — **Đạt** — inner `1128 → 1135` dòng, `middle-dot count: 0`
+  - Sweep trung gian với `:active{opacity:.72}` — **Lỗi** — `FAIL 39a :21 disabled via opacity alone on button:not(:disabled):active,.opt:not(:disabled):active,.row:not(:disabled):active`; đã thay bằng `transform:translateY(1px)`
+  - `node .../sloplint.mjs ... --kept` — **Đạt** — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` / `kept: nothing recorded; before 77 FAIL, 3 REFLEX, now 0 FAIL, 0 REFLEX` / `sweep-exit=0`
+  - `python3 ...` nhúng lại manifest + round-trip — **Đạt** — `round-trip inner identical: True`, `other bundle untouched: True`, `manifest line: 394 chars: 242785`, `trailing whitespace on manifest line: False`
+  - `python3 ...` diff inner gốc vs đã sửa — **Đạt** — `diff ops: 86 lines before: 1128 after: 1135`; `href 0/0`, `onclick 33/33 identical: True`, `id 9/9 identical: True`, `script-src 1/1 identical: True`
+  - `grep -nEi '(api[_-]?key|secret|password|BEGIN ... PRIVATE KEY|AKIA...)' ... | cut -d: -f1` — **Đạt (soát secrets)** — 2 dòng trùng khớp là ô nhập mật khẩu (`type="password"`, `autocomplete="current-password"`) và state UI, không có key/token
+  - `git diff --check -- QA.md` — **Lỗi có sẵn** — trước entry: `QA.md:3603: new blank line at EOF.`; sau entry: `QA.md:3628: new blank line at EOF.` (exit 2; không sửa ngoài scope)
+  - `git check-ignore -v "Demo ứng dụng giáo dục.html"` — **Đạt (giải thích)** — `.gitignore:164:Demo*.html`; file bị ignore nên `git diff` không soát được, đã thay bằng round-trip ở trên
+  - `flutter analyze` / `flutter test` / render tier Hallmark — **Không chạy** — không có B2; `puppeteer-core=no` dù có Chrome
+- Yêu cầu → test:
+  - Floor 20/48/34/63 + Reflex 24b/26b + WARN 49/F23 → sloplint before/after (77/3/3 → 0/0/0)
+  - Giữ nội dung, link, handler, id, test hook → diff attr counts + round-trip manifest
+  - Không đụng bundle Web School Admin `520040d2-...` → `other bundle untouched: True`
+- Lỗi hoặc cảnh báo mới: Không; sweep cuối sạch, lỗi EOF `QA.md` có sẵn từ trước
+- Chưa kiểm chứng: render/visual gates (thiếu `puppeteer-core`, model không nhận ảnh), Flutter build/test (không có B2), `git diff --check` trên `QA.md` do lỗi EOF có sẵn
+- Kết luận: **Đạt một phần** — polish tĩnh sạch; render/build unverified
+
+---
+
+## [2026-11-30 14:57] Nâng cấp Teacher dashboard theo hệ thống Student (5 tab, flag demo, token)
+- Phạm vi: `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (sửa), `frontend/lib/features/teacher/widgets/teacher_identity_card.dart` (mới), `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (mới), `frontend/test/widgets/teacher_dashboard_nav_test.dart` (mới), `QA.md` (entry này)
+- Môi trường: Linux x64, Dart SDK 3.14.1 stable, Flutter SDK có sẵn — local; project không có Section B nên không có lệnh B2
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <4 file Dart>` — **Đạt** — `Formatted 4 files (0 changed) in 0.07 seconds.` (lần đầu Failed với `Changed ... 3 files`, đã được duyệt chạy `dart format` rồi chạy lại)
+  - `git diff --check -- frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` — **Đạt** — exit 0
+  - `grep -n '[[:blank:]]$' <3 file Dart mới>` — **Đạt** — không có dòng thừa whitespace
+  - `git status --short --untracked-files=all` — **Đạt (soát scope)** — chỉ `teacher_dashboard_screen.dart` bị sửa trong `features/teacher`; 3 file mới đúng danh sách; 3 call site constructor (`login_screen.dart`, `splash_screen.dart`, `force_change_password_screen.dart`) không đổi
+  - `git diff --check -- QA.md` — **Lỗi có sẵn** — `QA.md:3582: new blank line at EOF.` (hunk tồn tại trước batch này, không sửa ngoài scope)
+  - `flutter analyze` / `flutter test` — **Không chạy** — theo lựa chọn B2 "Không có, ghi unverified"
+- Yêu cầu → test:
+  - 5 tab đúng nhãn tiếng Việt `Trang chủ / Lớp của tôi / Điểm danh / Bài tập / Thêm` → `TC-TEACHER-NAV-01` (đã viết, chưa chạy)
+  - Chuyển tab Lớp của tôi / Điểm danh / Bài tập → `TC-TEACHER-NAV-02`, `TC-TEACHER-NAV-03` (đã viết, chưa chạy)
+  - Fallback demo dùng tên Việt, không còn `Amit Verma` / `Teacher Dashboard` → `TC-TEACHER-NAV-04` (đã viết, chưa chạy)
+  - Giữ route 6 màn hình rời qua tile/tab → `TC-TEACHER-NAV-05` + soát wiring bằng tay từ diff
+- Lỗi hoặc cảnh báo mới: Không; format check sạch sau khi được duyệt format 3 file
+- Chưa kiểm chứng: biên dịch và chạy test Flutter (không có lệnh B2); gate thị giác Hallmark (model không nhận input ảnh); bundle teacher trong `Demo ứng dụng giáo dục.html` ngoài scope nên gate 84 vẫn mở
+- Kết luận: **Đạt một phần** — QA tĩnh sạch; build/test unverified
+
+---
+
+## [2026-11-30 14:43] SECURITY FIX (C2): Loại bỏ hardcoded JWT/AES secrets và thêm fail-fast startup validation
+- Phạm vi: `src/main/resources/application.properties`, `src/test/resources/application.properties`, `security/jwt/JwtUtils.java`, `config/EncryptionConfig.java`, `test/java/com/school/backend/config/EncryptionAndJwtConfigTest.java`
+- Môi trường: Linux, Java 21, Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test-compile -q` — **Đạt** — 0 lỗi biên dịch (main + test)
+  - `./mvnw test -Dtest="EncryptionAndJwtConfigTest,EducationLevelTest,MarksCalculationHelperTest"` — **Đạt** — `Tests run: 42, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (4/4 test mới trong `EncryptionAndJwtConfigTest` PASS)
+- Yêu cầu → test:
+  - Chặn key thiếu / sai Base64 / sai độ dài 192-bit → `EncryptionAndJwtConfigTest.encryptionConfig_invalidKeys_shouldFailFast`, `jwtUtils_invalidSecrets_shouldFailFast`
+  - Encrypt/decrypt 256-bit roundtrip & ném lỗi khi sai key (`AEADBadTagException`) → `EncryptionAndJwtConfigTest.encryptionConfig_validKey_roundtripAndWrongKeyFails`
+  - Ký & xác thực JWT khi secret hợp lệ → `EncryptionAndJwtConfigTest.jwtUtils_validSecret_shouldSignAndVerify`
+- Lỗi hoặc cảnh báo mới: Không
+- Chưa kiểm chứng: Spring Boot full startup với `JWT_SECRET`/`DB_ENCRYPTION_KEY` thật trên môi trường có PostgreSQL (cần kiểm tra khi deploy / chạy local).
+- Kết luận: **Đạt** (biên dịch sạch + 42/42 unit tests PASS)
+
+---
+
+## [2026-11-30 14:29] QA HARDENING: Sửa rate-limit enumeration, thêm @Valid chống NPE, hoàn thiện AuthSignupSecurityTest
+- Phạm vi: `controller/AuthController.java`, `test/java/com/school/backend/controller/AuthSignupSecurityTest.java`
+- Môi trường: Linux, Java 21, Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test-compile -q` — **Đạt** — 0 lỗi biên dịch (bao gồm cả source và test)
+  - `./mvnw test -Dtest="EducationLevelTest,MarksCalculationHelperTest"` — **Đạt** — `Tests run: 38, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- Yêu cầu → test:
+  - Chống side-channel enumeration qua mã 429 → `TC-SEC-03` kiểm tra cả SĐT hợp lệ và không hợp lệ đều trả 200 ở lần 1 và 429 ở lần 2
+  - Chống NPE 500 khi `phone` null/rỗng → `sendOtp(@Valid @RequestBody OtpRequest)` + `TC-SEC-04` kiểm tra `{"phone": ""}` và `{}` đều trả 400 Bad Request
+  - Dọn unused import `java.util.Set` → `./mvnw test-compile` sạch
+- Lỗi hoặc cảnh báo mới: Không
+- Chưa kiểm chứng: `AuthSignupSecurityTest` (integration test `@SpringBootTest`) chưa chạy được trong sandbox do không có PostgreSQL đang chạy. Cần chạy `./mvnw test -Dtest=AuthSignupSecurityTest` trên môi trường có DB.
+- Kết luận: **Đạt một phần** — `test-compile` + 38/38 unit tests PASS; integration tests chờ môi trường có DB
+
+---
+
+## [2026-11-30 14:04] SECURITY FIX: Vá CRITICAL-1 Account Takeover — Disable /signup, chống phone enumeration, fix password=phone
+- Phạm vi: `controller/AuthController.java`, `test/java/com/school/backend/controller/AuthSignupSecurityTest.java`
+- Môi trường: Linux, Java 21, Maven 3.x — sandbox (không có PostgreSQL)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw compile` — **Đạt** — 0 lỗi biên dịch
+  - `./mvnw test -Dtest="EducationLevelTest,MarksCalculationHelperTest"` — **Đạt** — 38/38 unit tests PASS
+  - `./mvnw test` (toàn bộ) — **Chưa kiểm chứng đầy đủ** — 57 integration tests fail vì PostgreSQL không chạy trong sandbox (pre-existing, không liên quan đến thay đổi này)
+- Yêu cầu → test:
+  - Vô hiệu hóa `/signup` → TC-SEC-01: gọi POST /api/auth/signup → expect 410 Gone
+  - Chống phone enumeration → TC-SEC-02/03: POST /send-otp với SĐT không tồn tại → expect 200 (không phải 400)
+  - Fix password=phone → kiểm tra verify-otp tạo User với random password
+- Lỗi hoặc cảnh báo mới: Không
+- Chưa kiểm chứng: Integration tests (TC-SEC-01 đến TC-SEC-04) chưa chạy được do môi trường build thiếu PostgreSQL. Cần chạy trên máy có DB để xác nhận.
+- Kết luận: **Đạt một phần** — compile + unit tests PASS; integration tests chờ môi trường có DB
+
+---
+
 # BÁO CÁO KIỂM ĐỊNH CHẤT LƯỢNG TOÀN DIỆN (SENIOR QA AUDIT REPORT)
 **Dự án**: Hệ thống Quản trị & Sổ liên lạc Giáo dục Đại Việt (Project-GD)  
 **Phân hệ**: Backend (Spring Boot 3.5 / Java 21) & Frontend (Flutter)  
@@ -5,6 +1361,64 @@
 **Người kiểm định**: Senior QA Engineer & Security Auditor  
 **Tài liệu đối soát kiến trúc**: [quan-he-du-lieu.md](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Đại Việt/Project-GD/quan-he-du-lieu.md)  
 **Thời gian cập nhật**: 15/10/2026 (Hoàn tất đóng 100% 5 Bugs QA, Khóa BOLA/ReBAC & 26/26 Tests PASS)  
+
+---
+
+## [2026-11-30 13:50] Senior QA recheck — follow-up fixes
+- Phạm vi: [frontend/animal-card.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/frontend/animal-card.html), [frontend/web/index.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/frontend/web/index.html), [App-Web.dc.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Web School Admin-html/App-Web.dc.html), [Demo ứng dụng giáo dục.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/Demo ứng dụng giáo dục.html), [.hallmark/log.json](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/.hallmark/log.json), [QA.md](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/QA.md). Ring cố định của Demo giữ nguyên theo xác nhận của người dùng.
+- Môi trường: Linux local, Node v22.23.1, Chrome `/usr/bin/google-chrome`, Hallmark sloplint `v2.0.0`, chạy trên filelocal/test.
+- Lệnh đã chạy và kết quả:
+  - Sweep lần 1, sau khi bỏ gate `.js` — **Failed** — `FAIL 62 :104 #loading-screen.fade-out is hidden at rest (opacity: 0) and depends on a script to appear` và `FAIL 62 :1454 .brand-reveal-wrap is hidden at rest (opacity: 0) and depends on a script to appear`; `sloplint: 2 FAIL, 0 WARN, 2 WAIVED across 4 file(s).` (kept vẫn 7/7, 26/26, 4/4, 7/7, 4/4). Dừng theo Quy tắc 12, xin phép và khôi phục 2 selector `.js`, giữ rule `html:not(.js) .brand-reveal-wrap { display: none; }`.
+  - Sweep lần 2, sau fix gate 62 — **Đạt** — `render tier: 20 screenshots ... (1280x800, 1440x900, 1920x1080 folds; 1440 and 375 full pages)`; `sloplint: 0 FAIL, 0 WARN, 2 WAIVED across 4 file(s).`; `kept: fields 7/7, handlers 26/26, script hooks 4/4, headings 7/7, figures 4/4; before 139 FAIL, 21 REFLEX, now 0 FAIL, 0 REFLEX`.
+  - `python3` tính tỷ lệ tương phản — **Đạt** — `--ink #20242A` trên `--paper #FBFAF7` = `14.93:1` cho `.value` và `.panel input`; 10 màu con vật chỉ còn dùng cho viền/SVG; `color: var(--ink)` 6 chỗ, không còn `color: var(--c)` cho text.
+  - `python3` mô phỏng cascade tĩnh `index.html` — **Đạt** — `js + chưa ready → display:flex, opacity:0`; `js + ready → opacity:1, pointer-events:auto`; `no .js (CSP chặn inline script) → display:none`. Đây là mô phỏng tĩnh, chưa chạy browser CSP thật.
+  - `python3 json.load` + `json.loads` — **Đạt** — `JSON OK` cho `log.json`, `preflight.json`, `before.json` và 4 script `__bundler/*` (`manifest 241889`, `ext_resources 6`, `page_order 83`, `template 1496`).
+  - `python3` + `node new Function` trên JS inline 4 file — **Đạt** — `JS syntax OK`.
+  - `git diff --check -- frontend/animal-card.html frontend/web/index.html .hallmark/log.json` — **Đạt** — exit 0; `git diff --check` toàn repo — **Failed** — `QA.md:3508: new blank line at EOF`, thuộc hunk có sẵn từ trước, không nằm trong lượt sửa này.
+  - `grep` secrets và stamp — **Đạt** — không có key/password/token thật; 4 stamp đều `structural: none printed`.
+- Yêu cầu → test:
+  - Major: contrast `.value`/`.panel input` → tính lại 10 màu + verify `--ink` = 14.93:1.
+  - Minor: no-JS/CSP `index.html` → rule `html:not(.js)` ẩn wrapper khi không có class `js`; gate 62 vẫn sạch ở lượt sweep cuối.
+  - Minor: cross-check git → `git ls-files --error-unmatch "Demo ứng dụng giáo dục.html"` trả `lỗi: đặc tả đường dẫn ... không khớp với bất kỳ tập tin nào mà git biết`; file nằm ngoài git tracking, chỉ đối chiếu qua `.hallmark/redesign-patch.diff`.
+  - Nit: stamp không nhất quán → 4 stamp đồng bộ `structural: none printed`; claim “fix contrast” trong `log.json` đổi thành “state sweep + follow-up contrast fix”.
+  - Nit: waiver reason trong `index.html` giữ nguyên (nằm ngoài phạm vi đã duyệt).
+  - Demo focus ring → giữ ring cố định; sweep vẫn pass gate 26a.
+- Lỗi hoặc cảnh báo mới: Lần 1 có 2 `FAIL 62` do bỏ gate `.js`; đã khôi phục gate mà **không** waive gate hay disable rule. Không có secrets mới; vẫn 2 `WAIVED` gate 80 có chủ đích. `QA.md:3508` là lỗi cũ, không sửa ngoài phạm vi.
+- Chưa kiểm chứng: `./mvnw test`, `flutter analyze`, `flutter test` — project không có `AGENTS.md` Section B, chưa có lệnh B2; gate trực quan 44/58/75/41/9/77/78/79/11/84 chưa tự verify bằng mắt vì model không nhận input ảnh (`compare.html` và 20 screenshots có sẵn); kịch bản CSP/no-JS mới mô phỏng cascade tĩnh, chưa browser thật; `Demo ứng dụng giáo dục.html` ngoài git tracking nên Rule 12 chỉ đối chiếu được qua backup; `gradle-wrapper.properties` và `HA_TANG_VA_DU_TOAN_CHI_PHI.md` giữ nguyên dirty cũ.
+- Kết luận: **Đạt** trong phạm vi HTML/sloplint sau fix gate 62; build/test và visual/CSP runtime vẫn unverified.
+
+---
+
+## [2026-11-30 11:35] Hallmark polish — 4 bề mặt HTML
+- Phạm vi: [App-Web.dc.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Web School Admin-html/App-Web.dc.html), [Demo ứng dụng giáo dục.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/Demo ứng dụng giáo dục.html), [frontend/web/index.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/frontend/web/index.html), [frontend/animal-card.html](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/frontend/animal-card.html), [.hallmark/log.json](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/.hallmark/log.json), [.hallmark/preflight.json](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/.hallmark/preflight.json), [QA.md](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/QA.md)
+- Môi trường: Linux local, Node v22.23.1, Chrome `/usr/bin/google-chrome`, Hallmark sloplint (`v2.0.0` stamp), chạy trên filelocal/test.
+- Lệnh đã chạy và kết quả:
+  - `CHROME_PATH=/usr/bin/google-chrome node /home/dotrongminh/.agents/skills/hallmark/scripts/sloplint.mjs "../Web School Admin-html/App-Web.dc.html" "Demo ứng dụng giáo dục.html" frontend/web/index.html frontend/animal-card.html --scope app --render --kept` — Đạt — `render tier: 20 screenshots ... (1280x800, 1440x900, 1920x1080 folds; 1440 and 375 full pages)`; `sloplint: 0 FAIL, 0 WARN, 2 WAIVED across 4 file(s).`; `kept: fields 7/7, handlers 26/26, script hooks 4/4, headings 7/7, figures 4/4; before 139 FAIL, 21 REFLEX, now 0 FAIL, 0 REFLEX`; `compare: .../Web School Admin-html/.hallmark/compare.html, .hallmark/compare.html, frontend/web/.hallmark/compare.html, frontend/.hallmark/compare.html shows before and after side by side`.
+  - `python3` đọc `.hallmark/preflight.json`, `.hallmark/log.json`, `.hallmark/before.json` bằng `json.load` — Đạt — `JSON OK` cho cả 3 file.
+  - `python3` + `json.loads` trên 4 script `__bundler/*` của Demo — Đạt — `JSON OK manifest 241889`, `JSON OK template 1496`, `JSON OK ext_resources 6`, `JSON OK page_order 83` (lỗi `Unexpected non-whitespace character after JSON at position 326` đã hết).
+  - `git -C Project-GD status --short --untracked-files=all` và `git diff --stat` — Đạt — trong repo chỉ đổi `frontend/animal-card.html`, `frontend/web/index.html` và append entry này vào `QA.md`; `Demo ứng dụng giáo dục.html` không nằm trong diff git, `App-Web.dc.html` nằm ngoài repo; `gradle-wrapper.properties` và `HA_TANG_VA_DU_TOAN_CHI_PHI.md` giữ nguyên trạng thái dirty cũ.
+- Yêu cầu → test:
+  - Giữ nguyên wiring/form/handler/heading/figure → `--kept` báo `fields 7/7, handlers 26/26, script hooks 4/4, headings 7/7, figures 4/4`.
+  - Demo bundler unpack được sau khi sửa template → parse lại 4 script `__bundler/*` và render lại có iframe/heading.
+  - Sửa contrast, font literal, overflow, focus/state, spacing → sweep render 0 FAIL / 0 REFLEX / 0 WARN.
+  - Giữ mascot theo xác nhận của người dùng → 2 waiver gate 80, mỗi cái có guard `aria-label` và reason riêng; không có finding `WAIVER` bị từ chối.
+- Lỗi hoặc cảnh báo mới: Không. Chỉ còn 2 `WAIVED` có chủ đích; không có secrets/API key mới (token chỉ là màu và font).
+- Chưa kiểm chứng: Build/analyze/test (`./mvnw test`, `flutter analyze`, `flutter test`) — project không có `AGENTS.md` Section B và chưa có lệnh B2 từ người dùng; thay đổi là HTML tĩnh nên không có unit test tự động chạy được. Các gate trực quan 44/58/75/41/9/77/78/79/11/84 chưa tự verify bằng mắt vì model hiện tại không nhận input ảnh; screenshots và `compare.html` có sẵn để reviewer kiểm tra.
+- Kết luận: Đạt trong phạm vi HTML/sloplint; build/test và visual review vẫn unverified.
+
+---
+
+## [2026-11-30 10:50] Đồng bộ tài liệu kiến trúc hạ tầng HA_TANG_VA_DU_TOAN_CHI_PHI.md
+- Phạm vi: [HA_TANG_VA_DU_TOAN_CHI_PHI.md](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/HA_TANG_VA_DU_TOAN_CHI_PHI.md), [QA.md](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/QA.md)
+- Môi trường: Linux local, kiểm tra cú pháp tài liệu Markdown (Tầng 1 — Docs-only)
+- Lệnh đã chạy và kết quả:
+  - `python3` kiểm tra cân xứng code fence trên `HA_TANG_VA_DU_TOAN_CHI_PHI.md` — Đạt — `Total lines: 335`, `Code fences at lines: [38, 65, 168, 184, 213, 219, 227, 237, 274, 282]`, `Balanced: True`
+- Yêu cầu → test:
+  - Đồng bộ số liệu R2 (~$0.29/tháng ~ 7.300đ) giữa Mục 3.2 và Bảng Mục 5 → Kiểm tra đối chiếu văn bản trực tiếp
+  - Đồng bộ sơ đồ Mermaid Mục 6 (Runtime Secret Store, chính sách xoay vòng nội bộ, mục tiêu rollback < 60s) và Timeline Mục 8 (tệp đã kiểm kê) → Kiểm tra trực tiếp và verify code fence cân xứng
+- Lỗi hoặc cảnh báo mới: Không
+- Chưa kiểm chứng: Không áp dụng full build/test code vì lượt sửa này chỉ cập nhật tài liệu `.md` (Tầng 1 theo Quy tắc 12). Số liệu test code gần nhất vẫn giữ nguyên ở Mục 12 và 13 (91 Backend + 216 Frontend).
+- Kết luận: Đạt
 
 ---
 
@@ -3451,5 +4865,24 @@ Qua rà soát chuyên sâu toàn bộ API, luồng dữ liệu bảng điểm v�
   - ✅ **91 / 91 tests PASSED (100% BUILD SUCCESS, 0 Failures, 0 Errors)**.
   - Tổng thời gian chạy: 01:01 phút.
 
+---
 
+## 13. BÁO CÁO KIỂM ĐỊNH TOÀN DIỆN FRONTEND FLUTTER & ĐỐI SOÁT TỔNG THỂ (OCTOBER 2026)
 
+### 1. Kiểm thử Tự Động Toàn Bộ Frontend Flutter (`flutter test`)
+- **Lệnh thực thi**: `flutter test` tại thư mục `/home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/frontend`.
+- **Kết quả kiểm chứng**: ✅ **216 / 216 tests PASSED (100% All tests passed, 0 Failures, 0 Errors)**.
+- **Thời gian chạy**: ~32 giây.
+- **Các phân hệ kiểm thử cốt lõi**:
+  - `page_flip`: Toàn bộ tương tác cử chỉ lật trang 3D (`page_flip_view_test.dart`), hình học nếp gấp trang (`fold_geometry_test.dart`), cửa sổ trượt nạp ảnh đa luồng (`page_image_window_test.dart`).
+  - `intro`: Cổng khởi động ứng dụng và vòng đời intro animation (`intro_gate_test.dart`).
+  - `mock_provider`: Tương thích mục lục và nội dung mô phỏng sách theo cấp học (`book_mock_content_provider_test.dart`).
+  - `typography`: Co giãn kích thước font chữ và kiểu chữ theo 3 cấp học (`education_level_typography_test.dart`).
+
+### 2. Tổng Hợp Tình Trạng Sẵn Sàng Toàn Hệ Thống (Mã Nguồn & Kiến Trúc)
+* **Tổng số bài kiểm thử tự động (Automated Tests)**: **307 bài test**
+  - **Backend Spring Boot**: **91 / 91 tests PASSED (100%)**
+  - **Frontend Flutter**: **216 / 216 tests PASSED (100%)**
+* **Kho Sách Thực Tế**:
+  - Local máy chủ: Đã số hóa và render thành công **6 cuốn sách mẫu (562 ảnh JPEG tĩnh)**.
+  - Cloudflare R2: Đang ở giai đoạn **Kế hoạch Kiến trúc (Planned)** theo tài liệu [`HA_TANG_VA_DU_TOAN_CHI_PHI.md`](file:///home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/HA_TANG_VA_DU_TOAN_CHI_PHI.md).

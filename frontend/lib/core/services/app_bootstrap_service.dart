@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
-import 'package:ashadeep/screens/login_screen.dart';
+import 'package:ashadeep/features/auth/screens/login_screen.dart';
 import 'package:ashadeep/features/student/screens/student_dashboard_screen.dart';
 import 'package:ashadeep/features/admin/screens/dashboard_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_dashboard_screen.dart';
@@ -40,8 +41,15 @@ class AppBootstrapService {
           return const LoginScreen();
         }
 
-        // Bỏ qua ping mạng nếu là phiên demo hoặc chế độ giả lập offline
-        if (token.startsWith('mock_jwt_') || ApiConstants.isDemoMode) {
+        // Không cho phép mock_jwt_ vượt qua xác thực trên bản Release
+        if (token.startsWith('mock_jwt_') && !kDebugMode) {
+          await AuthService().logout();
+          return const LoginScreen();
+        }
+
+        // Bỏ qua ping mạng nếu là phiên demo trong môi trường Debug
+        if (kDebugMode &&
+            (token.startsWith('mock_jwt_') || ApiConstants.isDemoMode)) {
           final user = User.fromJson(userData);
           return _getScreenForUser(user);
         }

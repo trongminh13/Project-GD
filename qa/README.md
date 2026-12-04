@@ -31,8 +31,8 @@
 | 0 — Khung | Cấu trúc thư mục, test plan, endpoint inventory, bug template | ✅ Xong | 2026-10-15 |
 | 1 — P0 | Test case bảo mật ReBAC, dữ liệu lõi, thanh toán (54 SEC, ATT, HW, IMP, PAY) | ✅ Xong | 2026-10-15 |
 | 2 — P1/P2/P3 | Toàn bộ 11 module (196 test case), dữ liệu seed, tài khoản, 9 file Excel mẫu | ✅ Xong | 2026-10-15 |
-| 3 — Chạy | Chạy 35 ca P0 thực tế qua JUnit/Postgres, 27 Pass, 5 Fail -> mở 5 BUG | ✅ Xong | 2026-10-15 |
-| 4 — Nghiệm thu | UAT checklist theo 4 vai trò, Release checklist sẵn sàng phát hành | ✅ Xong | 2026-10-15 |
+| 3 — Chạy | Đợt 1 (15/10): chạy 35/196 ca P0 (27 Pass, 5 Fail → 5 BUG, 3 Chờ quyết định; 161 ca chưa chạy ở hồ sơ tĩnh). Các đợt kiểm thử tự động tiếp theo (tới 01/12: 252/252 Flutter tests + Backend Mockito) xem tại [QA.md](../QA.md) | 🟡 Đợt 1 xong (xem tiếp `QA.md`) | 2026-10-15 |
+| 4 — Nghiệm thu | UAT checklist theo 4 vai trò, Release checklist (chờ hoàn tất E2E backend thật trước khi phát hành) | 🟡 Chờ bổ sung E2E | 2026-10-15 |
 
 ---
 

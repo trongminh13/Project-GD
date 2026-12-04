@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
 /// Modal BottomSheet xem trước và in Phiếu báo điểm khổ A4 chuẩn Bộ GD&ĐT

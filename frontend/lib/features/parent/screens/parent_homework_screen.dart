@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
@@ -33,7 +34,10 @@ class _ParentHomeworkScreenState extends State<ParentHomeworkScreen>
     super.didChangeDependencies();
     if (_resolvedStudentId == null) {
       final argId = ModalRoute.of(context)?.settings.arguments;
-      _resolvedStudentId = widget.studentId ?? (argId is int ? argId : int.tryParse(argId?.toString() ?? '51')) ?? 51;
+      _resolvedStudentId =
+          widget.studentId ??
+          (argId is int ? argId : int.tryParse(argId?.toString() ?? '51')) ??
+          51;
       _loadHomework();
     }
   }
@@ -66,6 +70,10 @@ class _ParentHomeworkScreenState extends State<ParentHomeworkScreen>
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabGradientColors = isDark
         ? [const Color(0xFF5C6BC0), const Color(0xFF3949AB)]
@@ -153,10 +161,7 @@ class _ParentHomeworkScreenState extends State<ParentHomeworkScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            HomeworkCard(
-              data: task,
-              mode: HomeworkCardMode.parentView,
-            ),
+            HomeworkCard(data: task, mode: HomeworkCardMode.parentView),
             if (feedback != null && feedback.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -168,12 +173,19 @@ class _ParentHomeworkScreenState extends State<ParentHomeworkScreen>
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.comment_outlined, size: 16, color: Colors.orange),
+                    const Icon(
+                      Icons.comment_outlined,
+                      size: 16,
+                      color: AppColors.warning,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'Lời phê của thầy/cô: $feedback',
-                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                        ),
                       ),
                     ),
                   ],

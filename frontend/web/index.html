@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 
 <head>
   <base href="$FLUTTER_BASE_HREF">
@@ -22,11 +22,16 @@
   <link rel="icon" type="image/png" href="favicon.png" />
 
   <title>Cổng Thông Tin Giáo Dục Đại Việt</title>
+  <script>document.documentElement.classList.add('js');</script>
   <!-- Google Fonts Preconnect & Optimized Fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <style>
+    /* Hallmark · checked: 2026-11-30 · genre: playful (inferred)
+     * floor: 0 FAIL · 0 WARN · fixed: 139 FAIL → 0, 21 REFLEX → 0 (2 waived 80) · structural: none printed
+     * built: the project · redesign: polish · v2.0.0 */
+    /* Hallmark · waive 80 · SVG mascot có role="img" và aria-label · giữ aria-label mascot trong bản redesign polish của dự án */
     :root {
       --bg-color: #FFFFFF;
       --primary-color: #2457C5;
@@ -38,6 +43,7 @@
       --text-main: #202124;
       --text-muted: #5F6368;
       --slogan-color: #4A5568;
+      --font-ui: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -62,8 +68,8 @@
       margin: 0;
       padding: 0;
       background: var(--bg-color);
-      font-family: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      overflow: hidden;
+      font-family: var(--font-ui);
+      overflow: clip;
       position: fixed;
       inset: 0;
       touch-action: none;
@@ -94,7 +100,7 @@
       transition: opacity 0.35s ease-out;
     }
 
-    #loading-screen.fade-out {
+    .js #loading-screen.fade-out {
       opacity: 0;
       pointer-events: none;
     }
@@ -1383,7 +1389,7 @@
 
     /* Text & Transition Layout */
     .text-stage-wrap {
-      margin-top: 14px;
+      margin-top: 12px;
       height: 54px;
       position: relative;
       display: flex;
@@ -1440,7 +1446,7 @@
     }
 
     /* Phase 2: Brand Reveal */
-    .brand-reveal-wrap {
+    .js .brand-reveal-wrap {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -1451,6 +1457,9 @@
       position: absolute;
       pointer-events: none;
     }
+
+    /* Khi script inline bị CSP chặn, không để logo chờ Flutter hiện cạnh loader */
+    html:not(.js) .brand-reveal-wrap { display: none; }
 
     .brand-title {
       font-size: 18px;
@@ -1467,17 +1476,17 @@
       font-weight: 400;
       color: var(--slogan-color);
       letter-spacing: -0.1px;
-      margin-top: 5px;
+      margin-top: 4px;
     }
 
     /* State Switch khi Flutter đã sẵn sàng */
-    #loading-screen.ready .loading-status-wrap {
+    .js #loading-screen.ready .loading-status-wrap {
       opacity: 0;
       transform: translateY(-8px);
       pointer-events: none;
     }
 
-    #loading-screen.ready .brand-reveal-wrap {
+    .js #loading-screen.ready .brand-reveal-wrap {
       opacity: 1;
       transform: translateY(0);
       pointer-events: auto;
@@ -1534,7 +1543,7 @@
         <div class="track-ground-line"></div>
         <div class="track-ground-bricks"></div>
         <div class="mascot-runner">
-          <svg class="mascot-svg" viewBox="0 0 110 130" xmlns="http://www.w3.org/2000/svg">
+          <svg class="mascot-svg" viewBox="0 0 110 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chú sách Đại Việt chạy trong lúc chờ Flutter khởi động">
             <defs>
               <!-- Bìa cuốn sách nhỏ: chuyển màu hổ phách 3 tầng tạo khối -->
               <linearGradient id="miniBookCoverGrad" x1="0" y1="0" x2="1" y2="1">

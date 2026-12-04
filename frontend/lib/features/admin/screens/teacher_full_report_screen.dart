@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 
 class TeacherFullReportScreen extends StatelessWidget {
@@ -13,12 +14,13 @@ class TeacherFullReportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: Text('Report: $name'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: Text('Báo cáo: $name'), elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -37,13 +39,23 @@ class TeacherFullReportScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _buildStatCard('Total Working', '120', AppColors.primaryOf(context)),
+                  child: _buildStatCard(
+                    'Total Working',
+                    '120',
+                    AppColors.primaryOf(context),
+                  ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildStatCard('Present', '110', AppColors.success)),
+                Expanded(
+                  child: _buildStatCard('Present', '110', AppColors.success),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildStatCard('Leaves Taken', '10', AppColors.warning),
+                  child: _buildStatCard(
+                    'Leaves Taken',
+                    '10',
+                    AppColors.warning,
+                  ),
                 ),
               ],
             ),
@@ -53,9 +65,24 @@ class TeacherFullReportScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            _buildLeaveHistoryItem(context, '10 Feb 2025', 'Sick Leave', 'Approved'),
-            _buildLeaveHistoryItem(context, '05 Jan 2025', 'Casual Leave', 'Approved'),
-            _buildLeaveHistoryItem(context, '20 Dec 2024', 'Emergency', 'Approved'),
+            _buildLeaveHistoryItem(
+              context,
+              '10 Feb 2025',
+              'Sick Leave',
+              'Approved',
+            ),
+            _buildLeaveHistoryItem(
+              context,
+              '05 Jan 2025',
+              'Casual Leave',
+              'Approved',
+            ),
+            _buildLeaveHistoryItem(
+              context,
+              '20 Dec 2024',
+              'Emergency',
+              'Approved',
+            ),
 
             const SizedBox(height: 24),
             _buildSectionHeader(context, 'Performance & Credentials'),
@@ -139,7 +166,12 @@ class TeacherFullReportScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLeaveHistoryItem(BuildContext context, String date, String type, String status) {
+  Widget _buildLeaveHistoryItem(
+    BuildContext context,
+    String date,
+    String type,
+    String status,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -157,7 +189,10 @@ class TeacherFullReportScreen extends StatelessWidget {
               Text(date, style: const TextStyle(fontWeight: FontWeight.bold)),
               Text(
                 type,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondaryOf(context),
+                ),
               ),
             ],
           ),

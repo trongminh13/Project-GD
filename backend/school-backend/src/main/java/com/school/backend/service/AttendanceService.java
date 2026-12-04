@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.*;
 import com.school.backend.enums.AttendanceStatus;
 import com.school.backend.payload.request.BulkAttendanceRequest;
@@ -29,6 +30,9 @@ public class AttendanceService {
 
     @Autowired
     private ParentRepository parentRepository;
+
+    @Autowired
+    private BlindIndexHelper blindIndexHelper;
 
     @Autowired
     private GuardianStudentRepository guardianStudentRepository;
@@ -62,7 +66,7 @@ public class AttendanceService {
         if (isParent) {
             boolean isAuthorized = false;
             // 1. ReBAC: Kiểm tra qua bảng nối guardian_students
-            Optional<Parent> parentOpt = parentRepository.findByPhone(currentUsername);
+            Optional<Parent> parentOpt = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(currentUsername));
             if (parentOpt.isPresent()) {
                 isAuthorized = guardianStudentRepository.findByGuardianIdAndStudentId(parentOpt.get().getId(), studentId).isPresent();
             }
@@ -113,7 +117,17 @@ public class AttendanceService {
         }
     }
 
-    public Attendance markAttendance(Attendance attendance) {
+    @Transactional
+    public Attendance markAttendance(Student student, com.school.backend.payload.request.AttendanceMarkRequest request) {
+        LocalDate targetDate = request.getDate() != null ? request.getDate() : LocalDate.now();
+        Attendance attendance = attendanceRepository.findByStudentIdAndDate(student.getId(), targetDate)
+                .orElseGet(() -> {
+                    Attendance created = new Attendance();
+                    created.setStudent(student);
+                    created.setDate(targetDate);
+                    return created;
+                });
+        attendance.setStatus(request.getStatus());
         return attendanceRepository.save(attendance);
     }
 

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/school_class.dart';
+import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 import 'package:ashadeep/core/services/teacher_service.dart';
-import 'package:ashadeep/models/teacher.dart';
+import 'package:ashadeep/core/models/teacher.dart';
 
 class ClassManagementScreen extends StatefulWidget {
   const ClassManagementScreen({super.key});
@@ -59,7 +60,7 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('Hủy'),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -219,7 +220,7 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
                                     _loadClasses(); // Refresh main screen
                                   }
                                 },
-                                child: const Text('Save'),
+                                child: const Text('Lưu'),
                               ),
                             ],
                           ),
@@ -244,14 +245,13 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: const Text(
-          'Manage Classes',
-        ),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Quản lý lớp học'), elevation: 0),
       body: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _classes.length,
@@ -265,7 +265,9 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
             child: ListTile(
               contentPadding: const EdgeInsets.all(16),
               leading: CircleAvatar(
-                backgroundColor: AppColors.secondaryOf(context).withValues(alpha: 0.1),
+                backgroundColor: AppColors.secondaryOf(
+                  context,
+                ).withValues(alpha: 0.1),
                 child: Text(
                   schoolClass.grade,
                   style: TextStyle(
@@ -275,11 +277,11 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
                 ),
               ),
               title: Text(
-                'Class ${schoolClass.grade}',
+                'Lớp ${schoolClass.grade}',
                 style: AppTextStyles.heading2(context).copyWith(fontSize: 18),
               ),
               subtitle: Text(
-                'Class Teacher: ${schoolClass.classTeacherName}',
+                'GVCN: ${schoolClass.classTeacherName}',
                 style: TextStyle(
                   color: schoolClass.classTeacherId.isEmpty
                       ? AppColors.error
@@ -290,9 +292,9 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.book, color: Colors.blueAccent),
+                    icon: Icon(Icons.book, color: AppColors.primaryOf(context)),
                     onPressed: () => _showSubjectManagementDialog(schoolClass),
-                    tooltip: 'Manage Subjects',
+                    tooltip: 'Quản lý môn học',
                   ),
                   IconButton(
                     icon: Icon(
@@ -300,7 +302,7 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
                       color: AppColors.primaryOf(context),
                     ),
                     onPressed: () => _showAssignTeacherDialog(schoolClass),
-                    tooltip: 'Assign Class Teacher',
+                    tooltip: 'Phân công GVCN',
                   ),
                 ],
               ),
@@ -312,7 +314,10 @@ class _ClassManagementScreenState extends State<ClassManagementScreen> {
         onPressed: _showAddClassDialog,
         backgroundColor: AppColors.primaryOf(context),
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Add Class', style: TextStyle(color: Colors.white)),
+        label: const Text(
+          'Thêm lớp học',
+          style: TextStyle(color: Colors.white),
+        ),
       ),
     );
   }

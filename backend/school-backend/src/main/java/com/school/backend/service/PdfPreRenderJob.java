@@ -2,7 +2,6 @@ package com.school.backend.service;
 
 import com.school.backend.entity.MaterialFile;
 import com.school.backend.repository.MaterialFileRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
@@ -10,6 +9,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -25,16 +25,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class PdfPreRenderJob {
 
     private static final int RENDER_DPI   = 120; // Độ phân giải tối ưu cho màn hình di động
@@ -43,21 +42,37 @@ public class PdfPreRenderJob {
     private static final int JPEG_QUALITY = 80;  // 80% chất lượng cân bằng dung lượng và độ sắc nét
 
     private final MaterialFileRepository materialFileRepository;
-
-    @Qualifier("pdfRenderSemaphore")
     private final Semaphore pdfRenderSemaphore;
+    private final Executor pdfRenderExecutor;
+
+    @Value("${school.pdf.prerender-on-startup:true}")
+    private boolean prerenderOnStartup = true;
+
+    public PdfPreRenderJob(
+            MaterialFileRepository materialFileRepository,
+            @Qualifier("pdfRenderSemaphore") Semaphore pdfRenderSemaphore,
+            @Qualifier("pdfRenderExecutor") Executor pdfRenderExecutor) {
+        this.materialFileRepository = materialFileRepository;
+        this.pdfRenderSemaphore = pdfRenderSemaphore;
+        this.pdfRenderExecutor = pdfRenderExecutor;
+    }
 
     /**
-     * Tự động quét và kích hoạt render cho các tài liệu chưa được render khi hệ thống khởi động.
+     * Tự động quét và kích hoạt render bất đồng bộ cho các tài liệu chưa hoàn thành pre-render khi hệ thống khởi động.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void backfillUnrenderedMaterials() {
+        if (!prerenderOnStartup) {
+            log.info("[PreRender] Bỏ qua quét backfill lúc khởi động (school.pdf.prerender-on-startup=false)");
+            return;
+        }
         log.info("[PreRender] Bắt đầu quét backfill tài liệu chưa hoàn thành pre-render...");
         List<MaterialFile> unrendered = materialFileRepository.findByRenderedAtIsNull();
         for (MaterialFile mf : unrendered) {
             if (mf.getMaterial() != null && "PUBLISHED".equals(mf.getMaterial().getStatus())) {
-                log.info("[PreRender-Backfill] Kích hoạt render nền cho fileId={}", mf.getId());
-                preRenderAllPages(mf.getId());
+                Long fileId = mf.getId();
+                log.info("[PreRender-Backfill] Đẩy tác vụ render nền lên pdfRenderExecutor cho fileId={}", fileId);
+                pdfRenderExecutor.execute(() -> renderFileInternal(fileId));
             }
         }
     }
@@ -67,25 +82,39 @@ public class PdfPreRenderJob {
      */
     @Async("pdfRenderExecutor")
     public CompletableFuture<Void> preRenderAllPages(Long materialFileId) {
+        renderFileInternal(materialFileId);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    /**
+     * Thực thi render từng trang PDF sang JPEG; dùng chung cho cả backfill lẫn gọi @Async từ ngoài.
+     */
+    void renderFileInternal(Long materialFileId) {
         MaterialFile mf = materialFileRepository.findById(materialFileId).orElse(null);
         if (mf == null || mf.getRenderedAt() != null) {
-            return CompletableFuture.completedFuture(null);
+            return;
         }
 
-        Path baseDir   = Paths.get("uploads/materials").toAbsolutePath().normalize();
-        Path pdfPath   = baseDir.resolve(mf.getFileName()).normalize();
+        Path baseDir = com.school.backend.util.MaterialPathUtils.getMaterialsBaseDir();
+        Path pdfPath;
+        try {
+            pdfPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
+        } catch (IllegalArgumentException | SecurityException ex) {
+            log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
+            return;
+        }
         Path outputDir = baseDir.resolve("pages/" + materialFileId);
 
         if (!Files.exists(pdfPath)) {
             log.warn("[PreRender] Tệp PDF không tồn tại trên đĩa: {}", pdfPath);
-            return CompletableFuture.completedFuture(null);
+            return;
         }
 
         try {
             long fileMb = Files.size(pdfPath) / (1024 * 1024);
             if (fileMb > MAX_FILE_MB) {
                 log.warn("[PreRender] File {} dung lượng {}MB vượt ngưỡng cho phép {}MB", materialFileId, fileMb, MAX_FILE_MB);
-                return CompletableFuture.completedFuture(null);
+                return;
             }
             Files.createDirectories(outputDir);
 
@@ -96,7 +125,7 @@ public class PdfPreRenderJob {
                 int totalPages = doc.getNumberOfPages();
                 if (totalPages > MAX_PAGES) {
                     log.warn("[PreRender] File {} có {} trang vượt giới hạn {} trang", materialFileId, totalPages, MAX_PAGES);
-                    return CompletableFuture.completedFuture(null);
+                    return;
                 }
 
                 PDFRenderer renderer = new PDFRenderer(doc);
@@ -132,8 +161,6 @@ public class PdfPreRenderJob {
         } catch (Exception e) {
             log.error("[PreRender] Lỗi trong quá trình pre-render fileId={}: {}", materialFileId, e.getMessage(), e);
         }
-
-        return CompletableFuture.completedFuture(null);
     }
 
     private void saveJpeg(BufferedImage img, File dest, int quality) throws IOException {

@@ -25,10 +25,12 @@ import com.school.backend.repository.ParentRepository;
 import com.school.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile({"dev", "local"})
 public class DataSeeder implements CommandLineRunner {
 
     @Autowired
@@ -90,6 +92,9 @@ public class DataSeeder implements CommandLineRunner {
 
     @Autowired
     EnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    com.school.backend.config.BlindIndexHelper blindIndexHelper;
 
     @Autowired
     MarksRepository marksRepository;
@@ -252,7 +257,8 @@ public class DataSeeder implements CommandLineRunner {
 
         // Always ensure developer's test number is available for parent login testing
         String developerPhone = "9910157611";
-        if (parentRepository.findByPhone(developerPhone).isEmpty()) {
+        String developerPhoneHash = blindIndexHelper.hashPhone(developerPhone);
+        if (parentRepository.findByPhoneHash(developerPhoneHash).isEmpty()) {
             User devParentUser = new User();
             devParentUser.setUsername(developerPhone);
             devParentUser.setPassword(passwordEncoder.encode("123456"));
@@ -271,7 +277,7 @@ public class DataSeeder implements CommandLineRunner {
             System.out.println("Developer test parent already exists: Phone " + developerPhone);
         }
 
-        Parent devParent = parentRepository.findByPhone(developerPhone).orElse(null);
+        Parent devParent = parentRepository.findByPhoneHash(developerPhoneHash).orElse(null);
 
         // Seed 3 lớp học chuẩn cho 3 cấp học nếu chưa có
         SchoolClass class1A = schoolClassRepository.findByGradeAndSection("1", "A").orElseGet(() -> {
