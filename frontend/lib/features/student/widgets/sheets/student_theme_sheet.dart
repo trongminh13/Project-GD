@@ -1,5 +1,6 @@
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,7 +20,8 @@ void showStudentThemeCustomizationSheet(BuildContext context) {
 
         final currentMode =
             themeManager?.textColorMode ?? AppTextColorMode.defaultBlack;
-        final currentBg = themeManager?.bgImagePath ?? 'images/school.jpg';
+        final currentBg =
+            themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
 
         return Material(
           color: Colors.white,
@@ -232,16 +234,10 @@ void showStudentThemeCustomizationSheet(BuildContext context) {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      Image.asset(
-                                        b.assetPath,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => Container(
-                                          color: AppColors.surfaceAlt,
-                                          child: const Icon(
-                                            Icons.image_not_supported,
-                                            color: AppColors.textSub,
-                                          ),
-                                        ),
+                                      AppThemedBackdrop(
+                                        bgImagePath: b.assetPath,
+                                        lightOverlayAlpha: 0.0,
+                                        darkOverlayAlpha: 0.0,
                                       ),
                                       // Gradient đen mờ ở chân ảnh để đọc tên
                                       Positioned(

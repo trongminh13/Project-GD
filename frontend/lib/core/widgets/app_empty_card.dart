@@ -15,29 +15,51 @@ class AppEmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bgColor = isDark
+        ? theme.colorScheme.surfaceContainerLow
+        : AppColors.cardBg;
+    final borderColor = isDark ? theme.dividerColor : AppColors.cardBorder;
+    final titleColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textMain;
+    final msgColor = isDark
+        ? theme.colorScheme.onSurfaceVariant
+        : AppColors.textSub;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
-        border: Border.all(color: AppColors.cardBorder, width: AppColors.cardBorderWidth),
+        color: bgColor,
+        border: Border.all(
+          color: borderColor,
+          width: AppColors.cardBorderWidth,
+        ),
         borderRadius: AppColors.cardBorderRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: AppColors.textSub, size: 18),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(icon, color: msgColor, size: 18),
+                ),
                 const SizedBox(width: 8),
               ],
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textMain,
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: titleColor,
+                  ),
                 ),
               ),
             ],
@@ -45,9 +67,9 @@ class AppEmptyCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: AppColors.textSub,
+              color: msgColor,
               height: 1.4,
             ),
           ),

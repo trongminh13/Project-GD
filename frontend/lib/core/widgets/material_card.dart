@@ -70,7 +70,7 @@ class MaterialCard extends StatelessWidget {
       if (teacher.isNotEmpty) teacher,
       if (pageCount.isNotEmpty) '$pageCount trang',
       if (fileSize.isNotEmpty) fileSize,
-    ].join(' · ');
+    ];
 
     return InkWell(
       onTap: () {
@@ -139,14 +139,21 @@ class MaterialCard extends StatelessWidget {
                   ],
                   if (metadata.isNotEmpty) ...[
                     const SizedBox(height: 5),
-                    Text(
-                      metadata,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSub,
-                      ),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 2,
+                      children: [
+                        for (final item in metadata)
+                          Text(
+                            item,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSub,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],

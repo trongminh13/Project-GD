@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +8,10 @@ import 'package:ashadeep/core/services/student_portal_service.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
+import 'package:ashadeep/core/widgets/app_empty_card.dart';
+import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/format_utils.dart';
 import 'package:ashadeep/features/student/screens/student_take_homework_screen.dart';
@@ -41,6 +44,7 @@ class StudentDashboardScreen extends StatefulWidget {
 }
 
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
+  final _shellScaffoldKey = GlobalKey<ScaffoldState>();
   final _portalService = StudentPortalService();
   final _homeworkService = HomeworkService();
 
@@ -50,6 +54,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   bool _isLoading = true;
   bool _hasHomeworkError = false;
   bool _hasMaterialsError = false;
+  bool _hasNoticesError = false;
 
   // Dữ liệu từ Backend
   Map<String, dynamic>? _profile;
@@ -66,8 +71,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   // Bộ lọc môn học trong tab Học liệu
   String _selectedSubjectFilter = 'Tất cả';
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   StudentMarkbook? _markbook;
+  bool _hasMarksError = false;
 
   // Thông báo
   String _selectedNoticeAudience = 'Tất cả';
@@ -87,6 +95,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     _homework = _getAdaptiveMockHomework(initialLevel);
     _materials = _getAdaptiveMockMaterials(initialLevel);
     _notices = _getAdaptiveMockNotices(initialLevel);
+    // Dữ liệu mô phỏng chỉ nạp khi cờ demo bật; ngoài demo, học bạ null phải
+    // hiển thị empty/error state thay vì fallback giả.
+    if (FeatureFlags.useDemoFallback) {
+      _markbook = _getAdaptiveMockMarkbook();
+    }
     _isLoading = false;
 
     // 2. Đưa việc cập nhật Theme Provider và đồng bộ ngầm sau khi frame đầu đã hoàn tất dựng
@@ -107,6 +120,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       });
       _loadAllData();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    if (_searchQuery.isNotEmpty) {
+      setState(() => _searchQuery = '');
+    }
   }
 
   void _safeUpdateThemeEducationLevel(EducationLevel level) {
@@ -209,6 +235,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['grade'],
       _profile?['educationLevel'],
     );
+    if (mounted) {
+      setState(() => _hasMarksError = false);
+    }
     try {
       final futures = await Future.wait([
         _portalService.getMyMarks(),
@@ -228,15 +257,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               (FeatureFlags.useDemoFallback
                   ? _getAdaptiveMockMarkbook()
                   : null);
+          _hasMarksError = false;
         });
       }
     } catch (_) {
-      if (mounted && FeatureFlags.useDemoFallback) {
-        setState(() {
+      if (!mounted) return;
+      setState(() {
+        if (FeatureFlags.useDemoFallback) {
           _marks = _getAdaptiveMockMarks(level);
           _markbook = _getAdaptiveMockMarkbook();
-        });
-      }
+          _hasMarksError = false;
+        } else {
+          _markbook = null;
+          _hasMarksError = true;
+        }
+      });
     }
   }
 
@@ -315,6 +350,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['grade'],
       _profile?['educationLevel'],
     );
+    setState(() => _hasNoticesError = false);
     try {
       final list = await _portalService.getMyNotices();
       if (mounted) {
@@ -326,11 +362,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           } else {
             _notices = [];
           }
+          _hasNoticesError = false;
         });
       }
     } catch (_) {
-      if (mounted && FeatureFlags.useDemoFallback) {
-        setState(() => _notices = _getAdaptiveMockNotices(level));
+      if (mounted) {
+        setState(() {
+          if (FeatureFlags.useDemoFallback) {
+            _notices = _getAdaptiveMockNotices(level);
+            _hasNoticesError = false;
+          } else {
+            _notices = [];
+            _hasNoticesError = true;
+          }
+        });
       }
     }
   }
@@ -537,214 +582,76 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     } catch (_) {
       themeManager = null;
     }
-    final bgImagePath = themeManager?.bgImagePath ?? 'images/school.jpg';
+    final bgImagePath =
+        themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
+    final theme = Theme.of(context);
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
-    final isDesktop = MediaQuery.sizeOf(context).width >= 900;
-    final mainBody = SafeArea(
-      child: Column(
-        children: [
-          const DemoModeBanner(),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  )
-                : _buildCurrentTab(),
-          ),
-        ],
+    final contentColumn = Column(
+      children: [
+        const DemoModeBanner(),
+        Expanded(
+          child: _isLoading
+              ? Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.primaryOf(context),
+                  ),
+                )
+              : _buildCurrentTab(),
+        ),
+      ],
+    );
+
+    final body = isDesktop
+        ? contentColumn
+        : Stack(
+            children: [
+              Positioned.fill(
+                child: AppThemedBackdrop(
+                  bgImagePath: bgImagePath,
+                  blur: true,
+                  lightOverlayAlpha: 0.08,
+                  darkOverlayAlpha: 0.65,
+                ),
+              ),
+              Positioned.fill(child: contentColumn),
+            ],
+          );
+
+    final destinations = <AppShellDestination>[
+      const AppShellDestination(
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home,
+        label: 'Trang chủ',
       ),
-    );
-
-    final scaffold = Scaffold(
-      backgroundColor: Colors.transparent,
-      drawer: _buildStudentDrawer(),
-      drawerEnableOpenDragGesture: true,
-      drawerEdgeDragWidth: 60.0,
-      body: isDesktop
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _currentIndex,
-                  onDestinationSelected: (index) => _selectTab(index),
-                  backgroundColor: Colors.white,
-                  labelType: NavigationRailLabelType.all,
-                  selectedIconTheme: const IconThemeData(
-                    color: AppColors.primary,
-                  ),
-                  unselectedIconTheme: const IconThemeData(
-                    color: AppColors.textSub,
-                  ),
-                  selectedLabelTextStyle: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                  unselectedLabelTextStyle: const TextStyle(
-                    color: AppColors.textSub,
-                    fontSize: 12,
-                  ),
-                  destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home),
-                      label: Text('Trang chủ'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.calendar_today_outlined),
-                      selectedIcon: Icon(Icons.calendar_today),
-                      label: Text('Lịch học'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.menu_book_outlined),
-                      selectedIcon: Icon(Icons.menu_book),
-                      label: Text('Sách học'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.assignment_outlined),
-                      selectedIcon: Icon(Icons.assignment),
-                      label: Text('Bài tập'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.analytics_outlined),
-                      selectedIcon: Icon(Icons.analytics),
-                      label: Text('Bảng điểm'),
-                    ),
-                    NavigationRailDestination(
-                      icon: _unreadNoticesCount > 0
-                          ? Badge.count(
-                              count: _unreadNoticesCount,
-                              backgroundColor: AppColors.error,
-                              child: const Icon(Icons.notifications_outlined),
-                            )
-                          : const Icon(Icons.notifications_outlined),
-                      selectedIcon: _unreadNoticesCount > 0
-                          ? Badge.count(
-                              count: _unreadNoticesCount,
-                              backgroundColor: AppColors.error,
-                              child: const Icon(Icons.notifications),
-                            )
-                          : const Icon(Icons.notifications),
-                      label: const Text('Thông báo'),
-                    ),
-                  ],
-                ),
-                const VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: AppColors.border,
-                ),
-                Expanded(child: mainBody),
-              ],
-            )
-          : mainBody,
-      bottomNavigationBar: isDesktop
-          ? null
-          : Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  top: BorderSide(color: AppColors.border, width: 1.0),
-                ),
-              ),
-              child: BottomNavigationBar(
-                currentIndex: _currentIndex,
-                onTap: (index) => _selectTab(index),
-                type: BottomNavigationBarType.fixed,
-                backgroundColor: Colors.white,
-                selectedItemColor: AppColors.primary,
-                unselectedItemColor: AppColors.textSub,
-                selectedFontSize: 12,
-                unselectedFontSize: 12,
-                selectedLabelStyle: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                ),
-                elevation: 0,
-                items: [
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.home_outlined),
-                    activeIcon: Icon(Icons.home),
-                    label: 'Trang chủ',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.calendar_today_outlined),
-                    activeIcon: Icon(Icons.calendar_today),
-                    label: 'Lịch học',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.menu_book_outlined),
-                    activeIcon: Icon(Icons.menu_book),
-                    label: 'Sách học',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.assignment_outlined),
-                    activeIcon: Icon(Icons.assignment),
-                    label: 'Bài tập',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.analytics_outlined),
-                    activeIcon: Icon(Icons.analytics),
-                    label: 'Bảng điểm',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: _unreadNoticesCount > 0
-                        ? Badge.count(
-                            count: _unreadNoticesCount,
-                            backgroundColor: AppColors.error,
-                            child: const Icon(Icons.notifications_outlined),
-                          )
-                        : const Icon(Icons.notifications_outlined),
-                    activeIcon: _unreadNoticesCount > 0
-                        ? Badge.count(
-                            count: _unreadNoticesCount,
-                            backgroundColor: AppColors.error,
-                            child: const Icon(Icons.notifications),
-                          )
-                        : const Icon(Icons.notifications),
-                    label: 'Thông báo',
-                  ),
-                ],
-              ),
-            ),
-    );
-
-    // Giao diện App Mobile chứa hình nền học đường động với hiệu ứng Bokeh Blur
-    final Widget mobileApp = ClipRRect(
-      borderRadius: BorderRadius.zero,
-      child: Stack(
-        children: [
-          // 1. Hình nền học đường được chọn bởi người dùng với hiệu ứng Mờ nhẹ Soft Focus (2px) trong trẻo, sắc nét
-          Positioned.fill(
-            child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
-                child: Transform.scale(
-                  scale:
-                      1.02, // Giảm scale tối thiểu, tránh viền mờ màu trắng ở 4 góc cạnh
-                  child: Image.asset(
-                    bgImagePath,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        Container(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // 2. Lớp phủ làm dịu mỏng nhẹ 8% trắng giúp ảnh trong trẻo rực rỡ và thẻ trắng nổi khối 3D
-          Positioned.fill(
-            child: Container(color: Colors.white.withValues(alpha: 0.08)),
-          ),
-          // 3. Toàn bộ nội dung giao diện Scaffold của học sinh
-          scaffold,
-        ],
+      const AppShellDestination(
+        icon: Icons.calendar_today_outlined,
+        selectedIcon: Icons.calendar_today,
+        label: 'Lịch học',
       ),
-    );
+      const AppShellDestination(
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book,
+        label: 'Sách học',
+      ),
+      const AppShellDestination(
+        icon: Icons.assignment_outlined,
+        selectedIcon: Icons.assignment,
+        label: 'Bài tập',
+      ),
+      const AppShellDestination(
+        icon: Icons.analytics_outlined,
+        selectedIcon: Icons.analytics,
+        label: 'Bảng điểm',
+      ),
+      AppShellDestination(
+        icon: Icons.notifications_outlined,
+        selectedIcon: Icons.notifications,
+        label: 'Thông báo',
+        badgeCount: _unreadNoticesCount > 0 ? _unreadNoticesCount : null,
+      ),
+    ];
 
-    // Khi chạy trên Desktop Web: Bọc khung 1200px cân đối; trên Mobile/Native giữ full màn hình
-    return ResponsiveWebFrame.wrap(context, mobileApp);
-  }
-
-  Widget _buildStudentDrawer() {
     final studentName = _profile?['name'] ?? 'Nguyễn Minh Anh';
     final studentCode =
         _profile?['studentCode'] ??
@@ -755,6 +662,257 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       section: _profile?['section']?.toString(),
       fallback: _profile?['className']?.toString(),
     );
+
+    return ResponsiveWebFrame.wrap(
+      context,
+      AppShell(
+        scaffoldKey: _shellScaffoldKey,
+        title: 'Cổng học sinh',
+        body: body,
+        destinations: destinations,
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _selectTab,
+        accountName: studentName,
+        accountSubtitle: 'Mã HS: $studentCode · $className',
+        avatarIcon: Icons.face,
+        drawerItems: _buildStudentDrawerItems(),
+        logoutLabel: 'Đăng xuất tài khoản',
+        footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
+        onLogout: _logout,
+        backgroundColor: isDesktop
+            ? Colors.transparent
+            : theme.colorScheme.surface,
+        desktopBackdrop: isDesktop
+            ? AppThemedBackdrop(
+                bgImagePath: bgImagePath,
+                blur: true,
+                lightOverlayAlpha: 0.14,
+                darkOverlayAlpha: 0.70,
+              )
+            : null,
+        searchHint: 'Tìm bài tập, sách học, lịch...',
+        searchController: _searchController,
+        onClearSearch: _clearSearch,
+        navContextLabel: '$className · HK I',
+        rightWebBanner: _buildStudentWebRightAdBanner(context, theme),
+        onAccountTap: _showMoreBottomSheet,
+        onNotificationTap: () => _selectTab(5),
+        onUtilityHelpTap: _showSupportDialog,
+        unreadNotificationCount: _unreadNoticesCount,
+        floatingOverlay: isDesktop
+            ? buildStandardSupportDock(
+                context,
+                initialName: studentName,
+                consultationSubtitle: 'Giải đáp học tập & lộ trình',
+                thirdTitle: 'Hotline & Giáo vụ',
+                thirdSubtitle: 'Tổng đài 1900 8888 · GVCN',
+                menuWidth: ResponsiveWebFrame.isWebRightBannerVisible(context)
+                    ? (ResponsiveWebFrame.webRightBannerWidth(context) - 28)
+                          .clamp(168.0, 220.0)
+                    : 228.0,
+                onThirdTap: _showSupportDialog,
+              )
+            : null,
+        onSearchChanged: (value) => setState(() {
+          _searchQuery = value;
+          if (value.trim().isNotEmpty && _currentIndex != 0) {
+            _currentIndex = 0;
+          }
+        }),
+        onSearchSubmitted: (value) {
+          setState(() {
+            _searchQuery = value;
+            if (_currentIndex != 0) _currentIndex = 0;
+          });
+        },
+      ),
+    );
+  }
+
+  void _closeDrawerIfOpen() {
+    if (_shellScaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _buildStudentWebRightAdBanner(BuildContext context, ThemeData theme) {
+    final bannerWidth = ResponsiveWebFrame.webRightBannerWidth(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = AppColors.primaryOf(context);
+    return SizedBox(
+      key: const Key('student_web_right_ad_banner'),
+      width: bannerWidth,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 12, 16, 16),
+        child: Container(
+          key: const Key('student_web_right_ad_card'),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.dividerColor),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.all(14),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 28).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFFF59E0B).withValues(alpha: 0.22)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          'KHUYẾN HỌC 2026–2027',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                            color: isDark
+                                ? const Color(0xFFFCD34D)
+                                : const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Thư viện Học liệu Số 24/7',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Kho SGK Chân trời sáng tạo, bài tập ôn luyện theo từng lớp và đề thi học kỳ miễn phí.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Color(0xFF16A34A),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Sách mới hàng tuần',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Color(0xFF16A34A),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Đồng bộ lịch & bài tập',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton(
+                            key: const Key('student_web_right_ad_cta'),
+                            onPressed: () => _selectTab(2),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: theme.colorScheme.onSurface,
+                              side: BorderSide(color: theme.dividerColor),
+                              backgroundColor: isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : const Color(0xFFF8FAFC),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              textStyle: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: primary,
+                              ),
+                            ),
+                            child: const Text('Mở Thư viện SGK →'),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Miễn phí theo tài khoản học sinh',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildStudentDrawerItems() {
     final educationLevel = EducationLevelHelper.fromGrade(
       _profile?['grade'],
       _profile?['educationLevel'],
@@ -762,80 +920,160 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     final schoolName =
         _profile?['schoolName']?.toString() ??
         EducationLevelHelper.getSchoolName(educationLevel);
-    final classTeacher = _profile?['classTeacher'] ?? 'Cô Lê Thu Hà';
+    final classTeacher = _profile?['classTeacher']?.toString();
+    final className = FormatUtils.formatClassName(
+      grade: _profile?['grade']?.toString(),
+      section: _profile?['section']?.toString(),
+      fallback: _profile?['className']?.toString(),
+    );
 
-    return AppPortalDrawer(
-      accountName: studentName,
-      accountSubtitle: 'Mã HS: $studentCode · $className · GVCN $classTeacher',
-      avatarIcon: Icons.face,
-      menuItems: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            schoolName,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primaryOf(context),
-            ),
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(
+          schoolName,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primaryOf(context),
           ),
         ),
-        AppPortalDrawerItem(
-          icon: Icons.palette_outlined,
-          title: 'Cài đặt giao diện & Màu sắc',
-          subtitle: 'Hình nền, màu chữ hiển thị',
-          onTap: () {
-            Navigator.of(context).pop();
-            _showMoreBottomSheet();
-          },
-        ),
-        AppPortalDrawerItem(
-          icon: Icons.lock_reset_outlined,
-          title: 'Đổi mật khẩu',
-          subtitle: 'Bảo mật tài khoản học sinh',
-          onTap: () {
-            Navigator.of(context).pop();
-            _showChangePasswordDialog();
-          },
-        ),
-        AppPortalDrawerItem(
-          icon: Icons.support_agent_outlined,
-          title: 'Trợ giúp & Liên hệ nhà trường',
-          subtitle: 'Hotline, phòng giáo vụ, email',
-          onTap: () {
-            Navigator.of(context).pop();
-            _showSupportDialog();
-          },
-        ),
-        const Divider(),
-        AppPortalDrawerItem(
-          icon: Icons.sync_outlined,
-          title: 'Đồng bộ / Tải lại dữ liệu',
-          subtitle: 'Cập nhật điểm, bài tập & thông báo',
-          onTap: () {
-            Navigator.of(context).pop();
-            _loadAllData();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Đang đồng bộ dữ liệu mới nhất...',
-                  style: TextStyle(color: Colors.white),
-                ),
-                backgroundColor: AppColors.primary,
-                duration: Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.home_outlined,
+        title: 'Trang chủ',
+        selected: _currentIndex == 0,
+        onTap: () {
+          _closeDrawerIfOpen();
+          _selectTab(0);
+        },
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.analytics_outlined,
+        title: 'Xem bảng điểm chi tiết',
+        subtitle: 'Sổ điểm & nhận xét môn học',
+        selected: _currentIndex == 4,
+        onTap: () {
+          _closeDrawerIfOpen();
+          _selectTab(4);
+        },
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.primaryOf(context).withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.primaryOf(context).withValues(alpha: 0.2),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.class_rounded,
+                    size: 14,
+                    color: AppColors.primaryOf(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'THÔNG TIN LỚP HỌC',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: AppColors.primaryOf(context),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            );
-          },
+              const SizedBox(height: 6),
+              Text(
+                '$className · Năm học 2025–2026',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (classTeacher != null && classTeacher.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'GVCN: $classTeacher',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-      ],
-      logoutLabel: 'Đăng xuất tài khoản',
-      footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
-      onLogout: () {
-        Navigator.of(context).pop();
-        _logout();
-      },
-    );
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.palette_outlined,
+        title: 'Cài đặt giao diện & Màu sắc',
+        subtitle: 'Hình nền, màu chữ hiển thị · $className',
+        onTap: () {
+          _closeDrawerIfOpen();
+          _showMoreBottomSheet();
+        },
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.lock_reset_outlined,
+        title: 'Đổi mật khẩu',
+        subtitle: 'Bảo mật tài khoản học sinh',
+        onTap: () {
+          _closeDrawerIfOpen();
+          _showChangePasswordDialog();
+        },
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.support_agent_outlined,
+        title: 'Trợ giúp & Liên hệ nhà trường',
+        subtitle: (classTeacher == null || classTeacher.isEmpty)
+            ? 'Hotline, phòng giáo vụ, email'
+            : 'Hotline, phòng giáo vụ, email · GVCN $classTeacher',
+        onTap: () {
+          _closeDrawerIfOpen();
+          _showSupportDialog();
+        },
+      ),
+      const Divider(),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.sync_outlined,
+        title: 'Đồng bộ / Tải lại dữ liệu',
+        subtitle: 'Cập nhật điểm, bài tập & thông báo',
+        onTap: () {
+          _closeDrawerIfOpen();
+          _loadAllData();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Đang đồng bộ dữ liệu mới nhất...',
+                style: TextStyle(color: Colors.white),
+              ),
+              backgroundColor: AppColors.primary,
+              duration: Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        },
+      ),
+    ];
   }
 
   void _selectTab(int index) {
@@ -866,6 +1104,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onOpenLessonDetail: _showLessonDetailModal,
           lessonsForDay: _getLessonsForDay,
           animateSections: !_hasAnimatedHomeTab,
+          searchQuery: _searchQuery,
+          onClearSearch: _clearSearch,
         );
       case 1:
         return StudentTimetableTab(
@@ -911,7 +1151,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           notices: _notices,
           unreadCount: _unreadNoticesCount,
           selectedAudience: _selectedNoticeAudience,
+          hasError: _hasNoticesError,
           onRefresh: _loadAllData,
+          onRetry: _loadNotices,
           onAudienceChanged: (aud) =>
               setState(() => _selectedNoticeAudience = aud),
           onOpenNoticeDetail: _showNoticeDetailModal,
@@ -935,6 +1177,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onOpenLessonDetail: _showLessonDetailModal,
           lessonsForDay: _getLessonsForDay,
           animateSections: !_hasAnimatedHomeTab,
+          searchQuery: _searchQuery,
+          onClearSearch: _clearSearch,
         );
     }
   }
@@ -951,12 +1195,36 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildMarksTab() {
-    final markbook = _markbook ?? _getAdaptiveMockMarkbook();
-    final level = markbook.educationLevel;
-    final classTeacher = _profile?['classTeacher'] ?? 'Cô Lê Thu Hà';
+    final markbook = _markbook;
+    if (markbook == null) {
+      // Không có học bạ thật: phân biệt lỗi request với chưa có dữ liệu, và
+      // không dựng học bạ mô phỏng ngoài chế độ demo.
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _loadAllData,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          children: [
+            if (_hasMarksError)
+              AppCardErrorWithRetry(
+                title: 'Không thể tải học bạ',
+                message: 'Không thể kết nối máy chủ để tải học bạ của em.',
+                onRetry: _loadMarks,
+              )
+            else
+              const AppEmptyCard(
+                title: 'Chưa có dữ liệu học bạ',
+                message: 'Học bạ của em chưa được nhà trường cập nhật.',
+                icon: Icons.school_outlined,
+              ),
+          ],
+        ),
+      );
+    }
+    final classTeacher = _profile?['classTeacher']?.toString() ?? '';
     return StudentMarksTab(
       markbook: markbook,
-      level: level,
+      level: markbook.educationLevel,
       classTeacher: classTeacher,
       rawMarks: _marks,
       onRefresh: _loadAllData,

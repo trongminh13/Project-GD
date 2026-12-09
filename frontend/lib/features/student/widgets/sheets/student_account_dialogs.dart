@@ -192,7 +192,7 @@ void showStudentSupportDialog(BuildContext context) {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Trường Phổ thông Liên cấp Đại Việt',
+            'Giáo dục Đại Việt',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 14,

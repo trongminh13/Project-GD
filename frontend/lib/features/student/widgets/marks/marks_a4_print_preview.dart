@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
+/// Trả về dữ liệu thật khi có, ngược lại là gạch ngang — không bịa dữ liệu.
+String _display(String? value) =>
+    (value != null && value.trim().isNotEmpty) ? value.trim() : '—';
+
 /// Modal BottomSheet xem trước và in Phiếu báo điểm khổ A4 chuẩn Bộ GD&ĐT
 void showReportCardPreviewModal(
   BuildContext context,
@@ -51,20 +55,22 @@ void showReportCardPreviewModal(
                 ),
                 Center(
                   child: Text(
-                    'Năm học: ${markbook.academicYear ?? "2026-2027"} • Học kỳ ${selectedSemester == 3 ? "Cả năm" : (selectedSemester == 2 ? "II" : "I")}',
+                    'Năm học: ${_display(markbook.academicYear)} • Học kỳ ${selectedSemester == 3 ? "Cả năm" : (selectedSemester == 2 ? "II" : "I")}',
                     style: const TextStyle(fontSize: 12, color: AppColors.textSub),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text('Họ và tên học sinh: ${markbook.studentName}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('Mã học sinh: ${markbook.studentAdmissionNumber ?? "STU003"} • Lớp: ${markbook.className ?? "10A"}'),
-                Text('Trường: ${markbook.schoolName ?? "Trường THPT Chu Văn An"}'),
+                Text(
+                  'Mã học sinh: ${_display(markbook.studentAdmissionNumber)} • Lớp: ${_display(markbook.className)}',
+                ),
+                Text('Trường: ${_display(markbook.schoolName)}'),
                 const SizedBox(height: 14),
                 Table(
                   border: TableBorder.all(color: AppColors.cardBorder),
                   children: [
                     TableRow(
-                      decoration: const BoxDecoration(color: Color(0xFFF5F7FA)),
+                      decoration: const BoxDecoration(color: AppColors.surfaceAlt),
                       children: const [
                         Padding(padding: EdgeInsets.all(6), child: Text('Môn học', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                         Padding(padding: EdgeInsets.all(6), child: Text('ĐTB Môn', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center)),
@@ -98,7 +104,7 @@ void showReportCardPreviewModal(
                           Padding(
                             padding: const EdgeInsets.all(6),
                             child: Text(
-                              s.academicClassification ?? 'Đạt',
+                              s.academicClassification ?? '—',
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 11),
                             ),
@@ -109,14 +115,19 @@ void showReportCardPreviewModal(
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text('Điểm trung bình chung: ${markbook.overallAvg?.toStringAsFixed(1) ?? "9.1"} / 10.0', style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('Xếp loại học lực: ${markbook.overallClassification ?? "Tốt (Xuất sắc)"} • Rèn luyện: Tốt'),
+                Text(
+                  'Điểm trung bình chung: ${markbook.overallAvg?.toStringAsFixed(1) ?? "—"} / 10.0',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Xếp loại học lực: ${markbook.overallClassification ?? "—"} • Rèn luyện: ${markbook.conduct ?? "—"}',
+                ),
                 const SizedBox(height: 20),
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('GIÁO VIÊN CHỦ NHIỆM\n(Ký và ghi rõ họ tên)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
-                    Text('HIỆU TRƯỞNG DUYỆT\n(Đã ký số điện tử)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF2E7D32))),
+                    Text('HIỆU TRƯỞNG DUYỆT\n(Đã ký số điện tử)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.success)),
                   ],
                 ),
                 const SizedBox(height: 24),

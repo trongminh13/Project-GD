@@ -235,10 +235,10 @@ class ParentWardDetailsScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardGradientColors = isDark
         ? [const Color(0xFF5C6BC0), const Color(0xFF3949AB)]
-        : [const Color(0xFF1A237E), const Color(0xFF0D1454)];
+        : [AppColors.primary, const Color(0xFF0D1454)];
     final shadowColor = isDark
         ? const Color(0xFF5C6BC0).withValues(alpha: 0.4)
-        : const Color(0xFF1A237E).withValues(alpha: 0.4);
+        : AppColors.primary.withValues(alpha: 0.4);
 
     return Container(
       padding: const EdgeInsets.all(24),

@@ -18,6 +18,9 @@ import 'package:ashadeep/features/profile/screens/profile_screen.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
+import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/features/admin/screens/bulk_import_screen.dart';
 
@@ -29,10 +32,12 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final _shellScaffoldKey = GlobalKey<ScaffoldState>();
   DateTime? _lastPressedAt;
   int _studentCount = 0;
   int _teacherCount = 0;
   bool _isLoadingStats = true;
+  bool _statsError = false;
   String _adminName = 'Quản trị viên';
 
   @override
@@ -42,7 +47,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadAllData() async {
-    setState(() => _isLoadingStats = true);
+    setState(() {
+      _isLoadingStats = true;
+      _statsError = false;
+    });
 
     if (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback) {
       if (mounted) {
@@ -51,6 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _teacherCount = 68;
           _adminName = 'Ban Quản Trị Hệ Thống';
           _isLoadingStats = false;
+          _statsError = false;
         });
       }
       return;
@@ -62,7 +71,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _fetchAdminProfile(),
       ]).timeout(ApiTimeoutPolicy.fastRead.duration);
     } catch (_) {
-      if (mounted) setState(() => _isLoadingStats = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingStats = false;
+          _statsError = true;
+        });
+      }
     }
   }
 
@@ -90,9 +104,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final token = await AuthService().getToken();
       if (token == null) {
-        setState(() => _isLoadingStats = false);
+        // Không có phiên đăng nhập cũng là trạng thái không tải được số liệu.
+        if (mounted) {
+          setState(() {
+            _statsError = true;
+            _isLoadingStats = false;
+          });
+        }
         return;
       }
+
+      var hasError = false;
 
       // Fetch students count (paginated response)
       final studentsUrl = Uri.parse('${ApiConstants.baseUrl}/students?size=1');
@@ -108,6 +130,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _studentCount = data['totalElements'] ?? 0;
           });
         }
+      } else {
+        hasError = true;
       }
 
       // Fetch teachers count (paginated response)
@@ -122,19 +146,357 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (mounted) {
           setState(() {
             _teacherCount = data['totalElements'] ?? 0;
-            _isLoadingStats = false;
           });
         }
       } else {
-        setState(() => _isLoadingStats = false);
+        hasError = true;
+      }
+
+      if (mounted) {
+        setState(() {
+          _statsError = hasError;
+          _isLoadingStats = false;
+        });
       }
     } catch (e) {
-      setState(() => _isLoadingStats = false);
+      if (mounted) {
+        setState(() {
+          _statsError = true;
+          _isLoadingStats = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+    );
+  }
+
+  void _handleRefresh() {
+    _loadAllData();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Đang làm mới dữ liệu...'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _closeDrawerIfOpen() {
+    if (_shellScaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final drawerItems = <Widget>[
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.people_outline,
+        title: 'Học sinh',
+        subtitle: 'Danh sách và hồ sơ học sinh',
+        onTap: () {
+          _closeDrawerIfOpen();
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (context) => const StudentListScreen()),
+          );
+        },
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.school_outlined,
+        title: 'Giáo viên',
+        subtitle: 'Danh sách và hồ sơ giáo viên',
+        onTap: () {
+          _closeDrawerIfOpen();
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (context) => const TeacherListScreen()),
+          );
+        },
+      ),
+      AppPortalDrawerItem(
+        style: AppPortalDrawerStyle.shell,
+        icon: Icons.person_outline,
+        title: 'Hồ sơ cá nhân',
+        subtitle: 'Thông tin tài khoản quản trị',
+        onTap: () {
+          _closeDrawerIfOpen();
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (context) => const ProfileScreen()),
+          );
+        },
+      ),
+    ];
+
+    final body = Column(
+      children: [
+        const DemoModeBanner(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadAllData,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tổng quan', style: AppTextStyles.heading2(context)),
+                  const SizedBox(height: 16),
+                  if (_statsError)
+                    FadeInListItem(
+                      index: 0,
+                      child: AppCardErrorWithRetry(
+                        title: 'Không thể tải tổng quan',
+                        message:
+                            'Không tải được số liệu học sinh và giáo viên.',
+                        onRetry: _loadAllData,
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FadeInListItem(
+                            index: 0,
+                            child: _buildClickableStatCard(
+                              context,
+                              'Tổng số học sinh',
+                              '$_studentCount',
+                              Icons.people,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const StudentListScreen(),
+                                  ),
+                                );
+                              },
+                              isLoading: _isLoadingStats,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: FadeInListItem(
+                            index: 1,
+                            child: _buildClickableStatCard(
+                              context,
+                              'Tổng số giáo viên',
+                              '$_teacherCount',
+                              Icons.school,
+                              AppColors.success,
+                              () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const TeacherListScreen(),
+                                  ),
+                                );
+                              },
+                              isLoading: _isLoadingStats,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 24),
+
+                  // Academic Management
+                  FadeInListItem(
+                    index: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Quản lý học vụ',
+                          style: AppTextStyles.heading2(context),
+                        ),
+                        const SizedBox(height: 16),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 112,
+                                  ),
+                                  child: _buildActionCard(
+                                    context,
+                                    'Quản lý lớp học',
+                                    Icons.meeting_room,
+                                    AppColors.primaryOf(context),
+                                    () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const ClassManagementScreen(),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 112,
+                                  ),
+                                  child: _buildActionCard(
+                                    context,
+                                    'Quản lý thời khóa biểu',
+                                    Icons.calendar_today,
+                                    AppColors.primaryOf(context),
+                                    () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const EditTimetableScreen(),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  FadeInListItem(
+                    index: 4,
+                    child: Text(
+                      'Thao tác nhanh',
+                      style: AppTextStyles.heading2(context),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = ResponsiveWebFrame.gridColumns(
+                        constraints.maxWidth,
+                        mobile: 2,
+                        tablet: 3,
+                        desktop: 4,
+                      );
+                      return GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: cols >= 3 ? 1.35 : 1.2,
+                        children: [
+                          FadeInListItem(
+                            index: 5,
+                            child: _buildActionCard(
+                              context,
+                              'Quản lý học phí',
+                              Icons.payment,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const StudentListScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          FadeInListItem(
+                            index: 6,
+                            child: _buildActionCard(
+                              context,
+                              'Chấm công giáo viên',
+                              Icons.edit_calendar,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const TeacherAttendanceScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          FadeInListItem(
+                            index: 7,
+                            child: _buildActionCard(
+                              context,
+                              'Gửi thông báo',
+                              Icons.message,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const SendNoticesScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          FadeInListItem(
+                            index: 8,
+                            child: _buildActionCard(
+                              context,
+                              'Xem báo cáo',
+                              Icons.bar_chart,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const ReportsDashboardScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          FadeInListItem(
+                            index: 9,
+                            child: _buildActionCard(
+                              context,
+                              'Nhập Excel hàng loạt',
+                              Icons.upload_file,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const BulkImportScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return ResponsiveWebFrame.wrap(
       context,
       PopScope(
@@ -164,342 +526,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
             }
           }
         },
-        child: Scaffold(
-          backgroundColor: AppColors.backgroundOf(context),
-          appBar: AppBar(
-            title: const Text('Bảng điều khiển Quản trị'),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                tooltip: 'Làm mới dữ liệu',
-                onPressed: () {
-                  _loadAllData();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Đang làm mới dữ liệu...'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
-                },
-              ),
+        child: AppShell(
+          scaffoldKey: _shellScaffoldKey,
+          title: 'Bảng điều khiển Quản trị',
+          body: body,
+          destinations: const [
+            AppShellDestination(
+              icon: Icons.dashboard_outlined,
+              selectedIcon: Icons.dashboard,
+              label: 'Tổng quan',
+            ),
+          ],
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          accountName: _adminName,
+          accountSubtitle: 'admin@school.edu',
+          avatarIcon: Icons.person,
+          drawerItems: drawerItems,
+          onLogout: _handleLogout,
+          onAccountTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+            );
+          },
+          topBarActions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Làm mới dữ liệu',
+              onPressed: _handleRefresh,
+            ),
+            if (!ResponsiveWebFrame.isWebPinnedSidebar(context))
               IconButton(
                 icon: const Icon(Icons.logout),
-                onPressed: () async {
-                  await AuthService().logout();
-                  if (!context.mounted) return;
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (context) => const LoginScreen(),
-                    ),
-                  );
-                },
+                tooltip: 'Đăng xuất',
+                onPressed: _handleLogout,
               ),
-            ],
-          ),
-          drawer: AppPortalDrawer(
-            accountName: _adminName,
-            accountSubtitle: 'admin@school.edu',
-            avatarIcon: Icons.person,
-            menuItems: [
-              AppPortalDrawerItem(
-                icon: Icons.person_outline,
-                title: 'Hồ sơ cá nhân',
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const ProfileScreen(),
-                    ),
-                  );
-                },
-              ),
-              AppPortalDrawerItem(
-                icon: Icons.people,
-                title: 'Học sinh',
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const StudentListScreen(),
-                    ),
-                  );
-                },
-              ),
-              AppPortalDrawerItem(
-                icon: Icons.school,
-                title: 'Giáo viên',
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const TeacherListScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-            onLogout: () async {
-              await AuthService().logout();
-              if (!context.mounted) return;
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-              );
-            },
-          ),
-          body: Column(
-            children: [
-              const DemoModeBanner(),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _loadAllData,
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tổng quan',
-                          style: AppTextStyles.heading2(context),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FadeInListItem(
-                                index: 0,
-                                child: _buildClickableStatCard(
-                                  context,
-                                  'Tổng số học sinh',
-                                  _isLoadingStats ? '...' : '$_studentCount',
-                                  Icons.people,
-                                  AppColors.primaryOf(context),
-                                  () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const StudentListScreen(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: FadeInListItem(
-                                index: 1,
-                                child: _buildClickableStatCard(
-                                  context,
-                                  'Tổng số giáo viên',
-                                  _isLoadingStats ? '...' : '$_teacherCount',
-                                  Icons.school,
-                                  AppColors.success,
-                                  () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const TeacherListScreen(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Academic Management
-                        FadeInListItem(
-                          index: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Quản lý học vụ',
-                                style: AppTextStyles.heading2(context),
-                              ),
-                              const SizedBox(height: 16),
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 112,
-                                        ),
-                                        child: _buildActionCard(
-                                          context,
-                                          'Quản lý lớp học',
-                                          Icons.meeting_room,
-                                          AppColors.primaryOf(context),
-                                          () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) =>
-                                                    const ClassManagementScreen(),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 112,
-                                        ),
-                                        child: _buildActionCard(
-                                          context,
-                                          'Quản lý thời khóa biểu',
-                                          Icons.calendar_today,
-                                          AppColors.primaryOf(context),
-                                          () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) =>
-                                                    const EditTimetableScreen(),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        FadeInListItem(
-                          index: 4,
-                          child: Text(
-                            'Thao tác nhanh',
-                            style: AppTextStyles.heading2(context),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final cols = ResponsiveWebFrame.gridColumns(
-                              constraints.maxWidth,
-                              mobile: 2,
-                              tablet: 3,
-                              desktop: 4,
-                            );
-                            return GridView.count(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              crossAxisCount: cols,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                              childAspectRatio: cols >= 3 ? 1.35 : 1.2,
-                              children: [
-                                FadeInListItem(
-                                  index: 5,
-                                  child: _buildActionCard(
-                                    context,
-                                    'Quản lý học phí',
-                                    Icons.payment,
-                                    AppColors.primaryOf(context),
-                                    () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const StudentListScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                FadeInListItem(
-                                  index: 6,
-                                  child: _buildActionCard(
-                                    context,
-                                    'Chấm công giáo viên',
-                                    Icons.edit_calendar,
-                                    AppColors.primaryOf(context),
-                                    () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const TeacherAttendanceScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                FadeInListItem(
-                                  index: 7,
-                                  child: _buildActionCard(
-                                    context,
-                                    'Gửi thông báo',
-                                    Icons.message,
-                                    AppColors.primaryOf(context),
-                                    () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const SendNoticesScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                FadeInListItem(
-                                  index: 8,
-                                  child: _buildActionCard(
-                                    context,
-                                    'Xem báo cáo',
-                                    Icons.bar_chart,
-                                    AppColors.primaryOf(context),
-                                    () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const ReportsDashboardScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                FadeInListItem(
-                                  index: 9,
-                                  child: _buildActionCard(
-                                    context,
-                                    'Nhập Excel hàng loạt',
-                                    Icons.upload_file,
-                                    AppColors.primaryOf(context),
-                                    () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const BulkImportScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          ],
+          showMobileBottomNavigation: false,
         ),
       ),
     );
@@ -511,8 +574,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String value,
     IconData icon,
     Color color,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool isLoading = false,
+  }) {
     return Material(
       color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(16),
@@ -536,10 +600,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
-                value,
-                style: AppTextStyles.heading2(context).copyWith(fontSize: 28),
-              ),
+              if (isLoading)
+                const AppShimmer(
+                  child: AppShimmerBox(
+                    width: 96,
+                    height: 32,
+                    borderRadius: 6,
+                  ),
+                )
+              else
+                Text(
+                  value,
+                  style: AppTextStyles.heading2(context).copyWith(fontSize: 28),
+                ),
               const SizedBox(height: 4),
               Text(
                 title,

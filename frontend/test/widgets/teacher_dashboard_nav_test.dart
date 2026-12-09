@@ -834,7 +834,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byKey(const Key('teacher_desktop_top_nav')), findsOneWidget);
+        expect(find.byType(NavigationRail), findsNothing);
 
         // Tab 1: Lớp của tôi
         await tester.tap(find.text('Lớp của tôi'));

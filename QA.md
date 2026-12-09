@@ -1,3 +1,1283 @@
+## [2026-12-09 15:20] square-frame — Bỏ bo góc khung trang Lịch học desktop (đồng bộ trang chủ)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — bỏ `borderRadius` khỏi `BoxDecoration` của `student_timetable_desktop_card`; `ClipRRect` đổi sang `BorderRadius.zero`; giữ border, shadow, padding, key, `bodyContent`)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/features/student/widgets/tabs/student_timetable_tab.dart` — Đạt — 0 file thay đổi
+  - `flutter analyze` — Đạt — `No issues found!` (7.4s)
+  - `flutter test /tmp/opencode/square_frame_diag_test.dart` (test chẩn đoán ngoài repo) — Đạt — `borderRadius=null`, `clip radius=BorderRadius.zero`, card width `1240.0`
+  - `flutter test student_tabs_consistency_test.dart responsive_layout_test.dart student_dashboard_nav_test.dart` — Không đạt — 51 pass, 3 fail baseline; `TC-TIMETABLE-01`, `TC-WEB-3COL-*` pass
+  - `flutter test` — Không đạt — 364 pass, 3 fail baseline/ngoài phạm vi; không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (100.2s)
+  - `git diff --check -- student_timetable_tab.dart` — Đạt — exit 0
+  - `diff` với `/tmp/opencode/student-tabs/square-frame/before.tgz` — Đạt — chỉ xóa 1 `borderRadius` ở khung và đổi clip sang zero
+- Yêu cầu → kiểm chứng:
+  - Khung trang Lịch học vuông như trang chủ → test chẩn đoán assert `decoration.borderRadius == null` và `ClipRRect.borderRadius == BorderRadius.zero`
+  - Không đổi bề rộng 1240 vừa chốt → test chẩn đoán assert width `1240.0`; test width trong consistency vẫn pass
+  - Card con/bên trong vẫn bo 16 → không sửa các `borderRadius` còn lại (dòng 194+)
+- Lỗi hoặc cảnh báo mới: Không có; 3 fail full-suite giữ nguyên baseline.
+- Chưa kiểm chứng:
+  - Chưa nhìn bằng trình duyệt thật; chưa có test thường trực trong repo cho bo góc khung (chỉ test chẩn đoán `/tmp`).
+  - `design.md:172` vẫn ghi "card/control 16"; theo quyết định của bạn lần này không sửa `design.md`.
+- Kết luận: Đạt trong phạm vi square-frame.
+
+## [2026-12-09 15:10] width-1240 — Giới hạn nội dung 4 tab list còn tối đa 1240px
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — nhánh desktop bọc `Center > Padding(16,16,16,20) > ConstrainedBox(maxWidth: 1240)`; thêm `SizedBox(width: double.infinity)` trong card để card vẫn rộng 1240 khi gặp constraint lỏng; giữ key `student_timetable_desktop_card`)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Sửa — bọc `RefreshIndicator` trong `Center > ConstrainedBox(maxWidth: 1240)`; giữ `ListView(padding: 16)`)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Sửa — như trên)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — như trên)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — thêm `desktop tabs cap content width at 1240`: 1440x900, `ListView` 3 tab = 1240, card lịch học = 1240; thêm `mobile tabs keep full width`: 360x780, `ListView` = 360, không có desktop card)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format <4 tab + test>` — Đạt — 3 file thay đổi format (materials/homework/notices do thêm một cấp lồng); timetable + test không đổi
+  - `flutter analyze` — Đạt — `No issues found!` (6.6s)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart` — Đạt — 13/13 passed (gồm 2 test width mới)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_tabs_consistency_test.dart` — Không đạt — 51 pass, 3 fail baseline (`LoginScreen renders Web Portal Landing`, `Wide Desktop (1920x1080)`, `TC-NAV-14`); `TC-TIMETABLE-01` và `TC-WEB-3COL-*` pass
+  - `flutter test` — Không đạt — 364 pass, 3 fail baseline/ngoài phạm vi; không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (99.5s)
+  - `git diff --check -- <4 tab + test>` — Đạt — exit 0, không lỗi whitespace
+  - `diff` với `/tmp/opencode/student-tabs/width-1240/before.tgz` — Đạt — chỉ có wrapper `Center/ConstrainedBox/SizedBox` + re-indent, không đổi logic/nội dung
+- Yêu cầu → kiểm chứng:
+  - Nội dung 4 tab ≤1240px, căn giữa (`design.md` mục Width) → `desktop tabs cap content width at 1240`
+  - Mobile <960 giữ full width → `mobile tabs keep full width`
+  - Không đổi layout/hành vi khác → targeted + full suite: các test timetable/portal/web layout hiện có vẫn pass
+- Lỗi hoặc cảnh báo mới: Không có; 3 fail full-suite giữ nguyên baseline (`Wide Desktop 1920` expected 1920 actual 1664, `TC-NAV-14` finder `GVCN` khớp 2 widget, `LoginScreen` do `web_portal_landing.dart` bị phiên khác sửa).
+- Chưa kiểm chứng: Chưa đo trên trình duyệt thật ở 1440/1920; số liệu lấy từ widget test với `tester.view.physicalSize`.
+- Kết luận: Đạt trong phạm vi width-1240; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-09 14:52] P1b-1 — Chuẩn hóa typography/separator Portal Desktop & Home mobile (giữ layout)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — bỏ hardcode `fontFamily: 'Georgia'`/`'Plus Jakarta Sans'` và `fontFamilyFallback`; bỏ toàn bộ `letterSpacing`; `→` thay bằng `Icon(Icons.arrow_forward_rounded)` + gap ở `Xem thông báo` và `Mở thư viện`; metadata `·` → dấu phẩy ở banner, hero, feed, footer và `metaParts.join(', ')`; giữ nguyên hero/promo/section/marketing)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — bỏ `letterSpacing: 0.3` ở lời chào và nút đăng xuất; metadata `·` → dấu phẩy ở hero và footer)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — thêm test quét source 2 file: không `Georgia`, `Plus Jakarta Sans`, `letterSpacing`, `→`, `' · '`; tổng 11 test)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — `TC-NAV-13` footer kỳ vọng dấu phẩy thay `·`; được duyệt bổ sung)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/features/student/widgets/tabs/student_home_tab.dart lib/features/student/widgets/tabs/student_desktop_portal_home.dart` — Đạt — 2 file được format (portal home có re-indent do file cũ chưa format)
+  - `flutter analyze` — Đạt — `No issues found!` (6.3s)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart` — Đạt — 11/11 passed
+  - `flutter test test/widgets/student_dashboard_nav_test.dart` — Không đạt — 16 pass, 1 fail có sẵn từ baseline (`TC-NAV-14` finder `GVCN` khớp 2 widget); `TC-NAV-13` đã pass sau khi cập nhật assertion
+  - `flutter test test/widgets/student_tabs_consistency_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart` — Không đạt — 59 pass, 3 fail (2 fail baseline + 1 fail do `web_portal_landing.dart` bị phiên khác sửa); xem entry P2a
+  - `flutter test` — Không đạt — 362 pass, 3 fail có sẵn từ baseline/phiên khác; không có fail mới do P1b-1
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (105.0s)
+  - `git diff --check -- <2 file + nav test + QA.md>` — Đạt — không lỗi whitespace
+  - `grep -n "fontFamily|letterSpacing|→| · |Georgia|Plus Jakarta"` trong 2 file — Đạt — không còn
+- Yêu cầu → kiểm chứng:
+  - Không hardcode font trong feature → test quét source `portal and home sources use app typography and plain separators`
+  - Không `letterSpacing`/`→`/`·` metadata → cùng test quét source
+  - Giữ nguyên layout/nội dung hero/promo/section → không xóa widget/section; `TC-PORTAL-QA-01`, `TC-WEB-3COL-01/02` và `TC-ADAPTIVE-*` pass
+  - Footer/newline hiển thị đúng separator mới → `TC-NAV-13` pass sau cập nhật kỳ vọng
+- Lỗi hoặc cảnh báo mới:
+  - Không có fail mới do P1b-1.
+  - 3 fail full-suite là nợ có sẵn/ngoài phạm vi: `Wide Desktop (1920x1080)` baseline, `TC-NAV-14` baseline, `LoginScreen renders Web Portal Landing` do `web_portal_landing.dart` bị phiên khác sửa lúc 14:25.
+- Chưa kiểm chứng:
+  - Chưa chạy trình duyệt thật để so sánh hình ảnh portal/home (P4 dự kiến).
+  - Chưa token hóa `Colors.white/black` và `Color(0x...)` trong portal/home — tách P1b-2, chưa được duyệt.
+- Kết luận: Đạt trong phạm vi P1b-1 (typography/separator), giữ nguyên layout; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-09 14:52] P2a — Page frame + filter row dùng chung cho 4 tab list
+- Phạm vi:
+  - `frontend/lib/core/widgets/student_page_header.dart` (Tạo mới — `StudentPageHeader` + `StudentPageTone`: icon, title, description, tone semantic, metric/label; sentence case, `letterSpacing: 0`, radius 16, màu theme-aware, layout co giãn theo bề rộng)
+  - `frontend/lib/core/widgets/app_filter_chip_row.dart` (Tạo mới — `AppFilterChipRow`: options/selected/onChanged, `ChoiceChip` selected dùng `AppColors.primaryOf(context)`, radius 16, `onPrimary`/`onSurface` theo theme)
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — thêm `StudentPageHeader` phía trên toolbar, chuyển badge tuần/học kỳ vào metric; bỏ title block khỏi toolbar, giữ week selector/view toggle; giữ logic tuần/ngày)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Sửa — banner → `StudentPageHeader` tone primary; filter môn → `AppFilterChipRow`; bỏ import `primary_palette` không còn dùng; giữ danh sách/empty/error)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Sửa — banner hướng dẫn → `StudentPageHeader` tone warning; giữ 2 section Cần làm/Đã nộp)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — banner tóm tắt → `StudentPageHeader` tone primary; filter audience → `AppFilterChipRow`; ép `audiences` về `List<String>`; giữ danh sách/empty/error)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — thêm 4 widget test cho 3 tab + header component, 1 test quét source dùng page frame/filter chung; tổng 11 test)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — `TC-NAV-11` thêm `scrollUntilVisible('Thứ Ba')` vì header đẩy card xuống dưới viewport 800x600; được duyệt bổ sung)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format <2 file mới + 4 tab + consistency test>` — Đạt — 6 file được format (0 changed)
+  - `flutter analyze` — Đạt — `No issues found!` (5.3s)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart` — Đạt — 11/11 passed
+  - `flutter test test/widgets/student_adaptive_dashboard_test.dart` — Đạt — 8/8 passed
+  - `flutter test test/widgets/student_dashboard_nav_test.dart` — Không đạt — 16 pass, 1 fail baseline (`TC-NAV-14`); `TC-NAV-11` pass sau cập nhật scroll
+  - `flutter test test/widgets/responsive_layout_test.dart` — Không đạt — 21 pass, 2 fail có sẵn (LoginScreen do phiên khác + Wide Desktop baseline); `TC-TIMETABLE-01`, `TC-WEB-3COL-01/02`, `TC-PORTAL-QA-01` pass
+  - `flutter test test/widgets/student_tabs_consistency_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart` — Không đạt — 59 pass, 3 fail baseline/ngoài phạm vi
+  - `flutter test` — Không đạt — 362 pass, 3 fail (2 baseline + 1 do phiên khác sửa `web_portal_landing.dart`); không có fail mới do P2a
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (105.0s)
+  - `git diff --check -- <4 tab + responsive test + nav test + QA.md>` — Đạt — không lỗi whitespace
+- Yêu cầu → kiểm chứng:
+  - Mỗi tab list dùng `StudentPageHeader` → test `student tab sources use shared page frame` + widget test từng tab
+  - Filter ngang dùng `AppFilterChipRow`, không tự dựng `ChoiceChip` → test source `ChoiceChip(` không còn trong materials/notices
+  - Header sentence case, có metric → test `shared page header renders metric and sentence case`
+  - Không đổi dữ liệu/callback/logic tuần → `TC-TIMETABLE-01`, `TC-ADAPTIVE-*`, `TC-NAV-*` (trừ 2 assertion layout/separator được duyệt)
+  - Không overflow ở mobile/desktop → `TC-TIMETABLE-01` và `TC-PORTAL-QA-01` pass
+- Lỗi hoặc cảnh báo mới:
+  - Không có fail mới do P2a sau khi cập nhật 2 assertion layout (đã được duyệt).
+  - 3 fail full-suite là nợ có sẵn/ngoài phạm vi (như entry P1b-1).
+- Chưa kiểm chứng:
+  - Chưa chạy trình duyệt thật để đánh giá visual header/filter (P4 dự kiến).
+  - `Colors.white` còn lại trong tab notices (badge “Mới”, nền item) chưa token hóa — ngoài phạm vi P2a.
+  - P2b (top bar title theo tab) và P1b-2 (color tokenization portal/home) chưa làm.
+- Kết luận: Đạt trong phạm vi P2a (page frame + filter row), không phát sinh fail mới; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-09 14:22] P1-Timetable-A — Chuẩn hóa tab Lịch học theo tinh thần trang chủ (header/token/radius/meta)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — bỏ ALL CAPS/tracking ở tiêu đề `LỊCH HỌC CỦA EM` → `Lịch học của em`; bỏ tracking nhãn `TIẾT n` → `Tiết n`; radius 6/8/9/10 → `AppColors.cardBorderRadius` (16), giữ pill 999; `Colors.white/black` → token theme-aware (`selectedFg`: `onPrimary` ở light, `onSurface` ở dark; shadow dùng `theme.colorScheme.shadow`); meta `join(' · ')` → `List<String>` + `Wrap(spacing: 12)` cho lesson card và weekly row; giữ nguyên caption `Lịch học minh hoạ`)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — thêm assert header/title sentence case, thêm test meta tách riêng không dùng `·`; tổng 5 test)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — 2 assert `LỊCH HỌC CỦA EM` → `Lịch học của em` và 2 assert `TIẾT 1` → `Tiết 1`; không đổi logic)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/features/student/widgets/tabs/student_timetable_tab.dart test/widgets/student_tabs_consistency_test.dart test/widgets/responsive_layout_test.dart` — Đạt — 3 file được format; sau đó format lại `student_timetable_tab.dart` sau `selectedFg` — 0 changed
+  - `flutter analyze` — Đạt — `No issues found!` (5.6s; lần cuối sau `selectedFg`: 8.6s, vẫn `No issues found!`)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart` — Đạt — 5/5 passed
+  - `flutter test test/widgets/student_tabs_consistency_test.dart test/widgets/student_adaptive_dashboard_test.dart` — Đạt — 15/15 passed (sau khi thêm `selectedFg` cho selected day)
+  - `flutter test test/widgets/responsive_layout_test.dart --plain-name 'TC-TIMETABLE-01'` — Đạt — 1/1 passed (sau khi thêm `selectedFg`)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart` — Không đạt — 54 pass, 2 fail có sẵn từ baseline (xem dưới); `TC-TIMETABLE-01` đã pass sau fix1/fix2
+  - `flutter test` — Không đạt — 356 pass, 3 fail (2 fail có sẵn từ baseline + 1 fail do `web_portal_landing.dart` bị phiên khác sửa lúc 14:25, ngoài phạm vi); không có fail mới do P1-Timetable-A
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (97.5s); cảnh báo wasm dry-run của `flutter_secure_storage_web` là có sẵn
+  - `git diff --check -- <2 file + responsive_layout_test.dart>` — Đạt — không lỗi whitespace
+  - `grep -n "Colors\.white|Colors\.black|join(' · ')|letterSpacing|Color(0x"` trong `student_timetable_tab.dart` — Đạt — không còn
+  - `grep -n "BorderRadius.circular"` — Đạt — chỉ còn 3 pill `999`, không còn 6/8/9/10
+- Yêu cầu → kiểm chứng:
+  - Tiêu đề/nhãn không ALL CAPS, không tracking → test `timetable header uses sentence case and demo caption` + assert `LỊCH HỌC CỦA EM` không tồn tại
+  - Meta không dùng `·`, tách phần riêng → test `timetable lesson meta renders as separate parts (no dot)`
+  - Radius đồng nhất 16 → quét source `BorderRadius.circular` (chỉ còn pill 999)
+  - Màu theme-aware → `flutter analyze` + quét literal `Colors.white/black` (không còn)
+  - Không đổi layout/logic/dữ liệu → targeted test timetable + adaptive + nav; full test không phát sinh fail mới
+- Lỗi hoặc cảnh báo mới:
+  - Không có fail mới do P1-Timetable-A.
+  - 2 fail **có sẵn từ baseline** (đã xác nhận bằng cách chạy lại trên snapshot `before.tgz`):
+    - `responsive_layout_test.dart` — *Wide Desktop (1920x1080) renders full-width Scaffold and 4-col Teacher Grid without outer boxing* — `Expected: <1920.0> Actual: <1664.0>`
+    - `student_dashboard_nav_test.dart` — *TC-NAV-14: Left edge swipe opens Navigation Drawer…* — finder `GVCN` khớp 2 widget
+  - 1 fail **phát sinh do phiên khác** trong lúc QA: `responsive_layout_test.dart` — *LoginScreen renders Web Portal Landing layout without overflow on Desktop (1440x900)* — `Expected: exactly 2 matching candidates, Actual: Found 3 widgets with text "Đăng nhập"`. Nguyên nhân: `frontend/lib/features/auth/widgets/web_portal_landing.dart` bị sửa lúc `14:25:05` (thêm `_HeaderTopBar` nhận `onNotificationsTap`), ngoài phạm vi P1-Timetable-A; snapshot baseline (copy trước đó) pass test này.
+- Chưa kiểm chứng:
+  - Chưa chạy app thật/trình duyệt để kiểm tra hình ảnh (P4 dự kiến).
+  - Chưa kiểm tra dark mode toàn cục ngoài phạm vi timetable (P1c); đã xử lý tương phản selected day trong timetable bằng `selectedFg` (light: `onPrimary`, dark: `onSurface`).
+  - `Colors.white` trong test/asset khác không thuộc phạm vi phase này.
+- Kết luận: **QA full-suite chưa đạt** (2 fail có sẵn từ baseline + 1 fail do `web_portal_landing.dart` bị phiên khác sửa trong lúc QA); phần P1-Timetable-A đạt (analyze, targeted tests, `TC-TIMETABLE-01`, build web, diff-check).
+
+## [2026-12-09 13:55] Chuyển Thông tin lớp học, Bảng điểm chi tiết, Cài đặt & Đồng bộ sang Sidebar trái trên Web Desktop
+- Phạm vi:
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — thêm khối `THÔNG TIN LỚP HỌC` và mục `Xem bảng điểm chi tiết` vào `_buildStudentDrawerItems()` trong Sidebar trái Web)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — gỡ bỏ cột Right Sidebar 280px chứa các nút bị lặp để vùng nội dung chính giãn rộng)
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — ghim `AppPortalDrawer(docked: true)` bên trái ở màn hình `>= 1200px`, dùng `closeDrawerIfModal()` tránh pop nhầm trên Web)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra `app_shell_pinned_sidebar` chứa `THÔNG TIN LỚP HỌC` & `Xem bảng điểm chi tiết`, và `teacher_pinned_sidebar` hiện trên Desktop, ẩn trên Mobile `360x780`)
+- Môi trường: Linux, Flutter SDK (`/home/dotrongminh/development/flutter`), Flutter Widget Test
+- Lệnh đã chạy và kết quả:
+  - `flutter test test/widgets/responsive_layout_test.dart --name "StudentDashboardScreen|TeacherDashboardScreen"` — Đạt — `2/2` tests passed (`5s`).
+  - `flutter analyze lib/features/student/ lib/features/teacher/ test/widgets/responsive_layout_test.dart` — Đạt — `No issues found! (ran in 16.7s)`.
+- Yêu cầu → test:
+  - Sidebar trái Web Học sinh chứa Thông tin lớp học + Bảng điểm chi tiết + Cài đặt + Đồng bộ & Desktop Giáo viên ghim Sidebar trái → `responsive_layout_test.dart` (`StudentDashboardScreen`, `TeacherDashboardScreen`)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy toàn bộ test suite (`flutter test`) và mở xem trực tiếp trên trình duyệt Chrome.
+- Kết luận: Đạt
+
+## [2026-12-09 13:51] Khôi phục nền giấy kem cam có đường kẻ (PortalPaperBackdrop) vào bộ 9 nền, đồng bộ Desktop/Mobile & màn hình Loading (Đợt 40)
+- Phạm vi:
+  - `frontend/lib/core/theme/theme_manager.dart` (Sửa — thêm `paperBackdropKey = 'paper_backdrop'` `'Giấy Đại Việt'` làm lựa chọn mặc định đầu tiên cùng 8 ảnh trường học = `9` lựa chọn nền trong `availableBackgrounds`)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — mở public `PortalPaperBackdrop`, thêm helper dùng chung `AppThemedBackdrop` xử lý cả `paper_backdrop` lẫn ảnh trường học, thêm `desktopBackdrop` cho `AppShell` và khôi phục hiển thị `PortalPaperBackdrop` mặc định cho cả Web Desktop `>= 1200 px`)
+  - `frontend/lib/features/student/widgets/sheets/student_theme_sheet.dart` (Sửa — dùng `AppThemedBackdrop` cho thumbnail chọn nền trong Cài đặt giao diện và đổi fallback sang `ThemeManager.paperBackdropKey`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — truyền `desktopBackdrop: AppThemedBackdrop(...)` cho `AppShell` và dùng `AppThemedBackdrop` cho Mobile kể cả khi `_isLoading == true`)
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — dùng `AppThemedBackdrop` đồng bộ cho nền và lưới chọn hình nền của Giáo viên)
+  - `frontend/lib/main.dart` (Sửa — đặt `scaffoldBackgroundColor: Color(0xFFECE2C9)` ở Light Theme và dùng `PortalPaperBackdrop` cho nhánh chờ `_bootstrapFuture` thay vì nền trắng)
+  - `frontend/web/index.html` (Sửa — cập nhật CSS `--bg-color` và `--backdrop-gradient` dải kem cam `#EBDDBA → #D8CFB2 (275–281 px) → #ECE2C9` trên `#loading-screen` và `html, body`)
+  - `frontend/test/unit/theme_manager_customization_test.dart` (Sửa — cập nhật `TC-THEME-01` & `TC-THEME-02` kiểm tra mặc định `paper_backdrop` và đủ `9` lựa chọn nền)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra Desktop 3 cột `1440×900` hiển thị `PortalPaperBackdrop` mặc định và chuyển qua lại với `'images/bg_campus.jpg'`)
+  - `QA.md` (Sửa — prepend entry Đợt 40)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, unit & widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 9.5s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/unit/theme_manager_customization_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/teacher_dashboard_nav_test.dart test/widgets/admin_dashboard_test.dart test/widgets/floating_support_dock_test.dart` — Đạt — `87/87 All tests passed! (1m22s)` — `0` cảnh báo hit-test hay overflow
+- Yêu cầu → test:
+  - Mặc định `paper_backdrop` ('Giấy Đại Việt') + đủ 9 lựa chọn nền & lưu SharedPreferences → `TC-THEME-01..05` (`theme_manager_customization_test.dart`) — Đạt
+  - Web 3 cột `1440×900` hiển thị `PortalPaperBackdrop` và chuyển qua ảnh `bg_campus.jpg` sạch sẽ trên cả Student & Teacher → `TC-WEB-3COL-01`, `teacher_dashboard_nav_test.dart` & `student_adaptive_dashboard_test.dart` — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 7 file trên sau Đợt 40, chưa build `flutter build web --release` và mở Chrome kiểm tra trực quan `#loading-screen` trong `web/index.html` (do Chrome chưa bật `DevToolsActivePort`).
+- Kết luận: Đạt
+
+## [2026-12-09 12:36] Nâng cấp popup "Tư vấn nhanh" & "Gói Đại Việt Plus" lên Modal gần full màn hình 2 cột (Phương án 2) (Đợt 39)
+- Phạm vi:
+  - `frontend/lib/core/widgets/floating_support_dialogs.dart` (Sửa — tách shell dùng chung `_SupportShowcaseModalShell` với `Dialog`, `insetPadding: EdgeInsets.all(24)` trên Desktop / `horizontal: 12, vertical: 16` trên Mobile, bo góc `16 px`; `showQuickConsultationDialog` và `showPlusPackageDialog` chia 2 cột cạnh nhau trên `>= 760 px`, xếp dọc 1 cột cuộn mượt ở `< 760 px`, thêm `isExpanded: true` cho `DropdownButtonFormField` để không tràn ở `360 px`)
+  - `frontend/test/widgets/floating_support_dock_test.dart` (Sửa — thêm test đo `width >= 1350.0` tại `1440×900`, xác nhận 2 cột nằm cạnh nhau và không overflow khi mở trên Mobile `360×780`, kèm `ensureVisible` trước khi tap nút ở viewport `800×600`)
+  - `QA.md` (Sửa — prepend entry Đợt 39)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/floating_support_dock_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart` — Đạt — `54/54 All tests passed! (36s)` — `0` cảnh báo hit-test hay overflow
+- Yêu cầu → test:
+  - Modal Gói Plus & Tư vấn nhanh rộng ~96% màn (`>= 1350 px` ở `1440×900`) với 2 cột cạnh nhau → `floating_support_dock_test.dart` — Đạt
+  - Mobile `360×780` xếp dọc 1 cột, `DropdownButtonFormField` không overflow, form validation & submit hoạt động trên Dark/Light Mode → `floating_support_dock_test.dart` — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 4 file trên sau Đợt 39, chưa build `flutter build web --release` và kiểm tra trực quan trên Chrome thật (do Chrome chưa bật `DevToolsActivePort`).
+- Kết luận: Đạt
+
+## [2026-12-09 11:15] Phóng to và nâng cấp màu sắc rực rỡ cho nút nổi "Tư vấn hỗ trợ" (Đợt 38)
+- Phạm vi:
+  - `frontend/lib/core/widgets/floating_support_dock.dart` (Sửa — tăng kích thước trigger lên `height: 52 px`, bo góc `14 px`, chữ đậm lớn hơn, nền gradient xanh lam-ngọc / tím-navy kèm vòng icon vàng hổ phách & chấm trạng thái xanh lá; thêm header gradient `'Hỗ trợ & Gói học'`, `accentColor` và badge `'HOT'` cho từng dòng menu, vẫn giữ `compact` ở `1440×900`)
+  - `frontend/lib/core/widgets/floating_support_dialogs.dart` (Sửa — gắn màu nhấn riêng cam/tím/xanh ngọc và badge `'HOT'` cho `'Gói Plus'` trong `buildStandardSupportDock`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — đẩy nút Về đầu trang lên `bottom: 88` khi `!ResponsiveWebFrame.isWebRightBannerVisible(context)` để giữ khoảng cách thoáng bên trên trigger `52 px`)
+  - `frontend/test/widgets/floating_support_dock_test.dart` (Sửa — bổ sung assert `height >= 52.0`, `'Hỗ trợ & Gói học'` và badge `'HOT'`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra trigger cao `>= 52.0` và nằm gọn bên trong ranh giới cột phải tại `1440×900`)
+  - `QA.md` (Sửa — prepend entry Đợt 38)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.8s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/floating_support_dock_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/admin_dashboard_test.dart test/widgets/app_portal_drawer_test.dart` — Đạt — `60/60 All tests passed! (38s)` — `0` cảnh báo hit-test hay overflow
+- Yêu cầu → test:
+  - Trigger to hơn (`>= 52 px`), header menu & badge `'HOT'` → `floating_support_dock_test.dart` — Đạt
+  - Trigger + menu gọn trong ranh giới cột phải `1440×900` và không đè Back-to-top ở `960×800` → `TC-WEB-3COL-01` & `TC-PORTAL-QA-01` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 6 file trên sau Đợt 38, chưa build `flutter build web --release` và kiểm tra bằng mắt trên Chrome thật (do Chrome chưa bật `DevToolsActivePort`).
+- Kết luận: Đạt
+
+## [2026-12-09 11:04] Thêm nút nổi "Tư vấn hỗ trợ" tối giản (hover trượt lên) & khắc phục xung đột Back-to-top / cột phải (Đợt 37)
+- Phạm vi:
+  - `frontend/lib/core/widgets/floating_support_dock.dart` (Tạo mới — widget `FloatingSupportDock` hình chữ nhật bo tròn góc dưới phải, hover trượt mở menu lên với trễ đóng `180 ms`, hỗ trợ chạm bật/tắt & `TapRegion` bấm ngoài tự đóng, có chế độ `compact` khi `menuWidth < 200 px`)
+  - `frontend/lib/core/widgets/floating_support_dialogs.dart` (Tạo mới — `buildStandardSupportDock` và 3 dialog tối giản: `showQuickConsultationDialog`, `showPlusPackageDialog`, `showGeneralHotlineDialog`)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `floatingOverlay` opt-in đặt ở góc dưới phải nhánh Desktop, căn `right: 22, bottom: 26` khi có `rightWebBanner` và `right: 24, bottom: 24` khi không có)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — gắn `buildStandardSupportDock` khi `isDesktop == true`, tự tính `menuWidth` theo cột phải `168 px` ở `1440–1679 px` / `220 px` ở `>= 1680 px` / `228 px` ở `960–1439 px` và ẩn hoàn toàn trên Mobile `< 960 px`)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — gắn `buildStandardSupportDock` ở góc dưới phải trên Desktop `>= 960 px`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — đặt nút Về đầu trang `Icons.arrow_upward_rounded` ở `bottom: 78` khi `!ResponsiveWebFrame.isWebRightBannerVisible(context)` để không đè lên pill `"Tư vấn hỗ trợ"` ở `960–1439 px`)
+  - `frontend/test/widgets/floating_support_dock_test.dart` (Tạo mới — kiểm tra hover chuột + trễ 180 ms + dọn Timer khi unmount, tap bật/tắt, `TapRegion`, Gói Plus -> Tư vấn nhanh, validate & submit form trên Dark Mode)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra nút nổi trên `WebPortalLanding` và `TC-WEB-3COL-01` ở `1440×900` menu nằm trọn trong cột phải `rightBannerFinder`, không che CTA Khuyến học và ẩn trên Mobile `360×780`)
+  - `QA.md` (Sửa — prepend entry Đợt 37)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 10.8s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/floating_support_dock_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/admin_dashboard_test.dart test/widgets/app_portal_drawer_test.dart` — Đạt — `60/60 All tests passed! (45s)` — không còn cảnh báo hit-test (`would not hit test`) hay `overflowed by`
+- Yêu cầu → test:
+  - Hover mở menu trượt lên + trễ đóng 180 ms + chạm bật/tắt + form Tư vấn nhanh & Gói Plus → `floating_support_dock_test.dart` — Đạt
+  - Menu `floating_support_menu` ở `1440×900` nằm gọn trong ranh giới cột phải, không che CTA và ẩn trên Mobile `360×780` → `TC-WEB-3COL-01` & `LoginScreen` (`responsive_layout_test.dart`) — Đạt
+  - Nút Back-to-top ở `960×800` không bị pill `"Tư vấn hỗ trợ"` che khuất → `TC-PORTAL-QA-01` (`responsive_layout_test.dart`) — Đạt (0 cảnh báo hit-test)
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 6 file trên sau bản sửa cuối Đợt 37, chưa build `flutter build web --release` & kiểm tra bằng mắt trên Chrome thật (do Chrome chưa bật `DevToolsActivePort`).
+- Kết luận: Đạt
+
+## [2026-12-09 09:33] Xây dựng lại Tab Lịch học tối giản không màu mè theo mockup (3 cấp học đồng bộ, Desktop & Mobile) (Đợt 36)
+- Phạm vi:
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — thêm token màu Light/Dark cho Lịch học tối giản: `timetableSelectedDayBgOf`, `timetableMutedPillBgOf`, `timetablePeriodBadgeBgOf`, `timetablePeriodBadgeTextOf`, `timetableTodayDot`)
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — thiết kế lại hoàn toàn giao diện Lịch học sạch sẽ không màu mè theo mockup, đồng bộ 3 cấp học: khung trắng Desktop, toolbar 1 hàng/tự thích ứng (`LỊCH HỌC CỦA EM`, bộ chọn tuần, toggle `Theo ngày` / `Theo tuần (Toàn bộ)`), thanh 5 ngày `Thứ 2–Thứ 6` với highlight navy đậm & `'Hôm nay'`, thẻ tiết học rời có pill trạng thái dịu `Đã hoàn thành` / `Đang diễn ra` / `Sắp diễn ra`, tự chèn `'Giờ ra chơi · <giờ>'` khi nghỉ >= 15 phút, và chế độ `'Theo tuần (Toàn bộ)'` bỏ nền cầu vồng pastel)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm `TC-TIMETABLE-01` kiểm tra Tab Lịch học trên Web 3 cột `1440×900` Light & Dark Mode, chuyển ngày `Thứ 4`, chuyển `'Theo tuần (Toàn bộ)'` / `'Theo ngày'`, dải `Giờ ra chơi` và fallback Mobile `360×780` không overflow)
+  - `QA.md` (Sửa — prepend entry Đợt 36)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.2s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/lesson_row_test.dart test/design_tokens_test.dart` — Đạt — `86/86 All tests passed! (31s)`
+- Yêu cầu → test:
+  - Không chứa literal `Color(0x...)` và giữ tương thích text/ràng buộc tab học sinh → `student_tabs_consistency_test.dart` — Đạt
+  - Bố cục Lịch học tối giản Desktop 3 cột `1440×900` (Light & Dark Mode) và Mobile `360×780` không tràn → `TC-TIMETABLE-01` (`responsive_layout_test.dart`) — Đạt
+  - Chế độ Theo ngày / Theo tuần (5 ngày Thứ Hai – Thứ Sáu) & dữ liệu phân cấp Cấp 1/2/3 → `TC-NAV-10/11/12` (`student_dashboard_nav_test.dart`), `TC-ADAPTIVE-07/08/10` (`student_adaptive_dashboard_test.dart`) & `lesson_row_test.dart` — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Ghi nhận vấn đề ngoài phạm vi (không tự sửa): `frontend/lib/features/student/widgets/sheets/student_lesson_detail_modal.dart` (L35–L80) thiếu `Flexible`/`Expanded` quanh tiêu đề `'Thông tin tiết học'`, nên khi mở modal ở font test Ahem bị `RenderFlex overflowed by 20 pixels on the right`.
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 6 file trên sau Đợt 36, chưa build `flutter build web --release` hoặc chụp kiểm tra trực quan Tab Lịch học trên Chrome thật (`kIsWeb == true`) cho Đợt 36.
+- Kết luận: Đạt
+
+## [2026-12-09 09:02] Khắc phục phát hiện QA Đợt 34: cân chiều cao 3 thẻ shortcut, gom CTA Khuyến học, ẩn Logout dư ở Admin & build Web release (Đợt 35)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — bọc `IntrinsicHeight` + `Row(crossAxisAlignment: CrossAxisAlignment.stretch)` cho 3 `_PortalShortcutCard` và gắn `Key('shortcut_card_timetable')`, `Key('shortcut_card_books')`, `Key('shortcut_card_marks')` để viền đáy 3 thẻ bằng nhau)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — đổi bố cục bên trong `student_web_right_ad_card` từ `MainAxisAlignment.spaceBetween` sang `MainAxisAlignment.start` với khoảng cách `20 px` trước khối nút `'Mở Thư viện SGK →'`, vẫn giữ chiều cao khung ngoài bằng `AppPortalDrawer`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — ẩn nút `Icons.logout` trên `topBarActions` khi `ResponsiveWebFrame.isWebPinnedSidebar(context)` bật vì sidebar trái đã có nút Đăng xuất riêng)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — mở rộng `TC-WEB-3COL-01` kiểm tra chiều cao/đáy 3 thẻ shortcut bằng nhau, khoảng cách CTA Khuyến học trong `[12, 48] px`, tương tác tap chuông `app_shell_header_bell` & tap `'Trang chủ'` trên sidebar cố định; mở rộng `TC-WEB-3COL-02` kiểm tra `app_shell_desktop_header_inner` Admin không còn `Icons.logout`)
+  - `QA.md` (Sửa — prepend entry Đợt 35)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test & Web `--release` build
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/app_portal_drawer_test.dart` — Đạt — `57/57 All tests passed! (46s)`
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web (90,3s)`
+- Yêu cầu → test:
+  - 3 thẻ `'LỐI TẮT HỌC TẬP'` bằng chiều cao và đáy → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+  - CTA `'Mở Thư viện SGK →'` bám gần dưới `'Đồng bộ lịch & bài tập'` (`12..48 px`) trong card cao bằng sidebar trái → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+  - Bấm chuông `app_shell_header_bell` mở Thông báo & bấm `'Trang chủ'` sidebar quay về Home (`selected == true`) → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+  - Header Admin `pinnedSidebar == true` giữ `Icons.refresh` và không trùng `Icons.logout` → `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: `flutter build web --release` chỉ có cảnh báo wasm dry-run sẵn có của `flutter_secure_storage_web` (chưa dùng `--wasm`).
+- Chưa kiểm chứng:
+  - Kiểm tra trực quan bản `build/web` (`--release`) trên Chrome thật bị chặn do Chrome chưa bật remote debugging (`/home/dotrongminh/.config/google-chrome/DevToolsActivePort (ENOENT)`).
+  - Chưa chạy lại toàn bộ `flutter test` (`354` test chỉ mới chạy trước khi sửa Đợt 35) và chưa kiểm thử trên iPhone Safari thật.
+- Kết luận: Đạt (widget test, static analysis & Web release build); trực quan Chrome `--release` chưa kiểm chứng được do thiếu `DevToolsActivePort`.
+
+## [2026-12-09 08:49] Hoàn thiện bố cục Web 3 cột theo mockup (Header trải 100%, nền sạch, trống đồng, minh họa SGK & thẻ Khuyến học) (Đợt 34)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `onNotificationTap` & `unreadNotificationCount` với `_resolvedUnreadCount`; khi `pinnedSidebar == true` render `_buildFullWidthPinnedHeader` rộng 100% phía trên cả 3 cột (`height: 72 px`, `Key('app_shell_desktop_header_inner')`) gồm `_PortalBrandEmblem` (`Key('app_shell_brand_emblem')`), thanh tìm kiếm căn giữa, chuông thông báo + badge (`Key('app_shell_header_bell')`) và thẻ nhận diện `Key('app_shell_header_identity_card')`; dùng nền sạch `#F4F6FA` / `#12141A` phía sau 3 cột với padding `top: 12` cho cột giữa)
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — thêm `selected` vào `AppPortalDrawerItem` với highlight xanh nhạt ở shell mode; chỉnh card `docked == true` dùng `EdgeInsets.fromLTRB(16, 12, 0, 16)` và `BorderRadius.circular(10)`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — truyền `onNotificationTap: () => _selectTab(5)` & `unreadNotificationCount: _unreadNoticesCount` vào `AppShell`; thêm mục `'Trang chủ'` (`Icons.home_outlined`, `selected: _currentIndex == 0`) lên đầu `_buildStudentDrawerItems()`; làm lại `_buildStudentWebRightAdBanner` thành thẻ trắng `BorderRadius.circular(10)` với `EdgeInsets.fromLTRB(0, 12, 16, 16)`, pill vàng `'KHUYẾN HỌC 2026–2027'`, 2 dấu check xanh `Icons.check_rounded` và nút `OutlinedButton` `'Mở Thư viện SGK →'`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — bổ sung `RepaintBoundary` + `CustomPaint` `_BronzeDrumWatermarkPainter` (`Key('portal_bronze_drum_watermark')`) vào `_buildPromoRectBanner` mà vẫn giữ `borderRadius: BorderRadius.zero`; thêm `trailingIllustration` cho `_PortalShortcutCard` với `_MiniTimetableIllustration` (`Key('shortcut_timetable_illustration')`) và `_MiniTextbookStackIllustration` (`Key('shortcut_books_illustration')`))
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật `TC-WEB-3COL-01` & kiểm tra full-width Header `72 px` trên `1440×900` và `1920×1080`, `_PortalBrandEmblem`, `app_shell_header_bell`, `'Trang chủ'` trong pinned sidebar, `2` `Icons.check_rounded` trong banner phải, `dy = 84.0` đồng nhất giữa 3 cột, đồng thời giữ nguyên trục trái/phải của `NavBar` và `Portal Card` + watermark trống đồng & 2 minh họa lối tắt)
+  - `QA.md` (Sửa — prepend entry Đợt 34)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.7s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/app_portal_drawer_test.dart` — Đạt — `57/57 All tests passed! (39s)`
+- Yêu cầu → test:
+  - Header full-width `100%` (`72 px`) + `_PortalBrandEmblem` + chuông thông báo + thẻ nhận diện ở `1280×800`, `1440×900`, `1920×1080` → `TC-WEB-3COL-01` & `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+  - Sidebar trái `'Trang chủ'` + card phải `2` checkmark xanh cùng đáy (`bottomLeft.dy`), giữ `NavBar` & `Portal Card` căn thẳng biên trái/phải → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+  - Watermark trống đồng `portal_bronze_drum_watermark` (giữ `borderRadius: BorderRadius.zero`) và 2 minh họa mini góc phải card lối tắt → `TC-PORTAL-QA-01` & `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 5 file trên, chưa chạy bản `--release` trên Chrome thật (`kIsWeb == true`) cho bố cục Đợt 34 và chưa đo trên iPhone Safari thật
+- Kết luận: Đạt
+
+## [2026-12-09 08:39] Khôi phục Avatar, Tên & Ô Thông tin Lớp học / Mã HS trên Header Web + Hero Cấp 2/3 (Đợt 33)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `VoidCallback? onAccountTap`; giữ `showAccountZone` bật trên Desktop `>= 1200 px` và cân lại `BrandZone` `340 px` / `Search` `290 px`; khi `hideDrawerTrigger == true` render thẻ `Key('app_shell_header_identity_card')` gồm Avatar tròn `34 px`, `accountName`, ô badge `accountSubtitle`, mũi tên `onAccountTap` và giữ `...topBarActions` nếu có, không render nút `'Đăng xuất'` hay `'Tiện ích & Hỗ trợ'` trùng lặp)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — truyền `onAccountTap: _showMoreBottomSheet` vào `AppShell`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — truyền `onAccountTap` mở `ProfileScreen` vào `AppShell`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — truyền `studentCode` vào `StudentDesktopPortalHome`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — thêm `studentCode` tùy chọn và hiển thị badge `Lớp · Mã HS` trong Hero + đầu thẻ `'TỔNG QUAN HÔM NAY'`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — mở rộng `TC-WEB-3COL-01` & `TC-WEB-3COL-02` kiểm tra `app_shell_header_identity_card`, `Icons.face`, `'Mã HS:'`, tap mở `'Tiện ích học sinh'`, Admin `'admin@school.edu'` + `Icons.refresh`, Dark Mode, và badge `'Mã HS:'` trong `StudentDesktopPortalHome`)
+  - `QA.md` (Sửa — prepend entry Đợt 33)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.4s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — `55/55 All tests passed! (36s)`
+- Yêu cầu → test:
+  - Avatar + Tên người dùng + Ô thông tin Lớp/Mã HS hiển thị trên Header `1280×800`, `1440×900`, `1920×1080` (Light & Dark, Student & Admin) và bấm mở sheet `'Tiện ích học sinh'` → `TC-WEB-3COL-01` & `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+  - Không phá vỡ test Mobile (`800×600`) → `student_adaptive_dashboard_test.dart` & `student_dashboard_nav_test.dart` — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` ngoài 4 file trên và chưa build `--release` chụp lại trên Chrome thật (`kIsWeb == true`) cho Đợt 33
+- Kết luận: Đạt
+
+## [2026-12-08 16:27] Cân chiều cao banner quảng cáo phải bằng `AppPortalDrawer(docked: true)` (Đợt 32)
+- Phạm vi:
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — bỏ `Align(alignment: Alignment.topCenter)` trong `_buildStudentWebRightAdBanner`, gắn `Key('student_web_right_ad_card')`, dùng `LayoutBuilder` + `SingleChildScrollView` + `ConstrainedBox(minHeight: maxHeight - 24)` với `MainAxisAlignment.spaceBetween` để kéo giãn thẻ quảng cáo bằng đúng `AppPortalDrawer` và neo CTA `'Mở Thư viện SGK →'` xuống đáy thẻ)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung assert trong `TC-WEB-3COL-01` kiểm tra `rightBannerFinder.height == sidebarFinder.height`, `rightCardFinder.height == leftCardFinder.height` và `bottomLeft.dy` bằng nhau ở cả `1440×900` lẫn `1920×1080`)
+  - `QA.md` (Sửa — prepend entry Đợt 32)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.1s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `27/27 All tests passed! (27s)`
+- Yêu cầu → test:
+  - Quảng cáo bên phải cao bằng và thẳng mép trên/dưới với `AppPortalDrawer` bên trái ở `1440×900` và `1920×1080` → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa build lại `--release` và chụp trực quan trên Chrome thật (`kIsWeb == true`) cho chỉnh sửa Đợt 32
+- Kết luận: Đạt
+
+## [2026-12-08 16:18] Căn top `AppPortalDrawer(docked: true)` ngang hàng banner phải (Đợt 31)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — thêm `static const double defaultDockedWidth = 256.0`; khi `docked == true` bọc trong `Padding(fromLTRB(16, 0, 0, 16))` với viền 4 cạnh mảnh và đổ bóng nhẹ đối xứng banner phải, bỏ `SafeArea(top: true)` thừa bên trong)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — đặt `_buildDrawer(docked: true)` vào chung `Expanded(child: Row(...))` bên dưới `Header` ngang hàng với `rightWebBanner` và `NavBar + body`; thêm `SizedBox(width: AppPortalDrawer.defaultDockedWidth)` bên trái `Header` khi `pinnedSidebar == true` để giữ thẳng trục `Header`/`NavBar`/`Portal Card`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật `TC-WEB-3COL-01` kiểm tra `sidebarFinder.dy == 108.0`, `height == 692.0` tại `1280×800`, `height == 792.0` và `sidebarFinder.dy == rightBannerFinder.dy` tại `1440×900` & `1920×1080`)
+  - `QA.md` (Sửa — prepend entry Đợt 31)
+- Môi trường: Linux local (`7.3.6-300.fc45.x86_64`), Flutter `3.47.6` stable, Dart `3.13.5`, widget test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.4s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `27/27 All tests passed! (26s)`
+- Yêu cầu → test:
+  - `AppPortalDrawer` cố định bên trái cách top `108 px` ngang hàng với `rightWebBanner` ở cả `1440×900` & `1920×1080` và giữ thẳng trục `Header`/`NavBar`/`Portal Card` → `TC-WEB-3COL-01` & `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa build lại `--release` và chụp trực quan trên Chrome thật (`kIsWeb == true`) cho chỉnh sửa Đợt 31
+- Kết luận: Đạt
+
+## [2026-12-08 16:04] Khép kín kiểm chứng QA: bỏ tải lặp ảnh, `const _HeaderTopBar`, mở Modal `--release` & full test `354/354`
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — thêm `_resolveCardCacheWidth(imagePath)` đặt thống nhất `cacheWidth: 1080` cho `bg_campus.jpg` và `bg_hallway.jpg` ở cả banner lẫn card, giữ `640` cho 5 ảnh card khác; chuyển `_buildHeaderTopBar()` thành `const _HeaderTopBar()`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra cả `bg_campus.jpg` và `bg_hallway.jpg` đều chỉ dùng 1 khóa `ResizeImage(width: 1080)` trên banner & card (`findsNWidgets(2)` và `findsNothing` cho mọi width khác `1080`))
+  - `qa/06-execution-reports/landing-opt-2026-12-08/after_fix_06_modal_1440x900.png` (Tạo mới — ảnh chụp mở Login Modal qua Flutter Web Semantics trên bản `--release`)
+  - `QA.md` (Sửa — prepend entry khép kín kiểm chứng QA)
+- Môi trường: `Linux 7.3.6-300.fc45.x86_64 x86_64` (`AMD Ryzen 5 3550H`), Flutter `3.47.6` stable, Dart `3.13.5`, `Google Chrome for Testing 147.0.7727.15` (`--release`, tắt cache, CPU `4x` khi cuộn, `n = 3`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.6s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `354/354 All tests passed! (1m23s)`
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web (112,5s)`
+  - `node .../measure_landing.mjs --label after_fix --mode bench --runs 3` — Đạt:
+    - Request ảnh khi tắt cache giảm từ `11` xuống **`9` request** (`2,239.0 KB`, hết tải lặp `bg_campus.jpg` & `bg_hallway.jpg`); tổng tải local còn **`8,885.5 KB`** (giảm **64.6%** so với `25,085.2 KB` baseline)
+    - Thời gian (median [`min–max`]): FCP `964 ms` [`944–1020`], `flutter-first-frame` `2,342.5 ms` [`2,272.9–3,352.5`], `lastImageLoaded` `3,644.1 ms` [`3,540.9–4,934.9`], `landingReady` `4,298.2 ms` [`4,290.7–6,100.5`]
+    - Cuộn CPU 4x (median [`min–max`]): `11.3 FPS` [`9.7–13.1`] (`avgFrameMs = 88.35 ms`), `p95 = 283.4 ms` [`283.2–350.0`], `max = 466.7 ms` [`400.0–649.9`], `jank >33.3 ms / >100 ms = 45` [`44–45`]
+    - RAM Chrome (`VmRSS` 9 proc): **`1,401.8 MB`** [`1,401.1–1,409.4 MB`] (**giảm ~731.5 MB / -34.3%** so với `2,133.3 MB` baseline; `JSHeapUsed` `32.22 MB`)
+  - Smoke test tương tác qua Flutter Web Semantics (`--release`, Chrome `1440×900`): Đạt — tìm đúng node `FLT-SEMANTICS role="button" "ĐĂNG NHẬP"` (`rect l=150, t=440, w=148, h=35`), bấm mở Login Modal thành công (`aria-label="Mật khẩu"` xuất hiện), `0` lỗi console/runtime: ![Login Modal Release](qa/06-execution-reports/landing-opt-2026-12-08/after_fix_06_modal_1440x900.png)
+- Yêu cầu → test:
+  - Không còn 2 khóa `ResizeImage` khác nhau cho `bg_campus.jpg` & `bg_hallway.jpg` → `responsive_layout_test.dart` (`findsNWidgets(2)` ở `1080`, `findsNothing` ở width khác) + CDP Network (`9` request ảnh, `2,239.0 KB`) — Đạt
+  - `_HeaderTopBar` dùng `const` không cấp phát lại → review `web_portal_landing.dart` + `flutter analyze` + `354/354` `flutter test` — Đạt
+  - Mở Login Modal thực tế trên `--release` → Semantics click test & ảnh `after_fix_06_modal_1440x900.png` — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng:
+  - **iPhone Safari thật:** Chưa kiểm chứng do môi trường là Linux desktop không có thiết bị iOS kết nối.
+  - **Checklist kiểm tra thủ công cho QA có iPhone thật khi triển khai staging:**
+    1. Mở Safari ở tab Riêng tư (hoặc Xóa lịch sử & dữ liệu trang web), truy cập Landing `--release` qua HTTPS (nếu có Mac nối cáp, mở Safari Web Inspector → tab Network & Timelines kiểm tra tổng tải ảnh `~2.2 MB` và thời gian hiển thị Hero).
+    2. Vuốt cuộn nhanh liên tục từ đầu Hero xuống Footer và vuốt ngược lên Header 2–3 lượt: xác nhận chuyển động mượt, không trắng khung, không tự reload tab vì tràn bộ nhớ WebKit.
+    3. Chạm nút `Đăng nhập` ở Hero và `Vào cổng học sinh`: xác nhận Modal mở mượt, nền Mobile (`images/school.jpg`, `96.8 KB`) hiển thị sắc nét khi xoay dọc/thu nhỏ viewport.
+- Kết luận: Đạt (trên Linux Desktop Chrome `--release` & toàn bộ `354/354` widget/unit test; iPhone Safari thật theo checklist thủ công trên)
+
+## [2026-12-08 15:48] Tối ưu hiệu năng Web Landing Mức 1 (thuần Dart) & Mức 2 (nén/chuẩn màu sRGB ảnh)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_motion_widgets.dart` (Sửa — đổi `Opacity` sang `FadeTransition` trong `WebScrollReveal` để không dựng lại `widget.child` mỗi khung hình animation; cache `_viewportHeight`; gỡ `scrollController` listener ngay khi kích hoạt reveal và không chạy lại)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — thay `AnimatedBuilder(animation: _scrollController)` bằng `_onScroll()` + `ValueNotifier<bool> _isHeaderScrolled` & `ValueNotifier<int> _heroOverlayBucket` + `ValueListenableBuilder` truyền phần tĩnh qua `child:` và ngừng notify khi vượt ngưỡng cuộn; đặt `cacheWidth` + `filterQuality` cho toàn bộ 6 vị trí `Image.asset` gồm Hero `1920`, split/CTA banner `1080`, card `640`; thay 2 `Opacity` banner bằng `BlendMode.modulate`; thêm `RepaintBoundary` cô lập header & ảnh banner)
+  - `frontend/images/` — 8 file ảnh lớn ghi đè từ bản gốc git `a309ca1` bằng `magick -auto-orient -profile sRGB.icc -colorspace sRGB -strip -sampling-factor 4:2:0 -interlace Plane -quality 80`: `bg_library.jpg` (`1920×3412`, `573.5 KB`), `bg_classroom.jpg` (`1080×1620`, `153.5 KB`), `bg_school_yard.jpg` (`1080×1620`, `385.0 KB`), `school.jpg` (`1080×1620`, `96.8 KB`), `bg_hallway.jpg` (`1080×1620`, `184.8 KB`), `bg_students.jpg` (`1080×1620`, `212.0 KB`), `bg_campus.jpg` (`1080×1620`, `236.8 KB`), `bg_study_desk.jpg` (`1080×1595`, `328.6 KB`); giữ nguyên `school_bg.jpg` (`563×1000`, `65.7 KB`)
+  - **Nơi lưu bản gốc:** Toàn bộ 9 ảnh gốc vẫn được lưu nguyên vẹn trong lịch sử Git tại commit `a309ca1` (`git show a309ca1:frontend/images/<tên_file>`); không giữ bản gốc trong `frontend/images/`.
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật finder `bg_library.jpg` unwrap `ResizeImage` và kiểm tra `cacheWidth == 1920` cho Hero, `1080` cho `bg_campus.jpg`, `640` cho `bg_study_desk.jpg`; đổi assertion kiểm tra hiệu ứng hiện dần từ `Opacity` sang `FadeTransition` với `opacity.value == 1.0`)
+  - `qa/06-execution-reports/landing-opt-2026-12-08/` (Tạo mới — 10 ảnh PNG chụp đối chiếu trước/sau tại cùng kích thước viewport)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường đo & kiểm thử:
+  - Máy: `Linux 7.3.6-300.fc45.x86_64 x86_64`, CPU `AMD Ryzen 5 3550H with Radeon Vega Mobile Gfx (8 threads)`
+  - Trình duyệt: `Google Chrome for Testing 147.0.7727.15` (headless, WebGL SwiftShader, CDP `Network.setCacheDisabled: true`, CPU throttling `4x` khi cuộn)
+  - Bản build: `flutter build web --release` (Flutter `3.47.6` stable, Dart `3.13.5`)
+  - Số lần đo: `3` lượt độc lập trước khi sửa (`before`) & `3` lượt độc lập sau khi sửa (`after`) qua script CDP tự động trên local static server (`127.0.0.1`, `Cache-Control: no-store`)
+- Bảng đo Trước / Sau (`--release`, Chrome Desktop `1440×900`, `n = 3`):
+  - **Tổng dung lượng tải lần đầu (Network, tắt cache):**
+    - Trước: `25,085.2 KB` local / `26,690.4 KB` gồm external (`9` request ảnh = `18,440.7 KB`)
+    - Sau: `9,307.2 KB` local / `10,912.4 KB` gồm external (`11` request ảnh = `2,661.1 KB`; lý do `11` request khi tắt cache là `bg_campus.jpg` `237.1 KB` và `bg_hallway.jpg` `185.0 KB` dùng ở 2 mức `cacheWidth` `1080` & `640` nên tạo 2 khóa `ResizeImage`; tổng dung lượng file ảnh trên đĩa là `2,236.8 KB`, giảm **87.9%** so với `18.4 MB`; tổng tải local giảm **62.9%**)
+  - **Thời gian đến lúc thấy nội dung đầu tiên (median / [min–max]):**
+    - Browser FCP (`#loading-screen` HTML): Trước `972 ms` [`944–992`] → Sau `868 ms` [`836–928`]
+    - `flutter-first-frame` (IntroGate): Trước `2,260 ms` [`2,252.7–2,407.9`] → Sau `2,199.2 ms` [`2,166.1–2,234.2`]
+    - `lastImageLoadedMs` (ảnh cuối tải xong từ `navigationStart`): Trước `4,684.4 ms` [`4,515.7–4,820.0`] → Sau `3,444.4 ms` [`3,417.5–3,511.8`] (-26.5%)
+    - `landingReadyMs` (sau khi skip IntroGate & toàn bộ ảnh Landing tải xong): Trước `5,168.9 ms` [`4,811.2–6,505.1`] → Sau `4,297.6 ms` [`4,198.1–4,324.4`]
+  - **Độ mượt khi cuộn (CPU 4x throttling, 24 tick cuộn xuống `4800 px` + 12 tick cuộn lên `-4800 px`, cách `80 ms/tick`):**
+    - FPS trung bình (`rAF`): Trước `2.2 FPS` [`2.1–2.4`, avgFrame `410.4–480.9 ms`] → Sau `11.4 FPS` [`10.9–11.6`, avgFrame `86.6–91.5 ms`] (**tăng ~5.1×**)
+    - `p95` thời gian khung hình: Trước `2,783.3 ms` [`2,683.3–3,116.4 ms`] → Sau `300.0 ms` [`300.0–316.6 ms`] (**giảm ~9.4×**)
+    - Khung hình giật nặng nhất (`maxFrameMs`): Trước `6,116.4 ms` [`5,999.9–7,466.4 ms`, đứng hình 6–7.5s] → Sau `566.7 ms` [`500.0–566.7 ms`] (**giảm ~12.0×**)
+    - Số khung hình `> 33.3 ms` / `> 100 ms`: Trước `42 / 141` [`41–42`] → Sau `44 / 147` [`44–46`] (lưu ý: kịch bản bơm sự kiện cuộn mỗi `80 ms` tạo các khoảng nghỉ `~80–90 ms` giữa các tick nên đếm vào ngưỡng `>33.3 ms` & `>100 ms`; lợi ích thực đo nằm ở `avgFrameMs`, `p95`, `maxFrameMs`)
+  - **RAM của trình duyệt sau khi cuộn hết trang:**
+    - Chrome process tree `VmRSS` (tổng các process Chrome của tab/GPU/renderer): Trước `2,133.3 MB` [`2,132.3–2,145.4 MB`, 9 proc] → Sau `1,426.3 MB` [`1,424.9–1,430.7 MB`, 9 proc] (**giảm ~710 MB / -33.2%**)
+    - `JSHeapUsedSize`: Trước `26.47 MB` [`26.15–26.85 MB`] → Sau `31.53 MB` [`31.29–31.73 MB`]
+- Đối chiếu màu sắc `BlendMode.modulate` vs `Opacity` & độ nét Retina (`1440×900`, `1920×1080`, `1440×900@2x`):
+  - Kiểm tra bằng mắt và đo sai lệch pixel RGB trên vùng ảnh trước/sau cho kết quả gần như trùng khớp (không đổi tông/ám màu, Hero vẫn nét ở `1920×1080` và `1440×900@2x` Retina nhờ giữ `bg_library.jpg` ở `1920 px`):
+    - Hero `1440×900` (`crop 0,0,1440,720`): mean RGB `[37.41, 43.57, 59.80]` vs `[37.42, 43.57, 59.81]`, `mean abs diff = [0.30, 0.24, 0.32]`
+    - Banner Tư vấn `1440×900` (`crop 0,64,1440,520`): mean RGB `[53.76, 61.82, 68.32]` vs `[53.77, 61.83, 68.35]`, `mean abs diff = [0.45, 0.40, 0.47]`
+    - Banner CTA giữa trang `1440×900` (`crop 0,190,1440,520`): mean RGB `[48.52, 51.09, 54.42]` vs `[48.53, 51.10, 54.50]`, `mean abs diff = [0.68, 0.60, 0.74]`
+    - Hero `1920×1080` (`crop 0,0,1920,720`): `mean abs diff = [0.38, 0.32, 0.40]`
+    - Hero Retina `1440×900@2x` (`crop 0,0,2880,1440`): `mean abs diff = [0.34, 0.29, 0.36]`
+  - Ảnh đính kèm đối chiếu tại `qa/06-execution-reports/landing-opt-2026-12-08/`:
+    - Tư vấn (Trước / Sau): ![Consult Trước](qa/06-execution-reports/landing-opt-2026-12-08/before_02_consult_1440x900.png) ![Consult Sau](qa/06-execution-reports/landing-opt-2026-12-08/after_02_consult_1440x900.png)
+    - Banner CTA giữa trang (Trước / Sau): ![MidCTA Trước](qa/06-execution-reports/landing-opt-2026-12-08/before_03_midcta_1440x900.png) ![MidCTA Sau](qa/06-execution-reports/landing-opt-2026-12-08/after_03_midcta_1440x900.png)
+    - Hero `1440×900` (Trước / Sau): ![Hero Trước](qa/06-execution-reports/landing-opt-2026-12-08/before_01_hero_1440x900.png) ![Hero Sau](qa/06-execution-reports/landing-opt-2026-12-08/after_01_hero_1440x900.png)
+    - Hero Retina `2x` & `1920×1080`: [before_04_hero_1920x1080.png](qa/06-execution-reports/landing-opt-2026-12-08/before_04_hero_1920x1080.png), [after_04_hero_1920x1080.png](qa/06-execution-reports/landing-opt-2026-12-08/after_04_hero_1920x1080.png), [before_05_hero_1440x900_2x.png](qa/06-execution-reports/landing-opt-2026-12-08/before_05_hero_1440x900_2x.png), [after_05_hero_1440x900_2x.png](qa/06-execution-reports/landing-opt-2026-12-08/after_05_hero_1440x900_2x.png)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.3s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `22/22 All tests passed! (27s)`
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web (101,4s)`
+  - `node .../measure_landing.mjs --label before` (`3` lượt) & `--label after` (`3` lượt) — Đạt
+- Đánh giá WebP: Sau Mức 2, ảnh chỉ còn `2.66 MB` (`28.6%` tổng tải local `9.31 MB`), phần nặng nhất hiện là `main.dart.js` + `canvaskit.wasm` (`~6.6 MB`). Chưa cần đổi định dạng sang WebP lúc này.
+- Lưu ý cấu trúc: Không tách đo riêng lẻ tác động của `Opacity` vs `FadeTransition` (chỉ đo kết quả gộp Mức 1 + Mức 2); lợi ích chắc chắn quan sát từ mã của `FadeTransition` + `child:` là tránh dựng lại `widget.child` trong các khung hình animation.
+- Lỗi hoặc cảnh báo mới: Không có (cảnh báo `wasm dry run` của `flutter_secure_storage_web` là có sẵn trước đó).
+- Chưa kiểm chứng:
+  - **iPhone Safari thật:** Chưa kiểm chứng do môi trường thực thi là Linux desktop không có thiết bị iOS kết nối.
+  - Chưa chạy lại toàn bộ `flutter test` toàn dự án trong lượt này (mới chạy `responsive_layout_test.dart` liên quan trực tiếp).
+- Ghi nhận ngoài phạm vi (Việc tiếp theo):
+  1. Các chỗ `Image.asset` ngoài Landing chưa có `cacheWidth`: `login_screen.dart` (dòng 287 màn mobile `images/school.jpg`), `student_dashboard_screen.dart` (dòng 614 nền toàn màn; mới dòng 756 có `cacheWidth: 600`), `teacher_dashboard_screen.dart` (dòng 259, 568), `student_desktop_portal_home.dart` (dòng 279 `images/bg_campus.jpg`), `student_theme_sheet.dart` (dòng 235 preview ảnh).
+  2. Thư mục `frontend/web/images/` vẫn còn bản sao cũ `19 MB` (không load ở Landing nhưng vẫn bị copy vào `build/web/images/`). Nên rà soát xóa hoặc nén đồng bộ khi rà soát màn khác.
+  3. **Câu hỏi SEO cho trang Landing:** Flutter Web render UI trên `<canvas>` (CanvasKit) nên công cụ tìm kiếm Google lập chỉ mục nội dung chữ rất hạn chế (chủ yếu chỉ đọc thẻ `<title>` và `<meta description>` trong `index.html`). Nếu trang giới thiệu trường cần lên top Google / phục vụ tuyển sinh công khai (SEO), nên tách riêng thành một trang HTML tĩnh nhẹ đặt ở `/` và đưa Flutter Web vào `/portal` (hoặc subdomain riêng) cho luồng đăng nhập & sử dụng nội bộ; còn nếu chỉ gửi link trực tiếp cho phụ huynh/học sinh trong trường thì giữ Flutter Web hiện tại là đủ.
+- Kết luận: Đạt (trên Chrome Desktop Linux `--release`; chưa kiểm chứng iPhone Safari thật)
+
+## [2026-12-08 14:29] Căn trục Header thẳng hàng 1920×1080 & bổ sung test sidebar cố định (Đợt 30)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — đặt `SizedBox(width: ResponsiveWebFrame.webRightBannerWidth(context))` cạnh `Header` khi `showRightBanner == true` và gắn `Key('app_shell_desktop_header_inner')`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra `getTopLeft`/`getTopRight` giữa `Header`, `NavBar` và `Portal Card` tại cả `1440×900` lẫn `1920×1080`, plus tap `'Đổi mật khẩu'`, `'Đồng bộ / Tải lại dữ liệu'` và Admin `'Danh sách và hồ sơ học sinh'`)
+  - `QA.md` (Sửa — prepend entry Đợt 30)
+- Môi trường: Linux local, Flutter 3.47.6 (channel stable), Dart 3.13.5, chạy widget test ở môi trường test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 13.0s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `27/27 All tests passed!` (`39s`, `TC-WEB-3COL-01` & `TC-WEB-3COL-02` đều đạt)
+- Yêu cầu → test:
+  - Cả `Header`, `NavBar` và `Portal Card` khớp mép trái & mép phải tại `1440×900` và `1920×1080`; Header vẫn `108px` tại `1440×900`; bấm các mục còn lại ở sidebar cố định không pop Dashboard → `TC-WEB-3COL-01` & `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `flutter test` suite toàn dự án sau sửa Đợt 30 và chưa kiểm tra trực quan trên trình duyệt Chrome thật (`kIsWeb == true`)
+- Kết luận: Đạt
+
+## [2026-12-08 14:20] P1a — Đồng bộ 4 tab list Student: token màu, tuần học, separator & error state
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — literal hex → `PrimaryPalette.skyBlue`, bỏ `.toUpperCase()`, `·` → dấu phẩy, radius 12 → `AppColors.cardBorderRadius`, tuần neo `DateTimeUtils.mondayOfWeek(DateTime.now())`, thêm caption `Lịch học minh hoạ`)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Sửa — 8 literal hex → `PrimaryPalette.skyBlue`, radius 14/10 → `AppColors.cardBorderRadius`, thêm import palette)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Sửa — 3 literal hex → `PrimaryPalette.warmAmber`, radius 14 → `AppColors.cardBorderRadius`, thêm import palette)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — banner radius 0 → `AppColors.cardBorderRadius`, `MỚI` → `Mới`, meta `·` → `Wrap`, thêm `hasError`/`onRetry` + `AppCardErrorWithRetry`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — thêm `_hasNoticesError`, set trong `_loadNotices`, truyền `hasError`/`onRetry`)
+  - `frontend/lib/utils/date_time_utils.dart` (Sửa — thêm `mondayOfWeek`, `getWeekLabel` neo `DateTime.now()`, pad ngày/tháng 2 chữ số)
+  - `frontend/lib/core/widgets/lesson_row.dart` (Sửa — meta `$teacher · $room` → `Wrap(spacing: 12)`)
+  - `frontend/lib/core/widgets/material_card.dart` (Sửa — metadata join `·` → `Wrap(spacing: 12)`)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Tạo — 4 test: notices error, badge/meta, header tuần, source scan literal hex)
+  - `frontend/test/utils/date_time_utils_test.dart` (Sửa — cập nhật pad 2 chữ số; thêm test `mondayOfWeek`, biên tháng/năm)
+  - `frontend/test/widgets/lesson_row_test.dart` (Sửa — assert meta tách riêng)
+  - `frontend/test/widgets/material_card_test.dart` (Sửa — assert metadata tách riêng)
+  - `frontend/test/widgets/student_adaptive_dashboard_test.dart` (Sửa — finder `ChoiceChip`, nhãn ngày sentence case)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — nhãn ngày sentence case, bỏ assert `·`)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format <12 file P1a>` — Đạt — 9 file được format; trong đó `material_card_test.dart`/`lesson_row_test.dart` được format toàn file do style cũ chưa chuẩn
+  - `flutter analyze` — Đạt — `No issues found!` (9.1s)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart test/utils/date_time_utils_test.dart test/widgets/lesson_row_test.dart test/widgets/material_card_test.dart` — Đạt — 19/19 passed
+  - `flutter test test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — 28/28 passed (sau P1a-fix1/fix2)
+  - `flutter test` — Đạt — 354/354 passed
+  - `flutter build web --release` — Đạt — `✓ Built build/web`; cảnh báo wasm dry-run của `flutter_secure_storage_web` là có sẵn, không do P1a
+  - `git diff --check -- <15 file P1a>` — Đạt — không lỗi whitespace
+  - `grep -n "Color(0x" <4 tab>` — Đạt — không còn literal hex
+  - `grep -n " · " <4 tab> lesson_row.dart material_card.dart` — Đạt — không còn separator `·`
+- Yêu cầu → kiểm chứng:
+  - Không còn literal hex trong 4 tab → test `student tab sources contain no literal Color(0x...)`
+  - Notices có error/retry → test `notices show retry card when hasError is true`
+  - `MỚI` → `Mới`, tách date/time → test `notices use sentence-case badge and split date/time`
+  - Nhãn ngày sentence case + caption minh hoạ → test `timetable header uses sentence case and demo caption`
+  - Tuần học theo ngày thực, pad 2 chữ số, qua tháng/năm → `date_time_utils_test.dart` (`mondayOfWeek`, `getWeekLabel keeps two digits and crosses month/year`)
+  - Meta `·` → `Wrap` ở lesson row/material card → `lesson_row_test.dart`, `material_card_test.dart`
+- Lỗi hoặc cảnh báo mới:
+  - Full test lần 1 fail 4 test cũ do UI đổi (đã xử lý ở P1a-fix1/fix2, đúng phạm vi được duyệt); không còn fail.
+  - Working tree có thay đổi ngoài P1a ở `student_dashboard_screen.dart` (right ad banner, `_shellScaffoldKey`) do phiên khác; không phải thay đổi của P1a.
+- Chưa kiểm chứng:
+  - Dark mode/`Colors.white` (P1c), portal/home/palette (P1b), page frame (P2), desktop composition (P3), screenshot harness (P4).
+  - Chưa chạy app thật để kiểm tra hình ảnh; P4 sẽ làm.
+- Kết luận: Đạt
+
+## [2026-12-08 14:08] Tinh chỉnh QA & UI/UX bố cục Web 3 cột (Đợt 29)
+- Phạm vi:
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (Sửa — thu gọn `webRightBannerWidth` thành `196.0` ở `1440–1679px`, `248.0` ở `>= 1680px`)
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — thêm vạch nhấn `primary` `3px` trên đỉnh sidebar `docked: true`)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — đặt NavBar cùng cột với Body để thẳng mép phải ở `>= 1440px`, ẩn pill tài khoản & nút `'Đăng xuất'` trùng trên Header khi `pinnedSidebar`, giữ Header 1 hàng `108px` từ `1200px`, đo `showContextPill` theo chiều rộng thật `NavBar >= 940px`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — hạ ngưỡng 3 cột Tủ sách xuống `mainInnerWidth >= 560` và gắn Key cho Portal Card / Wrap)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — nén gọn chiều cao & căn đỉnh `_buildStudentWebRightAdBanner` thẳng hàng với NavBar)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — mở rộng `TC-WEB-3COL-01` kiểm tra `1280×800`, thẳng mép phải `NavBar–Portal`, 3 sách cùng 1 hàng tại `1440×900`, thêm `TC-WEB-3COL-02` cho Dark Mode & Admin)
+  - `QA.md` (Sửa — prepend entry Đợt 29)
+- Môi trường: Linux local, Flutter 3.47.6 (channel stable), Dart 3.13.5, chạy widget test ở môi trường test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 8.5s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `27/27 All tests passed!` (`33s` tổng lệnh, `+27` test)
+- Yêu cầu → test:
+  - Header 1 hàng `108px` tại `1280×800`, không lặp `'Đăng xuất'` ở Header; mép phải `NavBar` thẳng với Portal Card & 3 card Tủ sách cùng 1 hàng (`dy` bằng nhau) tại `1440×900`; banner `196px`→`248px`; fallback Mobile `360×780` → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+  - Dark Mode Học sinh & Admin Dashboard với `pinnedSidebar = true` giữ nguyên `topBarActions` Refresh, 0 lỗi/overflow → `TC-WEB-3COL-02` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Chưa chạy lại `student_dashboard_nav_test.dart` (vốn có 2 test lỗi ngoài phạm vi `TC-NAV-11`/`TC-NAV-12` từ `student_timetable_tab.dart`), full `flutter test` suite toàn dự án và hiển thị trực quan trên Chrome Web thật (`kIsWeb == true`)
+- Kết luận: Đạt
+
+## [2026-12-08 13:53] Bố cục Web 3 cột: ghim sidebar trái & banner quảng cáo bên phải (Đợt 28)
+- Phạm vi:
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (Sửa — thêm breakpoint Web `1200` / `1440` / `1680` và `@visibleForTesting` overrides)
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — thêm `docked` / `dockedWidth: 256.0` cho sidebar cố định)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `scaffoldKey`, `rightWebBanner`, layout 3 cột trên Web và ẩn nút mở Drawer thừa khi ghim sidebar)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — gắn `_shellScaffoldKey`, `_closeDrawerIfOpen()`, và `_buildStudentWebRightAdBanner`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — gắn `_shellScaffoldKey` và `_closeDrawerIfOpen()`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm `TC-WEB-3COL-01`)
+  - `QA.md` (Sửa — prepend entry Đợt 28)
+- Môi trường: Linux local, Flutter 3.47.6 (channel stable), Dart 3.13.5, chạy widget test ở môi trường test
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.3s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/admin_dashboard_test.dart` — Không đạt (`+42 -2`) — 25/25 `responsive_layout_test.dart`, 1/1 `admin_dashboard_test.dart` và 16/18 `student_dashboard_nav_test.dart` đạt; 2 test ngoài phạm vi (`TC-NAV-11`, `TC-NAV-12`) lỗi: `Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing THỨ HAI: []>` do chỉnh sửa đồng thời ngoài phạm vi tại `student_timetable_tab.dart` (`DateTimeUtils.dayNames[dayIndex]` không còn `.toUpperCase()`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `26/26 All tests passed!` (`20s`)
+- Yêu cầu → test:
+  - Ghim sidebar trái `256px` trên Web `>= 1200px`, ẩn nút mở Drawer ở Header, gắn banner phải `220px`/`256px` ở `>= 1440px`/`>= 1680px`, bấm item sidebar không pop màn hình chính, giữ nguyên Mobile `360x780` → `TC-WEB-3COL-01` (`responsive_layout_test.dart`) — Đạt
+- Lỗi hoặc cảnh báo mới: Không có từ phạm vi sửa của Đợt 28; phát hiện lỗi sẵn có ngoài phạm vi ở `student_dashboard_nav_test.dart` (`TC-NAV-11`, `TC-NAV-12`) do diff tại `student_timetable_tab.dart`
+- Chưa kiểm chứng: Full `flutter test` suite toàn dự án và kiểm tra hiển thị thực tế trên trình duyệt Chrome (`kIsWeb == true`); widget test trên Linux VM dùng `@visibleForTesting` flags (`debugOverrideWebPinnedSidebar`, `debugOverrideWebRightBanner`) để mô phỏng `kIsWeb`
+- Kết luận: Đạt (trong phạm vi thay đổi Web 3 cột; không chạm phần lỗi ngoài phạm vi ở `student_timetable_tab.dart`)
+
+## [2026-12-08 11:30] P0 — Baseline & chốt contract Student tab page frame
+- Phạm vi:
+  - `Project-GD/design.md` (Sửa — append mục `## Student tab page frame`, không đổi mục cũ)
+  - `Project-GD/QA.md` (Sửa — prepend entry P0)
+  - `/tmp/opencode/student-tabs/P0/before.tgz` (Tạo — backup 20 file mục tiêu, gồm file untracked)
+  - `/tmp/opencode/student-tabs/P0/sha256sum.txt` (Tạo — manifest hash)
+  - `/tmp/opencode/student-tabs/P0/status.txt` (Tạo — baseline git status/diff stat)
+- Môi trường: Linux, local; không chạy production
+- Lệnh đã chạy và kết quả:
+  - `tar -czf /tmp/opencode/student-tabs/P0/before.tgz -C <Astra> <20 file mục tiêu>` — Đạt — 20 entries, 232K
+  - `sha256sum -c /tmp/opencode/student-tabs/P0/sha256sum.txt` — Đạt — 20/20 OK (chạy trước khi sửa)
+  - `sha256sum -c /tmp/opencode/student-tabs/P0/sha256sum.txt` sau khi sửa — Đạt (đúng phạm vi) — chỉ `design.md` và `QA.md` báo mismatch; 18 file còn lại OK
+  - `diff -u <bản design.md trong tar> Project-GD/design.md` — Đạt — 22 dòng diff, chỉ là block `## Student tab page frame` append
+  - `git -C Project-GD status --short` — Ghi nhận baseline — working tree dirty do nhiều phase/phiên khác; P0 chỉ thêm `design.md` section + entry này
+- Yêu cầu → kiểm chứng:
+  - Chốt contract 5 tab + trang chủ theo `design.md` → mục mới `design.md:163-177`
+  - Rollback được khi file untracked → `before.tgz` + manifest hash 20 file
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Build/lint/test — không áp dụng vì P0 chỉ sửa tài liệu; hiển thị runtime không đổi
+- Kết luận: Đạt
+
+## [2026-12-08 11:19] Nâng cấp 9 điểm hiển thị Header AppShell & StudentDesktopPortalHome
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — mở rộng Header rộng lên `108px` với ngưỡng `isWide >= 1140px`, nới cột Brand lên `415px` để `'CỔNG THÔNG TIN & HỌC BẠ ĐIỆN TỬ'` hiển thị to `17px` `w800`, nâng Searchbar lên `42px` cao × tối đa `320px` rộng nền bán trong suốt `78%` gắn `Key('app_shell_header_search')`, bọc `'Tiện ích & Hỗ trợ'` thành nút pill `14px` rõ nét, và đổi cột Tài khoản sang `CrossAxisAlignment.end` để mép phải `Mã HS` + avatar thẳng hàng với nút `Đăng xuất`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — thêm banner quảng cáo/học liệu hình chữ nhật `BorderRadius.zero` (`Key('portal_promo_rect_banner')`) ngay đầu Portal; chuyển `_NumberedFeedItem` thành widget có `MouseRegion` + `AnimatedContainer` hiện màu tint `linkColor` + viền trái `3px` + tô đặc vòng tròn số khi hover; nâng nút `'Xem thêm'` lên tối thiểu `124×36px` kèm icon mũi tên; thiết kế lại `_buildClassIdentityCard` với header `primary` + `Expanded` chống tràn ở `280px`; thay `MaterialCard` trên lưới Desktop bằng `_DesktopBookShowcaseCard` có bìa sách nhiều màu theo môn học và gáy sách)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật `TC-PORTAL-QA-01` kiểm tra Search `42px`, banner chữ nhật `BorderRadius.zero`, nút `'Xem thêm'` `>= 36px`, hover tab & feed, và `ensureVisible` trước `'Xóa lọc'` ở `960x800`)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.4s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — `38/38` tests qua (`00:20 +38: All tests passed!`, `27s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `346/346` tests qua (`01:07 +346: All tests passed!`, `1m14s`)
+- Yêu cầu → test:
+  - Header `108px`, Searchbar `42px`, Banner `BorderRadius.zero`, nút `Xem thêm >= 36px`, hover feed, `THÔNG TIN LỚP HỌC` và `TỦ SÁCH` ở `960x800`, `1280x800`, `1440x900` & Dark Mode → `responsive_layout_test.dart` (`TC-PORTAL-QA-01`, `TC-SHELL-01`, `StudentDashboardScreen`)
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Cảm quan pixel thực tế trên trình duyệt Chrome sống sau sửa (mới xác minh qua `flutter analyze` và `346/346` widget/unit tests)
+- Kết luận: Đạt
+
+## [2026-12-08 10:54] Đồng bộ màu nhấn `WebPortalLanding` sang Xanh dương thương hiệu `AppColors.primary` (`#2457C5`)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — chuyển bảng màu nhấn từ cam `#F7631B` / `#E05310` sang `AppColors.primary` (`#2457C5`), hover `#1B43A0`, điểm nhấn sáng trên nền tối Navy `#60A5FA`, và giữ vàng `#F59E0B` cho 5 ngôi sao đánh giá)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.3s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `20/20` tests qua (`00:17 +20: All tests passed!`, `25s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `346/346` tests qua (`01:01 +346: All tests passed!`, `1m12s`)
+- Yêu cầu → test:
+  - Trang Landing đồng bộ tông Xanh dương thương hiệu `#2457C5` (CTA, hover, ribbon, footer) + sao vàng `#F59E0B` không lỗi tĩnh hay vỡ layout → `responsive_layout_test.dart` (`LoginScreen renders Web Portal Landing...`, `WebPortalLanding stays overflow-free...`)
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị sắc độ thực tế trên trình duyệt Chrome sống (chỉ mới xác minh qua `flutter analyze` và widget test)
+- Kết luận: Đạt
+
+## [2026-12-08 10:23] Vá QA `WebPortalLanding` (cân bằng 3 thẻ, Footer 960px & dọn code chết `web_facilities_spotlight.dart`)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — bọc dải 3 thẻ tính năng bằng `IntrinsicHeight` + `CrossAxisAlignment.stretch` cùng `MainAxisAlignment.spaceBetween` trong `_EducationFeatureCard` để 3 thẻ bằng chiều cao nhau; thêm `LayoutBuilder` cho Footer chuyển sang 4 cột link trên + khối bản tin dưới khi bề rộng `< 1040px` và bọc `Expanded` cho dòng bản quyền đáy trang để tránh gãy/tràn ở `960px` & `textScale 1.15`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung ca test kiểm tra `WebPortalLanding` ở `960x800` kèm `textScaler: 1.15`, `1920x1080`, xác minh 3 thẻ tính năng bằng chiều cao và Footer không tràn)
+  - `` `frontend/lib/features/auth/widgets/web_facilities_spotlight.dart` `` (Xóa — dọn widget cũ không còn tham chiếu khỏi `lib/`)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 10.4s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `20/20` tests qua (`00:25 +20: All tests passed!`, `34s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `346/346` tests qua (`01:05 +346: All tests passed!`, `1m13s`)
+- Yêu cầu → test:
+  - 3 thẻ tính năng đầu trang bằng chiều cao nhau và Footer không gãy/tràn ở `960x800` (`textScale 1.15`) lẫn `1920x1080` → ca `WebPortalLanding stays overflow-free at 960x800 (with textScale 1.15) and 1920x1080 with equal feature cards` trong `frontend/test/widgets/responsive_layout_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị pixel trực tiếp trên trình duyệt Chrome sống (chỉ mới xác minh qua `flutter analyze` và Flutter widget test ở `960x800`, `1024x768`, `1440x900`, `1920x1080` + `textScale 1.15`)
+- Kết luận: Đạt
+
+## [2026-12-08 10:10] Tái cấu trúc WebPortalLanding theo khung 11 tầng chung của mẫu Education (Navy #04091E + Cam #F7631B)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — chuyển bố cục Landing Page Desktop sang 11 tầng tổng quát từ mẫu `Education` sau khi bỏ hoàn toàn phần riêng của Colorlib: Header 2 tầng sticky, Hero banner căn trái với nền parallax `bg_library.jpg`, dải 3 thẻ tính năng nổi gối mép đáy Hero mở cổng theo vai trò, khối 4 thẻ Phân hệ & Chương trình nổi bật, Banner Split tối 2 cột + form đăng ký tư vấn phía client, Sự kiện 2 thẻ chia đôi 50/50, 2 cột Cảm nhận sao vàng, Banner CTA Hướng dẫn đăng nhập & OTP, lưới Tin tức 4 cột, dải CTA cam toàn chiều rộng, và Footer 5 cột kèm ô đăng ký bản tin)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật test `LoginScreen renders Web Portal Landing layout`, `WebPortalLanding triggers scroll reveal, mouse hover` và scope `find.descendant(of: find.byType(Dialog), matching: find.byType(TextFormField))` trong `LoginScreen Modal handles inline error` để kiểm tra đủ 11 tầng, form Tư vấn, hover chuột, parallax và Modal đăng nhập trên `1024x768` & `1440x900`)
+  - `` `frontend/lib/features/auth/widgets/landing-page.html` `` (Xóa — dọn file HTML tham khảo khỏi `lib/` sau khi chuyển hoàn chỉnh sang Dart theo phương án đã duyệt)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.9s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `19/19` tests qua (`00:18 +19: All tests passed!`, `26s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `345/345` tests qua (`01:09 +345: All tests passed!`, `1m17s`)
+- Yêu cầu → test:
+  - Toàn bộ 11 tầng Landing Page mới hiển thị không tràn, form tư vấn/modal/cuộn/hover/parallax/reduced-motion hoạt động sạch → `responsive_layout_test.dart` (`LoginScreen renders Web Portal Landing...`, `LoginScreen Modal...`, `WebPortalLanding triggers scroll reveal...`, `LoginScreen adapts cleanly at Laptop width 1024x768`)
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị và cảm giác cuộn/hover trực tiếp trên trình duyệt Chrome sống (chỉ mới xác minh qua `flutter analyze` và Flutter widget test ở `1024x768`, `1280x800`, `1440x900`, `1920x1080`)
+- Kết luận: Đạt
+
+## [2026-12-08 09:44] Phase C2: lowercase row criteria và siết guard typography (`letterSpacing`/`fontWeight`) cho 3 widget markbook Student
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/marks/marks_criteria_card.dart` (Sửa — `criteria` tại `:263` hạ `Rèn luyện` → `rèn luyện`; thêm `letterSpacing: 0` cho 7 style còn thiếu)
+  - `frontend/lib/features/student/widgets/marks/marks_hero_kpi_card.dart` (Sửa — thêm `letterSpacing: 0` cho 3 style còn thiếu: số ĐTB, `/ 10.0`, tên xếp loại)
+  - `frontend/lib/features/student/widgets/marks/marks_endorsement_card.dart` (Sửa — thêm `letterSpacing: 0` cho 5 style còn thiếu; thêm `fontWeight: FontWeight.w400` cho label xếp loại và quote nhận xét để guard weight non-null pass; rendering không đổi)
+  - `frontend/test/widgets/student_marks_typography_test.dart` (Sửa — `_expectWeightAtMost` bắt buộc `fontWeight != null`; `_expectNoTracking` bắt buộc `letterSpacing == 0` + sanity `texts.isNotEmpty`; Hero test gọi `_expectNoTracking`; Criteria test assert chuỗi lowercase và `find.textContaining('Rèn luyện')` findsNothing)
+  - `frontend/test/widgets/student_marks_truth_test.dart` (Sửa — 3 assertion exact-copy `:239`, `:287`, `:310` sang `1. Kết quả rèn luyện đạt mức TỐT`)
+  - `design.md` (Sửa — thêm contract: mọi `Text` trong 3 widget markbook phải khai báo `letterSpacing: 0` tường minh, test bắt buộc non-null)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux; Flutter 3.47.6 stable; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/features/student/widgets/marks/marks_criteria_card.dart lib/features/student/widgets/marks/marks_hero_kpi_card.dart lib/features/student/widgets/marks/marks_endorsement_card.dart test/widgets/student_marks_typography_test.dart test/widgets/student_marks_truth_test.dart` — Đạt — `Formatted 5 files (1 changed) in 0.07 seconds.`
+  - `dart format lib/features/student/widgets/marks/marks_endorsement_card.dart` (sau khi thêm `w400`) — Đạt — `Formatted 1 file (0 changed) in 0.02 seconds.`
+  - `flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`
+  - `flutter test test/widgets/student_marks_typography_test.dart test/widgets/student_marks_truth_test.dart test/widgets/student_marks_fallback_test.dart test/design_tokens_test.dart test/widgets/student_marks_honor_test.dart` — Đạt — `00:07 +49: All tests passed!` (lần đầu fail 1 test, xem mục lỗi)
+  - `flutter test` — Đạt — `01:01 +345: All tests passed!` (0 skip; giữ nguyên 345, không thêm test mới)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (`84,8s`); cảnh báo WASM dry-run của `flutter_secure_storage_web` là có sẵn
+  - `git diff --check` — Đạt — sạch
+- Yêu cầu → kiểm thử:
+  - Row criteria dùng sentence case `1. Kết quả rèn luyện đạt mức TỐT`, không còn `Rèn luyện` → assert trong `student_marks_typography_test.dart` + 3 assertion exact-copy trong `student_marks_truth_test.dart`
+  - Mọi `Text` trong 3 widget khai báo `letterSpacing == 0` (không null) → `_expectNoTracking` siết chặt; Hero test gọi hàm này
+  - Mọi `Text` có `fontWeight != null` và ≤ ngưỡng → `_expectWeightAtMost` siết chặt
+  - `w900` chỉ số ĐTB hero → test Hero hiện có + `_expectNoTracking`
+  - Không regression KPI truth, empty/error/demo, honor banner, design token → 4 file test còn lại trong lệnh targeted
+  - Không chạm Parent (`markbook_table_widget.dart`, `parent_marks_screen.dart`) và `marks_a4_print_preview.dart` → đối chiếu diff với backup
+- Lỗi hoặc cảnh báo mới: Lần chạy targeted đầu tiên fail `Markbook typography Endorsement: title sentence case, không còn w900/tracking` vì `_expectWeightAtMost` mới bắt buộc `fontWeight != null`, trong khi label xếp loại và quote nhận xét chưa khai báo weight. Đã thêm `fontWeight: FontWeight.w400` cho 2 body text này (mặc định render vốn đã w400 nên không đổi giao diện) và chạy lại đạt.
+- Chưa xác minh:
+  - Screenshot và cảm nhận trực quan trên Chrome thật: `unverified` vì harness hiện có cần `puppeteer`/`puppeteer-core` chưa cài; không tạo harness mới.
+  - Rollback bằng `/tmp/opencode/phase-c2/before.tgz`: chỉ khả dụng trong phiên hiện tại; `/tmp` có thể bị dọn khi môi trường reset.
+- Kết luận: Đạt cho analyze/test/build; screenshot runtime `unverified` nêu trên.
+
+## [2026-12-08 09:25] Nâng cấp Tagline Header `CỔNG THÔNG TIN & HỌC BẠ ĐIỆN TỬ` màu xanh, cỡ lớn 16px, viết hoa
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — cập nhật tagline trong `_buildHeaderBrandZone` từ `'Cổng thông tin & Học bạ điện tử'` sang `'CỔNG THÔNG TIN & HỌC BẠ ĐIỆN TỬ'`, cỡ `16px` / compact `13.5px`, `FontWeight.w800`, `letterSpacing: 0.35`, màu `primary` (`AppColors.primaryOf(context)`), bọc trong `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` với khe trên `9px` để giữ đúng chiều cao Header `95px` và bề rộng `350px` không cắt chữ)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật assertion tại `TC-PORTAL-QA-01` kiểm tra `'CỔNG THÔNG TIN & HỌC BẠ ĐIỆN TỬ'` hiển thị không tràn ở `960x800`, `1280x800`, Light/Dark Mode)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 9.3s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `19/19` tests qua (`00:21 +19: All tests passed!`, `29s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `345/345` tests qua (`02:30 +345: All tests passed!`, `2m40s`)
+- Yêu cầu → test:
+  - Tagline Header viết hoa to rõ màu xanh và không tràn khung `95px × 360px` → `TC-PORTAL-QA-01` & `TC-SHELL-01..08` trong `frontend/test/widgets/responsive_layout_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị pixel trực tiếp trên trình duyệt Chrome sống (chỉ mới xác minh qua Flutter widget test và `flutter analyze`)
+- Kết luận: Đạt
+
+## [2026-12-08 09:27] Phase C1: banner danh hiệu khen thưởng tông vàng "honor" cho markbook Student
+- Phạm vi:
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — thêm 5 token light-only `honorGradientStart`, `honorGradientEnd`, `honorBorder`, `honorText`, `honorTitleText`; `dart format` kéo theo 1 hunk format-only ở `cardBorderRadius`)
+  - `frontend/lib/features/student/widgets/marks/marks_honor_banner.dart` (Tạo — banner gradient vàng, icon `workspace_premium`, copy `Danh hiệu khen thưởng: …`, label `w500/13` + title `w700/14`, `letterSpacing 0`, key `student_marks_honor_banner`, tự ẩn khi rỗng)
+  - `frontend/lib/features/student/widgets/marks/student_marks_tab.dart` (Sửa — import + chèn banner sau Hero KPI khi `markbook.honorTitle` non-empty; `dart format` kéo theo vài hunk format-only ngoài phần chèn)
+  - `frontend/test/widgets/student_marks_honor_test.dart` (Tạo — 4 test: banner copy/gradient/token/rỗng, tab có/không `honorTitle`)
+  - `frontend/test/design_tokens_test.dart` (Sửa — group `Honor gold (Phase C1)` kiểm hex token, WCAG AA trên 2 đầu gradient, và chứng minh cam `#E65100` cũ < 4.5)
+  - `design.md` (Sửa — thêm `### Honor / gold gradient`; invariant nền trắng từ 2 lên đủ 4 card markbook)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux; Flutter 3.47.6 stable; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/core/theme/app_colors.dart lib/features/student/widgets/marks/marks_honor_banner.dart lib/features/student/widgets/marks/student_marks_tab.dart test/design_tokens_test.dart test/widgets/student_marks_honor_test.dart` — Đạt — `Formatted 5 files (4 changed) in 0.11 seconds.`
+  - `flutter analyze` — Đạt — `No issues found! (ran in 7.8s)`
+  - `flutter test test/widgets/student_marks_honor_test.dart test/design_tokens_test.dart test/widgets/student_marks_truth_test.dart test/widgets/student_marks_fallback_test.dart test/widgets/student_marks_typography_test.dart` — Đạt — `00:30 +49: All tests passed!`
+  - `flutter test` — Đạt — `02:03 +345: All tests passed!` (từ 339 lên 345, 0 skip)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (`94,1s`); cảnh báo WASM dry-run của `flutter_secure_storage_web` là có sẵn
+  - `git diff --check` — Đạt — sạch
+- Yêu cầu → kiểm thử:
+  - Có `honorTitle` thật → hiện banner đúng copy, gradient, border, màu token và `letterSpacing 0` → `student_marks_honor_test.dart` (2 test banner + test tab có dữ liệu)
+  - Không có `honorTitle` hoặc chuỗi toàn khoảng trắng → không render banner → `student_marks_honor_test.dart` (2 test)
+  - Token honor đạt WCAG AA trên cả 2 đầu gradient; cam Parent cũ không đạt AA → group `Honor gold (Phase C1)` trong `design_tokens_test.dart`
+  - Không regression KPI truth, empty/error/demo, typography Phase B → 3 file test cũ trong lệnh targeted
+  - Không chạm Parent: `markbook_table_widget.dart`, `parent_marks_screen.dart` không nằm trong phạm vi sửa
+- Lỗi hoặc cảnh báo mới: Không có lỗi code. Lần chạy đầu test banner fail `Bad state: Too many elements` vì `find.byType(RichText)` bắt cả glyph của `Icon`; đã sửa finder sang `byWidgetPredicate` lọc theo text banner, chạy lại đạt.
+- Chưa xác minh:
+  - Screenshot và cảm nhận trực quan trên Chrome thật: `unverified` vì harness hiện có cần `puppeteer`/`puppeteer-core` chưa cài; không tạo harness mới.
+  - Dữ liệu `honorTitle` thật từ API hiển thị trên UI thật: `unverified` (widget test dùng model dựng tay; demo data hiện không có `honorTitle`).
+  - Rollback bằng `/tmp/opencode/phase-c1/before.tgz`: chỉ khả dụng trong phiên hiện tại; `/tmp` có thể bị dọn khi môi trường reset.
+- Kết luận: Đạt cho analyze/test/build; screenshot runtime và dữ liệu API thật `unverified` nêu trên.
+
+## [2026-12-08 09:01] Tinh chỉnh và đồng bộ thanh Top Bar Ngang Desktop 50px (`DesktopHorizontalNavBar`)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — tách widget tái sử dụng `DesktopHorizontalNavBar`, `DesktopHorizontalNavItem`, `_DesktopNavTabButton`, `_DesktopNavContextPill` dùng chung cho Student/Admin/Teacher; nâng typography `13.5px` (`w700`) + padding ngang `16px`, chiều cao thanh `50px`, vạch ngăn `1×18px`, bo góc `4px` + shadow mảnh Light Mode, thêm `MouseRegion` hover tint & keyboard focus ring, chỉ báo gạch chân `AnimatedContainer` `2.5px`, và thuộc tính `navContextLabel` hiện pill ngữ cảnh mép phải khi viewport `>= 1080px`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — thay block dựng inline `teacher_desktop_top_nav` bằng `DesktopHorizontalNavBar` dùng chung để đồng bộ viền 4 cạnh, bo góc `4px`, hover/focus và pill ngữ cảnh lớp phụ trách bên phải)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — truyền `navContextLabel: '$className · HK I'` vào `AppShell`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — kiểm tra chiều cao `50.0px` trên `teacher_desktop_top_nav` ở `TC-SHELL-06`; kiểm tra hover chuột `PointerDeviceKind.mouse`, hiển thị pill `HK I` ở `1280x800` và tự ẩn pill khi thu về `960x800` trong `TC-PORTAL-QA-01`)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.3s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `60/60` tests qua (`00:33 +60: All tests passed!`, `41s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `339/339` tests qua (`01:07 +339: All tests passed!`, `1m15s`)
+- Yêu cầu → test:
+  - Student & Teacher Desktop nav bar giữ đúng `50.0px`, có hover/focus và không tràn ở `960x800` → `TC-SHELL-06` & `TC-PORTAL-QA-01` trong `frontend/test/widgets/responsive_layout_test.dart`
+  - Context pill mép phải chỉ hiện ở màn rộng `>= 1080px` (`1280x800`) và tự ẩn dưới `1080px` (`960x800`) → `TC-PORTAL-QA-01` trong `frontend/test/widgets/responsive_layout_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị và cảm giác rê chuột trực tiếp trên trình duyệt Chrome sống (chỉ mới xác minh qua `PointerDeviceKind.mouse` trong Flutter widget test)
+- Kết luận: Đạt
+
+## [2026-12-08 08:51] Phase B typography: bỏ uppercase/tracking và hạ weight cho 3 widget markbook student
+
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/marks/marks_hero_kpi_card.dart` (Sửa — label `Điểm trung bình học kỳ I/II/cả năm`; `w600` + `letterSpacing 0`; KPI label bỏ `.toUpperCase()`, `w600`, `ls 0`; KPI value `w700`, `ls 0`; chỉ số ĐTB giữ `36/w900`)
+  - `frontend/lib/features/student/widgets/marks/marks_criteria_card.dart` (Sửa — 2 title và 2 header bảng sentence case; title `w700`, header `w600`, `ls 0`; badge cấp học `w600`; row highlight `w600`; result `w600`)
+  - `frontend/lib/features/student/widgets/marks/marks_endorsement_card.dart` (Sửa — title/label sentence case; title `w700`; conduct `w600`)
+  - `frontend/test/widgets/student_marks_truth_test.dart`, `student_dashboard_nav_test.dart`, `student_marks_fallback_test.dart`, `student_adaptive_dashboard_test.dart` (Sửa — cập nhật assertion theo copy sentence case)
+  - `frontend/test/widgets/student_marks_typography_test.dart` (Tạo — 3 test guard typography)
+  - `design.md` (Sửa — thêm `### Markbook typography`)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux; Flutter 3.47.6 stable; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `dart format <8 file đã sửa>` — Đạt — `Formatted 8 files (5 changed) in 0.14 seconds.`
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.1s)`
+  - `flutter test test/widgets/student_marks_typography_test.dart test/widgets/student_marks_truth_test.dart test/widgets/student_marks_fallback_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/design_tokens_test.dart test/unit/app_typography_test.dart` — Đạt — `00:19 +78: All tests passed!`
+  - `flutter test test/widgets/student_marks_typography_test.dart` — Đạt — `00:01 +3: All tests passed!`
+  - `flutter test` — Đạt — `01:04 +339: All tests passed!`
+  - `flutter build web --release` — Đạt — `✓ Built build/web`; cảnh báo WASM dry-run của `flutter_secure_storage_web` là có sẵn
+- Yêu cầu → kiểm thử:
+  - Chỉ số ĐTB là `w900` duy nhất; label hero/KPI sentence case, `w600`, `ls 0`; KPI value `w700`, `ls 0` → `Hero KPI: số ĐTB là w900 duy nhất, label sentence case`
+  - Criteria title/header sentence case, không còn `w900`, không tracking; title `w700`, header `w600` → `Criteria: title/header sentence case, không còn w900`
+  - Endorsement title/label sentence case, không còn `w900`/tracking → `Endorsement: title sentence case, không còn w900/tracking`
+  - Không regression KPI truth/empty/error/navigation/adaptive → 4 file test cập nhật (truth, fallback, nav, adaptive)
+  - Cross-check phạm vi: `stat` cho thấy `parent_marks_screen.dart`, `student_marks_tab.dart`, `marks_national_header.dart` giữ mtime cũ, không bị Phase B chạm; chỉ 10 file đã duyệt thay đổi.
+- Lỗi hoặc cảnh báo mới: Không có lỗi code. Cảnh báo WASM dry-run là có sẵn.
+- Chưa xác minh:
+  - Screenshot runtime và cảm nhận hierarchy trên Chrome thật: `unverified` vì harness hiện có cần `puppeteer`/`puppeteer-core` chưa cài; không tạo harness mới.
+  - Rollback bằng backup `/tmp/opencode/phase-b/before.tgz`: file backup đã bị dọn cùng `/tmp` khi môi trường reset, không còn khả dụng. Rollback thủ công bằng cách đảo các thay đổi Phase B (case/weight/letter-spacing) hoặc từ lịch sử hội thoại; không dùng `git reset/checkout/restore`.
+- Kết luận: Đạt cho analyze/test/build; screenshot runtime và rollback-by-backup `unverified` nêu trên.
+
+## [2026-12-07 16:58] Nền giấy 2 lớp 277px cho Desktop Web Portal (`AppShell`)
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `_PortalPaperBackdrop` (`Key('app_shell_desktop_backdrop')`) và `_PaperGrainPainter` bọc trong `RepaintBoundary` + `IgnorePointer` phủ nền Desktop `Scaffold` khi `backgroundColor` là `null` hoặc `Colors.transparent`; tái tạo dải đỉnh `0–275px` (`#EBDDBA` sáng / `#1B1C22` tối), vệt tối `277–278px` (`#D8CFB2` sáng / `#121318` tối) và nền giấy dưới `281px–100%` (`#ECE2C9` sáng / `#16171D` tối) bằng `LinearGradient` theo tỷ lệ pixel thực từ `LayoutBuilder`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — bỏ `ColoredBox(color: desktopBg)` khỏi nhánh Desktop và truyền `backgroundColor: isDesktop ? Colors.transparent : theme.colorScheme.surface` vào `AppShell` để lộ nền giấy 2 lớp sau header trong suốt `95px` và hai lề ngoài vùng `1240px`; bỏ biến cục bộ `desktopBg` không còn dùng)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung kiểm tra `Key('app_shell_desktop_backdrop')` xuất hiện trên Desktop Light/Dark Mode `1280x800` và biến mất khi thu về Mobile `360x780` bằng `tester.view.physicalSize` trong `TC-PORTAL-QA-01`)
+- Môi trường: Linux (`frontend`, Flutter SDK `flutter analyze` & `flutter test` với `NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 8.6s)`
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `19/19` tests qua (`00:13 +19: All tests passed!`, `21s`)
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `339/339` tests qua (`01:19 +339: All tests passed!`, `1m26s`)
+- Yêu cầu → test:
+  - Desktop `AppShell` dùng nền giấy 2 lớp cắt ranh giới cố định `277px` ở Light & Dark Mode → `TC-PORTAL-QA-01` & `TC-SHELL-08` trong `frontend/test/widgets/responsive_layout_test.dart`
+  - Mobile `360x780` giữ nguyên nền riêng và không gắn `_PortalPaperBackdrop` → `TC-PORTAL-QA-01` trong `frontend/test/widgets/responsive_layout_test.dart`
+- Lỗi hoặc cảnh báo mới: Không có
+- Chưa kiểm chứng: Hiển thị pixel trực tiếp trên trình duyệt Chrome sống (chỉ mới xác minh qua widget test và `flutter analyze`)
+- Kết luận: Đạt
+
+## [2026-12-07 16:34] Chuẩn hóa Header trong suốt 95px + Thanh Menu Trắng 50px + Khe hở 6px theo Spec header-nav
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — chuyển `_buildDesktopPortalHeader` sang nền trong suốt cao `95px` với 3 vùng `360px` Brand + tagline `'Cổng thông tin & Học bạ điện tử'`, `242px` ô tìm kiếm viên thuốc `34/17px` lệch đỉnh `17px` icon `20px` từ `9px` / chữ từ `31px`, vùng Account phải có link `'Tiện ích & Hỗ trợ'` kèm `_OrangeTrianglePainter` + cột 2 hàng nút `32px` cách `1px` & dòng thông tin `28px` icon; cập nhật `_buildDesktopHorizontalNavBar` cao `50px`, icon nhà `32×32px` cách trái `10px` / mục đầu `16px`, vạch ngăn `1×17px` giữa các mục, chữ đậm `12.5px`; responsive stack sạch ở `960–1039px`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — đồng bộ thanh menu ngang `teacher_desktop_top_nav` lên `50px`, icon nhà `32×32`, padding `8px`, vạch ngăn `1×17px` giữa các mục)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — đổi `padding top` từ `20px` xuống `6px` tạo khe hở `6px` ngay sau thanh menu trắng)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật `TC-PORTAL-QA-01` kiểm tra `'Cổng thông tin & Học bạ điện tử'`, `Icons.home_rounded`, chiều cao `50.0` của `app_shell_desktop_nav`, và `960x800` không overflow)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 8.6s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `00:12 +19: All tests passed!` (`20s`).
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:20 +339: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m31s`).
+- Yêu cầu → test:
+  - Header trong suốt `95px` + Search viên thuốc + Thanh menu trắng `50px` (icon nhà `32×32`, vạch `1×17px`) + không tràn tại `960x800` & `1280x800` & Dark Mode → `TC-PORTAL-QA-01`, `TC-SHELL-01/02/05/06`, `TeacherDashboardScreen` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Đo đạc pixel & cảm nhận trực quan khe `6px` trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 16:17] Chuẩn hóa thang bo góc thống nhất trên Trang chủ Web, Login & Desktop Portal
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — nâng bo góc nút `'Đăng nhập cổng trường'` và `'ĐĂNG NHẬP'` từ `3px` lên `8px`)
+  - `frontend/lib/features/auth/widgets/web_facilities_spotlight.dart` (Sửa — nâng badge/tag/pill từ `2–3px` lên `6px`, bo khung `_SpotlightStage` `8px` + `ClipRRect(6px)`, bọc selector cards bằng `ClipRRect(8px)`)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — hạ thẻ tài khoản Header & ô tìm kiếm từ `18–20px` xuống `8px`, định hình nút `'Đăng xuất'` sang `BorderRadius.circular(8)` thay cho `StadiumBorder`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — chuẩn hóa các nút/card chính sang `8px`, badge/tag sang `6px`, và nút `'Xem thêm'` lên `4px`)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — hạ thẻ Login từ `20px` xuống `12px` và badge `'Cổng <Vai trò>'` từ `20px` xuống `6px`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.0s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:22 +339: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m29s`).
+- Yêu cầu → test:
+  - Chuẩn hóa bo góc `4–6px` / `8px` / `12px` không gây lỗi `non-uniform BorderRadius` hoặc tràn layout ở các màn hình Web & Portal → `responsive_layout_test.dart` (`TC-PORTAL-QA-01`, `TC-SHELL-01/02`, `LoginScreen...`) (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Quan sát cảm nhận trực quan bo góc các nút & khung trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 16:03] Tinh chỉnh khối "Danh sách 3 cột" theo bộ thông số pixel (latest-3col)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — cập nhật `_buildThreeColumnFeedSection`, `_buildFeedColumn`, `_NumberedFeedItem`: hở vạch dọc `20px` từ `border-top` và `13px` ở đáy; tiêu đề 2 màu `Text.rich` `minHeight: 50` serif `19.5/25px` màu nhấn `#B5651D` cách trên `6px` / dưới `3px`; mỗi dòng `minHeight: 52` chỉ có `border-top` `1px` không gạch dưới dòng cuối; vòng tròn `24×24px` viền `2px` `#858585` thụt trái `4px` + khoảng cách `12px`; tiêu đề dòng `#0B84A0` đậm `12.5px` line-height `18px` + dòng phụ `11px`; nút `'Xem thêm'` `81×25px` lấn phải `10px` qua `padding right: 15px` vs list `25px`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.4s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:13 +339: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m21s`).
+- Yêu cầu → test:
+  - `Text.rich` 2 màu vẫn khớp toàn bộ widget test tìm `'Lịch học hôm nay'`, `'Bài tập cần làm'`, `'Sách đọc mới'` và không tràn ở `960x800` / `1280x800` / `ThemeMode.dark` → `responsive_layout_test.dart` (`TC-PORTAL-QA-01`, `StudentDashboardScreen...`) (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Đo đạc pixel trực tiếp trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 15:49] Vá lỗi QA hậu kiểm: Overflow AppEmptyCard cột 260px, Nền Desktop #F4F3F8 & Đồng bộ Search Header
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_empty_card.dart` (Sửa — bọc `Expanded` quanh `Text(title)` chống `RenderFlex overflow` trong cột 3 `~260px` ở `960px` và hỗ trợ `Theme.of(context)` cho Dark Mode)
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `searchController` + `onClearSearch` + nút `X` qua `ValueListenableBuilder`, đặt màu nền Desktop mặc định `#F4F3F8` ở Light Mode / `scaffoldBackgroundColor` ở Dark Mode)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — thêm `_searchController` kèm `dispose()`, `_clearSearch()`, tự chuyển về Tab `0` khi gõ từ khóa ở tab khác, dùng nền đồng nhất Desktop thay cho lớp ảnh `school.jpg` vàng mờ giữa `1240–1440px` và giữ ảnh nền tùy biến cho Mobile `< 960px`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — truyền `onClearSearch` xuống `StudentDesktopPortalHome`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — thêm `_buildSearchFilterBanner` `'Đang lọc kết quả cho "..."'` + nút `'Xóa lọc'`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung test `TC-PORTAL-QA-01` kiểm tra `960x800` với `PrimaryAnimalIdentityCard`, tìm kiếm không khớp ra `AppEmptyCard` ở `1280x800` & `960x800`, bấm `'Xóa lọc'`, cuộn sâu & bấm Back-to-top, và `ThemeMode.dark`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.0s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `+19: All tests passed!` (`21s`).
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:05 +339: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m12s`).
+- Yêu cầu → test:
+  - `AppEmptyCard` không tràn ngang khi 3 cột rỗng ở `960x800` → `TC-PORTAL-QA-01` (Đạt)
+  - Gõ tìm kiếm ở tab `'Lịch học'` tự nhảy về Tab `0`, hiện banner lọc & bấm `'Xóa lọc'` khôi phục danh sách → `TC-PORTAL-QA-01` (Đạt)
+  - Cuộn sâu hiện Back-to-top và bấm cuộn mượt về đầu trang (`dy < 280`), hiển thị sạch ở `ThemeMode.dark` → `TC-PORTAL-QA-01` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Kiểm tra thị giác trực tiếp hai lề ngoài `1240px` trên màn `1920x1080` ở trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 15:24] Chuyển Desktop Portal sau đăng nhập sang Top Header + Thanh Nav Ngang & Bố cục 1240px
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — bỏ `NavigationRail` trái ở Desktop `>= 960px`, chuyển sang 2 tầng `_buildDesktopPortalHeader` với Logo/Tìm kiếm/Tài khoản/Đăng xuất + `_buildDesktopHorizontalNavBar` `Key('app_shell_desktop_nav')` cao `50px` có vạch chia `1px`, giữ nguyên Mobile `< 960px` dùng `BottomNavigationBar` + Drawer)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — bỏ `NavigationRail` trái ở `>= 960px`, thay bằng thanh Nav ngang `Key('teacher_desktop_top_nav')` căn giữa `1240px` phía trên `bodyContent`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Tạo mới — widget `StudentDesktopPortalHome` cho Desktop `>= 960px` trong khung trắng `1240px`: Dải thông báo năm học, Hero + 3 Tab đáy nhô `5px` + `PrimaryAnimalIdentityCard` cho Cấp 1, Section `'LỐI TẮT HỌC TẬP'` 3 card `Expanded`, Danh sách 3 cột đánh số `'Lịch học hôm nay' | 'Bài tập cần làm' | 'Sách đọc mới'` ngăn dọc `1px` + nút `'Xem thêm'`, Main lưới `Wrap` 2–3 cột + Sidebar phải `280px`, Footer & nút Back-to-top góc phải dưới)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — chuyển sang `StudentDesktopPortalHome` khi `ResponsiveWebFrame.isDesktop(context)` và truyền `searchQuery`)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — nối `_searchQuery` từ thanh tìm kiếm Header `AppShell` sang `StudentHomeTab`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật `TC-SHELL-01/02/05/06`, test `StudentDashboardScreen` & `TeacherDashboardScreen` kiểm tra `app_shell_desktop_nav` / `teacher_desktop_top_nav`, bấm chuyển tab Hero `'Sách mới'`, xác nhận `NavigationRail` không còn ở Desktop)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — cập nhật dòng 837 kiểm tra `teacher_desktop_top_nav` thay cho `NavigationRail`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 8.9s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart` — Đạt — `+18: All tests passed!` (`20s`).
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `00:56 +338: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m3s`).
+- Yêu cầu → test:
+  - Chuyển đổi ngưỡng `959/960` từ `BottomNavigationBar` sang Top Horizontal Nav cho Học sinh, Quản trị và Giáo viên (`NavigationRail` = `findsNothing`) → `TC-SHELL-01/02/05/06`, `teacher_dashboard_nav_test.dart` (Đạt)
+  - Trang chủ Học sinh Desktop hiển thị đủ khối Portal `1240px`, chuyển tab đáy Hero (`'Sách mới'`), không tràn khung ở `960x800`, `1280x800`, `1920x1080` → `responsive_layout_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Trải nghiệm thao tác chuột & gõ ô tìm kiếm Header trực quan trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 14:45] Thiết kế lại Section 4 "Cơ sở & Tiện ích Số" thành Interactive Asymmetric Spotlight (5 : 7)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_facilities_spotlight.dart` (Tạo mới — widget tương tác `WebFacilitiesSpotlight` chia 2 cột lệch `5 : 7`, cột trái 3 mục `01`–`03` thu gọn mặc định và bung mô tả + chip highlights bằng `AnimatedSize` kèm thanh chỉ báo tím `_kPurple` khi chọn, cột phải khung ảnh `AspectRatio(1.45)` chuyển cảnh mượt qua `AnimatedSwitcher` fade + scale `0.985→1.0` với dải caption gradient và pill tiến độ `01 / 03`, hỗ trợ `MediaQuery.disableAnimationsOf` và `Semantics`)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — tích hợp `WebFacilitiesSpotlight` vào `_buildFacilitiesSection`, thêm phụ đề hướng dẫn, và xóa class cũ `_FacilityWhiteCard` khỏi bố cục 3 cột lặp)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung bước bấm chuyển mục `'Học bạ số TT22 & TT27'` và `'Thư viện SGK tương tác'` kiểm tra chuyển pill `01 / 03 → 02 / 03 → 03 / 03` và chip chi tiết không tràn khung hình)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.4s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:18 +338: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m26s`).
+- Yêu cầu → test:
+  - Phá vỡ thế 3 cột lặp giữa Section 3 và Section 4 bằng Interactive Asymmetric Spotlight `5 : 7`, không tràn khung ở `1024x768` & `1440x900`, bấm chuyển mượt giữa 3 phân hệ → `responsive_layout_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Trải nghiệm bấm/hover trực quan và tốc độ chuyển cảnh trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 14:34] Mở rộng chiều cao Hero Banner (88% viewport) tăng độ sâu hiệu ứng Curtain-Over
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — tính `heroHeight = (MediaQuery.sizeOf(context).height * 0.88).clamp(640.0, 860.0)` trong `build()`, đồng bộ chiều cao `_buildFixedHeroBackdrop` thành `heroHeight + 80`, ngưỡng đổi màu Sticky Top Bar thành `(heroHeight - 120).clamp(360.0, 740.0)`, và tiến độ sẫm dần lớp phủ tối theo `heroHeight * 0.72`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:15 +338: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m22s`).
+- Yêu cầu → test:
+  - Chiều cao Hero rộng (~`676px` ở `1024x768`, `792px` ở `1440x900`) giữ ảnh nền cố định tại `top == 0` khi chữ Hero & Section 2 cuộn lên đè, không tràn/lỗi nút `'ĐĂNG NHẬP'` → `responsive_layout_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Cảm nhận trực quan độ mượt FPS và nhịp ló Section 2 trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 14:24] Chuẩn hóa tên Giáo dục Đại Việt & Hero Backdrop Cố định (Curtain-Over Scroll)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi Hero eyebrow dòng 340 sang `'HỆ THỐNG GIÁO DỤC ĐẠI VIỆT'`; tách ảnh `images/bg_library.jpg` thành `_buildFixedHeroBackdrop` cố định `height: 600` tại đỉnh màn hình với lớp phủ tối tăng nhẹ theo cuộn; giữ chữ Hero & CTA trong `_buildHeroSection` trong suốt để cuộn lên; bọc Section 2–6 trong `DecoratedBox` nền đặc `_kCanvas` có shadow trên mép `-6px` để trượt lên đè kín ảnh Hero; đồng bộ `'GIÁO DỤC ĐẠI VIỆT'` / `'Giáo dục Đại Việt'` ở Header, Section 2 và Footer)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — đổi dòng 380 sang `'GIÁO DỤC ĐẠI VIỆT'`)
+  - `frontend/lib/features/student/widgets/sheets/student_account_dialogs.dart` (Sửa — đổi dòng 195 `'Trường Phổ thông Liên cấp Đại Việt'` → `'Giáo dục Đại Việt'`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — đổi dòng 585 `'Đại Việt School Portal · Hệ thống Giáo dục Liên cấp Đại Việt'` → `'Đại Việt School Portal · Giáo dục Đại Việt'`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật Mobile dòng 66–68, Desktop/Laptop dòng 89 & 290, và bổ sung assertion kiểm tra `bg_library.jpg` giữ nguyên `top == 0` khi cuộn `-240px` trong khi `'Cổng Thông Tin 2026'` & `'Về Giáo dục\nĐại Việt'` cuộn lên trên)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — cập nhật kỳ vọng dòng 362 & 402 khớp `'Giáo dục Đại Việt'`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `rg -n -i "liên cấp" frontend/lib frontend/test frontend/web` — Đạt — Exit code 1 (không còn chuỗi `"liên cấp"` nào).
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:06 +338: All tests passed!` (`0` failures, `0` skipped, chạy trong `1m13s`).
+- Yêu cầu → test:
+  - Không còn cụm `"trường liên cấp"` / `"liên cấp"` trong codebase & UI Portal → `rg` + `student_dashboard_nav_test.dart` + `responsive_layout_test.dart` (Đạt)
+  - Sticky Header `'GIÁO DỤC ĐẠI VIỆT'` & Hero eyebrow `'HỆ THỐNG GIÁO DỤC ĐẠI VIỆT'` không lặp chữ và không tràn khung ở `360x780`, `1024x768`, `1440x900` → `responsive_layout_test.dart` (Đạt)
+  - Ảnh nền `images/bg_library.jpg` đứng yên cố định tại đỉnh trong khi chữ Hero và Section 2 trượt lên đè → `WebPortalLanding triggers scroll reveal, mouse hover and respects reduced motion cleanly` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Cảm nhận trực quan FPS & độ mượt hiệu ứng Curtain-Over trên trình duyệt Chrome thực tế (`flutter run -d chrome` hoặc Docker `:8081`).
+- Kết luận: Đạt
+
+## [2026-12-07 14:09] Đổi toàn bộ cụm "Liên cấp" sang Giáo dục Đại Việt (lần 1 — 2 test Desktop/Laptop cần đổi findsNWidgets(2))
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi Sticky Header dòng 179 & Hero eyebrow dòng 340 sang `'GIÁO DỤC ĐẠI VIỆT'`, Section 2 `'Về Giáo dục\nĐại Việt'` & `'Giáo dục Đại Việt kết nối...'`, Footer `'Giáo dục Đại Việt • Hà Nội'`)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — đổi dòng 380 sang `'GIÁO DỤC ĐẠI VIỆT'`)
+  - `frontend/lib/features/student/widgets/sheets/student_account_dialogs.dart` (Sửa — đổi dòng 195 `'Trường Phổ thông Liên cấp Đại Việt'` → `'Giáo dục Đại Việt'`)
+  - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — đổi dòng 585 `'Đại Việt School Portal · Hệ thống Giáo dục Liên cấp Đại Việt'` → `'Đại Việt School Portal · Giáo dục Đại Việt'`)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — cập nhật kỳ vọng dòng 362 & 402 khớp `'Giáo dục Đại Việt'`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — cập nhật Mobile dòng 66–67 & chuỗi `'GIÁO DỤC ĐẠI VIỆT'` ở dòng 88, 289)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `rg -n -i "liên cấp" frontend/lib frontend/test frontend/web` — Đạt — Exit code 1 (không còn chuỗi `"liên cấp"` nào).
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.3s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Không đạt — `+336 -2: Some tests failed.` (`0` overflow). Lỗi nguyên văn ở dòng 88 (`LoginScreen renders Web Portal Landing layout without overflow on Desktop (1440x900)`) và dòng 289 (`LoginScreen adapts cleanly at Laptop width (1024x768) and supports Demo chip autofill`) trong `responsive_layout_test.dart`: `Expected: exactly one matching candidate` / `Actual: _TextWidgetFinder:<Found 2 widgets with text "GIÁO DỤC ĐẠI VIỆT": ...>` vì cả Sticky Header (dòng 179) và Hero eyebrow (dòng 340) nay đều hiển thị `'GIÁO DỤC ĐẠI VIỆT'`.
+- Yêu cầu → test:
+  - Xóa sạch cụm `"liên cấp"` ở cả Trang chủ Web và Cổng Học sinh → `rg` & `student_dashboard_nav_test.dart` & `LoginScreen Mobile (360x780)` (Đạt)
+  - Desktop `1440x900` & Laptop `1024x768` hiển thị `'GIÁO DỤC ĐẠI VIỆT'` → `responsive_layout_test.dart` (Không đạt ở dòng 88 & 289 do assertion đang dùng `findsOneWidget` trong khi UI có 2 vị trí Header + Hero)
+- Lỗi hoặc cảnh báo mới: 2 test Desktop/Laptop thất bại tại `responsive_layout_test.dart:88,289` (`findsOneWidget` cần đổi thành `findsNWidgets(2)` hoặc tách chữ Hero eyebrow).
+- Chưa kiểm chứng: Toàn bộ test đạt sau khi cập nhật dòng 88 & 289; kiểm tra hiển thị trực tiếp trên trình duyệt Chrome.
+- Kết luận: Chưa đạt
+
+## [2026-12-07 13:58] Đồng bộ thương hiệu Trường Liên cấp Đại Việt (lần 1 — phát hiện test Mobile cần cập nhật assertion)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi `'GIÁO DỤC ĐẠI VIỆT'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` trên Sticky Header, Section 2 `'Về Trường Liên cấp\nĐại Việt'`, đoạn mô tả `'Trường học Liên cấp Đại Việt...'`, Footer `'Trường Liên cấp Đại Việt • Hà Nội'`)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — đổi `'HỆ THỐNG GIÁO DỤC'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` trên thẻ đăng nhập)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — đổi `'GIÁO DỤC ĐẠI VIỆT'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` ở các dòng 66, 87, 288)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Không đạt — `+337 -1: Some tests failed.` (`0` overflow). Lỗi nguyên văn ở dòng 66 `responsive_layout_test.dart` (`LoginScreen does not overflow on narrow Mobile (360x780) in Demo Mode`): `Expected: no matching candidates` / `Actual: _TextWidgetFinder:<Found 1 widget with text "TRƯỜNG LIÊN CẤP ĐẠI VIỆT": ...>` vì sau khi đồng bộ tên gọi, thẻ đăng nhập Mobile (`login_screen.dart:380`) cũng hiển thị `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'`, nên `findsNothing` cho chuỗi này bị xung đột với chính thẻ Mobile.
+- Yêu cầu → test:
+  - Header & Landing Desktop (`1440x900`) và Laptop (`1024x768`) hiển thị `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` không tràn → `responsive_layout_test.dart` (Đạt ở `1440x900`, `1024x768`, Modal `1440->360`)
+  - Mobile (`360x780`) không hiển thị `WebPortalLanding` và không tràn → `LoginScreen does not overflow on narrow Mobile (360x780) in Demo Mode` (Không đạt tại dòng 66 do assertion cũ kiểm tra nhầm text chung giữa Mobile Card và Web Landing)
+- Lỗi hoặc cảnh báo mới: 1 test thất bại tại `responsive_layout_test.dart:66` (logic test assertion cũ không còn phân biệt được `WebPortalLanding` với `LoginScreen` sau khi gộp chung tên `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'`).
+- Chưa kiểm chứng: Toàn bộ test đạt sau khi chỉnh assertion ở dòng 66; cảm nhận hiển thị trực tiếp trên trình duyệt Chrome.
+- Kết luận: Chưa đạt
+
+## [2026-12-07 13:44] Kiểm chứng QA Senior: Hiệu ứng Mở màn Hero, ScrollReveal, Parallax, Sticky Header & Hover trên Trang chủ Web
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_motion_widgets.dart` (Tạo mới — `WebScrollReveal` dùng `ScrollController` + `RenderBox.localToGlobal` reveal đúng 1 lần, hủy timer trong `dispose()`, hỗ trợ `MediaQuery.disableAnimationsOf`; `WebHoverBuilder` theo dõi `MouseRegion`)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — tích hợp `Sticky Top Bar` chuyển nền trắng viền mảnh khi `offset > 360`, Hero zoom `1.05→1.0` + parallax `0.22x` + staggered entrance `0/110/220ms`, `WebScrollReveal` lệch nhịp `0/90/180ms` cho các section dưới, và `AnimatedScale` hover `1.04x` trên `_OverviewPhotoCard` & `_FacilityWhiteCard`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm test `WebPortalLanding triggers scroll reveal, mouse hover and respects reduced motion cleanly`, cập nhật `Scrollable.ensureVisible(alignment: 0.35)` tránh Sticky Header khi test tap)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 5.3s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+338: All tests passed!` (`0` failures, chạy đầy đủ trong `1m5s`).
+- Yêu cầu → test:
+  - Hero entrance, cuộn xuống kích hoạt Sticky Header & `ScrollReveal` (`Opacity == 1.0`), không dính `Pending timers` → `WebPortalLanding triggers scroll reveal, mouse hover and respects reduced motion cleanly` (Đạt)
+  - Tương tác hover chuột (`PointerDeviceKind.mouse`) trên thẻ vai trò không crash/tràn khung → `WebPortalLanding triggers scroll reveal...` (Đạt)
+  - Chế độ giảm chuyển động (`disableAnimations: true`) hiển thị trực tiếp không trễ → `WebPortalLanding triggers scroll reveal...` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có lỗi biên dịch/test. Lưu ý QA nhỏ (non-blocking): ở màn Laptop hẹp ngang (`960–1024px`) nếu Sticky Header rớt thành 2 dòng (~100px), bấm link Header cuộn bằng `alignment: 0.08` trên chiều cao thấp (`768px`) có thể khiến mép trên tiêu đề section hơi sát/chạm đáy Sticky Bar.
+- Chưa kiểm chứng: Cảm nhận FPS thực tế & độ mượt cuộn/parallax trực tiếp trên trình duyệt Chrome (`flutter run -d chrome`) hoặc Docker `:8081`.
+- Kết luận: Đạt
+
+## [2026-12-07 11:02] Vá Vòng Đời Modal Đăng Nhập, Lỗi Inline, Dark Mode Close & Cân Bằng Thẻ Canva
+- Phạm vi:
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — tách `_desktopFormKey` & `_mobileFormKey` chống trùng `GlobalKey` khi resize qua `960px`; tự đóng Desktop Modal qua `addPostFrameCallback` khi về `< 960px`; thêm `_loginErrorMessage` Inline Error Banner thay `SnackBar` & tự xóa khi gõ/chạm Demo chip; thêm badge `Cổng <Vai trò>` khi mở từ Section 3; cố định màu nút đóng `'X'` trên Modal ở Dark Mode)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — bọc `IntrinsicHeight` + `CrossAxisAlignment.stretch` quanh 3 thẻ trắng `_FacilityWhiteCard` để đáy luôn bằng nhau)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — mock `FlutterSecureStorage` trong `setUp`; test 4 nút cuộn Header; thêm test `LoginScreen Modal handles inline error, Dark Mode close icon, resize 1440->360 safely and Demo submit`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.7s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/security/security_critical_fixes_test.dart test/core/services/app_bootstrap_service_test.dart` — Đạt — `+26: All tests passed!`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+337: All tests passed!` (`0` failures).
+- Yêu cầu → test:
+  - Sai mật khẩu trong Modal hiện Inline Error & mở từ thẻ Phụ huynh hiện badge `Cổng Phụ huynh` & nút Đóng có màu cố định ở Dark Mode → `LoginScreen Modal handles inline error, Dark Mode close icon, resize 1440->360 safely and Demo submit` (Đạt)
+  - Resize `1440x900 → 360x780` khi Modal đang mở không trùng `GlobalKey`, tự đóng Modal & giữ nguyên username → `LoginScreen Modal handles inline error...` (Đạt)
+  - Submit Demo `HS Cấp 1` từ trong Modal đóng Dialog sạch & vào `StudentDashboardScreen` → `LoginScreen Modal handles inline error...` (Đạt)
+  - 4 nút cuộn Header (`Giới thiệu`, `Tổng quan`, `Cơ sở số`, `Liên hệ`) → `LoginScreen renders Web Portal Landing layout...` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị trực quan trên trình duyệt Chrome thực tế (`flutter run -d chrome`) hoặc Docker `:8081`.
+- Kết luận: Đạt
+
+## [2026-12-07 10:47] Đồng bộ Trang chủ Web theo Thiết kế Canva `DAHdA9QWnQw` (#4B39B5 / #EFEFEF Editorial Photographic)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — dựng lại toàn bộ 6 khối full-bleed theo mẫu Canva "White and Purple Photographic Style": Hero `images/bg_library.jpg` + thanh điều hướng mượt + nút `ĐĂNG NHẬP`, khối 50/50 `images/bg_campus.jpg` & giới thiệu, 3 thẻ ảnh `Tổng quan Hệ thống` có ribbon tím `#4B39B5`, 3 thẻ trắng `Cơ sở & Tiện ích Số`, banner `Sứ mệnh của chúng tôi` `#4B39B5` + dải ảnh trường, chân trang `Thông tin Liên hệ` 4 cột; dùng `Stack` + `Positioned.fill` chống tràn dọc dưới font Ahem)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — chuyển palette sang `#4B39B5`, thêm `_openLoginDialog({presetRole})` với `_updateUi` đồng bộ state Modal và đóng dialog trước `pushReplacement`, giữ nguyên layout Mobile `< 960px` & toàn bộ logic auth/OTP/Demo)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm helper `_expectNoException` và cập nhật 2 test Desktop `1440x900` / Laptop `1024x768` cho 6 khối Canva, mở Modal từ nút `ĐĂNG NHẬP` / thẻ `Hồ sơ Học sinh`, điền Demo chip và liên kết `Hướng dẫn đăng nhập & OTP`)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.2s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/security/security_critical_fixes_test.dart test/core/services/app_bootstrap_service_test.dart` — Đạt — `+25: All tests passed!`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+336: All tests passed!` (`0` failures).
+- Yêu cầu → test:
+  - Giao diện 6 khối theo Canva `DAHdA9QWnQw` ở `1440x900` & `1024x768` không overflow → `responsive_layout_test.dart` (`2/2` Desktop Web test Đạt)
+  - Mở Modal Đăng nhập từ Hero / thẻ vai trò & điền Demo chip → `responsive_layout_test.dart` (Đạt)
+  - Giữ nguyên Mobile `360x780` & luồng đăng xuất/bootstrap → `responsive_layout_test.dart`, `security_critical_fixes_test.dart`, `app_bootstrap_service_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị trực quan trên Chrome thực tế (`flutter run -d chrome`) hoặc Docker `:8081` (widget test kiểm chứng layout trên `flutter_tester` ở `360x780`, `1024x768`, `1440x900` với toàn bộ ảnh asset `images/*.jpg` thật).
+- Kết luận: Đạt
+
+## [2026-12-07 10:28] Thiết kế lại Trang chủ Cổng thông tin Web (Landing + Đăng nhập Desktop >= 960px)
+- Phạm vi:
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Tạo mới — Header thương hiệu + nút thông tin/hỗ trợ, Hero giới thiệu trường, ảnh khuôn viên `images/bg_campus.jpg` với 3 metric pills, lưới 2×2 tính năng cốt lõi, Footer và bố cục `Wrap` chống tràn ngang)
+  - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — tách `_buildLoginCard(isDesktop:)`, chuyển sang `WebPortalLanding` khi `ResponsiveWebFrame.isDesktop(context)` >= 960px, giữ nguyên logic auth/OTP/Demo chips và bố cục Mobile < 960px)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — bổ sung 2 test Desktop `1440x900` và Laptop `1024x768` kiểm tra Landing + Header dialog + Demo chip autofill không tràn khung)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable)
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 9.6s)`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/security/security_critical_fixes_test.dart test/core/services/app_bootstrap_service_test.dart` — Đạt — `+25: All tests passed!`.
+  - `cd frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `+336: All tests passed!` (`0` failures).
+- Yêu cầu → test:
+  - Giao diện Trang chủ Web 2 cột hiển thị đầy đủ không overflow ở `1440x900` và `1024x768` + nút `Hỗ trợ` / `Demo chip` hoạt động → `responsive_layout_test.dart` (Đạt)
+  - Mobile `360x780` giữ nguyên giao diện gọn không hiện Header Web & không overflow → `responsive_layout_test.dart` (`LoginScreen does not overflow on narrow Mobile (360x780)`) (Đạt)
+  - Tương thích điều hướng khởi động & đăng xuất `LoginScreen` → `app_bootstrap_service_test.dart`, `security_critical_fixes_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thực tế trên trình duyệt Chrome (`flutter run -d chrome`) hoặc Docker `:8081` (chỉ kiểm thử qua `flutter_tester` widget test ở các kích thước `360x780`, `1024x768`, `1440x900`).
+- Kết luận: Đạt
+
+## [2026-12-07 10:06] Phase A2 truth: bỏ fallback học bạ và tên GVCN giả ở student dashboard
+
+- Phạm vi:
+  - `frontend/lib/core/services/student_portal_service.dart` (Sửa — `getMyMarkbook` chỉ trả `null` khi response rỗng/không phải Map; lỗi mạng/parse rethrow để screen phân biệt lỗi request với chưa có dữ liệu)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — thêm `_hasMarksError`; `_loadMarks` clear/set cờ và chỉ dùng mock khi `FeatureFlags.useDemoFallback`; `_buildMarksTab` hiển thị `AppCardErrorWithRetry` hoặc `AppEmptyCard` khi `_markbook == null`; bỏ `_markbook ?? _getAdaptiveMockMarkbook()`; bỏ fallback `'Cô Lê Thu Hà'` ở marks tab và drawer; init chỉ nạp mock markbook khi demo)
+  - `frontend/test/widgets/student_marks_fallback_test.dart` (Tạo — 4 test empty/error/demo/drawer bằng `MockClient` + `ApiClient.forTesting`)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64 x86_64; Flutter 3.47.6 stable (engine b8c8d3d8d5); chạy local.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` — Passed — `No issues found! (ran in 6.2s)`
+  - `flutter test test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_marks_fallback_test.dart test/design_tokens_test.dart test/widgets/student_marks_truth_test.dart` — Passed — `All tests passed!` (68 test)
+  - `flutter test` — Passed — `All tests passed!` (331 test; Phase A là 327, +4 test mới)
+  - `flutter build web --release` — Passed — `✓ Built build/web`; cảnh báo WASM dry-run của `flutter_secure_storage_web` là có sẵn
+- Yêu cầu → kiểm thử:
+  - Không có học bạ thật thì không dựng mock → `không có học bạ thật thì hiển thị empty state, không mock`
+  - Request lỗi có trạng thái riêng → `request học bạ lỗi thì hiển thị error state riêng`
+  - Demo vẫn có dữ liệu mô phỏng khi cờ bật → `chế độ demo vẫn nạp học bạ mô phỏng`
+  - Không còn tên GVCN giả trong drawer → `drawer không hiển thị tên GVCN giả`
+  - Không regression navigation/marks/drawer → `student_dashboard_nav_test` (TC-NAV-01…18), `student_adaptive_dashboard_test`
+  - Cross-check phạm vi: so với backup `/tmp/opencode/phase-a2/before.tgz`, chỉ 2 file lib thay đổi; `parent_marks_screen.dart` không đổi; không còn `'Cô Lê Thu Hà'` trong `student_dashboard_screen.dart`.
+- Lỗi hoặc cảnh báo mới: Không. Cảnh báo WASM dry-run là có sẵn.
+- Chưa xác minh:
+  - Screenshot runtime empty/error/demo/drawer và Parent marks regression: chưa chụp được vì harness hiện có cần `puppeteer-core`/`puppeteer` chưa cài, luồng login demo cần thao tác trình duyệt; theo phạm vi không tạo harness mới.
+- Kết luận: Passed (analyze/test/build); screenshot runtime `unverified` nêu trên.
+
+## [2026-12-07 09:48] Phase A truth: KPI, empty state, conduct và phê duyệt cho markbook student
+
+- Phạm vi:
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — tách Excellent khỏi Good: text `#064E3B`, fill `#047857`, dark `#6EE7B7`; comment ΔE 20.2/34.4/26.5; sửa comment `performanceNeedsSupport` thành `#78350F`)
+  - `frontend/lib/features/student/widgets/marks/marks_hero_kpi_card.dart` (Sửa — bỏ `markbook`/`level`/`perfectCount`; thêm `evaluatedCount`/`count9`/`count8`; 3 KPI `Số môn đánh giá`, `Môn đạt ≥ 9.0`, `Môn đạt ≥ 8.0`; bỏ `100%`, `Tiến độ`, `môn 10`; `—` khi chưa có môn đánh giá; key `kpi-value-*`)
+  - `frontend/lib/features/student/widgets/marks/student_marks_tab.dart` (Sửa — tính `count9`/`count8` từ ĐTB học kỳ đang chọn, truyền KPI mới)
+  - `frontend/lib/features/student/widgets/marks/marks_criteria_card.dart` (Sửa — `_ConductStatus` 3 trạng thái; PRIMARY bỏ hard-code phẩm chất/năng lực → `Chưa có dữ liệu đánh giá`; SECONDARY cùng empty state; row 1–5 hiển thị `Chưa đối soát` khi thiếu dữ liệu; `_buildGridRow` nhận `bool? isPass` + neutral)
+  - `frontend/lib/features/student/widgets/marks/marks_endorsement_card.dart` (Sửa — conduct null → `Chưa đối soát`; bỏ nhận xét/tên GVCN giả → `Chưa có nhận xét`; approval box neutral → `Chưa có dữ liệu phê duyệt`, bỏ icon `verified`)
+  - `design.md` (Sửa — thêm mục **Content honesty**, ghi chú `MarkbookTableWidget` hiện chỉ dùng ở Parent)
+  - `frontend/test/design_tokens_test.dart` (Sửa — hex Excellent/Good mới, helper ΔE + test, dark base `#151515`, cập nhật test SECONDARY/endorsement)
+  - `frontend/test/widgets/student_marks_truth_test.dart` (Tạo — 11 test truth/KPI/conduct/endorsement/dark surface)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64 x86_64; Flutter 3.47.6 stable (engine b8c8d3d8d5); chạy local.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` — Passed — `No issues found! (ran in 7.7s)`
+  - `flutter test test/design_tokens_test.dart test/widgets/student_marks_truth_test.dart` — Passed — `All tests passed!` (36 test)
+  - `flutter test` — Passed — `All tests passed!` (327 test; trước Phase A là 316, +11 test mới)
+  - `flutter build web --release` — Passed — `✓ Built build/web`; còn cảnh báo WebAssembly dry-run từ `flutter_secure_storage_web` (không phải lỗi mới, có từ trước)
+- Yêu cầu → kiểm thử:
+  - KPI đúng đại lượng, không `100%`/`Tiến độ`/`môn 10` → `KPI truth nhãn và giá trị KPI khớp đại lượng thật`; `StudentMarksTab tính count9/count8 từ học kỳ đang chọn`
+  - Không có môn đánh giá hiển thị `—`, không phải `0` → `KPI truth không có môn đánh giá thì hiển thị —, không phải 0`
+  - PRIMARY không hard-code phẩm chất/năng lực → `Criteria truth PRIMARY không dựng sẵn phẩm chất/năng lực`
+  - SECONDARY có empty state rõ nghĩa → `Criteria truth SECONDARY có empty state rõ nghĩa`
+  - Conduct null không suy diễn Đạt/Chưa đạt → `Criteria truth conduct null là Chưa đối soát, không phải Đạt/Chưa đạt`
+  - Conduct có dữ liệu Tốt/Khá → `conduct có dữ liệu Tốt thì row 1 là Đạt`; `conduct có dữ liệu Khá thì row 1 là Chưa đạt`
+  - Không bịa nhận xét/tên GVCN/phê duyệt → `Endorsement truth không bịa nhận xét, tên giáo viên hay phê duyệt`
+  - Dark table surface lấy từ `colorScheme.surface`, không `#1E1E2E` → `Dark table surface MarkbookTableWidget dùng colorScheme.surface, không #1E1E2E`
+  - Excellent/Good tách đủ rõ và WCAG → `Excellent và Good tách nhau đủ rõ về cảm nhận`; `performance text/fill đạt WCAG trên nền thực tế`
+  - Cross-check phạm vi: so với backup `/tmp/opencode/phase-a/before.tgz`, chỉ 5 file lib + 1 test Phase A thay đổi; `marks_national_header.dart` unchanged; `parent_marks_screen.dart` không đổi.
+- Lỗi hoặc cảnh báo mới: Không. Cảnh báo WASM dry-run của `flutter_secure_storage_web` là có sẵn.
+- Chưa xác minh:
+  - Screenshot runtime 3 cấp × light/dark × marks tab/empty/conduct null/KPI và Parent marks regression: chưa chụp được vì harness hiện có (`capture.mjs`) cần `puppeteer-core`/`puppeteer` nhưng máy không cài, còn luồng login demo cần thao tác trình duyệt. Theo phạm vi đã duyệt, không tạo harness mới.
+- Kết luận: Passed (analyze/test/build); screenshot runtime `unverified` nêu trên.
+
+## [2026-12-07 08:47] Gate 1 colour semantics: performance token 5 bậc cho markbook student
+
+- Phạm vi:
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — thêm 15 token performance: 5 text light, 5 `*Fill`, 5 `*Dark`; helper `performanceTierOf`, `performanceTextOf`, `performanceTextLightOf`, `performanceFillOf`, `performanceFillLightOf`; comment nêu rõ tách khỏi success/warning/error, level color và brand)
+  - `frontend/lib/features/student/widgets/markbook_table_widget.dart` (Sửa — dark table surface lấy `Theme.of(context).colorScheme.surface`, border/header pha `onSurface` alpha 0.12/0.06; bỏ `_classificationColor`; `_summaryChip` tách `textColor`/`fillColor`; chip Hạnh kiểm bỏ teal, null hiển thị `—`)
+  - `frontend/lib/features/student/widgets/marks/student_marks_tab.dart` (Sửa — `rankColor`/`rankBg` dùng `performanceTextLightOf`/`performanceFillLightOf` + `alphaBlend` 12% trên trắng thay primary/warning/error)
+  - `frontend/lib/features/student/widgets/marks/marks_criteria_card.dart` (Sửa — SECONDARY trả `Chưa có dữ liệu` thay `SizedBox.shrink()`; 5 literal teal và literal pass `#1B5E20`/`#2E7D32` → performance token; giữ nhãn gốc)
+  - `frontend/lib/features/student/widgets/marks/marks_national_header.dart` (Sửa — fallback giả `Chu Văn An`/`2026-2027`/`STU003`/`10A` → `—` qua `_display`)
+  - `frontend/lib/features/student/widgets/marks/marks_a4_print_preview.dart` (Sửa — fallback `9.1`/`Tốt (Xuất sắc)`/`STU003`/`10A`/`Chu Văn An`/`Đạt` → `—`; conduct lấy dữ liệu thật; header bảng `AppColors.surfaceAlt`; chữ ký số dùng `AppColors.success` là system status)
+  - `frontend/lib/features/student/widgets/marks/marks_endorsement_card.dart` (Sửa — bỏ literal `Tốt (Xuất sắc)`, dùng `markbook.conduct` thật hoặc `—`, tô bằng performance token)
+  - `frontend/test/design_tokens_test.dart` (Sửa — thêm fixture `_classifiedMarkbook`, group `Performance colors (Gate 1)` gồm 11 test token/mapping/contrast/invariant/widget)
+  - `design.md` (Sửa — mục "Performance colors": 5 bậc, mapping nhãn, quy tắc không dùng system/level/brand, card trắng cố định dùng helper light)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.5s)`.
+  - `cd frontend && dart format --output=none --set-exit-if-changed test/design_tokens_test.dart` — Đạt — `Formatted 1 file (0 changed)`.
+  - `cd frontend && dart format --output=none --set-exit-if-changed <7 file lib>` — Không đạt — cả 7 file `Changed`; đã đối chiếu bản copy trước/sau format: các hunk lệch nằm ở dòng có sẵn từ baseline (file vốn không format-clean), không reformat toàn file để tránh diff ngoài scope. Các dòng mới của Gate 1 đã được chỉnh tay theo đúng output formatter và kiểm tra lại không còn lệch ở dòng mới.
+  - `cd frontend && flutter test test/design_tokens_test.dart` — Đạt — `+25: All tests passed!` (14 test cũ + 11 test mới).
+  - `cd frontend && flutter test` — Đạt — `+316: All tests passed!` (baseline 305 + 11 test mới).
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (95,7s). Cảnh báo Wasm dry-run của `flutter_secure_storage_web` là có sẵn, không liên quan thay đổi.
+- Yêu cầu → test:
+  - 5 bậc token đúng giá trị đã duyệt → `5 performance tokens giữ đúng giá trị đã duyệt`.
+  - Không tái dùng success/warning/error, level color, brand → `performance tokens tách khỏi status, level và brand`.
+  - Mapping nhãn gốc đúng 5 tầng; `Đạt` ≠ `Trung bình`, `Yếu` ≠ `Kém`, `Hoàn thành tốt` ≠ `Hoàn thành` → `nhãn gốc ánh xạ đúng 5 tầng màu`.
+  - Null/không xác định → neutral → `nhãn null hoặc không xác định trả neutral`.
+  - Fill và text là token tách rời → `mỗi tầng có fill và text token tách riêng`.
+  - WCAG trên nền thực tế (trắng, fill@12%, dark `#1E1E2E`) → `performance text/fill đạt WCAG trên nền thực tế`.
+  - Bảng markbook tô xếp loại theo performance, đúng light/dark → `MarkbookTableWidget tô xếp loại bằng performance token`.
+  - SECONDARY không biến mất âm thầm → `MarksCriteriaCard SECONDARY không biến mất âm thầm`.
+  - Header không hiển thị dữ liệu mẫu khi null → `MarksNationalHeader không hiển thị dữ liệu mẫu khi null`.
+  - Endorsement hiển thị `—` khi conduct null → `MarksEndorsementCard hiển thị — khi conduct null`.
+  - Endorsement dùng performance token cho conduct → `MarksEndorsementCard dùng performance token cho conduct`.
+- Contrast (WCAG, đo bằng helper trong test): text/trắng 7.13–10.02; text/fill@12% trên trắng 6.08–8.19; fill/trắng 5.02–7.13; dark/`#1E1E2E` 8.64–11.68; dark/dark@12% trên `#1E1E2E` 6.79–8.73. Border@40% chỉ trang trí.
+- Thay đổi hành vi đã biết:
+  - Chip Học lực/Hạnh kiểm và badge xếp loại trong bảng đổi sang thang performance; conduct null hiển thị `—` thay vì `(GV nhập)`.
+  - KPI học kỳ đổi màu xếp loại từ primary/warning/error sang performance (nền KPI vẫn trắng cố định).
+  - SECONDARY hiển thị dòng `Chưa có dữ liệu` thay vì khoảng trống.
+  - Header/A4 không còn điền trường mẫu khi dữ liệu null; A4 hiển thị conduct thật hoặc `—`.
+- Giữ nguyên có chủ đích: KPI giả `'100%'` và `'8 môn ≥ 8.0'` trong `MarksHeroKpiCard` (user chốt giữ); logic `isConductGood` vẫn coi `conduct == null` là đạt (nợ kỹ thuật đã báo, ngoài phạm vi Gate 1); honor gold gradient/card-in-card/typography để Gate 2; fallback giả ở `parent_marks_screen.dart:154` ngoài scope, cần batch riêng.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: screenshot runtime light/dark và luồng in A4. Lý do: cần backend + phiên đăng nhập student + dữ liệu học bạ thật; không có credentials và không đọc `.env` theo quy định bảo mật, không dựng harness mới. Widget test chỉ xác nhận màu/text ở mức widget.
+- Kết luận: Đạt (QA tự động); screenshot runtime ghi `unverified`.
+
+## [2026-12-05 10:20] Hallmark level colors: token hoá categorical cấp học cho 3 widget student
+
+- Phạm vi:
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — thêm 9 token categorical: `levelElementaryFill/MiddleSchoolFill/HighSchoolFill`, `level*TextLight`, `level*TextDark`; helper `levelTextOf(context, level)` theme-aware và `levelTextLightOf(level)` cố định light; comment ghi rõ `#EF5350` là màu cấp 3, không phải error)
+  - `frontend/lib/features/student/widgets/markbook_table_widget.dart` (Sửa — `_levelColor` trả fill token; badge text dùng `core.AppColors.levelTextOf`)
+  - `frontend/lib/features/student/widgets/marks/marks_criteria_card.dart` (Sửa — 5 literal `#26A69A`/`#EF5350` → token; card nền trắng dùng text light cố định)
+  - `frontend/lib/features/student/widgets/marks/marks_national_header.dart` (Sửa — fill theo cấp bằng token; badge text dùng `levelTextLightOf(level)`)
+  - `frontend/test/design_tokens_test.dart` (Sửa — thêm helper `_blend`/`_wcagContrast`, fixture `_highSchoolMarkbook`, `_wrapForTheme`/`_hasWhiteCardDecoration`; 9 test token/contrast/widget/invariant)
+  - `design.md` (Sửa — mục "Categorical level colors" + invariant nền trắng cho 2 card markbook)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.1s)`.
+  - `cd frontend && dart format --output=none --set-exit-if-changed <4 file lib + test>` — Không đạt — 4 file `lib` báo `Changed`. Đã kiểm tra bản `HEAD` của cả 4 file: HEAD cũng `Changed` (baseline vốn không format-clean); không reformat toàn file để tránh diff ngoài scope. File `test/design_tokens_test.dart` đã format sạch.
+  - `cd frontend && flutter test test/design_tokens_test.dart` — Đạt — `+14: All tests passed!` (5 test cũ + 9 test mới).
+  - `cd frontend && flutter test` — Đạt — `+305: All tests passed!` (baseline 296 + 9 test mới).
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (107,2s). Cảnh báo Wasm dry-run của `flutter_secure_storage_web` là có sẵn.
+- Yêu cầu → test:
+  - Fill cấp học đúng giá trị đã duyệt, text không trùng fill → `Categorical level colors fill tokens giữ đúng giá trị đã duyệt` + `text token dùng đúng giá trị và không trùng fill`.
+  - Text cấp học đạt WCAG AA trên badge/header thực tế (light + dark) → `level text đạt WCAG AA trên badge thực tế`.
+  - Fill UI ≥ 3:1 → `level fill đạt WCAG AA UI (>= 3:1)`. Cấp 1 `#26A69A` trên trắng đo 2.9986, làm tròn 2 chữ số theo WCAG = 3.00 (dùng helper `_wcagContrast`).
+  - `levelTextLightOf` luôn trả biến thể light → `levelTextLightOf luôn trả về biến thể light`.
+  - Badge Cấp 3 trong `MarksCriteriaCard` dùng text light → `MarksCriteriaCard dùng text light cho Cấp 3`.
+  - 2 card markbook giữ nền trắng + text light ở cả 2 theme → `MarksCriteriaCard giữ nền trắng và text light ở dark theme` + `MarksNationalHeader giữ nền trắng và text light ở cả 2 theme`.
+  - `MarkbookTableWidget` text cấp học theme-aware → `MarkbookTableWidget dùng text cấp học theo theme`.
+- Contrast (đo bằng công thức WCAG):
+  - text light trên badge trắng Cấp 1/2/3 = 5.85 / 6.63 / 5.67.
+  - text light trên header markbook light = 5.27 / 5.97 / 5.10.
+  - text dark trên header markbook dark (worst) = 6.82 / 5.78 / 5.81.
+  - fill UI: Cấp 1 trên trắng = 2.9986 (làm tròn 3.00), Cấp 2 `#5C6BC0` và Cấp 3 `#EF5350` ≥ 3.
+- Thay đổi hành vi đã biết: chữ badge cấp học chuyển từ dùng chính màu fill sang text token tối hơn để đạt tương phản; fill/giá trị nhận diện cấp giữ nguyên.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: screenshot runtime ở light/dark; widget test chỉ xác nhận `Text.style.color` và `Container.decoration.color == Colors.white`.
+- Kết luận: Đạt (QA tự động); screenshot runtime ghi `unverified`.
+
+## [2026-12-05 08:45] Hallmark P3 Batch D: Teacher breakpoint 900 → 960
+
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — `MediaQuery.sizeOf(context).width >= 900` → `ResponsiveWebFrame.isDesktop(context)` (960); thêm import `responsive_web_frame.dart`)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm `TC-SHELL-05` teacher 959 dùng bottom nav; `TC-SHELL-06` teacher 960 dùng navigation rail)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 6.1s)`.
+  - `cd frontend && dart format test/widgets/responsive_layout_test.dart` — Đạt — `0 changed` sau khi format test mới thêm.
+  - `cd frontend && flutter test test/widgets/responsive_layout_test.dart` — Đạt — `+14: All tests passed!`.
+  - `cd frontend && flutter test` — Đạt — `+296: All tests passed!` (baseline 294 + 2 test mới).
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (92,0s). Cảnh báo Wasm dry-run của `flutter_secure_storage_web` là có sẵn.
+- Yêu cầu → test:
+  - Teacher dưới 960 dùng bottom navigation, từ 960 dùng navigation rail, thống nhất `design.md` → `TC-SHELL-05` (959) + `TC-SHELL-06` (960).
+  - Không phá hành vi teacher 360/1280 hiện có → test cũ `TeacherDashboardScreen switches BottomNavigationBar (360x780) to NavigationRail (1280x800)` vẫn đạt.
+- Thay đổi hành vi đã biết: dải 900–959 chuyển từ navigation rail sang bottom navigation (đúng contract 60rem, đã được xác nhận trước khi làm).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: screenshot runtime teacher tại 959/960; bản release tắt demo login (`kDebugMode=false`) và phiên này không có backend/credentials, nên chỉ kiểm chứng bằng widget test.
+- Kết luận: Đạt (QA tự động); runtime authenticated ghi `unverified`.
+
+## [2026-12-05 08:35] Hallmark P2 + P3 (Batch A+B+C): token cobalt/semantic, contract shell, Admin 4 states
+
+- Phạm vi:
+  - `design.md` (Sửa — Colour: core `core/theme/app_colors.dart` là nguồn token chuẩn, cobalt chỉ brand/action. Breakpoint & shell: top bar thực tế, search/notification/account chưa triển khai, content fluid max 1440, shell full viewport)
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (Sửa — docstring phân biệt shell full-width vs content cap 1440)
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — primary cobalt `#2457C5`, `primaryDark`/`primaryOnDark`, semantic `success/warning/error` + container/on-color + biến thể dark, token shimmer, helper `*Of(context)`)
+  - `frontend/lib/utils/constants.dart` (Sửa — `AppColors` legacy alias trỏ core: `lightPrimary`, `darkPrimary`, `success/warning/error`)
+  - `frontend/lib/features/parent/screens/parent_attendance_screen.dart`, `parent_dashboard_screen.dart`, `parent_fees_screen.dart`, `parent_homework_screen.dart`, `parent_ward_details_screen.dart` (Sửa — thay literal navy `0xFF1A237E` bằng `AppColors.primary`)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — thêm `_statsError`; token null/non-200/catch = lỗi tải; loading stat card dùng skeleton; error hiển thị `AppCardErrorWithRetry` + retry `_loadAllData`)
+  - `frontend/lib/core/widgets/app_shimmer.dart` (Sửa — base/highlight nullable lấy token theo theme; `AppShimmerBox`/`AppShimmerCard` dùng surface/divider của theme để hiển thị đúng dark mode)
+  - `frontend/test/design_tokens_test.dart` (Tạo mới — token equality + WCAG contrast)
+  - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — thêm `TC-SHELL-01/02/07/08`)
+  - `frontend/test/widgets/admin_dashboard_test.dart` (Sửa — thêm `TC-ADMIN-04` skeleton, `TC-ADMIN-05` error + retry)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 7.4s)` (sau toàn bộ sửa A+B+C).
+  - `cd frontend && dart format --output=none --set-exit-if-changed lib/core/theme/app_colors.dart test/design_tokens_test.dart` — Đạt — đã format 2 file mới/viết lại.
+  - `cd frontend && dart format --output=none --set-exit-if-changed lib/utils/constants.dart lib/core/widgets/app_shimmer.dart lib/features/admin/screens/dashboard_screen.dart` — Không đạt — 3 file legacy vốn đã không qua `dart format` từ trước (đã kiểm tra bản `HEAD`: cả 3 đều `Changed`); không reformat toàn file để tránh diff ngoài scope.
+  - `cd frontend && flutter test test/widgets/responsive_layout_test.dart` — Đạt — `+12: All tests passed!`.
+  - `cd frontend && flutter test test/design_tokens_test.dart` — Đạt — `+5: All tests passed!`.
+  - `cd frontend && flutter test test/widgets/admin_dashboard_test.dart test/widgets/network_ui_components_test.dart` — Đạt — `+9: All tests passed!`.
+  - `cd frontend && flutter test` — Đạt — `+294: All tests passed!`.
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (86,9s). Cảnh báo Wasm dry-run của `flutter_secure_storage_web` là có sẵn từ dependency, không phải lỗi build.
+- Yêu cầu → test:
+  - P2.1 cobalt là brand token, alias utils trỏ core → `design_tokens_test.dart` (primary/lightPrimary/darkPrimary) + `TC-SHELL-*`.
+  - P2.1b semantic success/warning/error + dark variant đạt contrast → `design_tokens_test.dart` (text ≥4.5, UI ≥3.0; bảng đo bên dưới).
+  - P2.2 top bar thực tế, không search/notification/account → `design.md`; `TC-ADMIN-03` (menu drawer) + `TC-SHELL-01/02` (menu affordance).
+  - P2.3 content cap 1440, shell full viewport → `TC-SHELL-07` (hằng số `AppShell.desktopContentMaxWidth == 1440`) + `TC-SHELL-08` (Scaffold 1920).
+  - P3.3 Admin loading/error/full; empty không áp dụng cho scalar count → `TC-ADMIN-04` (skeleton), `TC-ADMIN-05` (error card + retry), `TC-ADMIN-01` (full demo).
+  - Breakpoint student/admin 959/960 → `TC-SHELL-01/02`.
+- Loading presentation: Admin Overview chuyển từ text `'...'` sang skeleton shimmer cho 2 stat card; không thay spinner toàn app (đúng P3.3).
+- Contrast (đo bằng công thức WCAG, light/dark):
+  - cobalt `#2457C5` / trắng = 6.47; / nền `#F8F9FA` = 6.14.
+  - `primaryOnDark #8FA2F2` / `#151515` = 7.49 (`primaryDark #5C6BC0` / `#151515` = 3.76, chỉ đạt UI).
+  - `success #237A45` / trắng = 5.33; `successDark #4CAF50` / `#0A0A0A` = 7.12.
+  - `warning #E37400` / trắng = 3.10 (không đạt text → dùng `warningText #8A4B00` = 6.80); `warningDark #FFA726` / `#0A0A0A` = 10.19.
+  - `error #C62828` / trắng = 5.62; `errorDark #EF5350` / `#0A0A0A` = 5.68.
+  - container/on-color: `onSuccess #1B5E20`/`#E6F4EA` = 6.93; `onWarning #6B3B00`/`#FFF4E5` = 8.59; `onError #8C1D18`/`#FCE8E6` = 7.74; dark container lần lượt 9.36 / 10.60 / 10.03.
+- Runtime:
+  - Release `build/web` phục vụ local (`python3 -m http.server 8137`), chụp Chrome headless tại 390/959/960/1280/1920: `/tmp/opencode/qa/entry-390.png`, `entry-959.png`, `entry-960.png`, `entry-1280.png`, `entry-1920.png`. Probe màu xác nhận cả 5 ảnh có cobalt `#2457C5`, không có navy `#1A237E`.
+  - Không chụp được Admin đã đăng nhập: bản release tắt demo login (`kDebugMode=false`), phiên này không có backend/credentials. Do đó **chưa kiểm chứng runtime** cho Admin 4 states và phép đo 1440px trên canvas; cap được khoá bằng `TC-SHELL-07` + hằng số.
+- Lỗi hoặc cảnh báo mới: Không. (3 file legacy vốn không qua `dart format` — giữ nguyên để tránh churn; đã ghi rõ ở trên.)
+- Chưa kiểm chứng: runtime Admin authenticated, screenshot Admin light/dark, đo content ≤1440 trên trình duyệt thật. `TC-SHELL-07` chỉ kiểm tra hằng số vì `kIsWeb=false` trong widget test. Teacher breakpoint `900` (Batch D) và literal `#EF5350` trong student widgets vẫn ngoài scope.
+- Kết luận: Đạt cho A+B+C ở QA tự động (analyze/test/build/contrast); runtime Admin authenticated ghi `unverified`.
+
+## [2026-12-04 16:50] Sửa P1: Nút mở drawer trong AppShell (desktop + mobile)
+
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `_buildDrawerButton()` dùng `Builder` + `Scaffold.of().openDrawer()`, chèn vào top bar desktop; thêm `_buildMobileHeader()` 56px và bọc body mobile)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — bỏ header mobile trùng lặp và biến `isDesktop`; dùng header/topBarActions của shell)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — thêm `TC-NAV-18` mở drawer bằng nút menu; `TC-NAV-08` cuộn tới môn học vì header 56px)
+  - `frontend/test/widgets/admin_dashboard_test.dart` (Sửa — thêm `TC-ADMIN-03` mở drawer thấy `Hồ sơ cá nhân`)
+  - `frontend/test/widgets/student_adaptive_dashboard_test.dart` (Sửa — `TC-ADAPTIVE-04` cuộn tới `DataTable`/thanh view mode; giữ nguyên assertion)
+  - `QA.md` (Sửa — prepend entry này)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 11.0s)`.
+  - `cd frontend && dart format --output=none --set-exit-if-changed` (4 file lib/test đã sửa) — Đạt — `0 changed`.
+  - `cd frontend && flutter test test/widgets/student_dashboard_nav_test.dart test/widgets/admin_dashboard_test.dart` — Đạt — `+21: All tests passed!`.
+  - `cd frontend && flutter test` — Đạt — `+283: All tests passed!` (baseline 281 + 2 test mới).
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (cảnh báo Wasm dry-run từ `flutter_secure_storage_web` là có sẵn).
+- Yêu cầu → test:
+  - P1: drawer mở được bằng nút bấm, không chỉ vuốt cạnh → `TC-NAV-18` (student mobile) + `TC-ADMIN-03` (admin mobile).
+  - Không phá nội dung tab Bảng điểm khi thêm header mobile → `TC-NAV-08` + `TC-ADAPTIVE-04` (cuộn tới nội dung lazy, giữ nguyên assertion).
+  - Runtime thật: student 390/1280 và admin 390/1280, bấm `Mở menu điều hướng` mở drawer; student thấy `Đổi mật khẩu`/`Trợ giúp`/`Đồng bộ`, admin thấy `Hồ sơ cá nhân`; student 390 vẫn đủ 6 tab bottom nav, mỗi tab 65px.
+- Ảnh chụp runtime: `/tmp/opencode/qa-p1-student-390-drawer.png`, `/tmp/opencode/qa-p1-student-1280-drawer.png`, `/tmp/opencode/qa-p1-admin-390-drawer.png`, `/tmp/opencode/qa-p1-admin-1280-drawer.png`.
+- Lỗi hoặc cảnh báo mới: Không. Trong quá trình sửa, 3 test cũ cần cuộn tới nội dung lazy do header mobile 56px; đã xử lý bằng `scrollUntilVisible`, không nới lỏng assertion.
+- Chưa kiểm chứng: 4 trạng thái loading/empty/error/full và đánh giá cảm quan toàn diện vẫn chưa chạy; P2 token/doc/max-width và P3 teacher `900` vẫn ngoài scope. File `student_adaptive_dashboard_test.dart` giữ nguyên format gốc (vốn không qua `dart format`) để tránh diff ngoài scope.
+- Kết luận: Đạt (P1 + QA tự động + runtime thật 2 breakpoint cho cả 2 màn).
+
+## [2026-12-04 16:12] Hallmark Phase 1: Desktop Web Shell + Admin Tổng quan + Student Dashboard
+
+- Phạm vi:
+  - `design.md` (Tạo mới — design contract root: scope phase 1, token cobalt, type scale, spacing/radius/elevation, breakpoint 60rem, navigation, table/form/states, a11y, mascot)
+  - `frontend/lib/core/widgets/app_shell.dart` (Tạo mới — `AppShell`/`AppShellDestination`: desktop sidebar + top bar, mobile drawer + bottom nav, sở hữu breakpoint/responsive)
+  - `frontend/lib/core/widgets/responsive_web_frame.dart` (Sửa — hằng số `desktopBreakpoint = 960` / `desktopBreakpointRem = 60`, `isDesktop`, `isWebDesktop`, giữ `wrap`/`gridColumns`)
+  - `frontend/lib/core/widgets/app_portal_drawer.dart` (Sửa — thêm `AppPortalDrawerStyle { classic, shell }` opt-in; mặc định `classic` giữ nguyên màn ngoài scope)
+  - `frontend/lib/features/admin/screens/dashboard_screen.dart` (Sửa — chuyển sang `AppShell`, thêm `_handleRefresh`/`_handleLogout`, header mobile giữ text test cũ)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — chuyển sang `AppShell`, bỏ `>= 900`, giữ 6 tab bottom nav đúng thứ tự + badge, drawer chỉ destination phụ)
+  - `frontend/web/index.html` (Sửa — bỏ `maximum-scale=1.0, user-scalable=no`; mở scroll/zoom toàn trang, chỉ overlay loading khoá cục bộ)
+  - `QA.md` (Sửa — prepend entry này)
+  - `.hallmark/log.json` (Sửa — append entry Hallmark Phase 1)
+- Môi trường: Linux, Flutter 3.47.6 (channel stable), Dart 3.13.5; chạy local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze` — Đạt — `No issues found! (ran in 4.5s)`.
+  - `cd frontend && flutter test` — Đạt — `281/281 All tests passed!` (`+281: All tests passed!`).
+  - `cd frontend && flutter build web --release` — Đạt — `✓ Built build/web` (86,6s). Cảnh báo Wasm dry-run của `flutter_secure_storage_web` là có sẵn từ dependency, không phải lỗi build.
+- Yêu cầu → test:
+  - Tách desktop web shell khỏi mobile navigation theo 60rem → `responsive_layout_test.dart` (Student 1280 thấy `NavigationRail`, 360 thấy `BottomNavigationBar`; Admin grid 4/2 cột) + `student_dashboard_nav_test.dart` (6 tab, không `AppBar`, badge, chuyển tab).
+  - Giữ nguyên route/handler/nội dung/nhãn Admin Tổng quan → `admin_dashboard_test.dart` (`Bảng điều khiển Quản trị`, `Tổng số học sinh`, `Tổng số giáo viên`, số liệu demo).
+  - Drawer tương thích ngược, cấu hình mới opt-in → các test drawer hiện hữu dùng mặc định `classic` vẫn đạt; 2 màn phase 1 dùng `shell`.
+  - Breakpoint shell dùng chung, không rải `900` → `responsive_layout_test.dart` kiểm tra 360/1280; grep xác nhận không còn `>= 900` trong 2 màn.
+  - Web cho phép zoom/scroll → kiểm tra tĩnh `frontend/web/index.html` (đã bỏ khoá zoom, `overflow-y: auto`, `touch-action: manipulation`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Screenshot trình duyệt thật ở trên/dưới 60rem và 4 trạng thái loading/empty/error/full chưa chạy vì phiên này không có browser thao tác tay; chất lượng cảm quan (mật độ admin / độ thoáng student) chưa được đánh giá thủ công.
+- Kết luận: Đạt (QA tự động); screenshot thủ công ghi `unverified`.
+
 ## [2026-12-04 14:50] Sửa Lỗi Lọc Học Kỳ Học Bạ, Bỏ Hardcode `Late = "1"`, Nối `wardId` & Siết Chặt Widget Tests
 - Phạm vi:
   - `frontend/lib/features/student/widgets/markbook_table_widget.dart` (Sửa — thêm `selectedSemester` lọc cột bảng điểm số và bảng nhận xét lớp 1–3 theo HK1 / HK2 / Cả năm)

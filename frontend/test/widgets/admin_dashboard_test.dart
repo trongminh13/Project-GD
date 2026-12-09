@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
+import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/features/admin/screens/dashboard_screen.dart';
 
 void main() {
@@ -79,6 +81,83 @@ void main() {
         expect(find.text('Báo cáo chấm công giáo viên'), findsOneWidget);
         expect(find.text('Nhật ký kiểm toán hệ thống'), findsOneWidget);
         expect(find.text('Phân tích kết quả học tập'), findsOneWidget);
+      },
+    );
+    testWidgets(
+      'TC-ADMIN-03: Shell menu button opens drawer with admin profile entry',
+      (tester) async {
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: DashboardScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Nút menu do AppShell sở hữu phải hiện diện trên header mobile.
+        expect(find.byIcon(Icons.menu), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+
+        final drawerFinder = find.byType(Drawer);
+        expect(drawerFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Hồ sơ cá nhân'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'TC-ADMIN-04: overview shows skeleton while stats are loading',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: DashboardScreen()),
+          ),
+        );
+
+        // Khung đầu tiên là trạng thái loading; không pumpAndSettle vì
+        // shimmer chạy animation liên tục.
+        expect(find.byType(AppShimmerBox), findsWidgets);
+        expect(find.text('...'), findsNothing);
+
+        // Cho request nội bộ kết thúc để animation dừng hẳn.
+        await tester.pumpAndSettle();
+        expect(find.byType(AppShimmerBox), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'TC-ADMIN-05: overview error shows retry card and retry re-runs loading',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: DashboardScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppCardErrorWithRetry), findsOneWidget);
+        expect(find.text('Không thể tải tổng quan'), findsOneWidget);
+        expect(find.text('Thử lại'), findsOneWidget);
+        expect(find.text('Tổng số học sinh'), findsNothing);
+
+        await tester.tap(find.text('Thử lại'));
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppCardErrorWithRetry), findsOneWidget);
       },
     );
   });

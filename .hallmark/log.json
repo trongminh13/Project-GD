@@ -27,7 +27,12 @@
     ],
     "structural": [],
     "prompt": "Dashboard quản trị trường học, thẻ lớp theo con vật và web shell chờ Flutter",
-    "fingerprint": ["admin table", "identity card", "loading shell", "demo board"],
+    "fingerprint": [
+      "admin table",
+      "identity card",
+      "loading shell",
+      "demo board"
+    ],
     "sweep": {
       "at": "2026-11-30",
       "command": "CHROME_PATH=/usr/bin/google-chrome node /home/dotrongminh/.agents/skills/hallmark/scripts/sloplint.mjs \"../Web School Admin-html/App-Web.dc.html\" \"Demo ứng dụng giáo dục.html\" frontend/web/index.html frontend/animal-card.html --scope app --render --kept",
@@ -179,6 +184,51 @@
       "summary": "sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).",
       "kept": "kept: fields 7/7, headings 6/6; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX",
       "parity": "teacher bundle byte-identical; embedded template round-trip exact; only manifest line 394 changed; runtime: 2 paper-2 cells split by a 1px rule, 0 nested border, B2 text 2/2, Xem đơn navigates, drawer/skeleton/toast unchanged"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "at": "2026-12-04",
+    "entry": "Phase 1: tách desktop web shell khỏi mobile navigation bằng breakpoint 60rem dùng chung, chuyển Admin Tổng quan và Student Dashboard sang AppShell; giữ nguyên route/handler/nội dung, drawer opt-in shell, mở zoom/scroll web.",
+    "files": [
+      "design.md",
+      "frontend/lib/core/widgets/app_shell.dart",
+      "frontend/lib/core/widgets/responsive_web_frame.dart",
+      "frontend/lib/core/widgets/app_portal_drawer.dart",
+      "frontend/lib/features/admin/screens/dashboard_screen.dart",
+      "frontend/lib/features/student/screens/student_dashboard_screen.dart",
+      "frontend/web/index.html",
+      "QA.md",
+      ".hallmark/log.json"
+    ],
+    "before": {
+      "fails": 0,
+      "reflex": 0,
+      "warns": 0,
+      "dominant_gate": null
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Dashboard quản trị trường học và cổng học sinh, shell web desktop + điều hướng mobile, tươi sáng",
+    "fingerprint": [
+      "desktop web shell",
+      "admin overview",
+      "student dashboard",
+      "6-tab mobile navigation"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "modern-minimal",
+      "deal": "giữ cobalt #2457C5 hiện tại; phase 1 shell + 2 màn"
+    },
+    "qa": {
+      "analyze": "Passed - No issues found! (ran in 4.5s)",
+      "test": "Passed - 281/281 All tests passed!",
+      "build_web_release": "Passed - Built build/web (86.6s); Wasm dry-run warnings from flutter_secure_storage_web only",
+      "unverified": "Screenshot trình duyệt thật trên/dưới 60rem và 4 trạng thái loading/empty/error/full chưa chạy",
+      "note": "không dùng sloplint để kết luận Flutter UI"
     }
   }
 ]

@@ -199,20 +199,25 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify KPI Header and Academic Rank
-        expect(find.textContaining('ĐIỂM TRUNG BÌNH'), findsOneWidget);
+        expect(find.textContaining('Điểm trung bình'), findsOneWidget);
         expect(find.text('Xuất sắc'), findsWidgets);
 
         // Verify LinearProgressIndicator is removed as requested
         expect(find.byType(LinearProgressIndicator), findsNothing);
 
+        // Verify Teacher Remarks Card (nằm phía trên danh sách môn)
+        expect(find.text('Đánh giá rèn luyện & khen thưởng'), findsOneWidget);
+        expect(find.text('Tốt (Xuất sắc)'), findsOneWidget);
+
+        // Mobile shell có header 56px; cuộn tới danh sách môn trước khi assert
+        // (ListView dựng lazy, không nới lỏng bất kỳ assertion nào).
+        await tester.scrollUntilVisible(find.text('Toán học'), 300);
+        await tester.pumpAndSettle();
+
         // Verify Subject marks are displayed (THPT Grade 10 subjects)
         expect(find.text('Toán học'), findsOneWidget);
         expect(find.text('Ngữ văn'), findsOneWidget);
         expect(find.text('Tiếng Anh'), findsOneWidget);
-
-        // Verify Teacher Remarks Card
-        expect(find.text('Đánh giá Rèn luyện & Khen thưởng'), findsOneWidget);
-        expect(find.text('Tốt (Xuất sắc)'), findsOneWidget);
       },
     );
 
@@ -234,7 +239,7 @@ void main() {
 
         // Verify navigates directly to Marks tab and displays GPA
         expect(find.text('Tiện ích học sinh'), findsNothing); // Sheet is closed
-        expect(find.textContaining('ĐIỂM TRUNG BÌNH'), findsOneWidget);
+        expect(find.textContaining('Điểm trung bình'), findsOneWidget);
         expect(find.text('Xuất sắc'), findsWidgets);
       },
     );
@@ -285,21 +290,23 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify weekdays headers are rendered (scroll down for later days)
-        expect(find.textContaining('THỨ HAI'), findsOneWidget);
-        expect(find.textContaining('THỨ BA'), findsOneWidget);
+        expect(find.textContaining('Thứ Hai'), findsOneWidget);
+        await tester.scrollUntilVisible(find.textContaining('Thứ Ba'), 150);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Thứ Ba'), findsOneWidget);
 
         // Scroll to verify remaining days till Friday
-        await tester.scrollUntilVisible(find.textContaining('THỨ TƯ'), 150);
+        await tester.scrollUntilVisible(find.textContaining('Thứ Tư'), 150);
         await tester.pumpAndSettle();
-        expect(find.textContaining('THỨ TƯ'), findsOneWidget);
+        expect(find.textContaining('Thứ Tư'), findsOneWidget);
 
-        await tester.scrollUntilVisible(find.textContaining('THỨ NĂM'), 150);
+        await tester.scrollUntilVisible(find.textContaining('Thứ Năm'), 150);
         await tester.pumpAndSettle();
-        expect(find.textContaining('THỨ NĂM'), findsOneWidget);
+        expect(find.textContaining('Thứ Năm'), findsOneWidget);
 
-        await tester.scrollUntilVisible(find.textContaining('THỨ SÁU'), 150);
+        await tester.scrollUntilVisible(find.textContaining('Thứ Sáu'), 150);
         await tester.pumpAndSettle();
-        expect(find.textContaining('THỨ SÁU'), findsOneWidget);
+        expect(find.textContaining('Thứ Sáu'), findsOneWidget);
 
         // Verify lessons count badge
         expect(find.text('4 tiết'), findsWidgets);
@@ -321,7 +328,7 @@ void main() {
       // Switch to Weekly view
       await tester.tap(find.text('Theo tuần (Toàn bộ)'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('THỨ HAI'), findsOneWidget);
+      expect(find.textContaining('Thứ Hai'), findsOneWidget);
 
       // Switch back to Daily view
       await tester.tap(find.text('Theo ngày'));
@@ -330,7 +337,7 @@ void main() {
       // Weekday tab selector is back
       expect(find.text('Thứ 2'), findsOneWidget);
       expect(find.text('Thứ 3'), findsOneWidget);
-      expect(find.textContaining('THỨ HAI ·'), findsNothing);
+      expect(find.textContaining('Thứ Hai,'), findsNothing);
     });
 
     testWidgets(
@@ -353,9 +360,7 @@ void main() {
         expect(find.text('Cài đặt giao diện'), findsNothing);
         expect(find.text('Đăng xuất tài khoản'), findsOneWidget);
         expect(
-          find.textContaining(
-            'Đại Việt School Portal · Hệ thống Giáo dục Liên cấp Đại Việt',
-          ),
+          find.textContaining('Đại Việt School Portal, Giáo dục Đại Việt'),
           findsOneWidget,
         );
 
@@ -394,7 +399,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify Drawer is initially closed
-        expect(find.text('Trường Phổ thông Liên cấp Đại Việt'), findsNothing);
+        expect(find.text('Giáo dục Đại Việt'), findsNothing);
 
         // Open drawer using ScaffoldState openDrawer
         final scaffoldFinder = find.byType(Scaffold);
@@ -546,7 +551,6 @@ void main() {
       },
     );
 
-
     testWidgets(
       'TC-NAV-16: Marks tab features Hero KPI Card with prominent Rank Box, solid black grid dividers, and no progress bars',
       (tester) async {
@@ -607,6 +611,38 @@ void main() {
         await tester.tap(find.byIcon(Icons.close));
         await tester.pumpAndSettle();
         expect(find.text('Tiện ích học sinh'), findsNothing);
+      },
+    );
+    testWidgets(
+      'TC-NAV-18: Shell menu button opens drawer on mobile without edge swipe',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(home: StudentDashboardScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Nút menu do AppShell sở hữu phải hiện diện trên header mobile.
+        expect(find.byIcon(Icons.menu), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+
+        final drawerFinder = find.byType(Drawer);
+        expect(drawerFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Đổi mật khẩu'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Trợ giúp & Liên hệ nhà trường'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });

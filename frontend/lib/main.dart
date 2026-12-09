@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/intro/intro_gate.dart';
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -67,7 +68,7 @@ class _AdminAppState extends State<AdminApp> {
             theme: ThemeData(
               brightness: Brightness.light,
               primaryColor: AppColors.lightPrimary,
-              scaffoldBackgroundColor: AppColors.lightBackground,
+              scaffoldBackgroundColor: const Color(0xFFECE2C9),
               fontFamily: AppTypography.getBodyFontFamily(themeManager.educationLevel),
               textTheme: AppTypography.buildTextTheme(
                 themeManager.educationLevel,
@@ -215,16 +216,20 @@ class _AdminAppState extends State<AdminApp> {
                       return snapshot.data!;
                     }
                     return const Scaffold(
-                      backgroundColor: Colors.white,
-                      body: Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF2457C5),
+                      body: Stack(
+                        children: [
+                          Positioned.fill(child: PortalPaperBackdrop()),
+                          Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF2457C5),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     );
                   },

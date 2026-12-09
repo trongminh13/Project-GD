@@ -493,7 +493,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
             const Color(0xFF3949AB).withValues(alpha: 0.8),
           ]
         : [
-            const Color(0xFF1A237E).withValues(alpha: 0.8),
+            AppColors.primary.withValues(alpha: 0.8),
             const Color(0xFF0D1454).withValues(alpha: 0.8),
           ];
 

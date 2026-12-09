@@ -5,7 +5,7 @@ A full-stack school management system with a **Java/Spring Boot** backend and **
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
+| --- | --- |
 | Backend | Java 17, Spring Boot 3.5, Spring Security, JPA/Hibernate |
 | Frontend | Flutter 3.10+, Dart, Provider |
 | Database | PostgreSQL |
@@ -16,35 +16,39 @@ A full-stack school management system with a **Java/Spring Boot** backend and **
 ## Features
 
 ### Admin
-- Student & teacher enrollment and management
-- Class and subject management
-- Timetable editing
-- Fee structure setup and payment tracking
-- Bulk import from Excel/CSV
-- Attendance reports and analytics
-- Audit log
-- Send notices to parents
+
+*   Student & teacher enrollment and management
+*   Class and subject management
+*   Timetable editing
+*   Fee structure setup and payment tracking
+*   Bulk import from Excel/CSV
+*   Attendance reports and analytics
+*   Audit log
+*   Send notices to parents
 
 ### Teacher
-- View dashboard and timetable
-- Mark student attendance
-- Enter and upload marks
-- Manage homework assignments and grading
-- Review leave applications (Homeroom teachers)
-- View class details
+
+*   View dashboard and timetable
+*   Mark student attendance
+*   Enter and upload marks
+*   Manage homework assignments and grading
+*   Review leave applications (Homeroom teachers)
+*   View class details
 
 ### Parent
-- View ward's attendance, marks, and timetable
-- Track fee payments
-- Submit and track leave applications
-- View performance reports
-- Receive notices
+
+*   View ward’s attendance, marks, and timetable
+*   Track fee payments
+*   Submit and track leave applications
+*   View performance reports
+*   Receive notices
 
 ### Student
-- View personal timetable, subjects, and study materials
-- View assigned homework and submit solutions
-- Track personal attendance and grades
-- Update password on initial login
+
+*   View personal timetable, subjects, and study materials
+*   View assigned homework and submit solutions
+*   Track personal attendance and grades
+*   Update password on initial login
 
 ## Default Credentials (Demo Accounts & Multi-Level Testing)
 
@@ -53,48 +57,52 @@ Hệ thống được cấu hình sẵn các tài khoản thử nghiệm cho to�
 ### Bảng Danh Sách Tài Khoản Thử Nghiệm
 
 | Vai trò (Role) | Username / Số ĐT | Mật khẩu | Cấp học & Khối lớp | Họ tên & Phạm vi kiểm thử (Scope) |
-|----------------|------------------|----------|-------------------|-----------------------------------|
+| --- | --- | --- | --- | --- |
 | **ADMIN** | `admin` | `admin123` | Toàn trường | **Quản trị viên Đại Việt** — Toàn quyền quản trị hệ thống, quản lý giáo viên, phân công lớp, gửi thông báo toàn trường, cấu hình học phí, nhập liệu Excel |
 | **TEACHER** | `T001` | `teacher123` | Lớp 1A (Tiểu học) | **Thầy Rajesh Sharma** — GV Chủ nhiệm & GV bộ môn Toán Lớp 1A. Điểm danh học sinh, tạo/chấm bài tập, duyệt đơn xin nghỉ, xem danh sách lớp |
 | **TEACHER** | `T002` | `teacher123` | Lớp 1A (Tiểu học) | **Cô Priya Singh** — GV bộ môn Tiếng Anh Lớp 1A. Quản lý và giao bài tập bộ môn |
 | **TEACHER** | `T003` | `teacher123` | Chưa phân công | **Thầy Amit Patel** — GV bộ môn Khoa học (Dùng để kiểm thử phân quyền IDOR khi giáo viên truy cập lớp chưa được phân công) |
-| **STUDENT (Cấp 1)** | `student01` | `student123` | **Cấp 1 - Lớp 1A** (Tiểu học) | **Em Nguyễn Minh Anh** (Mã HS: `STU001`) — Badge **Tiểu học**, nạp động môn học GDPT 2018 Cấp 1 (*Toán, Tiếng Việt, Đạo đức, TN&XH...*), xếp loại theo **Thông tư 27/2020/TT-BGDĐT** (*Hoàn thành xuất sắc/tốt/hoàn thành*) |
-| **STUDENT (Cấp 2)** | `student02` | `student123` | **Cấp 2 - Lớp 6A** (THCS) | **Em Trần Bảo Nam** (Mã HS: `STU002`) — Badge **THCS**, nạp động môn học GDPT 2018 Cấp 2 (*Toán, Ngữ văn, KHTN, Lịch sử & Địa lí, GDCD...*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |
-| **STUDENT (Cấp 3)** | `student03` | `student123` | **Cấp 3 - Lớp 10A** (THPT) | **Em Lê Hoàng Long** (Mã HS: `STU003`) — Badge **THPT**, nạp động môn học GDPT 2018 Cấp 3 (*Toán, Ngữ văn, Vật lí, Hóa học, Sinh học, Lịch sử, Địa lí, Tin học, GDKT&PL...*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |
+| **STUDENT (Cấp 1)** | `student01` | `student123` | **Cấp 1 - Lớp 1A** (Tiểu học) | **Em Nguyễn Minh Anh** (Mã HS: `STU001`) — Badge **Tiểu học**, nạp động môn học GDPT 2018 Cấp 1 (*Toán, Tiếng Việt, Đạo đức, TN&XH…*), xếp loại theo **Thông tư 27/2020/TT-BGDĐT** (*Hoàn thành xuất sắc/tốt/hoàn thành*) |
+| **STUDENT (Cấp 2)** | `student02` | `student123` | **Cấp 2 - Lớp 6A** (THCS) | **Em Trần Bảo Nam** (Mã HS: `STU002`) — Badge **THCS**, nạp động môn học GDPT 2018 Cấp 2 (*Toán, Ngữ văn, KHTN, Lịch sử & Địa lí, GDCD…*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |
+| **STUDENT (Cấp 3)** | `student03` | `student123` | **Cấp 3 - Lớp 10A** (THPT) | **Em Lê Hoàng Long** (Mã HS: `STU003`) — Badge **THPT**, nạp động môn học GDPT 2018 Cấp 3 (*Toán, Ngữ văn, Vật lí, Hóa học, Sinh học, Lịch sử, Địa lí, Tin học, GDKT&PL…*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |
 | **STUDENT (Mẫu API)** | `ADM-2026-TEST` | `ADM-2026-TEST@School` | Theo hồ sơ tạo mới | Tài khoản học sinh mẫu tạo qua API/Import — Bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên (`must_change_password = true`) |
 | **PARENT** | `9910157611` | `123456` | Toàn bộ 3 cấp | **Phụ huynh Nguyễn Văn Hùng** — Phụ huynh liên kết của cả 3 học sinh (`student01`, `student02`, `student03`). Theo dõi điểm danh, điểm số, bài tập, đơn xin nghỉ và nhận thông báo con em |
 
----
+ *
 
 ### Hướng Dẫn Kiểm Thử Nhanh (Fast Testing Guide)
 
-#### 1. Đăng Nhập 1-Chạm Trên Ứng Dụng Flutter (1-Click Demo Chips)
-- Mở màn hình Đăng nhập trên Mobile hoặc Web:
-  - Phía trên nút Đăng nhập có sẵn khu vực **"Chạm để điền nhanh tài khoản Demo"** gồm 6 nút bấm tiện lợi:
-    - `[HS Cấp 1]`: Tự điền `student01` / `student123`, chọn tab Học sinh.
-    - `[HS Cấp 2]`: Tự điền `student02` / `student123`, chọn tab Học sinh.
-    - `[HS Cấp 3]`: Tự điền `student03` / `student123`, chọn tab Học sinh.
-    - `[Giáo viên]`: Tự điền `T001` / `teacher123`, chọn tab Giáo viên.
-    - `[Admin]`: Tự điền `admin` / `admin123`, chọn tab Admin.
-    - `[Phụ huynh]`: Tự điền `9910157611` / `123456`, chọn tab Phụ huynh.
-- Bấm **"Đăng nhập"** để truy cập ngay vào giao diện tương ứng của từng vai trò.
+#### 1\. Đăng Nhập 1-Chạm Trên Ứng Dụng Flutter (1-Click Demo Chips)
 
-#### 2. Cơ Chế Offline / Demo Fallback Tự Động
-- Ứng dụng tích hợp cơ chế **Demo Fallback thông minh**:
-  - Nếu Backend Spring Boot đang chạy: Hệ thống xác thực trực tiếp qua cơ sở dữ liệu PostgreSQL.
-  - Nếu Backend chưa khởi động hoặc gặp sự cố mạng: Ứng dụng tự động chuyển sang chế độ Demo Fallback mượt mà, cấp phát JWT giả lập và nạp đầy đủ dữ liệu thích ứng để bạn có thể kiểm thử toàn bộ giao diện và luồng nghiệp vụ mà không bị gián đoạn.
+*   Mở màn hình Đăng nhập trên Mobile hoặc Web:
+    *   Phía trên nút Đăng nhập có sẵn khu vực **“Chạm để điền nhanh tài khoản Demo”** gồm 6 nút bấm tiện lợi:
+        *   `[HS Cấp 1]`: Tự điền `student01` / `student123`, chọn tab Học sinh.
+        *   `[HS Cấp 2]`: Tự điền `student02` / `student123`, chọn tab Học sinh.
+        *   `[HS Cấp 3]`: Tự điền `student03` / `student123`, chọn tab Học sinh.
+        *   `[Giáo viên]`: Tự điền `T001` / `teacher123`, chọn tab Giáo viên.
+        *   `[Admin]`: Tự điền `admin` / `admin123`, chọn tab Admin.
+        *   `[Phụ huynh]`: Tự điền `9910157611` / `123456`, chọn tab Phụ huynh.
+*   Bấm **“Đăng nhập”** để truy cập ngay vào giao diện tương ứng của từng vai trò.
 
-#### 3. Đăng Nhập Phụ Huynh Bằng OTP (Parent OTP Flow)
-- Trên giao diện Flutter, chuyển sang tab **Phụ huynh**.
-- Nhập số điện thoại: `9910157611` rồi bấm gửi mã OTP.
-- Ở môi trường phát triển (Local Dev), mã OTP 6 số ngẫu nhiên được in trực tiếp ra log màn hình console của Backend Spring Boot. Nhập mã này để xác thực đăng nhập.
+#### 2\. Cơ Chế Offline / Demo Fallback Tự Động
 
-#### 4. Quy Chuẩn Đổi Mật Khẩu Bắt Buộc Của Học Sinh Mới
-- Khi Admin tạo học sinh mới qua API hoặc tính năng Import Excel:
-  - Mật khẩu mặc định được sinh tự động theo quy tắc: `<admission_number>@School` (Ví dụ: mã `STU-DUAL-001` sẽ có pass là `STU-DUAL-001@School`).
-  - Cờ `must_change_password` được thiết lập `true`. Khi học sinh đăng nhập lần đầu, ứng dụng tự động hiển thị màn hình yêu cầu cập nhật mật khẩu mới trước khi vào Dashboard chính.
+*   Ứng dụng tích hợp cơ chế **Demo Fallback thông minh**:
+    *   Nếu Backend Spring Boot đang chạy: Hệ thống xác thực trực tiếp qua cơ sở dữ liệu PostgreSQL.
+    *   Nếu Backend chưa khởi động hoặc gặp sự cố mạng: Ứng dụng tự động chuyển sang chế độ Demo Fallback mượt mà, cấp phát JWT giả lập và nạp đầy đủ dữ liệu thích ứng để bạn có thể kiểm thử toàn bộ giao diện và luồng nghiệp vụ mà không bị gián đoạn.
 
----
+#### 3\. Đăng Nhập Phụ Huynh Bằng OTP (Parent OTP Flow)
+
+*   Trên giao diện Flutter, chuyển sang tab **Phụ huynh**.
+*   Nhập số điện thoại: `9910157611` rồi bấm gửi mã OTP.
+*   Ở môi trường phát triển (Local Dev), mã OTP 6 số ngẫu nhiên được in trực tiếp ra log màn hình console của Backend Spring Boot. Nhập mã này để xác thực đăng nhập.
+
+#### 4\. Quy Chuẩn Đổi Mật Khẩu Bắt Buộc Của Học Sinh Mới
+
+*   Khi Admin tạo học sinh mới qua API hoặc tính năng Import Excel:
+    *   Mật khẩu mặc định được sinh tự động theo quy tắc: `<admission_number>@School` (Ví dụ: mã `STU-DUAL-001` sẽ có pass là `STU-DUAL-001@School`).
+    *   Cờ `must_change_password` được thiết lập `true`. Khi học sinh đăng nhập lần đầu, ứng dụng tự động hiển thị màn hình yêu cầu cập nhật mật khẩu mới trước khi vào Dashboard chính.
+
+ *
 
 ### Kiểm Thử API Trực Tiếp Bằng cURL
 
@@ -134,10 +142,9 @@ curl -X PUT http://localhost:8081/api/notifications/read-all \
   -H "Authorization: Bearer <JWT_TOKEN>"
 ```
 
-
 ## Project Structure
 
-```
+```bash
 ├── backend/school-backend/       # Spring Boot API
 │   ├── src/main/java/com/school/backend/
 │   │   ├── controller/           # REST endpoints
@@ -164,14 +171,14 @@ curl -X PUT http://localhost:8081/api/notifications/read-all \
 
 ## Prerequisites
 
-- **JDK 17**
-- **Flutter SDK 3.10+**
-- **PostgreSQL**
-- **Maven** (wrapper included)
+*   **JDK 17**
+*   **Flutter SDK 3.10+**
+*   **PostgreSQL**
+*   **Maven** (wrapper included)
 
 ## Setup
 
-### 1. Database
+### 1\. Database
 
 ```bash
 # Create an empty database (Flyway in backend/school-backend/src/main/resources/db/migration/
@@ -181,7 +188,7 @@ createdb ashadeep_school_db
 
 > **Note:** `backend/school-backend/src/main/resources/db/migration/` is the single source of truth for database migrations. `database/schema.sql` and `database/migrations/` are legacy pre-Flyway reference files and should not be executed on Flyway-managed databases.
 
-### 2. Backend
+### 2\. Backend
 
 ```bash
 cd backend/school-backend
@@ -204,7 +211,7 @@ export RAZORPAY_KEY_SECRET=your_secret
 
 The API runs on `http://localhost:8081`.
 
-### 3. Frontend
+### 3\. Frontend
 
 ```bash
 cd frontend
@@ -218,6 +225,9 @@ flutter pub get
 
 # Run the app
 flutter run
+
+cd frontend -> flutter run -d chrome
+cd frontend -> futter devices -> flutter run
 ```
 
 ## Environment Variables
@@ -225,11 +235,11 @@ flutter run
 See `backend/school-backend/src/main/resources/application.properties.example` for the full list.
 
 | Variable | Required | Description |
-|----------|----------|-------------|
+| --- | --- | --- |
 | `DB_PASSWORD` | Yes | PostgreSQL password |
 | `JWT_SECRET` | Yes | Base64-encoded JWT signing key (256+ bits) |
 | `DB_ENCRYPTION_KEY` | Yes | Base64-encoded AES-256 key for field encryption |
-| `DB_URL` | No | JDBC URL (default: localhost:5432/ashadeep_school_db) |
+| `DB_URL` | No | JDBC URL (default: localhost:5432/ashadeep\_school\_db) |
 | `DB_USERNAME` | No | Database user (default: postgres) |
 | `FAST2SMS_KEY` | No | Fast2SMS API key for SMS notifications |
 | `RAZORPAY_KEY_ID` | No | Razorpay merchant key ID |
@@ -237,15 +247,15 @@ See `backend/school-backend/src/main/resources/application.properties.example` f
 
 ## Security
 
-- **JWT authentication** with role-based access control
-- **AES-256-GCM field-level encryption** for sensitive data (Aadhaar, DOB, address, email)
-- Passwords hashed with BCrypt
-- Secrets loaded from environment variables (not hardcoded)
+*   **JWT authentication** with role-based access control
+*   **AES-256-GCM field-level encryption** for sensitive data (Aadhaar, DOB, address, email)
+*   Passwords hashed with BCrypt
+*   Secrets loaded from environment variables (not hardcoded)
 
 ## API Endpoints
 
 | Prefix | Controller | Description |
-|--------|-----------|-------------|
+| --- | --- | --- |
 | `/api/auth` | AuthController | Login, registration, password update, OTP flow |
 | `/api/student-portal` | StudentPortalController | Student profile (với EducationLevel), bảng điểm, điểm danh, thông báo học sinh |
 | `/api/students` | StudentController | Student CRUD, `/api/students/my-wards` cho phụ huynh |

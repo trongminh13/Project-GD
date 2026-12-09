@@ -8,7 +8,9 @@ import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
+import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
 import 'package:ashadeep/utils/format_utils.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +43,8 @@ class StudentHomeTab extends StatelessWidget {
   final List<Map<String, String>> Function(int dayIndex, EducationLevel level)
   lessonsForDay;
   final bool animateSections;
+  final String searchQuery;
+  final VoidCallback? onClearSearch;
 
   const StudentHomeTab({
     super.key,
@@ -61,11 +65,17 @@ class StudentHomeTab extends StatelessWidget {
     required this.onOpenLessonDetail,
     required this.lessonsForDay,
     this.animateSections = true,
+    this.searchQuery = '',
+    this.onClearSearch,
   });
 
   @override
   Widget build(BuildContext context) {
     final studentName = profile?['name'] ?? 'Nguyễn Minh Anh';
+    final studentCode =
+        profile?['studentCode']?.toString() ??
+        profile?['id']?.toString() ??
+        'HS-2026-089';
     final className = FormatUtils.formatClassName(
       grade: profile?['grade']?.toString(),
       section: profile?['section']?.toString(),
@@ -94,6 +104,35 @@ class StudentHomeTab extends StatelessWidget {
             educationLevel,
           )
         : <Map<String, String>>[];
+
+    if (ResponsiveWebFrame.isDesktop(context)) {
+      return StudentDesktopPortalHome(
+        studentName: studentName,
+        studentCode: studentCode,
+        className: className,
+        levelShortTitle: levelShortTitle,
+        schoolName: schoolName,
+        classTeacher: classTeacher,
+        greeting: timeGreeting,
+        dobDisplay: dobDisplay,
+        educationLevel: educationLevel,
+        todoHomework: todoHomework,
+        materials: materials,
+        todayLessons: todayLessons,
+        hasHomeworkError: hasHomeworkError,
+        hasMaterialsError: hasMaterialsError,
+        onRefresh: onRefresh,
+        onRetryHomework: onRetryHomework,
+        onRetryMaterials: onRetryMaterials,
+        onSwitchTab: onSwitchTab,
+        onOpenMoreSheet: onOpenMoreSheet,
+        onLogout: onLogout,
+        onOpenTakeHomework: onOpenTakeHomework,
+        onOpenLessonDetail: onOpenLessonDetail,
+        searchQuery: searchQuery,
+        onClearSearch: onClearSearch,
+      );
+    }
 
     return RefreshIndicator(
       color: AppColors.primary,
@@ -155,7 +194,6 @@ class StudentHomeTab extends StatelessWidget {
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.primary,
-                                        letterSpacing: 0.3,
                                       ),
                                     ),
                                   ],
@@ -213,7 +251,7 @@ class StudentHomeTab extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
-                                  '$className · $schoolName · GVCN $classTeacher',
+                                  '$className, $schoolName, GVCN $classTeacher',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: AppColors.textSub,
@@ -573,7 +611,6 @@ class StudentHomeTab extends StatelessWidget {
                               fontSize: 13.5,
                               fontWeight: FontWeight.bold,
                               color: AppColors.error,
-                              letterSpacing: 0.3,
                             ),
                           ),
                         ],
@@ -582,7 +619,7 @@ class StudentHomeTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Đại Việt School Portal · Hệ thống Giáo dục Liên cấp Đại Việt',
+                    'Đại Việt School Portal, Giáo dục Đại Việt',
                     style: TextStyle(fontSize: 11, color: AppColors.textSub),
                     textAlign: TextAlign.center,
                   ),

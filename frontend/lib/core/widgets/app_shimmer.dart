@@ -4,15 +4,19 @@ import 'package:ashadeep/core/theme/app_colors.dart';
 /// Widget Shimmer / Skeleton Loader chuẩn Design System bo góc 4px phẳng
 class AppShimmer extends StatefulWidget {
   final Widget child;
-  final Color baseColor;
-  final Color highlightColor;
+
+  /// Màu nền skeleton. `null` sẽ lấy token shimmer theo theme hiện tại.
+  final Color? baseColor;
+
+  /// Màu highlight chạy shimmer. `null` sẽ lấy token theo theme hiện tại.
+  final Color? highlightColor;
   final Duration duration;
 
   const AppShimmer({
     super.key,
     required this.child,
-    this.baseColor = const Color(0xFFE8EAED),
-    this.highlightColor = const Color(0xFFF8F9FA),
+    this.baseColor,
+    this.highlightColor,
     this.duration = const Duration(milliseconds: 1500),
   });
 
@@ -37,6 +41,9 @@ class _AppShimmerState extends State<AppShimmer> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    final baseColor = widget.baseColor ?? AppColors.shimmerOf(context);
+    final highlightColor =
+        widget.highlightColor ?? AppColors.shimmerHighlightOf(context);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -47,11 +54,7 @@ class _AppShimmerState extends State<AppShimmer> with SingleTickerProviderStateM
               begin: const Alignment(-1.0, -0.3),
               end: const Alignment(1.0, 0.3),
               stops: const [0.1, 0.5, 0.9],
-              colors: [
-                widget.baseColor,
-                widget.highlightColor,
-                widget.baseColor,
-              ],
+              colors: [baseColor, highlightColor, baseColor],
               transform: _SlidingGradientTransform(_controller.value),
             ).createShader(bounds);
           },
@@ -91,7 +94,7 @@ class AppShimmerBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EAED),
+        color: AppColors.shimmerOf(context),
         borderRadius: BorderRadius.circular(borderRadius),
       ),
     );
@@ -120,8 +123,8 @@ class AppShimmerCard extends StatelessWidget {
         margin: margin,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: AppColors.border),
+          color: Theme.of(context).colorScheme.surface,
+          border: Border.all(color: Theme.of(context).dividerColor),
           borderRadius: AppColors.cardBorderRadius,
         ),
         child: Column(

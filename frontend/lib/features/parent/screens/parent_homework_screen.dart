@@ -77,7 +77,7 @@ class _ParentHomeworkScreenState extends State<ParentHomeworkScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabGradientColors = isDark
         ? [const Color(0xFF5C6BC0), const Color(0xFF3949AB)]
-        : [const Color(0xFF1A237E), const Color(0xFF0D1454)];
+        : [AppColors.primary, const Color(0xFF0D1454)];
 
     return Scaffold(
       appBar: AppBar(

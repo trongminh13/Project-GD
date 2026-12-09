@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +9,7 @@ import 'package:ashadeep/core/services/teacher_portal_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_dashboard_tabs.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
@@ -189,7 +189,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget build(BuildContext context) {
     final themeManager = _tryReadThemeManager(listen: true);
     final isDark = TeacherUiStyle.isDark(context);
-    final bgImagePath = themeManager?.bgImagePath ?? 'images/school.jpg';
+    final isDesktop = MediaQuery.sizeOf(context).width >= 1200;
+    final bgImagePath =
+        themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
 
     final scaffold = Scaffold(
       backgroundColor: themeManager != null
@@ -197,8 +199,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           : (isDark
                 ? Theme.of(context).scaffoldBackgroundColor
                 : AppColors.background),
-      drawer: _buildTeacherDrawer(themeManager),
+      drawer: isDesktop ? null : _buildTeacherDrawer(themeManager),
       appBar: AppBar(
+        automaticallyImplyLeading: !isDesktop,
         title: const Text('Bảng điều khiển giáo viên'),
         elevation: 0,
         backgroundColor: TeacherUiStyle.cardBg(context),
@@ -247,39 +250,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
 
+    final Widget desktopOrMobileBody = isDesktop
+        ? Row(
+            children: [
+              _buildTeacherDrawer(themeManager, docked: true),
+              Expanded(child: scaffold),
+            ],
+          )
+        : scaffold;
+
     final Widget themedBody = themeManager != null
         ? Stack(
             children: [
               Positioned.fill(
-                child: ClipRect(
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
-                    child: Transform.scale(
-                      scale: 1.02,
-                      child: Image.asset(
-                        bgImagePath,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          color: isDark
-                              ? const Color(0xFF0A0A0A)
-                              : Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: AppThemedBackdrop(
+                  bgImagePath: bgImagePath,
+                  blur: true,
+                  lightOverlayAlpha: 0.14,
+                  darkOverlayAlpha: 0.72,
                 ),
               ),
-              Positioned.fill(
-                child: Container(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.72)
-                      : Colors.white.withValues(alpha: 0.14),
-                ),
-              ),
-              scaffold,
+              desktopOrMobileBody,
             ],
           )
-        : scaffold;
+        : desktopOrMobileBody;
 
     final Widget responsiveContent = TeacherUiStyle.wrapWebFrame(
       context,
@@ -317,7 +311,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
-  Widget _buildTeacherDrawer(ThemeManager? themeManager) {
+  Widget _buildTeacherDrawer(ThemeManager? themeManager, {bool docked = false}) {
     final name = _displayName.isNotEmpty
         ? _displayName
         : widget.resolvedTeacherName;
@@ -328,8 +322,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         ? _resolvedTeacherId
         : (widget.resolvedTeacherId.isEmpty ? 'N/A' : widget.resolvedTeacherId);
     final primary = TeacherUiStyle.primary(context);
+    final itemStyle = docked
+        ? AppPortalDrawerStyle.shell
+        : AppPortalDrawerStyle.classic;
+
+    void closeDrawerIfModal() {
+      if (!docked && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    }
 
     return AppPortalDrawer(
+      key: docked ? const Key('teacher_pinned_sidebar') : null,
+      style: itemStyle,
+      docked: docked,
       accountName: name,
       accountSubtitle: 'Mã GV: $resolvedId • $classText',
       avatarIcon: Icons.school,
@@ -345,36 +351,39 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             title: const Text('Chế độ Tối (Dark Mode)'),
           ),
         AppPortalDrawerItem(
+          style: itemStyle,
           icon: Icons.palette_outlined,
           title: 'Giao diện & Màu sắc',
           subtitle: 'Hình nền, màu chữ hiển thị',
           onTap: () {
-            Navigator.of(context).pop();
+            closeDrawerIfModal();
             _showAppearanceBottomSheet();
           },
         ),
         AppPortalDrawerItem(
+          style: itemStyle,
           icon: Icons.person_outline,
           title: 'Hồ sơ cá nhân',
           onTap: () {
-            Navigator.of(context).pop();
+            closeDrawerIfModal();
             Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
           },
         ),
         AppPortalDrawerItem(
+          style: itemStyle,
           icon: Icons.sync_outlined,
           title: 'Đồng bộ dữ liệu',
           onTap: () {
-            Navigator.of(context).pop();
+            closeDrawerIfModal();
             _loadTeacherDataAsync();
           },
         ),
       ],
       logoutLabel: 'Đăng xuất tài khoản',
       onLogout: () {
-        Navigator.of(context).pop();
+        closeDrawerIfModal();
         _logout();
       },
     );
@@ -565,14 +574,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                                     child: Stack(
                                       fit: StackFit.expand,
                                       children: [
-                                        Image.asset(
-                                          item.assetPath,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Container(
-                                            color: TeacherUiStyle.surfaceAlt(
-                                              ctx,
-                                            ),
-                                          ),
+                                        AppThemedBackdrop(
+                                          bgImagePath: item.assetPath,
+                                          lightOverlayAlpha: 0.0,
+                                          darkOverlayAlpha: 0.0,
                                         ),
                                         Positioned(
                                           left: 0,

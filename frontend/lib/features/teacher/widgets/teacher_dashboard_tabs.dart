@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/student_attendance_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
@@ -125,7 +127,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     final navBorder = TeacherUiStyle.subtleBorder(context);
     final primary = TeacherUiStyle.primary(context);
     final sub = TeacherUiStyle.textSub(context);
-    final isDesktop = MediaQuery.sizeOf(context).width >= 900;
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
     final bodyContent = widget.onRefresh != null
         ? RefreshIndicator(
@@ -136,31 +138,36 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         : _buildTabBody();
 
     if (isDesktop) {
-      return Row(
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final idleTextColor = isDark
+          ? Theme.of(context).colorScheme.onSurface
+          : const Color(0xFF444444);
+      final classes = _availableClasses;
+      final teacherContextLabel = classes.length > 1
+          ? '${classes.length} lớp · ${_displayClassName(_activeAttendanceClass)}'
+          : widget.assignedClass != null
+          ? 'Chủ nhiệm ${_displayClassName(widget.assignedClass)}'
+          : 'Năm học 2026–2027';
+
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          NavigationRail(
+          DesktopHorizontalNavBar(
+            navKey: const Key('teacher_desktop_top_nav'),
+            items: [
+              for (final label in _labels)
+                DesktopHorizontalNavItem(label: label),
+            ],
             selectedIndex: _currentIndex,
-            onDestinationSelected: _selectTab,
+            onItemSelected: _selectTab,
+            onHomePressed: () => _selectTab(0),
+            homeTooltip: 'Trang chủ',
+            primaryColor: primary,
             backgroundColor: navBg,
-            labelType: NavigationRailLabelType.all,
-            selectedIconTheme: IconThemeData(color: primary),
-            unselectedIconTheme: IconThemeData(color: sub),
-            selectedLabelTextStyle: TextStyle(
-              color: primary,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-            unselectedLabelTextStyle: TextStyle(color: sub, fontSize: 12),
-            destinations: List.generate(_labels.length, (index) {
-              return NavigationRailDestination(
-                icon: Icon(_icons[index]),
-                selectedIcon: Icon(_activeIcons[index]),
-                label: Text(_labels[index]),
-              );
-            }),
+            borderColor: navBorder,
+            idleTextColor: idleTextColor,
+            contextLabel: teacherContextLabel,
           ),
-          VerticalDivider(width: 1, thickness: 1, color: navBorder),
           Expanded(
             child: Align(alignment: Alignment.topCenter, child: bodyContent),
           ),
