@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/student.dart';
+import 'package:ashadeep/core/models/student.dart';
 import 'package:ashadeep/features/admin/screens/student_detail_screen.dart';
 import 'package:ashadeep/core/services/student_service.dart';
 import 'package:ashadeep/features/admin/screens/add_student_screen.dart';
@@ -137,19 +138,19 @@ class _StudentListScreenState extends State<StudentListScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Students'),
+        title: const Text('Xóa học sinh'),
         content: Text(
-          'Are you sure you want to permanently delete $count student${count > 1 ? 's' : ''}? This action cannot be undone.',
+          'Bạn có chắc muốn xóa vĩnh viễn $count học sinh đã chọn? Hành động này không thể hoàn tác.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: const Text('Hủy'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: const Text('Xóa', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -176,10 +177,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Deleted $deleted of $count student${count > 1 ? 's' : ''}.',
-        ),
-        backgroundColor: deleted == count ? Colors.green : Colors.orange,
+        content: Text('Đã xóa $deleted / $count học sinh.'),
+        backgroundColor: deleted == count
+            ? AppColors.success
+            : AppColors.warning,
       ),
     );
 
@@ -189,6 +190,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     // Get classes that actually have students and sort them according to _classOrder
     List<String> activeClasses = _studentsByClass.keys.toList();
 
@@ -232,7 +237,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                 controller: _searchController,
                 onChanged: _filterStudents,
                 decoration: InputDecoration(
-                  hintText: 'Search by Name or Admn No',
+                  hintText: 'Tìm theo tên hoặc mã HS',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   fillColor: Theme.of(context).colorScheme.surface,
@@ -249,7 +254,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
             ),
           Expanded(
             child: activeClasses.isEmpty
-                ? const Center(child: Text('No students found.'))
+                ? const Center(child: Text('Không tìm thấy học sinh nào.'))
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: activeClasses.length,
@@ -268,24 +273,25 @@ class _StudentListScreenState extends State<StudentListScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Class $className',
-                                  style: AppTextStyles.heading2(context).copyWith(
-                                    fontSize: 18,
-                                    color: AppColors.primaryOf(context),
-                                  ),
+                                  'Lớp $className',
+                                  style: AppTextStyles.heading2(context)
+                                      .copyWith(
+                                        fontSize: 18,
+                                        color: AppColors.primaryOf(context),
+                                      ),
                                 ),
                               ),
                               if (_isSelectionMode)
                                 TextButton(
                                   onPressed: () => _selectAllInClass(className),
                                   child: const Text(
-                                    'Select All',
+                                    'Chọn tất cả',
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 ),
                             ],
                           ),
-                          subtitle: Text('${studentsInClass.length} students'),
+                          subtitle: Text('${studentsInClass.length} học sinh'),
                           children: studentsInClass.map((student) {
                             final isSelected = _selectedStudentIds.contains(
                               student.id,
@@ -310,7 +316,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                               },
                               child: Container(
                                 color: isSelected
-                                    ? AppColors.primaryOf(context).withValues(alpha: 0.08)
+                                    ? AppColors.primaryOf(
+                                        context,
+                                      ).withValues(alpha: 0.08)
                                     : null,
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(
@@ -320,23 +328,30 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                   leading: _isSelectionMode
                                       ? Checkbox(
                                           value: isSelected,
-                                          activeColor: AppColors.primaryOf(context),
+                                          activeColor: AppColors.primaryOf(
+                                            context,
+                                          ),
                                           onChanged: (_) =>
                                               _toggleSelection(student),
                                         )
                                       : CircleAvatar(
                                           radius: 24,
-                                          backgroundColor: AppColors.primaryOf(context)
-                                              .withValues(alpha: 0.1),
+                                          backgroundColor: AppColors.primaryOf(
+                                            context,
+                                          ).withValues(alpha: 0.1),
                                           child: Text(
                                             student.name.isNotEmpty
                                                 ? student.name
                                                       .substring(0, 1)
                                                       .toUpperCase()
                                                 : '?',
-                                            style: AppTextStyles.heading2(context)
-                                                .copyWith(
-                                                  color: AppColors.primaryOf(context),
+                                            style:
+                                                AppTextStyles.heading2(
+                                                  context,
+                                                ).copyWith(
+                                                  color: AppColors.primaryOf(
+                                                    context,
+                                                  ),
                                                   fontSize: 16,
                                                 ),
                                           ),
@@ -364,7 +379,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                       : Icon(
                                           Icons.arrow_forward_ios,
                                           size: 16,
-                                          color: AppColors.textTertiaryOf(context),
+                                          color: AppColors.textTertiaryOf(
+                                            context,
+                                          ),
                                         ),
                                 ),
                               ),
@@ -396,7 +413,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
               backgroundColor: AppColors.primaryOf(context),
               icon: const Icon(Icons.person_add, color: Colors.white),
               label: const Text(
-                'Add Student',
+                'Thêm học sinh',
                 style: TextStyle(color: Colors.white),
               ),
             ),
@@ -404,9 +421,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
   }
 
   PreferredSizeWidget _buildNormalAppBar() {
-    return AppBar(
-      title: const Text('Students'),
-    );
+    return AppBar(title: const Text('Danh sách học sinh'));
   }
 
   PreferredSizeWidget _buildSelectionAppBar() {
@@ -416,7 +431,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
         onPressed: _clearSelection,
       ),
       title: Text(
-        '${_selectedStudentIds.length} selected',
+        'Đã chọn ${_selectedStudentIds.length}',
         style: const TextStyle(color: Colors.white),
       ),
       backgroundColor: AppColors.error,
@@ -424,7 +439,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
       actions: [
         IconButton(
           icon: const Icon(Icons.delete_forever, color: Colors.white, size: 28),
-          tooltip: 'Delete Selected',
+          tooltip: 'Xóa mục đã chọn',
           onPressed: _deleteSelected,
         ),
         const SizedBox(width: 8),

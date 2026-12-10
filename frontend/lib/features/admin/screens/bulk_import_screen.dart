@@ -1,11 +1,23 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 
 class BulkImportScreen extends StatefulWidget {
-  const BulkImportScreen({super.key});
+  final Future<PlatformFile?> Function()? onPickFile;
+  final http.Client? httpClient;
+  final AuthService? authService;
+
+  const BulkImportScreen({
+    super.key,
+    this.onPickFile,
+    this.httpClient,
+    this.authService,
+  });
 
   @override
   State<BulkImportScreen> createState() => _BulkImportScreenState();
@@ -13,50 +25,124 @@ class BulkImportScreen extends StatefulWidget {
 
 class _BulkImportScreenState extends State<BulkImportScreen> {
   bool _isLoading = false;
+  bool _isSuccess = false;
   String? _statusMessage;
+  List<Map<String, dynamic>> _rowErrors = [];
 
   Future<void> _pickAndUploadFile() async {
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['xlsx', 'xls'],
-      );
+      PlatformFile? pickedFile;
+      if (widget.onPickFile != null) {
+        pickedFile = await widget.onPickFile!();
+      } else {
+        FilePickerResult? result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['xlsx', 'xls'],
+          withData: true,
+        );
+        if (result != null && result.files.isNotEmpty) {
+          pickedFile = result.files.single;
+        }
+      }
 
-      if (result != null && result.files.single.path != null) {
+      if (pickedFile != null) {
+        final fileName = pickedFile.name;
+        final bytes = pickedFile.bytes;
+        final filePath = kIsWeb ? null : pickedFile.path;
+
+        if (bytes == null && filePath == null) {
+          setState(() {
+            _isSuccess = false;
+            _rowErrors = [];
+            _statusMessage = 'Không thể đọc dữ liệu file đã chọn.';
+          });
+          return;
+        }
+
         setState(() {
           _isLoading = true;
-          _statusMessage = "Uploading file, please wait...";
+          _isSuccess = false;
+          _rowErrors = [];
+          _statusMessage = "Đang tải tệp lên, vui lòng đợi...";
         });
 
-        final filePath = result.files.single.path!;
-        final token = await AuthService().getToken();
+        final authService = widget.authService ?? AuthService();
+        if (authService.isDemoMode) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          if (!mounted) return;
+          setState(() {
+            _isSuccess = true;
+            _rowErrors = [];
+            _statusMessage =
+                'Chế độ Demo: Đã kiểm tra và nhập thành công tệp $fileName (không ghi dữ liệu dở dang).';
+          });
+          return;
+        }
+
+        final token = await authService.getToken();
 
         var request = http.MultipartRequest(
           'POST',
-          Uri.parse('${ApiConstants.baseUrl}/admin/migration/upload-excel'),
+          Uri.parse('${ApiConstants.baseUrl}/upload/students'),
         );
 
         request.headers.addAll({'Authorization': 'Bearer $token'});
 
-        request.files.add(await http.MultipartFile.fromPath('file', filePath));
+        if (bytes != null) {
+          request.files.add(
+            http.MultipartFile.fromBytes(
+              'file',
+              bytes,
+              filename: fileName,
+            ),
+          );
+        } else {
+          request.files.add(
+            await http.MultipartFile.fromPath('file', filePath!),
+          );
+        }
 
-        var streamedResponse = await request.send();
+        var streamedResponse = widget.httpClient != null
+            ? await widget.httpClient!.send(request)
+            : await request.send();
         var response = await http.Response.fromStream(streamedResponse);
+
+        Map<String, dynamic> bodyJson = {};
+        if (response.body.isNotEmpty) {
+          try {
+            final parsed = jsonDecode(response.body);
+            if (parsed is Map<String, dynamic>) {
+              bodyJson = parsed;
+            }
+          } catch (_) {}
+        }
 
         if (response.statusCode == 200) {
           setState(() {
-            _statusMessage = response.body;
+            _isSuccess = true;
+            _rowErrors = [];
+            _statusMessage =
+                bodyJson['message']?.toString() ?? 'Nhập danh sách thành công!';
           });
         } else {
+          final rawErrors = bodyJson['errors'];
+          final parsedErrors = rawErrors is List
+              ? rawErrors.whereType<Map<String, dynamic>>().toList()
+              : <Map<String, dynamic>>[];
           setState(() {
+            _isSuccess = false;
+            _rowErrors = parsedErrors;
             _statusMessage =
-                "Failed: ${response.statusCode} - ${response.body}";
+                bodyJson['message']?.toString() ??
+                'Thất bại (${response.statusCode}): ${response.body}';
           });
         }
       }
     } catch (e) {
       setState(() {
-        _statusMessage = 'An error occurred: $e';
+        _isSuccess = false;
+        _rowErrors = [];
+        _statusMessage = 'Đã xảy ra lỗi: $e';
       });
     } finally {
       if (mounted) {
@@ -69,19 +155,25 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bulk Data Import'),
-      ),
+      appBar: AppBar(title: const Text('Nhập dữ liệu Excel hàng loạt')),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(Icons.table_view, size: 80, color: AppColors.primaryOf(context)),
+            Icon(
+              Icons.table_view,
+              size: 80,
+              color: AppColors.primaryOf(context),
+            ),
             const SizedBox(height: 24),
             Text(
-              'Upload the Student details Excel file to seed the database records.',
+              'Tải lên file Excel danh sách học sinh (.xlsx) để đồng bộ vào cơ sở dữ liệu.',
               textAlign: TextAlign.center,
               style: AppTextStyles.body(context).copyWith(fontSize: 16),
             ),
@@ -92,7 +184,7 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
               ElevatedButton.icon(
                 onPressed: _pickAndUploadFile,
                 icon: const Icon(Icons.upload_file),
-                label: const Text('Select Excel File (.xlsx)'),
+                label: const Text('Chọn file Excel (.xlsx)'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryOf(context),
                   foregroundColor: Colors.white,
@@ -108,24 +200,50 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _statusMessage!.contains("Success")
+                  color: _isSuccess
                       ? AppColors.success.withValues(alpha: 0.1)
                       : AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: _statusMessage!.contains("Success")
-                        ? AppColors.success
-                        : AppColors.error,
+                    color: _isSuccess ? AppColors.success : AppColors.error,
                   ),
                 ),
-                child: Text(
-                  _statusMessage!,
-                  style: TextStyle(
-                    color: _statusMessage!.contains("Success")
-                        ? AppColors.success
-                        : AppColors.error,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _statusMessage!,
+                      style: TextStyle(
+                        color: _isSuccess ? AppColors.success : AppColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (_rowErrors.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: _rowErrors.length,
+                          separatorBuilder: (_, _) => const Divider(height: 10),
+                          itemBuilder: (context, index) {
+                            final err = _rowErrors[index];
+                            final sheet = err['sheetName'] ?? 'Sheet1';
+                            final row = err['rowNumber'] ?? '?';
+                            final col = err['field'] ?? '';
+                            final msg = err['message'] ?? '';
+                            return Text(
+                              '• [$sheet - Dòng $row] ($col): $msg',
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],

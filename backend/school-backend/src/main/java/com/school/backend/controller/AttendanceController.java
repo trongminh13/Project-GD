@@ -1,8 +1,11 @@
 package com.school.backend.controller;
 
 import com.school.backend.entity.Attendance;
+import com.school.backend.entity.Student;
+import com.school.backend.payload.request.AttendanceMarkRequest;
 import com.school.backend.payload.request.BulkAttendanceRequest;
 import com.school.backend.service.AttendanceService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -38,22 +41,24 @@ public class AttendanceController {
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
     public ResponseEntity<List<Attendance>> markBulkAttendance(@RequestBody BulkAttendanceRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (request != null && request.getClassId() != null) {
+        boolean isTeacher = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("TEACHER"));
+        if (request == null || request.getClassId() == null) {
+            if (isTeacher) {
+                throw new IllegalArgumentException("classId không được để trống khi giáo viên điểm danh lớp.");
+            }
+        } else {
             accessPolicy.verifyTeacherCanManageClassAttendance(auth, request.getClassId());
         }
-        boolean isTeacher = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("TEACHER"));
         List<Attendance> result = attendanceService.saveBulkAttendance(request, auth.getName(), isTeacher);
         return ResponseEntity.ok(result);
     }
 
     @PostMapping("/mark")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
-    public Attendance markAttendance(@RequestBody Attendance attendance) {
+    public Attendance markAttendance(@Valid @RequestBody AttendanceMarkRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (attendance != null && attendance.getStudent() != null && attendance.getStudent().getId() != null) {
-            accessPolicy.verifyCanAccessStudent(auth, attendance.getStudent().getId());
-        }
-        return attendanceService.markAttendance(attendance);
+        Student student = accessPolicy.verifyCanAccessStudent(auth, request.getStudentId());
+        return attendanceService.markAttendance(student, request);
     }
 
     private ResponseEntity<List<Attendance>> handleGetAttendance(Long studentId) {

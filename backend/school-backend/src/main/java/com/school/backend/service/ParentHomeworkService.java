@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.*;
 import com.school.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,9 @@ public class ParentHomeworkService {
     private ParentRepository parentRepository;
 
     @Autowired
+    private BlindIndexHelper blindIndexHelper;
+
+    @Autowired
     private GuardianStudentRepository guardianStudentRepository;
 
     @Autowired
@@ -32,7 +36,7 @@ public class ParentHomeworkService {
     private SubmissionRepository submissionRepository;
 
     public List<Map<String, Object>> getWardHomework(Long studentId, String parentUsername) {
-        Parent parent = parentRepository.findByPhone(parentUsername)
+        Parent parent = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(parentUsername))
                 .or(() -> parentRepository.findAll().stream()
                         .filter(p -> p.getUser() != null && parentUsername.equals(p.getUser().getUsername()))
                         .findFirst())

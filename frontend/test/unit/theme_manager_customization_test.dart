@@ -11,22 +11,23 @@ void main() {
   });
 
   group('ThemeManager Customization Unit Tests', () {
-    test('TC-THEME-01: Default state has black text and school.jpg background', () async {
+    test('TC-THEME-01: Default state has black text and paper_backdrop background', () async {
       final manager = ThemeManager();
       // Allow async _loadTheme to execute
       await pumpEventQueue();
 
       expect(manager.textColorMode, equals(AppTextColorMode.defaultBlack));
-      expect(manager.bgImagePath, equals('images/school.jpg'));
+      expect(manager.bgImagePath, equals(ThemeManager.paperBackdropKey));
       expect(manager.textMain, equals(const Color(0xFF202124)));
       expect(manager.textColorModeLabel, equals('Mặc định (Đen)'));
-      expect(manager.currentBackgroundLabel, equals('Mặc Định'));
+      expect(manager.currentBackgroundLabel, equals('Giấy Đại Việt'));
     });
 
-    test('TC-THEME-02: availableBackgrounds contains exactly 8 school images', () {
-      expect(ThemeManager.availableBackgrounds.length, equals(8));
+    test('TC-THEME-02: availableBackgrounds contains 9 options (paper_backdrop + 8 school images)', () {
+      expect(ThemeManager.availableBackgrounds.length, equals(9));
       final keys = ThemeManager.availableBackgrounds.map((b) => b.key).toList();
       expect(keys, containsAll([
+        ThemeManager.paperBackdropKey,
         'school',
         'bg_classroom',
         'bg_students',
@@ -37,8 +38,11 @@ void main() {
         'bg_study_desk',
       ]));
 
-      // Verify every image starts with images/
-      for (final item in ThemeManager.availableBackgrounds) {
+      expect(
+        ThemeManager.availableBackgrounds.first.assetPath,
+        equals(ThemeManager.paperBackdropKey),
+      );
+      for (final item in ThemeManager.availableBackgrounds.skip(1)) {
         expect(item.assetPath.startsWith('images/'), isTrue);
         expect(item.nameVi.isNotEmpty, isTrue);
       }

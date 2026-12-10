@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/fee_service.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -15,7 +17,7 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
-  late Razorpay _razorpay;
+  Razorpay? _razorpay;
 
   List<Map<String, dynamic>> _feeComponents = [];
   bool _isLoading = true;
@@ -30,11 +32,14 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
     _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _controller.forward();
 
-    // Initialize Razorpay
-    _razorpay = Razorpay();
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    // Initialize Razorpay (chỉ hỗ trợ trên Android/iOS)
+    if (!kIsWeb) {
+      final razorpay = Razorpay();
+      razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+      razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+      razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+      _razorpay = razorpay;
+    }
 
     _loadFees();
   }
@@ -52,7 +57,7 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
   @override
   void dispose() {
     _controller.dispose();
-    _razorpay.clear(); // Removes all listeners
+    _razorpay?.clear(); // Removes all listeners
     super.dispose();
   }
 
@@ -102,6 +107,18 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
   }
 
   void _initiateRazorpayPayment(double amount) async {
+    if (kIsWeb || _razorpay == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Thanh toán trực tuyến qua Razorpay hiện chỉ hỗ trợ trên ứng dụng di động (Android/iOS).',
+          ),
+        ),
+      );
+      return;
+    }
+
     // 1. Ask backend for an Order ID (Required by Razorpay to verify transactions)
     String? orderId = await FeeService().createRazorpayOrder(
       'student123',
@@ -122,14 +139,18 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
     };
 
     try {
-      _razorpay.open(options);
+      _razorpay!.open(options);
     } catch (e) {
-      debugPrint('Error: \$e');
+      debugPrint('Error: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     double totalDue = 0;
     for (var fee in _feeComponents) {
       if (fee['status'] == 'Pending') {
@@ -140,7 +161,7 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final headerGradientColors = isDark
         ? [const Color(0xFF5C6BC0), const Color(0xFF3949AB)]
-        : [const Color(0xFF1A237E), const Color(0xFF0D1454)];
+        : [AppColors.primary, const Color(0xFF0D1454)];
 
     return Scaffold(
       appBar: AppBar(
@@ -300,8 +321,8 @@ class _ParentFeesScreenState extends State<ParentFeesScreen>
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppColors.success.withValues(alpha: 
-                                          0.1,
+                                        color: AppColors.success.withValues(
+                                          alpha: 0.1,
                                         ),
                                         borderRadius: BorderRadius.circular(20),
                                       ),

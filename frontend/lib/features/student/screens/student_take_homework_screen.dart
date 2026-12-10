@@ -6,6 +6,7 @@ import 'package:ashadeep/features/student/screens/student_homework_result_screen
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +25,8 @@ class StudentTakeHomeworkScreen extends StatefulWidget {
   });
 
   @override
-  State<StudentTakeHomeworkScreen> createState() => _StudentTakeHomeworkScreenState();
+  State<StudentTakeHomeworkScreen> createState() =>
+      _StudentTakeHomeworkScreenState();
 }
 
 class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
@@ -48,8 +50,10 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
   Timer? _debounceTimer;
 
   Map<String, dynamic>? _data;
-  final Map<int, List<int>> _selectedOptions = {}; // questionId -> list of optionId
-  final Map<int, TextEditingController> _textControllers = {}; // questionId -> controller
+  final Map<int, List<int>> _selectedOptions =
+      {}; // questionId -> list of optionId
+  final Map<int, TextEditingController> _textControllers =
+      {}; // questionId -> controller
 
   @override
   void initState() {
@@ -99,7 +103,11 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
     final savedAnswers = res['savedAnswers'] as List<dynamic>? ?? [];
     for (final a in savedAnswers) {
       final qId = a['questionId'] as int;
-      final selectedIds = (a['selectedOptionIds'] as List<dynamic>?)?.map((e) => e as int).toList() ?? [];
+      final selectedIds =
+          (a['selectedOptionIds'] as List<dynamic>?)
+              ?.map((e) => e as int)
+              .toList() ??
+          [];
       _selectedOptions[qId] = selectedIds;
 
       final text = a['answerText'] as String?;
@@ -208,7 +216,9 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? 'Đã lưu nháp câu trả lời.' : 'Đã lưu cục bộ bản làm.'),
+        content: Text(
+          ok ? 'Đã lưu nháp câu trả lời.' : 'Đã lưu cục bộ bản làm.',
+        ),
         backgroundColor: ok ? _kOkGreen : _kPrimaryBlue,
         duration: const Duration(seconds: 2),
       ),
@@ -233,11 +243,16 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
         title: Row(
           children: [
             Icon(
-              unansweredCount > 0 ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
+              unansweredCount > 0
+                  ? Icons.warning_amber_rounded
+                  : Icons.help_outline_rounded,
               color: unansweredCount > 0 ? _kWarningAmber : _kPrimaryBlue,
             ),
             const SizedBox(width: 8),
-            const Text('Xác nhận nộp bài', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const Text(
+              'Xác nhận nộp bài',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
           ],
         ),
         content: Column(
@@ -250,35 +265,52 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                 decoration: BoxDecoration(
                   color: _kWarningAmber.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                  border: Border.all(color: _kWarningAmber.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: _kWarningAmber.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Text(
                   'Chú ý: Em còn $unansweredCount câu hỏi chưa làm!',
-                  style: const TextStyle(color: _kWarningAmber, fontWeight: FontWeight.bold, fontSize: 13),
+                  style: const TextStyle(
+                    color: _kWarningAmber,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
             ],
             Text(
               'Em đã hoàn thành $answeredCount/${questions.length} câu. Sau khi nộp, em sẽ không thể chỉnh sửa đáp án.',
-              style: const TextStyle(fontSize: 14, height: 1.4, color: _kTextMain),
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: _kTextMain,
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             style: TextButton.styleFrom(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppColors.cardRadius)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Kiểm tra lại', style: TextStyle(color: _kTextMuted)),
+            child: const Text(
+              'Kiểm tra lại',
+              style: TextStyle(color: _kTextMuted),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: _kPrimaryBlue,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppColors.cardRadius)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppColors.cardRadius),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Nộp bài ngay'),
@@ -294,15 +326,22 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
     try {
       res = await _service.submitHomework(subId, _collectAnswers());
     } catch (_) {
-      res = {'success': true, 'message': 'Đã hoàn thành bài tập (Offline Mock)'};
+      res = {
+        'success': true,
+        'message': 'Đã hoàn thành bài tập (Offline Mock)',
+      };
     }
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
     // Nếu backend trả về lỗi do bản ghi mock/chưa có trong CSDL nhưng đang ở chế độ Demo
-    if (res['success'] != true && (FeatureFlags.useDemoFallback || subId >= 100)) {
-      res = {'success': true, 'message': 'Đã nộp bài thành công (Mô phỏng Demo)'};
+    if (res['success'] != true &&
+        (FeatureFlags.useDemoFallback || subId >= 100)) {
+      res = {
+        'success': true,
+        'message': 'Đã nộp bài thành công (Mô phỏng Demo)',
+      };
     }
 
     if (res['success'] == true) {
@@ -316,7 +355,8 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => StudentHomeworkResultScreen(assignmentId: widget.assignmentId),
+          builder: (_) =>
+              StudentHomeworkResultScreen(assignmentId: widget.assignmentId),
         ),
       );
     } else {
@@ -343,16 +383,25 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildContent(context));
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: _kBgColor,
         appBar: AppBar(
           backgroundColor: _kPrimaryBlue,
           foregroundColor: Colors.white,
-          title: const Text('Làm bài tập', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          title: const Text(
+            'Làm bài tập',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           elevation: 0,
         ),
-        body: const Center(child: CircularProgressIndicator(color: _kPrimaryBlue)),
+        body: const Center(
+          child: CircularProgressIndicator(color: _kPrimaryBlue),
+        ),
       );
     }
 
@@ -368,7 +417,10 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Không thể tải nội dung bài tập.', style: TextStyle(color: _kTextMain)),
+              const Text(
+                'Không thể tải nội dung bài tập.',
+                style: TextStyle(color: _kTextMain),
+              ),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: _fetchAssignment,
@@ -408,7 +460,10 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
               children: [
                 Icon(Icons.help_outline_rounded, color: _kWarningAmber),
                 SizedBox(width: 8),
-                Text('Thoát làm bài?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(
+                  'Thoát làm bài?',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
               ],
             ),
             content: const Text(
@@ -418,17 +473,24 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
             actions: [
               TextButton(
                 style: TextButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppColors.cardRadius)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                  ),
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Thoát không lưu', style: TextStyle(color: _kTextMuted)),
+                child: const Text(
+                  'Thoát không lưu',
+                  style: TextStyle(color: _kTextMuted),
+                ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _kPrimaryBlue,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppColors.cardRadius)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppColors.cardRadius),
+                  ),
                 ),
                 onPressed: () async {
                   final nav = Navigator.of(ctx);
@@ -454,13 +516,19 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 '$subject · Thang điểm $totalPoints',
-                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
               ),
             ],
           ),
@@ -487,7 +555,11 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                     children: [
                       Text(
                         'Tiến độ: $answeredCount/${questions.length} câu',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _kTextMain),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: _kTextMain,
+                        ),
                       ),
                       Row(
                         children: [
@@ -497,20 +569,36 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                                 SizedBox(
                                   width: 12,
                                   height: 12,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: _kPrimaryBlue),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: _kPrimaryBlue,
+                                  ),
                                 ),
                                 SizedBox(width: 6),
-                                Text('Đang lưu...', style: TextStyle(fontSize: 11, color: _kTextMuted)),
+                                Text(
+                                  'Đang lưu...',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _kTextMuted,
+                                  ),
+                                ),
                               ],
                             )
                           else if (_lastSavedAt != null)
                             Row(
                               children: [
-                                const Icon(Icons.check_circle_outline, size: 14, color: _kOkGreen),
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 14,
+                                  color: _kOkGreen,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   'Đã lưu ${_lastSavedAt!.hour.toString().padLeft(2, '0')}:${_lastSavedAt!.minute.toString().padLeft(2, '0')}',
-                                  style: const TextStyle(fontSize: 11, color: _kOkGreen),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: _kOkGreen,
+                                  ),
                                 ),
                               ],
                             ),
@@ -540,7 +628,9 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                             decoration: BoxDecoration(
                               color: isAnswered ? _kPrimaryBlue : Colors.white,
                               border: Border.all(
-                                color: isAnswered ? _kPrimaryBlue : _kBorderColor,
+                                color: isAnswered
+                                    ? _kPrimaryBlue
+                                    : _kBorderColor,
                                 width: 1.5,
                               ),
                             ),
@@ -595,9 +685,14 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                         foregroundColor: _kTextMain,
                         side: const BorderSide(color: _kBorderColor),
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.zero,
+                        ),
                       ),
-                      child: const Text('Lưu nháp', style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Lưu nháp',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -610,7 +705,10 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                       backgroundColor: _kPrimaryBlue,
                       borderRadius: BorderRadius.zero,
                       height: 44,
-                      textStyle: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -740,7 +838,9 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? _kPrimaryBlue.withValues(alpha: 0.05) : Colors.white,
+          color: isSelected
+              ? _kPrimaryBlue.withValues(alpha: 0.05)
+              : Colors.white,
           border: Border.all(
             color: isSelected ? _kPrimaryBlue : _kBorderColor,
             width: isSelected ? 1.5 : 1.0,
@@ -799,7 +899,9 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? _kPrimaryBlue.withValues(alpha: 0.05) : Colors.white,
+          color: isSelected
+              ? _kPrimaryBlue.withValues(alpha: 0.05)
+              : Colors.white,
           border: Border.all(
             color: isSelected ? _kPrimaryBlue : _kBorderColor,
             width: isSelected ? 1.5 : 1.0,

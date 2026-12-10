@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/student.dart';
-import 'package:ashadeep/models/fee.dart';
+import 'package:ashadeep/core/models/student.dart';
+import 'package:ashadeep/core/models/fee.dart';
+import 'package:ashadeep/features/admin/widgets/admin_account_action_card.dart';
 import 'package:intl/intl.dart';
 
 class StudentDetailScreen extends StatefulWidget {
@@ -21,17 +23,26 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: Text(widget.student.name),
-      ),
+      appBar: AppBar(title: Text(widget.student.name)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildProfileCard(context),
+            const SizedBox(height: 16),
+            AdminAccountActionCard(
+              userId: widget.student.userId,
+              displayName: widget.student.name,
+              username: widget.student.username ?? widget.student.admissionNumber,
+              initialIsLocked: widget.student.isLocked,
+            ),
             const SizedBox(height: 24),
             Text('Fee Management', style: AppTextStyles.heading2(context)),
             const SizedBox(height: 12),
@@ -68,7 +79,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             children: [
               CircleAvatar(
                 radius: 40,
-                backgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                backgroundColor: AppColors.primaryOf(
+                  context,
+                ).withValues(alpha: 0.1),
                 backgroundImage: widget.student.photoUrl.startsWith('http')
                     ? NetworkImage(widget.student.photoUrl)
                     : AssetImage(widget.student.photoUrl) as ImageProvider,
@@ -80,7 +93,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.student.name, style: AppTextStyles.heading2(context)),
+                    Text(
+                      widget.student.name,
+                      style: AppTextStyles.heading2(context),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'Class: ${widget.student.className} | Admn No: ${widget.student.admissionNumber}',
@@ -106,7 +122,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             children: [
               Text(
                 'Aadhaar No:',
-                style: AppTextStyles.body(context).copyWith(fontWeight: FontWeight.bold),
+                style: AppTextStyles.body(
+                  context,
+                ).copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
                 children: [
@@ -152,7 +170,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       children: [
         Text(
           '$label:',
-          style: AppTextStyles.body(context).copyWith(fontWeight: FontWeight.bold),
+          style: AppTextStyles.body(
+            context,
+          ).copyWith(fontWeight: FontWeight.bold),
         ),
         Text(value, style: AppTextStyles.body(context)),
       ],
@@ -208,7 +228,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.history, size: 14, color: AppColors.primaryOf(context)),
+                    Icon(
+                      Icons.history,
+                      size: 14,
+                      color: AppColors.primaryOf(context),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'View History',
@@ -225,7 +249,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           ],
         ),
         trailing: Text(
-          '₹${fee.amount.toStringAsFixed(0)}',
+          '${fee.amount.toStringAsFixed(0)}đ',
           style: AppTextStyles.heading2(context).copyWith(fontSize: 16),
         ),
         children: [
@@ -236,7 +260,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               children: [
                 if (fee.status == 'Paid')
                   Text(
-                    'Paid on: ${DateFormat('dd MMM yyyy').format(fee.paymentDate!)}',
+                    'Đã đóng ngày: ${DateFormat('dd/MM/yyyy').format(fee.paymentDate!)}',
                     style: TextStyle(color: AppColors.success),
                   ),
                 if (fee.remarks != null)
@@ -257,12 +281,12 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.notifications_active),
-                          label: const Text('Send Reminder'),
+                          label: const Text('Gửi nhắc nhở'),
                           onPressed: () {
                             _showSmsSimulationDialog(
                               context,
-                              "Dear Parent, current status for ${widget.student.name}'s ${fee.feeType} is PENDING. Please pay ₹${fee.amount} by ${DateFormat('dd MMM').format(fee.dueDate)} to avoid late fees.",
-                              "Reminder Sent",
+                              "Kính gửi Phụ huynh, khoản ${fee.feeType} của em ${widget.student.name} hiện chưa thanh toán. Vui lòng hoàn tất ${fee.amount.toStringAsFixed(0)}đ trước ngày ${DateFormat('dd/MM/yyyy').format(fee.dueDate)}.",
+                              "Đã gửi nhắc nhở",
                             );
                           },
                         ),
@@ -275,7 +299,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                         ),
                         icon: const Icon(Icons.edit, color: Colors.white),
                         label: const Text(
-                          'Edit Status',
+                          'Cập nhật trạng thái',
                           style: TextStyle(color: Colors.white),
                         ),
                         onPressed: () {
@@ -294,7 +318,11 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     );
   }
 
-  void _showSmsSimulationDialog(BuildContext context, String message, String title) {
+  void _showSmsSimulationDialog(
+    BuildContext context,
+    String message,
+    String title,
+  ) {
     showDialog(
       context: context,
       builder: (context) {
@@ -311,16 +339,18 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                "Simulating SMS sent to registered mobile no:",
+                "Mô phỏng SMS gửi tới số điện thoại đã đăng ký:",
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: AppColors.borderOf(context)),
                 ),
                 child: Text(
                   message,
@@ -332,7 +362,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: const Text('Đóng'),
             ),
           ],
         );
@@ -345,39 +375,41 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text('Edit Fee Status for ${fee.feeType}'),
+          title: Text('Cập nhật trạng thái ${fee.feeType}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: const Text('Mark as Paid'),
-                subtitle: const Text('Will send payment confirmation SMS'),
-                leading: const Icon(Icons.check_circle, color: AppColors.success),
+                title: const Text('Đánh dấu đã đóng'),
+                subtitle: const Text('Sẽ gửi tin nhắn xác nhận thanh toán'),
+                leading: const Icon(
+                  Icons.check_circle,
+                  color: AppColors.success,
+                ),
                 onTap: () {
                   setState(() {
                     fee.status = 'Paid';
                     fee.paymentDate = DateTime.now();
                     fee.remarks =
-                        'Edited by Admin on ${DateFormat('dd MMM yyyy').format(DateTime.now())}';
+                        'Quản trị viên cập nhật ngày ${DateFormat('dd/MM/yyyy').format(DateTime.now())}';
                   });
                   Navigator.pop(context);
                   _showSmsSimulationDialog(
                     context,
-                    "Dear Parent, received ₹${fee.amount} for ${widget.student.name}'s ${fee.feeType}. Thank you.",
-                    "Payment Confirmation",
+                    "Kính gửi Phụ huynh, nhà trường đã nhận ${fee.amount}đ khoản ${fee.feeType} của em ${widget.student.name}. Trân trọng.",
+                    "Xác nhận thanh toán",
                   );
                 },
               ),
               ListTile(
-                title: const Text('Mark as Late & Apply Charge'),
-                subtitle: const Text('Adds ₹500 Late Fee'),
-                leading: const Icon(Icons.warning, color: Colors.orange),
+                title: const Text('Đánh dấu quá hạn & áp dụng phụ phí'),
+                subtitle: const Text('Cộng thêm phụ phí 50.000đ'),
+                leading: const Icon(Icons.warning, color: AppColors.warning),
                 onTap: () {
                   setState(() {
                     fee.status = 'Late';
-                    // fee.amount += 500; // In a real app we would update amount, but keeping simple for UI demo
                     fee.remarks =
-                        'Late Fee (+₹500) Applied by Admin on ${DateFormat('dd MMM yyyy').format(DateTime.now())}';
+                        'Phụ phí quá hạn (+50.000đ) ngày ${DateFormat('dd/MM/yyyy').format(DateTime.now())}';
                   });
                   Navigator.pop(context);
                 },
@@ -396,32 +428,32 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$feeType History', style: AppTextStyles.heading2(context)),
+          Text('Lịch sử $feeType', style: AppTextStyles.heading2(context)),
           const SizedBox(height: 16),
           ListTile(
             leading: const Icon(Icons.check_circle, color: AppColors.success),
-            title: const Text('Paid - Jan 2025'),
-            subtitle: const Text('Via UPI • 10 Jan 2025'),
+            title: const Text('Đã đóng - Tháng 01/2026'),
+            subtitle: const Text('Chuyển khoản • 10/01/2026'),
             trailing: const Text(
-              '₹5,000',
+              '1.500.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
           ListTile(
             leading: const Icon(Icons.check_circle, color: AppColors.success),
-            title: const Text('Paid - Dec 2024'),
-            subtitle: const Text('Via Cash • 05 Dec 2024'),
+            title: const Text('Đã đóng - Tháng 12/2025'),
+            subtitle: const Text('Tiền mặt • 05/12/2025'),
             trailing: const Text(
-              '₹5,000',
+              '1.500.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.warning, color: Colors.orange),
-            title: const Text('Late Fee - Nov 2024'),
-            subtitle: const Text('Paid with Fine • 20 Nov 2024'),
+            leading: const Icon(Icons.warning, color: AppColors.warning),
+            title: const Text('Đóng muộn - Tháng 11/2025'),
+            subtitle: const Text('Đã đóng kèm phụ phí • 20/11/2025'),
             trailing: const Text(
-              '₹5,500',
+              '1.550.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),

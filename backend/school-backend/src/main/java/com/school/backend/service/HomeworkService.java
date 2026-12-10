@@ -102,6 +102,12 @@ public class HomeworkService {
     public Homework getHomeworkDetails(Long homeworkId, String teacherUsername) {
         Homework hw = homeworkRepository.findById(homeworkId)
                 .orElseThrow(() -> new NoSuchElementException("Bài tập không tồn tại."));
+        String ownerUsername = (hw.getCreatedByTeacher() != null && hw.getCreatedByTeacher().getUser() != null)
+                ? hw.getCreatedByTeacher().getUser().getUsername()
+                : null;
+        if (ownerUsername == null || !ownerUsername.equals(teacherUsername)) {
+            throw new AccessDeniedException("Bạn không có quyền xem chi tiết bài tập này.");
+        }
         return hw;
     }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/teacher.dart';
+import 'package:ashadeep/core/models/teacher.dart';
 import 'package:ashadeep/features/admin/screens/teacher_detail_screen.dart';
 import 'package:ashadeep/core/services/teacher_service.dart';
 import 'package:ashadeep/features/admin/screens/add_teacher_screen.dart';
@@ -36,22 +37,25 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
   void _filterTeachers(String query) {
     setState(() {
       _filteredTeachers = _allTeachers
-          .where((teacher) =>
-              teacher.name.toLowerCase().contains(query.toLowerCase()) ||
-              teacher.subject.toLowerCase().contains(query.toLowerCase()) ||
-              teacher.id.toLowerCase().contains(query.toLowerCase()))
+          .where(
+            (teacher) =>
+                teacher.name.toLowerCase().contains(query.toLowerCase()) ||
+                teacher.subject.toLowerCase().contains(query.toLowerCase()) ||
+                teacher.id.toLowerCase().contains(query.toLowerCase()),
+          )
           .toList();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: const Text('Teachers Directory'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Danh sách giáo viên'), elevation: 0),
       body: Column(
         children: [
           Container(
@@ -69,7 +73,10 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 20,
+                ),
               ),
             ),
           ),
@@ -82,34 +89,64 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
                 final isPresent = teacher.isPresent;
 
                 return Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(12),
                     leading: CircleAvatar(
                       radius: 28,
-                      backgroundColor: isPresent ? AppColors.success.withValues(alpha: 0.1) : AppColors.error.withValues(alpha: 0.1),
+                      backgroundColor: isPresent
+                          ? AppColors.success.withValues(alpha: 0.1)
+                          : AppColors.error.withValues(alpha: 0.1),
                       child: Text(
-                        teacher.name.isNotEmpty ? teacher.name.substring(0, 1) : 'T',
+                        teacher.name.isNotEmpty
+                            ? teacher.name.substring(0, 1)
+                            : 'T',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: isPresent ? AppColors.success : AppColors.error,
+                          color: isPresent
+                              ? AppColors.success
+                              : AppColors.error,
                           fontSize: 20,
                         ),
                       ),
                     ),
-                    title: Text(teacher.name, style: AppTextStyles.heading2(context).copyWith(fontSize: 18)),
+                    title: Text(
+                      teacher.name,
+                      style: AppTextStyles.heading2(
+                        context,
+                      ).copyWith(fontSize: 18),
+                    ),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(teacher.subject, style: AppTextStyles.body(context).copyWith(fontWeight: FontWeight.bold)),
+                        Text(
+                          teacher.subject,
+                          style: AppTextStyles.body(
+                            context,
+                          ).copyWith(fontWeight: FontWeight.bold),
+                        ),
                         Text('ID: ${teacher.id} | Exp: ${teacher.experience}'),
                       ],
                     ),
-                    trailing: Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textTertiaryOf(context)),
+                    trailing: Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: AppColors.textTertiaryOf(context),
+                    ),
                     onTap: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (context) => TeacherDetailScreen(teacherId: teacher.id, name: teacher.name)),
+                        MaterialPageRoute(
+                          builder: (context) => TeacherDetailScreen(
+                            teacherId: teacher.id,
+                            name: teacher.name,
+                            userId: teacher.userId,
+                            username: teacher.username,
+                            isLocked: teacher.isLocked,
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -133,7 +170,7 @@ class _TeacherListScreenState extends State<TeacherListScreen> {
         },
         backgroundColor: AppColors.primaryOf(context),
         icon: const Icon(Icons.person_add, color: Colors.white),
-        label: const Text('Add Teacher', style: TextStyle(color: Colors.white)),
+        label: const Text('Thêm giáo viên', style: TextStyle(color: Colors.white)),
       ),
     );
   }

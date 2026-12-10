@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
@@ -13,7 +14,8 @@ class ForceChangePasswordScreen extends StatefulWidget {
   const ForceChangePasswordScreen({super.key, required this.user});
 
   @override
-  State<ForceChangePasswordScreen> createState() => _ForceChangePasswordScreenState();
+  State<ForceChangePasswordScreen> createState() =>
+      _ForceChangePasswordScreenState();
 }
 
 class _ForceChangePasswordScreenState extends State<ForceChangePasswordScreen> {
@@ -70,9 +72,9 @@ class _ForceChangePasswordScreenState extends State<ForceChangePasswordScreen> {
         target = const ParentDashboardScreen();
       }
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => target),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => target));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -85,104 +87,160 @@ class _ForceChangePasswordScreenState extends State<ForceChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Đổi Mật Khẩu Bắt Buộc'),
-        automaticallyImplyLeading: false,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Icon(Icons.lock_reset, size: 56, color: AppColors.lightPrimary),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Cập Nhật Mật Khẩu Lần Đầu',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.heading2(context),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Tài khoản của bạn được khởi tạo với mật khẩu mặc định. Vui lòng đặt mật khẩu mới để tiếp tục.',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.body(context).copyWith(fontSize: 14),
-                      ),
-                      const SizedBox(height: 24),
-
-                      TextFormField(
-                        controller: _oldPassController,
-                        obscureText: _obscureOld,
-                        decoration: InputDecoration(
-                          labelText: 'Mật khẩu hiện tại (mặc định)',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscureOld ? Icons.visibility_off : Icons.visibility),
-                            onPressed: () => setState(() => _obscureOld = !_obscureOld),
+    return ResponsiveWebFrame.wrap(
+      context,
+      Scaffold(
+        appBar: AppBar(
+          title: const Text('Đổi Mật Khẩu Bắt Buộc'),
+          automaticallyImplyLeading: false,
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Icon(
+                            Icons.lock_reset,
+                            size: 56,
+                            color: AppColors.lightPrimary,
                           ),
-                        ),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Vui lòng nhập mật khẩu hiện tại' : null,
-                      ),
-                      const SizedBox(height: 16),
-
-                      TextFormField(
-                        controller: _newPassController,
-                        obscureText: _obscureNew,
-                        decoration: InputDecoration(
-                          labelText: 'Mật khẩu mới (tối thiểu 6 ký tự)',
-                          prefixIcon: const Icon(Icons.password),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscureNew ? Icons.visibility_off : Icons.visibility),
-                            onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Cập Nhật Mật Khẩu Lần Đầu',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.heading2(context),
                           ),
-                        ),
-                        validator: (v) {
-                          if (v == null || v.length < 6) return 'Mật khẩu mới phải có ít nhất 6 ký tự';
-                          if (v == _oldPassController.text) return 'Mật khẩu mới không được trùng mật khẩu cũ';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      TextFormField(
-                        controller: _confirmPassController,
-                        obscureText: _obscureConfirm,
-                        decoration: InputDecoration(
-                          labelText: 'Xác nhận mật khẩu mới',
-                          prefixIcon: const Icon(Icons.check_circle_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscureConfirm ? Icons.visibility_off : Icons.visibility),
-                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Tài khoản của bạn được khởi tạo với mật khẩu mặc định. Vui lòng đặt mật khẩu mới để tiếp tục.',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.body(
+                              context,
+                            ).copyWith(fontSize: 14),
                           ),
-                        ),
-                        validator: (v) {
-                          if (v != _newPassController.text) return 'Mật khẩu xác nhận không khớp';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 24),
+                          const SizedBox(height: 24),
 
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _submitChangePassword,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Text('XÁC NHẬN ĐỔI MẬT KHẨU', style: TextStyle(fontWeight: FontWeight.bold)),
+                          TextFormField(
+                            controller: _oldPassController,
+                            obscureText: _obscureOld,
+                            decoration: InputDecoration(
+                              labelText: 'Mật khẩu hiện tại (mặc định)',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureOld
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _obscureOld = !_obscureOld),
+                              ),
+                            ),
+                            validator: (v) => (v == null || v.isEmpty)
+                                ? 'Vui lòng nhập mật khẩu hiện tại'
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+
+                          TextFormField(
+                            controller: _newPassController,
+                            obscureText: _obscureNew,
+                            decoration: InputDecoration(
+                              labelText: 'Mật khẩu mới (tối thiểu 6 ký tự)',
+                              prefixIcon: const Icon(Icons.password),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureNew
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _obscureNew = !_obscureNew),
+                              ),
+                            ),
+                            validator: (v) {
+                              if (v == null || v.length < 6) {
+                                return 'Mật khẩu mới phải có ít nhất 6 ký tự';
+                              }
+                              if (v == _oldPassController.text) {
+                                return 'Mật khẩu mới không được trùng mật khẩu cũ';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          TextFormField(
+                            controller: _confirmPassController,
+                            obscureText: _obscureConfirm,
+                            decoration: InputDecoration(
+                              labelText: 'Xác nhận mật khẩu mới',
+                              prefixIcon: const Icon(
+                                Icons.check_circle_outline,
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureConfirm
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscureConfirm = !_obscureConfirm,
+                                ),
+                              ),
+                            ),
+                            validator: (v) {
+                              if (v != _newPassController.text) {
+                                return 'Mật khẩu xác nhận không khớp';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 24),
+
+                          ElevatedButton(
+                            onPressed: _isLoading
+                                ? null
+                                : _submitChangePassword,
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'XÁC NHẬN ĐỔI MẬT KHẨU',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

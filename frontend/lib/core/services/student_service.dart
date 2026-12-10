@@ -1,7 +1,10 @@
+import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/models/paginated_response.dart';
-import 'package:ashadeep/models/student.dart';
+import 'package:ashadeep/core/services/teacher_portal_service.dart';
+import 'package:ashadeep/core/models/student.dart';
+import 'package:ashadeep/utils/constants.dart';
 
 class StudentService {
   static final StudentService _instance = StudentService._internal();
@@ -76,10 +79,29 @@ class StudentService {
     }
   }
 
-  /// Get students filtered by class name (client-side filtering)
+  /// Get students filtered by class name or grade (hỗ trợ cả "3", "3-A", "3A", "Lớp 3A")
   Future<List<Student>> getStudentsByClass(String className) async {
+    if (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback) {
+      return TeacherPortalService.getDemoStudentsForClass(className);
+    }
+
+    final target = _normalizeClassKey(className);
     final allStudents = await getAllStudentsFlat();
-    return allStudents.where((s) => s.className == className).toList();
+    return allStudents.where((s) {
+      final candidate = _normalizeClassKey(s.className);
+      if (candidate == target) return true;
+      // Tương thích ngược nếu caller chỉ truyền khối lớp ("3") còn student là "3-A"
+      final studentGrade = s.className.split('-').first.trim();
+      return studentGrade == className.trim();
+    }).toList();
+  }
+
+  String _normalizeClassKey(String raw) {
+    return raw
+        .trim()
+        .toUpperCase()
+        .replaceFirst(RegExp(r'^LỚP\s*'), '')
+        .replaceAll(RegExp(r'[\s\-]+'), '');
   }
 
   Future<bool> deleteStudent(int id) async {

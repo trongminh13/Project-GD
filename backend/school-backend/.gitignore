@@ -33,3 +33,10 @@ build/
 .vscode/
 
 uploads/
+
+### Spring Boot local/secret configs ###
+src/main/resources/application-local.properties
+src/main/resources/application-local.yml
+src/main/resources/application-local.yaml
+src/main/resources/application-secret.*
+!src/main/resources/application-local.properties.example

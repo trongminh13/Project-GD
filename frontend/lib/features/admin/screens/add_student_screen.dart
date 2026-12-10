@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/models/student.dart';
-import 'package:ashadeep/models/school_class.dart';
+import 'package:ashadeep/core/models/student.dart';
+import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/services/student_service.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 
 class AddStudentScreen extends StatefulWidget {
-  const AddStudentScreen({super.key});
+  final Future<List<SchoolClass>> Function()? fetchClassesFn;
+  final Future<bool> Function(Student)? addStudentFn;
+
+  const AddStudentScreen({
+    super.key,
+    this.fetchClassesFn,
+    this.addStudentFn,
+  });
 
   @override
   State<AddStudentScreen> createState() => _AddStudentScreenState();
@@ -43,7 +51,9 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   }
 
   void _loadClasses() async {
-    _allSchoolClasses = await ClassService().fetchClassesFromBackend();
+    _allSchoolClasses = await (widget.fetchClassesFn != null
+        ? widget.fetchClassesFn!()
+        : ClassService().fetchClassesFromBackend());
     if (!mounted) return;
     setState(() {
       _availableGrades = _allSchoolClasses.map((e) => e.grade).toSet().toList();
@@ -115,7 +125,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   //   });
   // }
 
-  void _saveStudent() {
+  Future<void> _saveStudent() async {
     if (_formKey.currentState!.validate()) {
       if (_selectedGrade == null) {
         // Simplified check
@@ -143,13 +153,27 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
         mobileNumber: _mobileController.text,
       );
 
-      StudentService().addStudent(newStudent);
+      final success = await (widget.addStudentFn != null
+          ? widget.addStudentFn!(newStudent)
+          : StudentService().addStudent(newStudent));
+      if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Student Added Successfully!')),
-      );
-
-      Navigator.pop(context, true); // Return true to indicate success
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Thêm học sinh thành công!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể thêm học sinh. Vui lòng kiểm tra kết nối hoặc dữ liệu.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
   }
 
@@ -166,11 +190,15 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
         title: const Text(
-          'Add New Student',
+          'Thêm học sinh mới',
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         centerTitle: true,
@@ -206,117 +234,124 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildSectionCard(
-                      context: context,
-                      title: 'Student Details',
-                      icon: Icons.school,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildTextField(
-                          context,
-                          'Full Name',
-                          _nameController,
-                          Icons.person,
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
+                        _buildSectionCard(
+                          context: context,
+                          title: 'Student Details',
+                          icon: Icons.school,
                           children: [
-                            Expanded(
-                              child: _buildTextField(
-                                context,
-                                'Admn No',
-                                _admissionNumberController,
-                                Icons.numbers,
-                                isNumber: true,
-                              ),
+                            _buildTextField(
+                              context,
+                              'Full Name',
+                              _nameController,
+                              Icons.person,
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildDropdown(
-                                context,
-                                'Class',
-                                _availableGrades,
-                                _selectedGrade,
-                                (val) {
-                                  setState(() {
-                                    _selectedGrade = val;
-                                  });
-                                },
-                              ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildTextField(
+                                    context,
+                                    'Admn No',
+                                    _admissionNumberController,
+                                    Icons.numbers,
+                                    isNumber: true,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: _buildDropdown(
+                                    context,
+                                    'Class',
+                                    _availableGrades,
+                                    _selectedGrade,
+                                    (val) {
+                                      setState(() {
+                                        _selectedGrade = val;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            _buildDropdown(
+                              context,
+                              'Gender',
+                              _genders,
+                              _selectedGender,
+                              (val) => setState(() => _selectedGender = val!),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
-                        _buildDropdown(
-                          context,
-                          'Gender',
-                          _genders,
-                          _selectedGender,
-                          (val) => setState(() => _selectedGender = val!),
+                        const SizedBox(height: 20),
+                        _buildSectionCard(
+                          context: context,
+                          title: 'Guardian Details',
+                          icon: Icons.family_restroom,
+                          children: [
+                            _buildTextField(
+                              context,
+                              'Father\'s Name',
+                              _fatherNameController,
+                              Icons.male,
+                            ),
+                            const SizedBox(height: 16),
+                            _buildTextField(
+                              context,
+                              'Mother\'s Name',
+                              _motherNameController,
+                              Icons.female,
+                            ),
+                            const SizedBox(height: 16),
+                            _buildTextField(
+                              context,
+                              'Mobile Number',
+                              _mobileController,
+                              Icons.phone,
+                              isNumber: true,
+                              maxLength: 10,
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 30),
+                        ElevatedButton(
+                          onPressed: _saveStudent,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryOf(context),
+                            foregroundColor:
+                                Colors.white, // Ensures Text Color is White
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            elevation: 5,
+                            shadowColor: AppColors.primaryOf(
+                              context,
+                            ).withValues(alpha: 0.5),
+                          ),
+                          child: const Text(
+                            'SAVE STUDENT',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 30),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    _buildSectionCard(
-                      context: context,
-                      title: 'Guardian Details',
-                      icon: Icons.family_restroom,
-                      children: [
-                        _buildTextField(
-                          context,
-                          'Father\'s Name',
-                          _fatherNameController,
-                          Icons.male,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          context,
-                          'Mother\'s Name',
-                          _motherNameController,
-                          Icons.female,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          context,
-                          'Mobile Number',
-                          _mobileController,
-                          Icons.phone,
-                          isNumber: true,
-                          maxLength: 10,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 30),
-                    ElevatedButton(
-                      onPressed: _saveStudent,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryOf(context),
-                        foregroundColor:
-                            Colors.white, // Ensures Text Color is White
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 5,
-                        shadowColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
-                      ),
-                      child: const Text(
-                        'SAVE STUDENT',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -381,18 +416,23 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
       },
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey[600]),
-        prefixIcon: Icon(icon, color: AppColors.primaryOf(context).withValues(alpha: 0.7)),
+        labelStyle: TextStyle(color: AppColors.textSecondaryOf(context)),
+        prefixIcon: Icon(
+          icon,
+          color: AppColors.primaryOf(context).withValues(alpha: 0.7),
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[200]!),
+          borderSide: BorderSide(color: AppColors.borderOf(context)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: AppColors.primaryOf(context), width: 2),
         ),
         filled: true,
-        fillColor: Colors.grey[50],
+        fillColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         counterText: "",
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -417,24 +457,29 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey[600]),
+        labelStyle: TextStyle(color: AppColors.textSecondaryOf(context)),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[200]!),
+          borderSide: BorderSide(color: AppColors.borderOf(context)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: AppColors.primaryOf(context), width: 2),
         ),
         filled: true,
-        fillColor: Colors.grey[50],
+        fillColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
         ),
       ),
-      icon: Icon(Icons.keyboard_arrow_down, color: AppColors.primaryOf(context)),
+      icon: Icon(
+        Icons.keyboard_arrow_down,
+        color: AppColors.primaryOf(context),
+      ),
     );
   }
 }

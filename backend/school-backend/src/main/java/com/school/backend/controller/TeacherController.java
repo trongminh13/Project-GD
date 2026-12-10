@@ -9,6 +9,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -17,6 +19,18 @@ import org.springframework.web.bind.annotation.*;
 public class TeacherController {
     @Autowired
     private TeacherService teacherService;
+
+    /**
+     * Trả về hồ sơ Teacher tương ứng với tài khoản đang đăng nhập (chứa teacher.id thật).
+     */
+    @GetMapping("/me")
+    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
+    public ResponseEntity<Teacher> getMyTeacherProfile() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return teacherService.getTeacherByUsername(auth.getName())
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
 
     @GetMapping
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('PARENT')")

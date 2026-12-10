@@ -1,4 +1,4 @@
-import 'package:ashadeep/models/assessment.dart';
+import 'package:ashadeep/core/models/assessment.dart';
 
 class AssessmentService {
   // Singleton pattern for mock persistence in memory

@@ -1,10 +1,17 @@
+import 'package:flutter/foundation.dart';
+import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
+import 'package:ashadeep/utils/constants.dart';
 
 class AttendanceService {
   static final AttendanceService _instance = AttendanceService._internal();
   factory AttendanceService() => _instance;
   AttendanceService._internal() : _apiClient = ApiClient.instance;
+
+  @visibleForTesting
+  AttendanceService.forTesting({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;
 
@@ -35,8 +42,13 @@ class AttendanceService {
   Future<bool> submitClassAttendance(
     String className,
     String dateISO,
-    Map<String, bool> attendanceData,
-  ) async {
+    Map<String, bool> attendanceData, {
+    int? classId,
+  }) async {
+    if (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback) {
+      return true;
+    }
+
     final List<Map<String, dynamic>> payload = [];
     attendanceData.forEach((studentId, isPresent) {
       payload.add({
@@ -45,10 +57,13 @@ class AttendanceService {
       });
     });
 
+    final parsedClassId = classId ?? int.tryParse(className);
+
     try {
       await _apiClient.post(
         '/attendance/bulk',
         body: {
+          'classId': ?parsedClassId,
           'className': className,
           'date': dateISO,
           'records': payload,

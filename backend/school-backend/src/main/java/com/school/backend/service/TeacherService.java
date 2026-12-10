@@ -21,6 +21,10 @@ public class TeacherService {
         return teacherRepository.findById(id);
     }
 
+    public Optional<Teacher> getTeacherByUsername(String username) {
+        return teacherRepository.findByUserUsername(username);
+    }
+
     public Teacher saveTeacher(Teacher teacher) {
         return teacherRepository.save(teacher);
     }

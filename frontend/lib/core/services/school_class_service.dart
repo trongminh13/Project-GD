@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
-import 'package:ashadeep/models/school_class.dart';
+import 'package:ashadeep/core/models/school_class.dart';
 
 class ClassService {
   static final ClassService _instance = ClassService._internal();

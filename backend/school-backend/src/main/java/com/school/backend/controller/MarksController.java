@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -29,6 +30,21 @@ public class MarksController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         List<Marks> savedMarks = marksService.saveBulkMarks(request, auth);
         return ResponseEntity.ok(savedMarks);
+    }
+
+    /**
+     * Sổ điểm điện tử lớp học theo môn học & học kỳ (chuẩn TT22/TT27).
+     */
+    @GetMapping("/gradebook")
+    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
+    public ResponseEntity<List<Map<String, Object>>> getClassGradebook(
+            @RequestParam String className,
+            @RequestParam(required = false, defaultValue = "") String subject,
+            @RequestParam(required = false, defaultValue = "1") Integer semester,
+            @RequestParam(required = false) Long academicYearId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return ResponseEntity.ok(
+                marksService.getClassGradebook(className, subject, semester, academicYearId, auth));
     }
 
     @GetMapping("/student/{studentId}")

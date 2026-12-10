@@ -35,11 +35,11 @@ public class MaterialPageController {
      * - Chuẩn hóa và kiểm tra tiền tố thư mục gốc uploads/materials.
      */
     private Path resolveSafePhysicalPath(MaterialFile mf) {
-        Path baseDir = Paths.get("uploads/materials").toAbsolutePath().normalize();
-        Path resolvedPath = baseDir.resolve(mf.getFileName()).normalize();
-
-        if (!resolvedPath.startsWith(baseDir)) {
-            log.error("Cảnh báo bảo mật: Phát hiện Path Traversal cố gắng truy cập: {}", resolvedPath);
+        Path resolvedPath;
+        try {
+            resolvedPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
+        } catch (IllegalArgumentException | SecurityException ex) {
+            log.error("Cảnh báo bảo mật: Phát hiện Path Traversal cố gắng truy cập: {}", ex.getMessage());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Phát hiện hành vi Path Traversal bất hợp pháp.");
         }
 

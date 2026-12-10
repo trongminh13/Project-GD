@@ -1,5 +1,5 @@
 import 'package:ashadeep/core/network/api_client.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 
 class StudentPortalService {
   static final StudentPortalService _instance = StudentPortalService._internal();
@@ -48,19 +48,20 @@ class StudentPortalService {
     return [];
   }
 
-  /// Lấy học bạ đầy đủ theo chuẩn Bộ GD&ĐT Việt Nam
+  /// Lấy học bạ đầy đủ theo chuẩn Bộ GD&ĐT Việt Nam.
+  ///
+  /// Trả `null` khi backend không có học bạ; lỗi mạng/parse được ném ra để tầng
+  /// screen phân biệt "lỗi request" với "chưa có dữ liệu".
   Future<StudentMarkbook?> getMyMarkbook({String? academicYearId}) async {
     final queryParams = <String, dynamic>{};
     if (academicYearId != null) queryParams['academicYearId'] = academicYearId;
-    try {
-      final res = await _apiClient.get(
-        '/student-portal/markbook',
-        queryParams: queryParams.isNotEmpty ? queryParams : null,
-      );
-      if (res is Map<String, dynamic>) {
-        return StudentMarkbook.fromJson(res);
-      }
-    } catch (_) {}
+    final res = await _apiClient.get(
+      '/student-portal/markbook',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
+    if (res is Map<String, dynamic>) {
+      return StudentMarkbook.fromJson(res);
+    }
     return null;
   }
 

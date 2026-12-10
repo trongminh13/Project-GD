@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 
 import 'marks_national_header.dart';
 import 'marks_semester_selector.dart';
 import 'marks_hero_kpi_card.dart';
+import 'marks_honor_banner.dart';
 import 'marks_endorsement_card.dart';
 import 'marks_criteria_card.dart';
 import 'marks_view_mode_bar.dart';
@@ -47,7 +48,8 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
     double? currentSemAvg;
     int evaluatedSubjectsCount = 0;
     double sumSemAvg = 0.0;
-    int perfectCount = 0;
+    int count8 = 0;
+    int count9 = 0;
 
     for (final s in markbook.subjects) {
       double? a;
@@ -57,7 +59,8 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
         a = s.semester2?.avg;
       } else {
         // Cả năm (TT22): ĐTBmcn = (ĐTBmhk1 + 2 * ĐTBmhk2) / 3
-        a = s.yearAvg ??
+        a =
+            s.yearAvg ??
             (s.semester1?.avg != null && s.semester2?.avg != null
                 ? ((s.semester1!.avg! + 2 * s.semester2!.avg!) / 3.0)
                 : null);
@@ -66,7 +69,10 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
         sumSemAvg += a;
         evaluatedSubjectsCount++;
         if (a >= 9.0) {
-          perfectCount++;
+          count9++;
+        }
+        if (a >= 8.0) {
+          count8++;
         }
       }
     }
@@ -81,7 +87,9 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
       for (final m in widget.rawMarks) {
         final sc = m['score'];
         if (sc != null) {
-          final val = (sc is num) ? sc.toDouble() : double.tryParse(sc.toString());
+          final val = (sc is num)
+              ? sc.toDouble()
+              : double.tryParse(sc.toString());
           if (val != null) {
             total += val;
             count++;
@@ -101,29 +109,26 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
       if (currentSemAvg >= 9.0) {
         academicRank = 'Xuất sắc';
         rankIcon = Icons.emoji_events_rounded;
-        rankColor = AppColors.primary;
-        rankBg = const Color(0xFFE8F0FE);
       } else if (currentSemAvg >= 8.0) {
         academicRank = 'Giỏi';
         rankIcon = Icons.workspace_premium_rounded;
-        rankColor = AppColors.primary;
-        rankBg = const Color(0xFFE8F0FE);
       } else if (currentSemAvg >= 6.5) {
         academicRank = 'Khá';
         rankIcon = Icons.military_tech_outlined;
-        rankColor = AppColors.warning;
-        rankBg = const Color(0xFFFEF7E0);
       } else if (currentSemAvg >= 5.0) {
         academicRank = 'Đạt';
         rankIcon = Icons.trending_up_rounded;
-        rankColor = AppColors.primary;
-        rankBg = const Color(0xFFE8F0FE);
       } else {
         academicRank = 'Chưa đạt';
         rankIcon = Icons.trending_down_rounded;
-        rankColor = AppColors.error;
-        rankBg = const Color(0xFFFFEBEE);
       }
+      // Hero KPI card luôn giữ nền trắng ở cả 2 theme, nên dùng biến thể light
+      // và pha nền badge về độ đậm 12% trên trắng.
+      rankColor = AppColors.performanceTextLightOf(academicRank);
+      rankBg = Color.alphaBlend(
+        AppColors.performanceFillLightOf(academicRank).withValues(alpha: 0.12),
+        Colors.white,
+      );
     }
 
     return RefreshIndicator(
@@ -180,11 +185,16 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
             rankIcon: rankIcon,
             rankColor: rankColor,
             rankBg: rankBg,
-            markbook: markbook,
-            level: level,
             selectedSemester: _selectedSemester,
-            perfectCount: perfectCount,
+            evaluatedCount: evaluatedSubjectsCount,
+            count9: count9,
+            count8: count8,
           ),
+          if (markbook.honorTitle != null &&
+              markbook.honorTitle!.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            MarksHonorBanner(honorTitle: markbook.honorTitle!),
+          ],
           const SizedBox(height: 14),
 
           // 4. Thẻ Đánh giá Rèn luyện & Nhận xét GVCN + Dấu phê duyệt Ban Giám Hiệu
@@ -195,11 +205,9 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
           const SizedBox(height: 16),
 
           // 5. Khu vực tiêu chuẩn xếp loại theo cấp học (TT 27 / TT 22)
-          MarksCriteriaCard(
-            level: level,
-            markbook: markbook,
-          ),
-          if (level == 'PRIMARY' || level == 'HIGH_SCHOOL') const SizedBox(height: 16),
+          MarksCriteriaCard(level: level, markbook: markbook),
+          if (level == 'PRIMARY' || level == 'HIGH_SCHOOL')
+            const SizedBox(height: 16),
 
           // 6. Thanh công cụ & Chuyển đổi chế độ xem
           MarksViewModeBar(

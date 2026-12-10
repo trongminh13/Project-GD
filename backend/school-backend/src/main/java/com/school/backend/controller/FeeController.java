@@ -9,6 +9,7 @@ import com.school.backend.payload.RazorpayVerifyRequest;
 import com.school.backend.security.SchoolAccessPolicy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -59,12 +60,11 @@ public class FeeController {
     @PreAuthorize("hasAuthority('PARENT')")
     public ResponseEntity<?> verifyPayment(@RequestBody RazorpayVerifyRequest request) {
         try {
-            FeePayment payment = feeService.verifyRazorpayPayment(request);
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (payment != null && payment.getStudent() != null) {
-                accessPolicy.verifyCanAccessStudent(auth, payment.getStudent().getId());
-            }
+            FeePayment payment = feeService.verifyRazorpayPayment(request, auth);
             return ResponseEntity.ok(payment);
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Payment verification failed: " + e.getMessage());
         }

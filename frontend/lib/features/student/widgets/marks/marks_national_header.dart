@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'marks_a4_print_preview.dart';
 
@@ -16,11 +16,19 @@ class MarksNationalHeader extends StatelessWidget {
     required this.selectedSemester,
   });
 
+  /// Trả về dữ liệu thật khi có, ngược lại là gạch ngang — không bịa dữ liệu.
+  static String _display(String? value) =>
+      (value != null && value.trim().isNotEmpty) ? value.trim() : '—';
+
   @override
   Widget build(BuildContext context) {
-    Color badgeColor = const Color(0xFF26A69A); // Teal Cấp 1
-    if (level == 'SECONDARY') badgeColor = const Color(0xFF5C6BC0); // Indigo Cấp 2
-    if (level == 'HIGH_SCHOOL') badgeColor = const Color(0xFFEF5350); // Crimson Cấp 3
+    Color badgeColor = AppColors.levelElementaryFill; // Teal Cấp 1
+    if (level == 'SECONDARY') {
+      badgeColor = AppColors.levelMiddleSchoolFill; // Indigo Cấp 2
+    }
+    if (level == 'HIGH_SCHOOL') {
+      badgeColor = AppColors.levelHighSchoolFill; // Crimson Cấp 3
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -56,7 +64,7 @@ class MarksNationalHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      (markbook.schoolName ?? 'Trường THPT Chu Văn An').toUpperCase(),
+                      _display(markbook.schoolName).toUpperCase(),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
@@ -68,7 +76,7 @@ class MarksNationalHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'HỌC BẠ ĐIỆN TỬ • NĂM HỌC ${markbook.academicYear ?? "2026-2027"}',
+                      'HỌC BẠ ĐIỆN TỬ • NĂM HỌC ${_display(markbook.academicYear)}',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -90,7 +98,7 @@ class MarksNationalHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: badgeColor,
+                    color: AppColors.levelTextLightOf(level),
                   ),
                 ),
               ),
@@ -115,7 +123,7 @@ class MarksNationalHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Mã HS: ${markbook.studentAdmissionNumber ?? "STU003"} • Lớp: ${markbook.className ?? "10A"}',
+                      'Mã HS: ${_display(markbook.studentAdmissionNumber)} • Lớp: ${_display(markbook.className)}',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSub),
                     ),
                   ],

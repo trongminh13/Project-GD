@@ -30,7 +30,9 @@ class LessonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = PrimaryPalette.getStyle(paletteIndex != 0 ? paletteIndex : (lessonIndex - 1));
+    final style = PrimaryPalette.getStyle(
+      paletteIndex != 0 ? paletteIndex : (lessonIndex - 1),
+    );
 
     final content = Container(
       padding: EdgeInsets.symmetric(
@@ -38,11 +40,15 @@ class LessonRow extends StatelessWidget {
         vertical: isCompact ? 12 : 14,
       ),
       decoration: BoxDecoration(
-        color: isPrimary ? (isCompact ? Colors.white : style.bgColor.withValues(alpha: 0.35)) : Colors.white,
+        color: isPrimary
+            ? (isCompact ? Colors.white : style.bgColor.withValues(alpha: 0.35))
+            : Colors.white,
         border: hasDivider
             ? Border(
                 bottom: BorderSide(
-                  color: isPrimary ? style.borderColor.withValues(alpha: 0.35) : AppColors.border,
+                  color: isPrimary
+                      ? style.borderColor.withValues(alpha: 0.35)
+                      : AppColors.border,
                 ),
               )
             : null,
@@ -58,7 +64,9 @@ class LessonRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: isPrimary ? style.textColor.withValues(alpha: 0.85) : AppColors.textSub,
+                  color: isPrimary
+                      ? style.textColor.withValues(alpha: 0.85)
+                      : AppColors.textSub,
                 ),
               ),
             ),
@@ -67,7 +75,9 @@ class LessonRow extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                border: Border.all(color: isPrimary ? style.borderColor : AppColors.border),
+                border: Border.all(
+                  color: isPrimary ? style.borderColor : AppColors.border,
+                ),
                 color: isPrimary ? style.bgColor : AppColors.surfaceAlt,
                 borderRadius: BorderRadius.circular(isPrimary ? 6 : 0),
               ),
@@ -95,12 +105,24 @@ class LessonRow extends StatelessWidget {
                   ),
                 ),
                 if (!isCompact) const SizedBox(height: 2),
-                Text(
-                  '$teacher · $room',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSub,
-                  ),
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    Text(
+                      teacher,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSub,
+                      ),
+                    ),
+                    Text(
+                      room,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSub,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -135,10 +157,7 @@ class LessonRow extends StatelessWidget {
           ] else ...[
             Text(
               time,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSub,
-              ),
+              style: const TextStyle(fontSize: 13, color: AppColors.textSub),
             ),
           ],
           if (onTap != null) ...[
@@ -154,10 +173,7 @@ class LessonRow extends StatelessWidget {
     );
 
     if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        child: content,
-      );
+      return InkWell(onTap: onTap, child: content);
     }
     return content;
   }

@@ -1,0 +1,11 @@
+build/
+.dart_tool/
+.env
+.env.*
+android/
+ios/
+linux/
+macos/
+windows/
+*.zip
+*.log

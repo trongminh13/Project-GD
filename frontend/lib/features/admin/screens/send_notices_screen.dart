@@ -1,8 +1,15 @@
+import 'package:ashadeep/core/network/api_client.dart';
+import 'package:ashadeep/core/network/api_timeout_policy.dart';
+import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 
 class SendNoticesScreen extends StatefulWidget {
-  const SendNoticesScreen({super.key});
+  final ApiClient? apiClient;
+  final AuthService? authService;
+
+  const SendNoticesScreen({super.key, this.apiClient, this.authService});
 
   @override
   State<SendNoticesScreen> createState() => _SendNoticesScreenState();
@@ -11,141 +18,221 @@ class SendNoticesScreen extends StatefulWidget {
 class _SendNoticesScreenState extends State<SendNoticesScreen> {
   final _titleController = TextEditingController();
   final _messageController = TextEditingController();
-  String _selectedAudience = 'All Parents';
+  bool _isSending = false;
+  String _selectedAudience = 'Toàn trường';
   final List<String> _audiences = [
-    'All Parents',
-    'Class 10 Only',
-    'Class 12 Only',
-    'Teachers',
-    'Staff',
+    'Toàn trường',
+    'Khối 1',
+    'Khối 2',
+    'Khối 3',
+    'Khối 4',
+    'Khối 5',
   ];
 
   @override
+  void dispose() {
+    _titleController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitNotice() async {
+    final title = _titleController.text.trim();
+    final body = _messageController.text.trim();
+    if (title.isEmpty || body.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng nhập đầy đủ tiêu đề và nội dung'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSending = true);
+    try {
+      if ((widget.authService ?? AuthService()).isDemoMode) {
+        await Future.delayed(const Duration(milliseconds: 300));
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã gửi thông báo (Demo) tới $_selectedAudience!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        Navigator.pop(context, true);
+        return;
+      }
+
+      String audienceType = 'ALL';
+      String? targetId;
+      if (_selectedAudience.startsWith('Khối ')) {
+        audienceType = 'GRADE';
+        targetId = _selectedAudience.replaceFirst('Khối ', '').trim();
+      }
+
+      await (widget.apiClient ?? ApiClient.instance).post(
+        '/notifications/send',
+        body: {
+          'title': title,
+          'body': body,
+          'audienceType': audienceType,
+          'targetId': ?targetId,
+          'notificationType': 'ANNOUNCEMENT',
+        },
+        policy: ApiTimeoutPolicy.mutation,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đã phát thông báo tới $_selectedAudience!'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể phát thông báo: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
-      appBar: AppBar(
-        title: const Text('Send Notices'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Gửi thông báo'), elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Compose New Notice', style: AppTextStyles.heading2(context)),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Audience',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Soạn thông báo mới',
+                  style: AppTextStyles.heading2(context),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedAudience,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Đối tượng nhận',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedAudience,
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                        items: _audiences.map((String value) {
+                          return DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(value),
+                          );
+                        }).toList(),
+                        onChanged: (newValue) {
+                          setState(() {
+                            _selectedAudience = newValue!;
+                          });
+                        },
                       ),
-                    ),
-                    items: _audiences.map((String value) {
-                      return DropdownMenuItem<String>(
-                        value: value,
-                        child: Text(value),
-                      );
-                    }).toList(),
-                    onChanged: (newValue) {
-                      setState(() {
-                        _selectedAudience = newValue!;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Subject',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _titleController,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. School Closed Tomorrow',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Tiêu đề',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Message Content',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _messageController,
-                    maxLines: 5,
-                    decoration: InputDecoration(
-                      hintText: 'Type your message here...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.warning,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: 'Ví dụ: Thông báo lịch nghỉ lễ toàn trường',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
-                      onPressed: () {
-                        if (_titleController.text.isNotEmpty &&
-                            _messageController.text.isNotEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Notice sent to $_selectedAudience! (SMS Simulated)',
-                              ),
-                              backgroundColor: AppColors.success,
-                            ),
-                          );
-                          Navigator.pop(context);
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please fill all fields'),
-                              backgroundColor: AppColors.error,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.send, color: Colors.white),
-                      label: const Text(
-                        'Broadcast Notice',
-                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Nội dung thông báo',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _messageController,
+                        maxLines: 5,
+                        decoration: InputDecoration(
+                          hintText: 'Nhập nội dung thông báo...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.warning,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _isSending ? null : _submitNotice,
+                          icon: _isSending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.send, color: Colors.white),
+                          label: Text(
+                            _isSending ? 'Đang gửi...' : 'Phát thông báo',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

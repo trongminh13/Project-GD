@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
-import 'package:ashadeep/core/widgets/homework_card.dart';
+import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:ashadeep/core/config/feature_flags.dart';
+import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_create_homework_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_grade_submission_screen.dart';
+import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
 
 class TeacherHomeworkListScreen extends StatefulWidget {
-  const TeacherHomeworkListScreen({super.key});
+  final bool populateDemoData;
+  final List<dynamic>? initialHomeworkList;
+  final List<dynamic>? initialAssignmentsList;
+
+  const TeacherHomeworkListScreen({
+    super.key,
+    this.populateDemoData = true,
+    this.initialHomeworkList,
+    this.initialAssignmentsList,
+  });
 
   @override
-  State<TeacherHomeworkListScreen> createState() => _TeacherHomeworkListScreenState();
+  State<TeacherHomeworkListScreen> createState() =>
+      _TeacherHomeworkListScreenState();
 }
 
 class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
@@ -39,7 +49,20 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
-    if (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback) {
+
+    if (widget.initialHomeworkList != null ||
+        widget.initialAssignmentsList != null) {
+      if (mounted) {
+        setState(() {
+          _homeworkList = List.from(widget.initialHomeworkList ?? []);
+          _assignmentsList = List.from(widget.initialAssignmentsList ?? []);
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
+    if (_service.isDemoActive && !widget.populateDemoData) {
       if (mounted) {
         setState(() {
           _homeworkList = [];
@@ -49,6 +72,7 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
       }
       return;
     }
+
     final hw = await _service.getTeacherHomework();
     final asg = await _service.getTeacherAssignments();
     if (!mounted) return;
@@ -59,14 +83,20 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
     });
   }
 
+  String _formatClassName(Map<String, dynamic> sc) {
+    final grade = (sc['grade'] ?? '').toString().trim();
+    final section = (sc['section'] ?? '').toString().trim();
+    if (grade.isEmpty && section.isEmpty) return '';
+    return '$grade$section';
+  }
+
   void _showAssignDialog(Map<String, dynamic> hw) {
     final allClasses = ClassService().getAllClasses();
-    // Fallback: nếu ClassService chưa cache, dùng mock danh sách đại diện
     final hasCachedClasses = allClasses.isNotEmpty;
     final mockClasses = [
-      {'id': 45, 'display': 'Lớp 3A'},
-      {'id': 46, 'display': 'Lớp 1B'},
-      {'id': 47, 'display': 'Lớp 5C'},
+      {'id': 301, 'display': 'Lớp 3A (GVCN)', 'grade': '3', 'section': 'A'},
+      {'id': 302, 'display': 'Lớp 3B (Bộ môn)', 'grade': '3', 'section': 'B'},
+      {'id': 303, 'display': 'Lớp 5C', 'grade': '5', 'section': 'C'},
     ];
     int? selectedClassId = hasCachedClasses
         ? int.tryParse(allClasses.first.id)
@@ -81,38 +111,48 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-                DropdownButtonFormField<int>(
+              DropdownButtonFormField<int>(
                 initialValue: selectedClassId,
-                decoration: const InputDecoration(labelText: 'Lớp nhận bài', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Lớp nhận bài',
+                  border: OutlineInputBorder(),
+                ),
                 items: hasCachedClasses
                     ? allClasses
-                        .map((c) => DropdownMenuItem<int>(
+                          .map(
+                            (c) => DropdownMenuItem<int>(
                               value: int.tryParse(c.id),
-                              child: Text('Lớp ${c.grade} ${c.section}'.trim()),
-                            ))
-                        .toList()
+                              child: Text('Lớp ${c.grade}${c.section}'.trim()),
+                            ),
+                          )
+                          .toList()
                     : mockClasses
-                        .map((m) => DropdownMenuItem<int>(
+                          .map(
+                            (m) => DropdownMenuItem<int>(
                               value: m['id'] as int,
                               child: Text(m['display'] as String),
-                            ))
-                        .toList(),
+                            ),
+                          )
+                          .toList(),
                 onChanged: (v) {
-                  if (v != null) setDialogState(() => selectedClassId = v);
+                  setDialogState(() => selectedClassId = v);
                 },
               ),
               const SizedBox(height: 16),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Hạn nộp bài', style: TextStyle(fontSize: 14)),
+                title: const Text('Hạn nộp bài:'),
                 subtitle: Text(
-                  '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  '${selectedDate.day}/${selectedDate.month}/${selectedDate.year} 23:59',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                trailing: const Icon(Icons.calendar_today),
+                trailing: const Icon(
+                  Icons.calendar_month,
+                  color: AppColors.primary,
+                ),
                 onTap: () async {
                   final picked = await showDatePicker(
-                    context: context,
+                    context: ctx,
                     initialDate: selectedDate,
                     firstDate: DateTime.now(),
                     lastDate: DateTime.now().add(const Duration(days: 90)),
@@ -125,27 +165,60 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
               onPressed: () async {
                 Navigator.pop(ctx);
+
+                String? grade;
+                String? section;
+                if (hasCachedClasses) {
+                  final matched = allClasses
+                      .where((c) => int.tryParse(c.id) == selectedClassId)
+                      .firstOrNull;
+                  grade = matched?.grade;
+                  section = matched?.section;
+                } else {
+                  final matched = mockClasses
+                      .where((m) => m['id'] == selectedClassId)
+                      .firstOrNull;
+                  grade = matched?['grade'] as String?;
+                  section = matched?['section'] as String?;
+                }
+
                 final res = await _service.assignHomework(
                   homeworkId: hw['id'] as int,
-                  classId: selectedClassId ?? 45,
+                  classId: selectedClassId ?? 301,
                   dueDate: selectedDate.toIso8601String(),
+                  classGrade: grade,
+                  classSection: section,
                 );
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(res['success'] == true ? 'Đã giao bài cho lớp thành công!' : res['message'] ?? 'Lỗi khi giao bài.'),
-                      backgroundColor: res['success'] == true ? AppColors.success : AppColors.error,
+                      content: Text(
+                        res['success'] == true
+                            ? 'Đã giao bài cho lớp thành công!'
+                            : res['message'] ?? 'Lỗi khi giao bài.',
+                      ),
+                      backgroundColor: res['success'] == true
+                          ? AppColors.success
+                          : AppColors.error,
                     ),
                   );
                   _loadData();
                 }
               },
-              child: const Text('Giao ngay', style: TextStyle(color: Colors.white)),
+              child: const Text(
+                'Giao ngay',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -153,16 +226,18 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
     );
   }
 
-  void _showSubmissionsSheet(Map<String, dynamic> asg) async {
+  void _showSubmissionsSheet(Map<String, dynamic> asg) {
     final assignmentId = asg['id'] as int;
     final hw = asg['homework'] as Map<String, dynamic>? ?? {};
     final sc = asg['schoolClass'] as Map<String, dynamic>? ?? {};
-    final className = '${sc['grade'] ?? ''} ${sc['section'] ?? ''}'.trim();
+    final className = _formatClassName(sc);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) {
         return FutureBuilder<List<dynamic>>(
           future: _service.getAssignmentSubmissions(assignmentId),
@@ -177,38 +252,54 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                     child: Container(
                       width: 40,
                       height: 4,
-                      decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text('Bài làm Lớp $className: ${hw['title']}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text(
+                    'Bài làm Lớp $className: ${hw['title']}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   if (snapshot.connectionState == ConnectionState.waiting)
-                    const Expanded(child: Center(child: CircularProgressIndicator()))
+                    const Expanded(
+                      child: Center(child: CircularProgressIndicator()),
+                    )
                   else if (!snapshot.hasData || snapshot.data!.isEmpty)
-                    const Expanded(child: Center(child: Text('Chưa có học sinh nào nộp bài.')))
+                    const Expanded(
+                      child: Center(
+                        child: Text('Chưa có học sinh nào nộp bài.'),
+                      ),
+                    )
                   else
                     Expanded(
                       child: ListView.separated(
                         itemCount: snapshot.data!.length,
                         separatorBuilder: (_, _) => const Divider(),
                         itemBuilder: (ctx, idx) {
-                          final sub = snapshot.data![idx] as Map<String, dynamic>;
+                          final sub =
+                              snapshot.data![idx] as Map<String, dynamic>;
                           final subId = sub['id'] as int;
-                          final student = sub['student'] as Map<String, dynamic>? ?? {};
+                          final student =
+                              sub['student'] as Map<String, dynamic>? ?? {};
                           final studentName = student['name'] ?? 'Học sinh';
                           final status = sub['status'] ?? 'IN_PROGRESS';
                           final autoScore = sub['autoScore'] ?? 0.0;
                           final finalScore = sub['finalScore'];
 
                           Color sColor = Colors.orange;
-                          String sText = 'Đang làm';
+                          String sText = 'Đang làm bài';
                           if (status == 'SUBMITTED') {
                             sColor = Colors.purple;
                             sText = 'Đã nộp (Chờ chấm)';
                           } else if (status == 'GRADED') {
-                            sColor = Colors.green;
+                            sColor = AppColors.success;
                             sText = 'Đã chấm: $finalScore đ';
                           }
 
@@ -217,18 +308,49 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                               backgroundColor: sColor.withValues(alpha: 0.15),
                               child: Icon(Icons.person, color: sColor),
                             ),
-                            title: Text(studentName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('Điểm tự chấm: $autoScore đ'),
-                            trailing: Chip(
-                              label: Text(sText, style: TextStyle(color: sColor, fontSize: 11, fontWeight: FontWeight.bold)),
-                              backgroundColor: sColor.withValues(alpha: 0.1),
+                            title: Text(
+                              studentName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
+                            subtitle: Text(
+                              'Tự động: $autoScore đ • Trạng thái: $sText',
+                            ),
+                            trailing: status == 'SUBMITTED'
+                                ? ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                    ),
+                                    child: const Text(
+                                      'Chấm bài',
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                    onPressed: () {
+                                      Navigator.pop(ctx);
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              TeacherGradeSubmissionScreen(
+                                                submissionId: subId,
+                                              ),
+                                        ),
+                                      ).then((_) => _loadData());
+                                    },
+                                  )
+                                : const Icon(
+                                    Icons.chevron_right,
+                                    color: Colors.grey,
+                                  ),
                             onTap: () {
                               Navigator.pop(ctx);
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => TeacherGradeSubmissionScreen(submissionId: subId),
+                                  builder: (_) => TeacherGradeSubmissionScreen(
+                                    submissionId: subId,
+                                  ),
                                 ),
                               ).then((_) => _loadData());
                             },
@@ -247,11 +369,21 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final textMain = TeacherUiStyle.textMain(context);
+
+    final scaffold = Scaffold(
+      backgroundColor: TeacherUiStyle.surfaceAlt(context),
       appBar: AppBar(
         title: const Text('Quản lý Bài tập & LMS'),
+        backgroundColor: cardBg,
+        foregroundColor: textMain,
+        elevation: 0,
         bottom: TabBar(
           controller: _tabController,
+          labelColor: AppColors.primary,
+          unselectedLabelColor: Colors.grey,
+          indicatorColor: AppColors.primary,
           tabs: const [
             Tab(icon: Icon(Icons.library_books), text: 'Kho Bài Tập'),
             Tab(icon: Icon(Icons.assignment_turned_in), text: 'Lớp Đã Giao'),
@@ -262,23 +394,27 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
               controller: _tabController,
-              children: [
-                _buildHomeworkTab(),
-                _buildAssignmentsTab(),
-              ],
+              children: [_buildHomeworkTab(), _buildAssignmentsTab()],
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const TeacherCreateHomeworkScreen()),
+            MaterialPageRoute(
+              builder: (_) => const TeacherCreateHomeworkScreen(),
+            ),
           ).then((_) => _loadData());
         },
         backgroundColor: AppColors.primary,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Soạn bài mới', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: const Text(
+          'Soạn bài mới',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
     );
+
+    return TeacherUiStyle.wrapWebFrame(context, scaffold);
   }
 
   Widget _buildHomeworkTab() {
@@ -289,7 +425,8 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
           child: AppEmptyCard(
             icon: Icons.menu_book,
             title: 'Chưa có bài tập nào được soạn',
-            message: 'Nhấn "Soạn bài mới" để tạo bài tập đầu tiên cho lớp của bạn.',
+            message:
+                'Nhấn "Soạn bài mới" để tạo bài tập đầu tiên cho lớp của bạn.',
           ),
         ),
       );
@@ -298,12 +435,18 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _homeworkList.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final hw = _homeworkList[index] as Map<String, dynamic>;
+        final createdAt = (hw['createdAt'] ?? '').toString().split('T').first;
+        final cardData = <String, dynamic>{
+          ...hw,
+          'dueDate': createdAt.isNotEmpty ? 'Ngày tạo $createdAt' : null,
+        };
         return HomeworkCard(
-          data: hw,
+          data: cardData,
           mode: HomeworkCardMode.teacherGrade,
+          primaryActionLabel: 'Giao bài',
           onPrimaryAction: () => _showAssignDialog(hw),
         );
       },
@@ -318,7 +461,8 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
           child: AppEmptyCard(
             icon: Icons.assignment_outlined,
             title: 'Chưa có bài tập nào được giao cho lớp',
-            message: 'Chọn một bài tập trong tab "Kho Bài Tập" và nhấn "Giao bài cho Lớp".',
+            message:
+                'Chọn một bài tập trong tab "Kho Bài Tập" và nhấn "Giao bài cho Lớp".',
           ),
         ),
       );
@@ -327,39 +471,32 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _assignmentsList.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final asg = _assignmentsList[index] as Map<String, dynamic>;
         final hw = asg['homework'] as Map<String, dynamic>? ?? {};
         final sc = asg['schoolClass'] as Map<String, dynamic>? ?? {};
-        final className = '${sc['grade'] ?? ''} ${sc['section'] ?? ''}'.trim();
+        final className = _formatClassName(sc);
         final dueDate = (asg['dueDate'] ?? '').toString().split('T').first;
+        final subj = hw['subject'] is Map
+            ? hw['subject']['name']
+            : (hw['subjectName'] ?? 'Môn học');
 
-        return Card(
-          elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(16),
-            title: Text(hw['title'] ?? 'Bài tập', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Text('Lớp nhận: Lớp $className', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-                Text('Hạn nộp: $dueDate', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-            trailing: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              icon: const Icon(Icons.people_alt, size: 16),
-              label: const Text('Xem bài nộp'),
-              onPressed: () => _showSubmissionsSheet(asg),
-            ),
-          ),
+        final cardData = <String, dynamic>{
+          'id': asg['id'],
+          'title': hw['title'] ?? 'Bài tập',
+          'subjectName': className.isNotEmpty
+              ? '$subj · Lớp $className'
+              : '$subj',
+          'dueDate': dueDate.isNotEmpty ? dueDate : 'Không giới hạn',
+        };
+
+        return HomeworkCard(
+          data: cardData,
+          mode: HomeworkCardMode.teacherGrade,
+          primaryActionLabel: 'Xem bài nộp',
+          onPrimaryAction: () => _showSubmissionsSheet(asg),
+          onCardTap: () => _showSubmissionsSheet(asg),
         );
       },
     );

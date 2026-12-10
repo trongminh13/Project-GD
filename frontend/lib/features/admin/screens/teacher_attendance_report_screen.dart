@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/features/admin/screens/teacher_detail_screen.dart';
 
@@ -7,13 +8,17 @@ class TeacherAttendanceReportScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     // Mock Data for Reporting
     final List<Map<String, dynamic>> teacherStats = [];
 
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
-        title: const Text('Teacher Attendance Records'),
+        title: const Text('Báo cáo chấm công giáo viên'),
         elevation: 0,
       ),
       body: ListView.builder(
@@ -67,13 +72,25 @@ class TeacherAttendanceReportScreen extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildStatPill('Present: ${stat['present']}', AppColors.success),
-                    _buildStatPill('Absent: ${stat['absent']}', AppColors.error),
-                    _buildStatPill('Leaves: ${stat['leaves']}', AppColors.primaryOf(context)),
+                    _buildStatPill(
+                      'Present: ${stat['present']}',
+                      AppColors.success,
+                    ),
+                    _buildStatPill(
+                      'Absent: ${stat['absent']}',
+                      AppColors.error,
+                    ),
+                    _buildStatPill(
+                      'Leaves: ${stat['leaves']}',
+                      AppColors.primaryOf(context),
+                    ),
                   ],
                 ),
               ),
-              trailing: Icon(Icons.bar_chart, color: AppColors.textTertiaryOf(context)),
+              trailing: Icon(
+                Icons.bar_chart,
+                color: AppColors.textTertiaryOf(context),
+              ),
             ),
           );
         },

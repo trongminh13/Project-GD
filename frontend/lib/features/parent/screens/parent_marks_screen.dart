@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:provider/provider.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/services/marks_service.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
@@ -12,7 +13,8 @@ import 'package:ashadeep/features/student/widgets/markbook_table_widget.dart';
 /// Hỗ trợ đầy đủ cả 3 cấp học: Tiểu học (TT27/2020), THCS và THPT (TT22/2021).
 class ParentMarksScreen extends StatefulWidget {
   final String? studentId;
-  const ParentMarksScreen({super.key, this.studentId});
+  final MarksService? marksService;
+  const ParentMarksScreen({super.key, this.studentId, this.marksService});
 
   @override
   State<ParentMarksScreen> createState() => _ParentMarksScreenState();
@@ -25,8 +27,9 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
 
   StudentMarkbook? _markbook;
   bool _isLoading = true;
+  bool _hasLoaded = false;
   String? _errorMsg;
-  int _selectedSemester = 1; // 1: HK1, 2: HK2, 3: Cả năm
+  int _selectedSemester = 3; // 1: HK1, 2: HK2, 3: Cả năm
 
   @override
   void initState() {
@@ -37,11 +40,20 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
     );
     _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _controller.forward();
-    _loadMarkbook();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasLoaded) {
+      _hasLoaded = true;
+      _loadMarkbook();
+    }
   }
 
   Future<void> _loadMarkbook() async {
-    final sid = widget.studentId;
+    final routeArg = ModalRoute.of(context)?.settings.arguments;
+    final sid = widget.studentId ?? routeArg?.toString();
     if (sid == null || sid.isEmpty) {
       if (mounted) {
         setState(() {
@@ -52,7 +64,7 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
       return;
     }
 
-    final data = await MarksService().getStudentMarkbook(sid);
+    final data = await (widget.marksService ?? MarksService()).getStudentMarkbook(sid);
     if (mounted) {
       setState(() {
         _markbook = data;
@@ -362,6 +374,10 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
         appBar: _buildAppBar(context, 'Đang tải học bạ...'),
@@ -425,7 +441,10 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
               // Thanh chọn học kỳ
               _buildSemesterSelector(level),
               const SizedBox(height: 16),
-              MarkbookTableWidget(markbook: markbook),
+              MarkbookTableWidget(
+                markbook: markbook,
+                selectedSemester: _selectedSemester,
+              ),
               const SizedBox(height: 16),
               // Nút xem bản in PDF
               OutlinedButton.icon(

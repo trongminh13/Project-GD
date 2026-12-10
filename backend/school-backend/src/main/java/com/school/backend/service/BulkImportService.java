@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.*;
 import com.school.backend.enums.Role;
 import com.school.backend.exception.ExcelValidationException;
@@ -35,6 +36,10 @@ public class BulkImportService {
     UserRepository userRepository;
     @Autowired
     PasswordEncoder encoder;
+    @Autowired
+    BlindIndexHelper blindIndexHelper;
+    @Autowired
+    StudentRelationSyncService studentRelationSyncService;
 
     public static class StagedStudentRow {
         public String sheetName;
@@ -53,9 +58,10 @@ public class BulkImportService {
         List<StagedStudentRow> stagedRows = new ArrayList<>();
         List<ImportRowError> validationErrors = new ArrayList<>();
 
-        // 1. Chống rò rỉ tài nguyên: Dùng try-with-resources để tự động đóng file & workbook
+        // 1. Chống rò rỉ tài nguyên: Dùng try-with-resources để tự động đóng file &
+        // workbook
         try (InputStream is = file.getInputStream();
-             Workbook workbook = new XSSFWorkbook(is)) {
+                Workbook workbook = new XSSFWorkbook(is)) {
 
             int totalRows = 0;
             for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
@@ -66,7 +72,8 @@ public class BulkImportService {
             if (totalRows > MAX_ROWS_LIMIT) {
                 throw new ExcelValidationException(
                         "Tệp vượt quá giới hạn tối đa cho phép (" + MAX_ROWS_LIMIT + " dòng). Vui lòng chia nhỏ tệp.",
-                        List.of(new ImportRowError("General", 0, "file", String.valueOf(totalRows), "Tổng số dòng vượt quá giới hạn " + MAX_ROWS_LIMIT)));
+                        List.of(new ImportRowError("General", 0, "file", String.valueOf(totalRows),
+                                "Tổng số dòng vượt quá giới hạn " + MAX_ROWS_LIMIT)));
             }
 
             // PHA 1: Pre-validation toàn diện trên bộ nhớ (Không ghi vào DB)
@@ -76,18 +83,102 @@ public class BulkImportService {
             throw new IllegalArgumentException("Không thể đọc tệp Excel: " + e.getMessage(), e);
         }
 
-        // Nếu có bất kỳ lỗi nào ở bất kỳ dòng nào, ném Exception trả về toàn bộ lỗi, DB không bị đụng tới
+        // Nếu có bất kỳ lỗi nào ở bất kỳ dòng nào, ném Exception trả về toàn bộ lỗi, DB
+        // không bị đụng tới
         if (!validationErrors.isEmpty()) {
-            throw new ExcelValidationException("Tệp Excel chứa " + validationErrors.size() + " lỗi dữ liệu. Vui lòng kiểm tra và sửa lại.", validationErrors);
+            throw new ExcelValidationException(
+                    "Tệp Excel chứa " + validationErrors.size() + " lỗi dữ liệu. Vui lòng kiểm tra và sửa lại.",
+                    validationErrors);
         }
 
         // PHA 2: Atomic Batch Commit (Ghi DB nguyên tử)
         return persistBatch(stagedRows);
     }
 
+    private static final int PRECHECK_AUTO_SUFFIX_LIMIT = 5;
+
+    private record RawImportRow(
+            String sheetName,
+            int rowDisplay,
+            String name,
+            String admNo,
+            String rollNo,
+            String classNameRaw,
+            String gradeRaw,
+            String sectionRaw,
+            String parentName,
+            String primaryPhone) {
+    }
+
     private void validateAndExtract(Workbook workbook, List<StagedStudentRow> stagedRows, List<ImportRowError> errors) {
+        List<RawImportRow> rawRows = new ArrayList<>();
+        Set<String> candidateCodes = new HashSet<>();
+        extractRawRows(workbook, rawRows, candidateCodes);
+
+        // Batch pre-check DB đúng 2 query thay vì 2*N query đơn lẻ
+        Set<String> existingAdmNos = candidateCodes.isEmpty()
+                ? Collections.emptySet()
+                : new HashSet<>(studentRepository.findExistingAdmissionNumbers(candidateCodes));
+        Set<String> existingUsernames = candidateCodes.isEmpty()
+                ? Collections.emptySet()
+                : new HashSet<>(userRepository.findExistingUsernames(candidateCodes));
+
         Map<String, Integer> seenAdmNosInFile = new HashMap<>();
 
+        for (RawImportRow row : rawRows) {
+            if (row.name.isEmpty()) {
+                errors.add(new ImportRowError(row.sheetName, row.rowDisplay, "name", "",
+                        "Họ và tên học sinh không được để trống"));
+            }
+
+            String admNo = row.admNo;
+            if (admNo.isEmpty()) {
+                if (!row.primaryPhone.isEmpty()) {
+                    admNo = resolveUniqueAutoAdmNo(
+                            row.primaryPhone, seenAdmNosInFile, existingAdmNos, existingUsernames);
+                    seenAdmNosInFile.put(admNo, row.rowDisplay);
+                } else {
+                    errors.add(new ImportRowError(row.sheetName, row.rowDisplay, "admissionNumber", "",
+                            "Thiếu mã học sinh và không có số điện thoại phụ huynh để tạo mã"));
+                }
+            } else {
+                if (seenAdmNosInFile.containsKey(admNo)) {
+                    errors.add(new ImportRowError(row.sheetName, row.rowDisplay, "admissionNumber", admNo,
+                            "Mã học sinh bị trùng lặp với dòng " + seenAdmNosInFile.get(admNo) + " trong tệp"));
+                } else {
+                    seenAdmNosInFile.put(admNo, row.rowDisplay);
+                }
+                if (existingAdmNos.contains(admNo)) {
+                    errors.add(new ImportRowError(row.sheetName, row.rowDisplay, "admissionNumber", admNo,
+                            "Mã học sinh đã tồn tại trong hệ thống"));
+                }
+                if (existingUsernames.contains(admNo)) {
+                    errors.add(new ImportRowError(row.sheetName, row.rowDisplay, "admissionNumber", admNo,
+                            "Tài khoản đăng nhập đã tồn tại trong hệ thống"));
+                }
+            }
+
+            String[] gradeSection = resolveGradeAndSection(
+                    row.classNameRaw, row.gradeRaw, row.sectionRaw, row.sheetName);
+
+            StagedStudentRow staged = new StagedStudentRow();
+            staged.sheetName = row.sheetName;
+            staged.rowNum = row.rowDisplay;
+            staged.admNo = admNo;
+            staged.name = row.name;
+            staged.rollNo = row.rollNo.isEmpty() ? "0" : row.rollNo;
+            staged.grade = gradeSection[0];
+            staged.section = gradeSection[1];
+            staged.parentName = row.parentName;
+            staged.primaryPhone = row.primaryPhone;
+            stagedRows.add(staged);
+        }
+    }
+
+    private void extractRawRows(
+            Workbook workbook,
+            List<RawImportRow> rawRows,
+            Set<String> candidateCodes) {
         for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
             Sheet sheet = workbook.getSheetAt(sheetIndex);
             String sheetName = sheet.getSheetName();
@@ -113,104 +204,86 @@ public class BulkImportService {
 
             for (int i = headerRowIndex + 1; i <= sheet.getLastRowNum(); i++) {
                 Row currentRow = sheet.getRow(i);
-                if (currentRow == null) continue;
+                if (currentRow == null) {
+                    continue;
+                }
 
-                int rowDisplay = i + 1;
                 String name = getSafeCellValue(currentRow, columnMap.get("name"));
                 String admNo = getSafeCellValue(currentRow, columnMap.get("admNo"));
+                String parentPhone = getSafeCellValue(currentRow, columnMap.get("phone"));
+
+                if (name.isEmpty() && admNo.isEmpty() && parentPhone.isEmpty()) {
+                    continue;
+                }
+
                 String rollNo = getSafeCellValue(currentRow, columnMap.get("rollNo"));
                 String classNameRaw = getSafeCellValue(currentRow, columnMap.get("class"));
                 String gradeRaw = getSafeCellValue(currentRow, columnMap.get("grade"));
                 String sectionRaw = getSafeCellValue(currentRow, columnMap.get("section"));
                 String parentName = getSafeCellValue(currentRow, columnMap.get("parentName"));
-                String parentPhone = getSafeCellValue(currentRow, columnMap.get("phone"));
-
-                // Bỏ qua dòng hoàn toàn trống
-                if (name.isEmpty() && admNo.isEmpty() && parentPhone.isEmpty()) {
-                    continue;
-                }
-
-                // Kiểm tra 1: Tên học sinh không được rỗng
-                if (name.isEmpty()) {
-                    errors.add(new ImportRowError(sheetName, rowDisplay, "name", "", "Họ và tên học sinh không được để trống"));
-                }
-
                 String primaryPhone = extractPrimaryPhone(parentPhone);
 
-                // Tự động sinh mã admission number từ SĐT nếu thiếu
-                if (admNo.isEmpty()) {
-                    if (!primaryPhone.isEmpty() && primaryPhone.length() >= 7) {
-                        admNo = "ADM" + primaryPhone.substring(0, 7);
-                    } else if (!primaryPhone.isEmpty()) {
-                        admNo = "ADM" + primaryPhone;
-                    } else {
-                        errors.add(new ImportRowError(sheetName, rowDisplay, "admissionNumber", "", "Thiếu mã học sinh và không có số điện thoại phụ huynh để tạo mã"));
-                    }
-                }
-
-                // Kiểm tra 2: Trùng lặp mã học sinh trong nội bộ file Excel
                 if (!admNo.isEmpty()) {
-                    if (seenAdmNosInFile.containsKey(admNo)) {
-                        errors.add(new ImportRowError(sheetName, rowDisplay, "admissionNumber", admNo,
-                                "Mã học sinh bị trùng lặp với dòng " + seenAdmNosInFile.get(admNo) + " trong tệp"));
-                    } else {
-                        seenAdmNosInFile.put(admNo, rowDisplay);
-                    }
-
-                    // Kiểm tra 3: Trùng lặp mã học sinh với CSDL hiện có
-                    if (studentRepository.findByAdmissionNumber(admNo).isPresent()) {
-                        errors.add(new ImportRowError(sheetName, rowDisplay, "admissionNumber", admNo,
-                                "Mã học sinh đã tồn tại trong hệ thống"));
-                    }
-
-                    // Kiểm tra 4: Trùng lặp username tài khoản học sinh
-                    if (userRepository.findByUsername(admNo).isPresent()) {
-                        errors.add(new ImportRowError(sheetName, rowDisplay, "admissionNumber", admNo,
-                                "Tài khoản đăng nhập đã tồn tại trong hệ thống"));
+                    candidateCodes.add(admNo);
+                } else if (!primaryPhone.isEmpty()) {
+                    // Dùng toàn bộ primaryPhone thay vì cắt 7 số đầu để tránh đụng độ giữa các gia đình
+                    String base = "ADM" + primaryPhone;
+                    candidateCodes.add(base);
+                    for (int suffix = 2; suffix <= PRECHECK_AUTO_SUFFIX_LIMIT; suffix++) {
+                        candidateCodes.add(base + "_" + suffix);
                     }
                 }
 
-                // Xác định khối lớp và phân ban
-                String finalGrade;
-                String finalSection;
-                if (!classNameRaw.isEmpty()) {
-                    String cleaned = classNameRaw.trim();
-                    if (cleaned.toLowerCase().startsWith("class ")) {
-                        cleaned = cleaned.substring(6).trim();
-                    }
-                    if (cleaned.contains(" ")) {
-                        String[] parts = cleaned.split(" ", 2);
-                        finalGrade = parts[0];
-                        finalSection = parts[1].trim();
-                    } else {
-                        finalGrade = cleaned;
-                        finalSection = sectionRaw.isEmpty() ? "A" : sectionRaw;
-                    }
-                } else if (!gradeRaw.isEmpty()) {
-                    finalGrade = gradeRaw;
-                    finalSection = sectionRaw.isEmpty() ? "A" : sectionRaw;
-                } else {
-                    String sheetClass = sheetName.trim();
-                    if (sheetClass.toLowerCase().startsWith("class ")) {
-                        sheetClass = sheetClass.substring(6).trim();
-                    }
-                    finalGrade = sheetClass;
-                    finalSection = "A";
-                }
-
-                StagedStudentRow staged = new StagedStudentRow();
-                staged.sheetName = sheetName;
-                staged.rowNum = rowDisplay;
-                staged.admNo = admNo;
-                staged.name = name;
-                staged.rollNo = rollNo.isEmpty() ? "0" : rollNo;
-                staged.grade = finalGrade;
-                staged.section = finalSection;
-                staged.parentName = parentName;
-                staged.primaryPhone = primaryPhone;
-                stagedRows.add(staged);
+                rawRows.add(new RawImportRow(
+                        sheetName, i + 1, name, admNo, rollNo,
+                        classNameRaw, gradeRaw, sectionRaw, parentName, primaryPhone));
             }
         }
+    }
+
+    private String resolveUniqueAutoAdmNo(
+            String primaryPhone,
+            Map<String, Integer> seenAdmNosInFile,
+            Set<String> existingAdmNos,
+            Set<String> existingUsernames) {
+        String base = "ADM" + primaryPhone;
+        int suffix = 1;
+        while (true) {
+            String candidate = suffix == 1 ? base : (base + "_" + suffix);
+            boolean usedInBatch = seenAdmNosInFile.containsKey(candidate)
+                    || existingAdmNos.contains(candidate)
+                    || existingUsernames.contains(candidate);
+            boolean usedInDbFallback = suffix > PRECHECK_AUTO_SUFFIX_LIMIT
+                    && (studentRepository.findByAdmissionNumber(candidate).isPresent()
+                            || userRepository.findByUsername(candidate).isPresent());
+            if (!usedInBatch && !usedInDbFallback) {
+                return candidate;
+            }
+            suffix++;
+        }
+    }
+
+    private String[] resolveGradeAndSection(
+            String classNameRaw, String gradeRaw, String sectionRaw, String sheetName) {
+        if (!classNameRaw.isEmpty()) {
+            String cleaned = classNameRaw.trim();
+            if (cleaned.toLowerCase().startsWith("class ")) {
+                cleaned = cleaned.substring(6).trim();
+            }
+            if (cleaned.contains(" ")) {
+                String[] parts = cleaned.split(" ", 2);
+                return new String[]{parts[0], parts[1].trim()};
+            }
+            return new String[]{cleaned, sectionRaw.isEmpty() ? "A" : sectionRaw};
+        }
+        if (!gradeRaw.isEmpty()) {
+            return new String[]{gradeRaw, sectionRaw.isEmpty() ? "A" : sectionRaw};
+        }
+        String sheetClass = sheetName.trim();
+        if (sheetClass.toLowerCase().startsWith("class ")) {
+            sheetClass = sheetClass.substring(6).trim();
+        }
+        return new String[]{sheetClass, "A"};
     }
 
     private int persistBatch(List<StagedStudentRow> stagedRows) {
@@ -221,29 +294,32 @@ public class BulkImportService {
         for (StagedStudentRow staged : stagedRows) {
             // 1. Phân giải/Tạo lớp học
             String classKey = staged.grade + "_" + staged.section;
-            SchoolClass schoolClass = classCache.computeIfAbsent(classKey, k ->
-                    classRepository.findByGradeAndSection(staged.grade, staged.section)
+            SchoolClass schoolClass = classCache.computeIfAbsent(classKey,
+                    k -> classRepository.findByGradeAndSection(staged.grade, staged.section)
                             .orElseGet(() -> {
                                 SchoolClass newClass = new SchoolClass();
                                 newClass.setGrade(staged.grade);
                                 newClass.setSection(staged.section);
                                 return classRepository.save(newClass);
-                            })
-            );
+                            }));
 
             // 2. Phân giải/Tạo phụ huynh
             Parent parent = null;
             if (!staged.primaryPhone.isEmpty()) {
                 final String phone = staged.primaryPhone;
-                final String pName = (staged.parentName != null && !staged.parentName.isEmpty()) ? staged.parentName : "Parent";
-                parent = parentCache.computeIfAbsent(phone, pKey ->
-                        parentRepository.findByPhone(phone)
+                final String pName = (staged.parentName != null && !staged.parentName.isEmpty()) ? staged.parentName
+                        : "Parent";
+                parent = parentCache.computeIfAbsent(phone,
+                        pKey -> parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(phone))
                                 .orElseGet(() -> {
                                     User user = userRepository.findByUsername(phone).orElseGet(() -> {
                                         User u = new User();
                                         u.setUsername(phone);
-                                        u.setPassword(encoder.encode("123456"));
+                                        u.setPassword(encoder.encode(
+                                                com.school.backend.util.PasswordGeneratorUtil
+                                                        .generateRandomPassword()));
                                         u.setRole(Role.PARENT);
+                                        u.setMustChangePassword(false);
                                         return userRepository.save(u);
                                     });
 
@@ -252,8 +328,7 @@ public class BulkImportService {
                                     newParent.setPhone(phone);
                                     newParent.setUser(user);
                                     return parentRepository.save(newParent);
-                                })
-                );
+                                }));
             }
 
             // 3. Tạo tài khoản User cho Học sinh
@@ -282,15 +357,17 @@ public class BulkImportService {
             allStudents.add(student);
         }
 
-        studentRepository.saveAll(allStudents);
-        log.info("Bulk import completed successfully: {} students imported", allStudents.size());
-        return allStudents.size();
+        List<Student> savedStudents = studentRepository.saveAll(allStudents);
+        studentRelationSyncService.syncBatch(savedStudents);
+        log.info("Bulk import completed successfully: {} students imported (with Dual-Write)", savedStudents.size());
+        return savedStudents.size();
     }
 
     private Map<String, Integer> extractColumnMap(Row headerRow) {
         Map<String, Integer> map = new HashMap<>();
         for (Cell cell : headerRow) {
-            if (cell == null) continue;
+            if (cell == null)
+                continue;
             String header = getCellValue(cell).trim().toLowerCase().replaceAll("[\\n\\r]", "");
             int colIdx = cell.getColumnIndex();
 
@@ -310,7 +387,8 @@ public class BulkImportService {
                 if (!map.containsKey("parentName")) {
                     map.put("parentName", colIdx);
                 }
-            } else if (header.contains("phone") || header.contains("mobile") || header.contains("contact") || header.contains("no.")) {
+            } else if (header.contains("phone") || header.contains("mobile") || header.contains("contact")
+                    || header.contains("no.")) {
                 if (!header.contains("adm") && !header.contains("s.no") && !header.contains("serial")) {
                     map.put("phone", colIdx);
                 }
@@ -320,7 +398,8 @@ public class BulkImportService {
     }
 
     private String extractPrimaryPhone(String phoneRaw) {
-        if (phoneRaw == null || phoneRaw.isEmpty()) return "";
+        if (phoneRaw == null || phoneRaw.isEmpty())
+            return "";
         String cleaned = phoneRaw.replaceAll("[^0-9,/]", "");
         String[] parts = cleaned.split("[,/]");
         if (parts.length > 0) {
@@ -334,15 +413,18 @@ public class BulkImportService {
     }
 
     private String getSafeCellValue(Row row, Integer colIdx) {
-        if (colIdx == null || colIdx < 0) return "";
+        if (colIdx == null || colIdx < 0)
+            return "";
         Cell cell = row.getCell(colIdx);
-        if (cell == null) return "";
+        if (cell == null)
+            return "";
         DataFormatter formatter = new DataFormatter();
         return formatter.formatCellValue(cell).trim();
     }
 
     private String getCellValue(Cell cell) {
-        if (cell == null) return "";
+        if (cell == null)
+            return "";
         DataFormatter formatter = new DataFormatter();
         return formatter.formatCellValue(cell);
     }

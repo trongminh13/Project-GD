@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.*;
 import com.school.backend.enums.AttendanceStatus;
 import com.school.backend.payload.request.LeaveRequestCreateRequest;
@@ -31,6 +32,9 @@ public class LeaveRequestService {
 
     @Autowired
     private ParentRepository parentRepository;
+
+    @Autowired
+    private BlindIndexHelper blindIndexHelper;
 
     @Autowired
     private GuardianStudentRepository guardianStudentRepository;
@@ -69,7 +73,7 @@ public class LeaveRequestService {
             throw new IllegalArgumentException("Ngày kết thúc nghỉ không thể trước ngày bắt đầu nghỉ.");
         }
 
-        Parent guardian = parentRepository.findByPhone(guardianPhone)
+        Parent guardian = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(guardianPhone))
                 .orElseThrow(() -> new AccessDeniedException("Hồ sơ phụ huynh không tồn tại trong hệ thống."));
 
         Student student = studentRepository.findById(req.getStudentId())
@@ -195,7 +199,7 @@ public class LeaveRequestService {
     }
 
     public List<LeaveRequest> getGuardianLeaveRequests(String guardianPhone) {
-        Parent guardian = parentRepository.findByPhone(guardianPhone)
+        Parent guardian = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(guardianPhone))
                 .orElseThrow(() -> new AccessDeniedException("Hồ sơ phụ huynh không tồn tại."));
         return leaveRequestRepository.findBySubmittedByGuardianIdOrderByCreatedAtDesc(guardian.getId());
     }
@@ -226,7 +230,7 @@ public class LeaveRequestService {
 
         if (isParent) {
             boolean isAuthorized = false;
-            Optional<Parent> parentOpt = parentRepository.findByPhone(currentUsername);
+            Optional<Parent> parentOpt = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(currentUsername));
             if (parentOpt.isPresent()) {
                 isAuthorized = guardianStudentRepository.findByGuardianIdAndStudentId(parentOpt.get().getId(), studentId).isPresent();
             }

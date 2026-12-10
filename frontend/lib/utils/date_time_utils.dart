@@ -28,14 +28,20 @@ class DateTimeUtils {
     return '$dayOfWeek, $day/$month/$year';
   }
 
+  /// Thứ Hai của tuần chứa [date] (00:00 local).
+  static DateTime mondayOfWeek(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  }
+
   /// Tính toán nhãn tuần học. Ví dụ: "Tuần 12–16/10 (tuần này)"
   static String getWeekLabel(int weekOffset, {DateTime? anchorDate}) {
-    final base = anchorDate ?? DateTime(2026, 10, 12);
+    final base = mondayOfWeek(anchorDate ?? DateTime.now());
     final monday = base.add(Duration(days: 7 * weekOffset));
     final friday = monday.add(const Duration(days: 4));
 
-    final mondayDay = monday.day;
-    final fridayDay = friday.day;
+    final mondayDay = monday.day.toString().padLeft(2, '0');
+    final fridayDay = friday.day.toString().padLeft(2, '0');
     final month = friday.month.toString().padLeft(2, '0');
 
     final suffix = weekOffset == 0 ? ' (tuần này)' : '';
@@ -67,7 +73,9 @@ class DateTimeUtils {
             int.parse(parts[2]),
             int.parse(parts[1]),
             int.parse(parts[0]),
-            23, 59, 59,
+            23,
+            59,
+            59,
           );
         }
       } else {

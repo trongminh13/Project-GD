@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/services/homework_mock_content_provider.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:provider/provider.dart';
@@ -20,10 +21,12 @@ class StudentHomeworkResultScreen extends StatefulWidget {
   });
 
   @override
-  State<StudentHomeworkResultScreen> createState() => _StudentHomeworkResultScreenState();
+  State<StudentHomeworkResultScreen> createState() =>
+      _StudentHomeworkResultScreenState();
 }
 
-class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScreen> {
+class _StudentHomeworkResultScreenState
+    extends State<StudentHomeworkResultScreen> {
   static const Color _kPrimaryBlue = AppColors.primaryBlue;
   static const Color _kTextMain = AppColors.textMain;
   static const Color _kTextMuted = AppColors.textMuted;
@@ -74,16 +77,25 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildContent(context));
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: _kBgColor,
         appBar: AppBar(
           backgroundColor: _kPrimaryBlue,
           foregroundColor: Colors.white,
-          title: const Text('Kết quả bài tập', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          title: const Text(
+            'Kết quả bài tập',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           elevation: 0,
         ),
-        body: const Center(child: CircularProgressIndicator(color: _kPrimaryBlue)),
+        body: const Center(
+          child: CircularProgressIndicator(color: _kPrimaryBlue),
+        ),
       );
     }
 
@@ -95,7 +107,12 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
           foregroundColor: Colors.white,
           title: const Text('Kết quả bài tập'),
         ),
-        body: const Center(child: Text('Không thể tải kết quả bài làm.', style: TextStyle(color: _kTextMain))),
+        body: const Center(
+          child: Text(
+            'Không thể tải kết quả bài làm.',
+            style: TextStyle(color: _kTextMain),
+          ),
+        ),
       );
     }
 
@@ -122,7 +139,10 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
       appBar: AppBar(
         backgroundColor: _kPrimaryBlue,
         foregroundColor: Colors.white,
-        title: const Text('Kết quả bài làm', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Kết quả bài làm',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         elevation: 0,
       ),
       body: ListView(
@@ -142,7 +162,10 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       color: _kPrimaryBlue.withValues(alpha: 0.1),
                       child: Text(
                         subject,
@@ -154,7 +177,10 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       color: isGraded ? _kOkGreen : _kWarningAmber,
                       child: Text(
                         isGraded ? 'ĐÃ CHẤM ĐIỂM' : 'ĐANG CHỜ CHẤM',
@@ -196,19 +222,31 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                           ),
                         ),
                         Text(
-                          isGraded ? 'Điểm tổng kết' : 'Điểm trắc nghiệm (Tự luận chờ GV)',
-                          style: const TextStyle(color: _kTextMuted, fontSize: 12),
+                          isGraded
+                              ? 'Điểm tổng kết'
+                              : 'Điểm trắc nghiệm (Tự luận chờ GV)',
+                          style: const TextStyle(
+                            color: _kTextMuted,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
                     const Spacer(),
                     if (isLate)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         color: _kDangerRed.withValues(alpha: 0.1),
                         child: const Text(
                           'Nộp muộn',
-                          style: TextStyle(color: _kDangerRed, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: _kDangerRed,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                   ],
@@ -236,18 +274,30 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.comment_outlined, color: _kWarningAmber, size: 18),
+                      Icon(
+                        Icons.comment_outlined,
+                        color: _kWarningAmber,
+                        size: 18,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Lời nhận xét của Giáo viên',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _kTextMain),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: _kTextMain,
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     feedback,
-                    style: const TextStyle(fontSize: 13.5, height: 1.4, color: _kTextMain),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      color: _kTextMain,
+                    ),
                   ),
                 ],
               ),
@@ -257,13 +307,21 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
           const SizedBox(height: 18),
           const Text(
             'Chi tiết câu trả lời & Lời giải',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _kTextMain),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: _kTextMain,
+            ),
           ),
           const SizedBox(height: 10),
 
           // Danh sách chi tiết từng câu
           for (int i = 0; i < questions.length; i++)
-            _buildQuestionResultCard(questions[i], i + 1, ansMap[questions[i]['id'] as int]),
+            _buildQuestionResultCard(
+              questions[i],
+              i + 1,
+              ansMap[questions[i]['id'] as int],
+            ),
         ],
       ),
     );
@@ -292,7 +350,8 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
 
     final scoreAchieved = studentAns?['score'] as num?;
     final teacherNote = studentAns?['teacherNote'] as String?;
-    final selectedOptIds = (studentAns?['selectedOptionIds'] as List<dynamic>?)
+    final selectedOptIds =
+        (studentAns?['selectedOptionIds'] as List<dynamic>?)
             ?.map((e) => e as int)
             .toList() ??
         [];
@@ -315,12 +374,22 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
             children: [
               Text(
                 'Câu $order',
-                style: AppTypography.title(level, fontWeight: FontWeight.bold, fontSize: 13, color: _kTextMain),
+                style: AppTypography.title(
+                  level,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: _kTextMain,
+                ),
               ),
               if (scoreAchieved != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  color: (isCorrect ? _kOkGreen : _kDangerRed).withValues(alpha: 0.1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  color: (isCorrect ? _kOkGreen : _kDangerRed).withValues(
+                    alpha: 0.1,
+                  ),
                   child: Text(
                     '$scoreAchieved / $points đ',
                     style: AppTypography.title(
@@ -334,14 +403,24 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
               else
                 Text(
                   '$points đ (Chờ chấm)',
-                  style: AppTypography.body(level, fontSize: 12, color: _kTextMuted, fontWeight: FontWeight.w600),
+                  style: AppTypography.body(
+                    level,
+                    fontSize: 12,
+                    color: _kTextMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             content,
-            style: AppTypography.question(level, fontWeight: FontWeight.w600, fontSize: 14.5, color: _kTextMain),
+            style: AppTypography.question(
+              level,
+              fontWeight: FontWeight.w600,
+              fontSize: 14.5,
+              color: _kTextMain,
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -368,11 +447,17 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                 children: [
                   const Text(
                     'Bài làm của học sinh:',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _kTextMuted),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: _kTextMuted,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    (answerText != null && answerText.isNotEmpty) ? answerText : '(Chưa trả lời)',
+                    (answerText != null && answerText.isNotEmpty)
+                        ? answerText
+                        : '(Chưa trả lời)',
                     style: const TextStyle(fontSize: 13, color: _kTextMain),
                   ),
                 ],
@@ -392,10 +477,17 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
                   children: [
                     const Text(
                       'Gợi ý đáp án chuẩn:',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _kOkGreen),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        color: _kOkGreen,
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    Text(correctAnswerText, style: const TextStyle(fontSize: 13, color: _kTextMain)),
+                    Text(
+                      correctAnswerText,
+                      style: const TextStyle(fontSize: 13, color: _kTextMain),
+                    ),
                   ],
                 ),
               ),
@@ -407,7 +499,11 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
             const SizedBox(height: 10),
             Text(
               'Ghi chú GV: $teacherNote',
-              style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: _kWarningAmber),
+              style: const TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: _kWarningAmber,
+              ),
             ),
           ],
           if (explanation != null && explanation.isNotEmpty) ...[
@@ -421,12 +517,20 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline, color: _kPrimaryBlue, size: 16),
+                  const Icon(
+                    Icons.info_outline,
+                    color: _kPrimaryBlue,
+                    size: 16,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Giải thích: $explanation',
-                      style: AppTypography.body(level, fontSize: 12.5, color: _kPrimaryBlue),
+                      style: AppTypography.body(
+                        level,
+                        fontSize: 12.5,
+                        color: _kPrimaryBlue,
+                      ),
                     ),
                   ),
                 ],
@@ -438,7 +542,11 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
     );
   }
 
-  Widget _buildOptionResultRow(Map<String, dynamic> opt, bool isStudentSelected, bool isCorrect) {
+  Widget _buildOptionResultRow(
+    Map<String, dynamic> opt,
+    bool isStudentSelected,
+    bool isCorrect,
+  ) {
     Color? bgColor = Colors.white;
     Color borderColor = _kBorderColor;
     Color iconColor = _kTextMuted;
@@ -461,7 +569,10 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border.all(color: borderColor, width: isStudentSelected || isCorrect ? 1.5 : 1.0),
+        border: Border.all(
+          color: borderColor,
+          width: isStudentSelected || isCorrect ? 1.5 : 1.0,
+        ),
       ),
       child: Row(
         children: [
@@ -473,8 +584,12 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
               style: AppTypography.body(
                 _getEducationLevel(context),
                 fontSize: 13,
-                fontWeight: isStudentSelected || isCorrect ? FontWeight.bold : FontWeight.normal,
-                color: isCorrect ? _kOkGreen : (isStudentSelected ? _kDangerRed : _kTextMain),
+                fontWeight: isStudentSelected || isCorrect
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+                color: isCorrect
+                    ? _kOkGreen
+                    : (isStudentSelected ? _kDangerRed : _kTextMain),
               ),
             ),
           ),
@@ -483,14 +598,28 @@ class _StudentHomeworkResultScreenState extends State<StudentHomeworkResultScree
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               color: isCorrect ? _kOkGreen : _kDangerRed,
-              child: const Text('Em đã chọn', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+              child: const Text(
+                'Em đã chọn',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ] else if (isCorrect) ...[
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               color: _kOkGreen,
-              child: const Text('Đáp án đúng', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+              child: const Text(
+                'Đáp án đúng',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
         ],

@@ -18,6 +18,9 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
 
     private static final List<String> ALLOWED_PREFIXES = List.of(
             "/api/auth/change-password",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/login",
             "/api/auth/signout",
             "/api/auth/signin",
             "/api/auth/send-otp",

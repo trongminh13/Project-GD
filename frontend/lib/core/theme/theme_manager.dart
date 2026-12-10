@@ -31,8 +31,16 @@ class ThemeManager extends ChangeNotifier {
   static const _keyBgImagePath = 'app_bg_image_path';
   static const _keyEducationLevel = 'app_education_level';
 
-  /// Danh sách 8 hình nền học đường có sẵn trong thư mục images/
+  static const String paperBackdropKey = 'paper_backdrop';
+
+  /// Danh sách 9 hình nền học đường (gồm nền giấy mặc định + 8 ảnh trong thư mục images/)
   static const List<AppBackgroundItem> availableBackgrounds = [
+    AppBackgroundItem(
+      key: paperBackdropKey,
+      assetPath: paperBackdropKey,
+      nameVi: 'Giấy Đại Việt',
+      descriptionVi: 'Nền giấy kem cam cổ điển kèm đường kẻ ngang',
+    ),
     AppBackgroundItem(
       key: 'school',
       assetPath: 'images/school.jpg',
@@ -85,7 +93,7 @@ class ThemeManager extends ChangeNotifier {
 
   ThemeMode _mode = ThemeMode.light;
   AppTextColorMode _textColorMode = AppTextColorMode.defaultBlack;
-  String _bgImagePath = 'images/school.jpg';
+  String _bgImagePath = paperBackdropKey;
   EducationLevel _educationLevel = EducationLevel.highSchool;
 
   ThemeMode get mode => _mode;

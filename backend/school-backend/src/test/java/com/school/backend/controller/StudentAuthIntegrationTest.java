@@ -1,15 +1,30 @@
 package com.school.backend.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.school.backend.entity.AcademicYear;
+import com.school.backend.entity.Enrollment;
+import com.school.backend.entity.SchoolClass;
+import com.school.backend.entity.Student;
+import com.school.backend.entity.User;
+import com.school.backend.enums.Role;
 import com.school.backend.payload.request.LoginRequest;
+import com.school.backend.repository.AcademicYearRepository;
+import com.school.backend.repository.EnrollmentRepository;
+import com.school.backend.repository.SchoolClassRepository;
+import com.school.backend.repository.StudentRepository;
+import com.school.backend.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,6 +41,103 @@ public class StudentAuthIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private StudentRepository studentRepository;
+
+    @Autowired
+    private SchoolClassRepository schoolClassRepository;
+
+    @Autowired
+    private AcademicYearRepository academicYearRepository;
+
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void ensureDemoStudentsExist() {
+        AcademicYear currentYear = academicYearRepository.findByIsCurrentTrue().orElseGet(() -> {
+            AcademicYear ay = new AcademicYear();
+            ay.setName("2025-2026");
+            ay.setStartDate(LocalDate.of(2025, 9, 5));
+            ay.setEndDate(LocalDate.of(2026, 5, 31));
+            ay.setIsCurrent(true);
+            ay.setStatus("ACTIVE");
+            return academicYearRepository.save(ay);
+        });
+
+        SchoolClass class1A = ensureClass("1", "A");
+        SchoolClass class6A = ensureClass("6", "A");
+        SchoolClass class10A = ensureClass("10", "A");
+
+        ensureStudent("student01", "STU001", "Nguyễn Minh Anh", "01", class1A, currentYear);
+        ensureStudent("student02", "STU002", "Trần Bảo Nam", "02", class6A, currentYear);
+        ensureStudent("student03", "STU003", "Lê Hoàng Phúc", "03", class10A, currentYear);
+    }
+
+    private SchoolClass ensureClass(String grade, String section) {
+        return schoolClassRepository.findByGradeAndSection(grade, section).orElseGet(() -> {
+            SchoolClass sc = new SchoolClass();
+            sc.setGrade(grade);
+            sc.setSection(section);
+            return schoolClassRepository.save(sc);
+        });
+    }
+
+    private void ensureStudent(
+            String username,
+            String admissionNumber,
+            String name,
+            String rollNo,
+            SchoolClass schoolClass,
+            AcademicYear year) {
+        User user = userRepository.findByUsername(username).orElseGet(() -> {
+            User u = new User();
+            u.setUsername(username);
+            u.setPassword(passwordEncoder.encode("student123"));
+            u.setRole(Role.STUDENT);
+            u.setMustChangePassword(false);
+            return userRepository.save(u);
+        });
+        if (!passwordEncoder.matches("student123", user.getPassword()) || Boolean.TRUE.equals(user.getMustChangePassword())) {
+            user.setPassword(passwordEncoder.encode("student123"));
+            user.setMustChangePassword(false);
+            user = userRepository.save(user);
+        }
+
+        final User linkedUser = user;
+        Student student = studentRepository.findByAdmissionNumber(admissionNumber)
+                .or(() -> studentRepository.findByUserId(linkedUser.getId()))
+                .orElseGet(() -> {
+                    Student s = new Student();
+                    s.setAdmissionNumber(admissionNumber);
+                    s.setName(name);
+                    s.setRollNo(rollNo);
+                    s.setGender("Female");
+                    s.setSchoolClass(schoolClass);
+                    s.setUser(linkedUser);
+                    return studentRepository.save(s);
+                });
+        student.setUser(linkedUser);
+        student.setSchoolClass(schoolClass);
+        student = studentRepository.save(student);
+
+        if (enrollmentRepository.findByStudentIdAndAcademicYearId(student.getId(), year.getId()).isEmpty()) {
+            Enrollment e = new Enrollment();
+            e.setStudent(student);
+            e.setSchoolClass(schoolClass);
+            e.setAcademicYear(year);
+            e.setEnrollmentDate(LocalDate.now());
+            e.setStatus("ENROLLED");
+            enrollmentRepository.save(e);
+        }
+    }
 
     @Test
     @DisplayName("TC-AUTH-STU-01: student01 (Cấp 1 Tiểu học) logs in and gets PRIMARY profile")

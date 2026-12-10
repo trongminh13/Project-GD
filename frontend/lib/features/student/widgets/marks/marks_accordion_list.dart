@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:ashadeep/models/markbook.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
 /// Danh sách môn học dạng thẻ mở rộng (Accordion List View)

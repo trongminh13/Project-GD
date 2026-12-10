@@ -64,10 +64,12 @@ public class MaterialService {
         Material saved = materialRepository.save(m);
 
         if (req.getFileName() != null && req.getFileUrl() != null) {
+            String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(req.getFileName());
+            String safeFileUrl = com.school.backend.util.MaterialPathUtils.validateFileUrl(req.getFileUrl());
             MaterialFile file = new MaterialFile();
             file.setMaterial(saved);
-            file.setFileName(req.getFileName());
-            file.setFileUrl(req.getFileUrl());
+            file.setFileName(safeFileName);
+            file.setFileUrl(safeFileUrl);
             file.setVersion(1);
             file = materialFileRepository.save(file);
 
@@ -155,21 +157,19 @@ public class MaterialService {
         }
 
         try {
-            java.nio.file.Path baseDir = java.nio.file.Paths.get("uploads/materials").toAbsolutePath().normalize();
+            java.nio.file.Path baseDir = com.school.backend.util.MaterialPathUtils.getMaterialsBaseDir();
             java.nio.file.Files.createDirectories(baseDir);
-            java.nio.file.Path resolvedPath = baseDir.resolve(mf.getFileName()).normalize();
-            if (!resolvedPath.startsWith(baseDir)) {
-                throw new SecurityException("Phát hiện hành vi Path Traversal bất hợp pháp.");
-            }
+            java.nio.file.Path resolvedPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
 
             if (!java.nio.file.Files.exists(resolvedPath) || !java.nio.file.Files.isReadable(resolvedPath)) {
                 return org.springframework.http.ResponseEntity.notFound().build();
             }
 
+            String safeDownloadName = resolvedPath.getFileName().toString();
             org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(resolvedPath.toUri());
             return org.springframework.http.ResponseEntity.ok()
                     .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
-                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + mf.getFileName() + "\"")
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeDownloadName + "\"")
                     .body(resource);
         } catch (java.io.IOException e) {
             throw new RuntimeException("Không thể đọc tệp tin: " + e.getMessage());

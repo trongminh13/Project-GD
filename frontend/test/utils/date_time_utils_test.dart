@@ -9,7 +9,10 @@ void main() {
       expect(formatted, 'Thứ Hai, 12/10/2026');
 
       final sunday = DateTime(2026, 10, 18); // Chủ Nhật
-      expect(DateTimeUtils.formatVietnameseFullDate(sunday), 'Chủ Nhật, 18/10/2026');
+      expect(
+        DateTimeUtils.formatVietnameseFullDate(sunday),
+        'Chủ Nhật, 18/10/2026',
+      );
     });
 
     test('getWeekLabel returns correct week range', () {
@@ -21,7 +24,39 @@ void main() {
       expect(nextWeek, 'Tuần 19–23/10');
 
       final prevWeek = DateTimeUtils.getWeekLabel(-1, anchorDate: anchor);
-      expect(prevWeek, 'Tuần 5–9/10');
+      expect(prevWeek, 'Tuần 05–09/10');
+    });
+
+    test('mondayOfWeek normalises any day to Monday', () {
+      expect(
+        DateTimeUtils.mondayOfWeek(DateTime(2026, 10, 14, 15, 30)),
+        DateTime(2026, 10, 12),
+      );
+      expect(
+        DateTimeUtils.mondayOfWeek(DateTime(2026, 10, 12)),
+        DateTime(2026, 10, 12),
+      );
+      expect(
+        DateTimeUtils.mondayOfWeek(DateTime(2026, 10, 18)),
+        DateTime(2026, 10, 12),
+      );
+    });
+
+    test('getWeekLabel keeps two digits and crosses month/year', () {
+      final anchor = DateTime(2026, 10, 14);
+
+      expect(
+        DateTimeUtils.getWeekLabel(0, anchorDate: anchor),
+        'Tuần 12–16/10 (tuần này)',
+      );
+      expect(
+        DateTimeUtils.getWeekLabel(-1, anchorDate: anchor),
+        'Tuần 05–09/10',
+      );
+      expect(
+        DateTimeUtils.getWeekLabel(0, anchorDate: DateTime(2026, 12, 30)),
+        'Tuần 28–01/01 (tuần này)',
+      );
     });
 
     test('parseLessonTimeRange parses dash ranges properly', () {

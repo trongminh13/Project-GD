@@ -1,0 +1,30 @@
+{
+  "scanned": "2026-11-30",
+  "findings": {
+    "fonts": "Flutter app uses AppTypography by education level (frontend/lib/core/theme/app_typography.dart:3-16); HTML prototypes carried ad-hoc system/Nunito/Plus Jakarta stacks",
+    "palette": "Flutter AppColors (frontend/lib/core/theme/app_colors.dart:18-25); HTML prototypes used literal hex across inline styles and JS",
+    "motion": "index.html uses opacity/transform transitions with prefers-reduced-motion fallback (frontend/web/index.html:1487)",
+    "spacing": "No project-wide scale in HTML prototypes; Flutter uses SizedBox increments",
+    "framework": "Spring Boot backend + Flutter client; 4 audited HTML surfaces are prototype/shell/bundler artifacts"
+  },
+  "preserve": [
+    "all 26 inline handlers",
+    "all 7 form fields",
+    "all ids, routes and template bindings",
+    "layout of the admin dashboard and animal card",
+    "mascot as user-confirmed product identity"
+  ],
+  "introduce": [
+    "per-file :root token blocks",
+    "check stamp on each stylesheet",
+    "overflow-x: clip on html and body",
+    "instant :focus-visible rings and active/disabled states",
+    "visible-by-default loading states scoped under .js"
+  ],
+  "signals": {
+    "design_md": null,
+    "brand_spec": null,
+    "project_agents_md_section_b": null,
+    "genre": "playful + modern-minimal (inferred, app scope, universal gates only)"
+  }
+}

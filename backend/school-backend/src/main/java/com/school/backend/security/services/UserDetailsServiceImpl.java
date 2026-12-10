@@ -1,5 +1,6 @@
 package com.school.backend.security.services;
 
+import com.school.backend.config.BlindIndexHelper;
 import com.school.backend.entity.Parent;
 import com.school.backend.entity.User;
 import com.school.backend.repository.ParentRepository;
@@ -19,11 +20,14 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Autowired
     ParentRepository parentRepository;
 
+    @Autowired
+    BlindIndexHelper blindIndexHelper;
+
     @Override
     @Transactional
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsername(username)
-                .or(() -> parentRepository.findByPhone(username).map(Parent::getUser))
+                .or(() -> parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(username)).map(Parent::getUser))
                 .orElseThrow(() -> new UsernameNotFoundException("User Not Found with username or phone: " + username));
 
         return UserDetailsImpl.build(user);

@@ -12,10 +12,14 @@ public class EncryptionInitializer {
     @Autowired
     private EncryptionConfig.StringEncryptor stringEncryptor;
 
+    @Autowired
+    private BlindIndexHelper blindIndexHelper;
+
     @PostConstruct
     public void init() {
         EncryptedStringConverter.setEncryptor(stringEncryptor);
         EncryptedLocalDateConverter.setEncryptor(stringEncryptor);
+        BlindIndexHelper.setStaticInstance(blindIndexHelper);
         System.out.println("Encryption converters initialized successfully");
     }
 }

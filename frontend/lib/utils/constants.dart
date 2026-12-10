@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter/foundation.dart';
+import 'package:ashadeep/core/theme/app_colors.dart' as core;
 
+/// Legacy compatibility facade cho `AppColors`.
+///
+/// Nguồn chuẩn là `core/theme/app_colors.dart`. Các alias ở đây chỉ để tránh
+/// diff lớn trong giai đoạn migrate; không định nghĩa màu brand/status mới và
+/// sẽ được xoá dần sau khi các màn chuyển sang import core.
 class AppColors {
   // Light Mode Colors
   static const Color lightBackground = Color(0xFFFAFAFA);
@@ -11,7 +17,7 @@ class AppColors {
   static const Color lightTextPrimary = Color(0xFF1A1A1A);
   static const Color lightTextSecondary = Color(0xFF5F5F5F);
   static const Color lightTextTertiary = Color(0xFF9E9E9E);
-  static const Color lightPrimary = Color(0xFF1A237E);
+  static const Color lightPrimary = core.AppColors.primary;
   static const Color lightSecondary = Color(0xFF800020);
   static const Color lightSilver = Color(0xFF9E9E9E);
   static const Color lightBorder = Color(0xFFE0E0E0);
@@ -25,16 +31,16 @@ class AppColors {
   static const Color darkTextPrimary = Color(0xFFF5F5F5);
   static const Color darkTextSecondary = Color(0xFFA8A8A8);
   static const Color darkTextTertiary = Color(0xFF6B6B6B);
-  static const Color darkPrimary = Color(0xFF5C6BC0);
+  static const Color darkPrimary = core.AppColors.primaryDark;
   static const Color darkSecondary = Color(0xFFE04868);
   static const Color darkSilver = Color(0xFFC0C0C0);
   static const Color darkBorder = Color(0xFF2A2A2A);
   static const Color darkDivider = Color(0xFF1F1F1F);
 
-  // Shared Status Colors
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFFA726);
-  static const Color error = Color(0xFFEF5350);
+  // Shared Status Colors (alias về core semantic tokens)
+  static const Color success = core.AppColors.success;
+  static const Color warning = core.AppColors.warning;
+  static const Color error = core.AppColors.error;
 
   // Splash Screen
   static const Color splashBackground = Color(0xFF0D1454);
@@ -94,13 +100,15 @@ class ApiConstants {
       return _envBaseUrl;
     }
 
-    // 2. Nếu có trong .env cục bộ (khi dev chạy local)
-    try {
-      final envVal = dotenv.env['API_BASE_URL'];
-      if (envVal != null && envVal.isNotEmpty) {
-        return envVal;
-      }
-    } catch (_) {}
+    // 2. Nếu có trong .env cục bộ (chỉ dùng khi dev chạy debug local)
+    if (kDebugMode) {
+      try {
+        final envVal = dotenv.env['API_BASE_URL'];
+        if (envVal != null && envVal.isNotEmpty) {
+          return envVal;
+        }
+      } catch (_) {}
+    }
 
     // 3. Nếu đang chạy với cờ DEMO_MODE thì không bắt buộc URL thật
     if (isDemoMode) {

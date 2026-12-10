@@ -89,7 +89,7 @@ Xem chi tiết tại `04-test-data/accounts.md`.
 | Giao diện (P2/P3) | Màn hình Flutter, trạng thái rỗng/lỗi | ~20 |
 | Hiệu năng (P2) | Thời gian phản hồi cơ bản | ~5 |
 
-**Tổng ước tính:** ~185 test case
+**Tổng thực tế đã thiết kế:** 196 test case (đồng bộ với `qa/README.md` và `qa/06-execution-reports/`)
 
 ---
 

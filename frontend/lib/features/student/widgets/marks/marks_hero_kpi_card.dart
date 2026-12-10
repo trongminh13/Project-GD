@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ashadeep/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
 /// Thẻ Hero KPI hiển thị ĐTB, xếp loại danh hiệu và các chỉ số phụ của kỳ học
@@ -9,10 +8,10 @@ class MarksHeroKpiCard extends StatelessWidget {
   final IconData rankIcon;
   final Color rankColor;
   final Color rankBg;
-  final StudentMarkbook markbook;
-  final String level;
   final int selectedSemester;
-  final int perfectCount;
+  final int evaluatedCount;
+  final int count9;
+  final int count8;
 
   const MarksHeroKpiCard({
     super.key,
@@ -21,17 +20,17 @@ class MarksHeroKpiCard extends StatelessWidget {
     required this.rankIcon,
     required this.rankColor,
     required this.rankBg,
-    required this.markbook,
-    required this.level,
     required this.selectedSemester,
-    this.perfectCount = 0,
+    required this.evaluatedCount,
+    required this.count9,
+    required this.count8,
   });
 
   @override
   Widget build(BuildContext context) {
     final semTitle = selectedSemester == 1
-        ? 'HỌC KỲ I'
-        : (selectedSemester == 2 ? 'HỌC KỲ II' : 'CẢ NĂM');
+        ? 'học kỳ I'
+        : (selectedSemester == 2 ? 'học kỳ II' : 'cả năm');
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -62,11 +61,11 @@ class MarksHeroKpiCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'ĐIỂM TRUNG BÌNH $semTitle',
+                          'Điểm trung bình $semTitle',
                           style: const TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
                             color: AppColors.textSub,
                           ),
                         ),
@@ -82,6 +81,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 36,
                                 fontWeight: FontWeight.w900,
+                                letterSpacing: 0,
                                 color: AppColors.textMainOf(context),
                                 height: 1.0,
                               ),
@@ -91,6 +91,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
+                                letterSpacing: 0,
                                 color: AppColors.textSub,
                               ),
                             ),
@@ -121,7 +122,8 @@ class MarksHeroKpiCard extends StatelessWidget {
                           academicRank,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
                             color: rankColor,
                           ),
                           textAlign: TextAlign.center,
@@ -149,7 +151,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                     child: _buildKpiMiniItem(
                       context,
                       label: 'Số môn đánh giá',
-                      value: '${markbook.subjects.length}',
+                      value: evaluatedCount > 0 ? '$evaluatedCount' : '—',
                     ),
                   ),
                 ),
@@ -162,14 +164,8 @@ class MarksHeroKpiCard extends StatelessWidget {
                     ),
                     child: _buildKpiMiniItem(
                       context,
-                      label: level == 'PRIMARY'
-                          ? 'Hoàn thành môn'
-                          : 'Môn đạt Giỏi',
-                      value: level == 'PRIMARY'
-                          ? '100%'
-                          : (perfectCount > 0
-                                ? '$perfectCount môn 10'
-                                : '8 môn ≥ 8.0'),
+                      label: 'Môn đạt ≥ 9.0',
+                      value: evaluatedCount > 0 ? '$count9' : '—',
                     ),
                   ),
                 ),
@@ -182,8 +178,8 @@ class MarksHeroKpiCard extends StatelessWidget {
                     ),
                     child: _buildKpiMiniItem(
                       context,
-                      label: 'Tiến độ học tập',
-                      value: '100%',
+                      label: 'Môn đạt ≥ 8.0',
+                      value: evaluatedCount > 0 ? '$count8' : '—',
                     ),
                   ),
                 ),
@@ -204,11 +200,11 @@ class MarksHeroKpiCard extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          label.toUpperCase(),
+          label,
           style: const TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.3,
+            letterSpacing: 0,
             color: AppColors.textSub,
           ),
           textAlign: TextAlign.center,
@@ -218,11 +214,12 @@ class MarksHeroKpiCard extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           value,
+          key: ValueKey('kpi-value-$label'),
           style: TextStyle(
             fontSize: 15.5,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: AppColors.textMainOf(context),
-            letterSpacing: -0.2,
+            letterSpacing: 0,
           ),
           textAlign: TextAlign.center,
           maxLines: 1,

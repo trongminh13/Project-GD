@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:intl/intl.dart';
 import 'package:ashadeep/core/services/teacher_service.dart';
@@ -22,17 +23,21 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(context, _buildScreenContent(context));
+  }
+
+  Widget _buildScreenContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(
-        title: const Text('Mark Teacher Attendance'),
+        title: const Text('Chấm công giáo viên'),
         elevation: 0,
         actions: [
           TextButton.icon(
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Attendance Saved Successfully!'),
+                  content: Text('Đã lưu chấm công thành công!'),
                   backgroundColor: AppColors.success,
                 ),
               );
@@ -40,7 +45,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
             },
             icon: const Icon(Icons.check_circle, color: Colors.white),
             label: const Text(
-              'SAVE',
+              'LƯU',
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -58,11 +63,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Date: ${DateFormat('dd MMM yyyy').format(DateTime.now())}',
+                  'Ngày: ${DateFormat('dd/MM/yyyy').format(DateTime.now())}',
                   style: AppTextStyles.heading2(context).copyWith(fontSize: 16),
                 ),
                 Chip(
-                  label: Text('Total: ${_teachers.length}'),
+                  label: Text('Tổng: ${_teachers.length}'),
                   backgroundColor: AppColors.primaryOf(context),
                   labelStyle: const TextStyle(color: Colors.white),
                 ),
@@ -87,7 +92,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                     ), // Reduced padding for compact look
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                        backgroundColor: AppColors.primaryOf(
+                          context,
+                        ).withValues(alpha: 0.1),
                         child: Text(
                           teacher['name'][0],
                           style: TextStyle(
@@ -104,9 +111,17 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildStatusButton(teacher, 'Present', AppColors.success),
+                          _buildStatusButton(
+                            teacher,
+                            'Present',
+                            AppColors.success,
+                          ),
                           const SizedBox(width: 8),
-                          _buildStatusButton(teacher, 'Absent', AppColors.error),
+                          _buildStatusButton(
+                            teacher,
+                            'Absent',
+                            AppColors.error,
+                          ),
                         ],
                       ),
                     ),
@@ -139,12 +154,16 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         decoration: BoxDecoration(
           color: isSelected ? color : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? color : AppColors.borderOf(context)),
+          border: Border.all(
+            color: isSelected ? color : AppColors.borderOf(context),
+          ),
         ),
         child: Text(
           status,
           style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.textSecondaryOf(context),
+            color: isSelected
+                ? Colors.white
+                : AppColors.textSecondaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 12,
           ),

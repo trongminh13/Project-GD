@@ -159,6 +159,7 @@ backend/school-backend/boot.log
 *.dump
 *.sql.bak
 *.tar
+/database/migrations/qa-project-505105-1f304b979d01.json
 
 # Demo & Mockups
 Demo*.html

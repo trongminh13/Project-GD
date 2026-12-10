@@ -2,6 +2,7 @@ package com.school.backend.controller;
 
 import com.school.backend.entity.Student;
 import com.school.backend.payload.request.StudentCreateRequest;
+import com.school.backend.security.SchoolAccessPolicy;
 import com.school.backend.service.StudentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,9 @@ public class StudentController {
     @Autowired
     private StudentService studentService;
 
+    @Autowired
+    private SchoolAccessPolicy accessPolicy;
+
     @GetMapping
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
     public Page<Student> getAllStudents(
@@ -49,14 +53,12 @@ public class StudentController {
         return ResponseEntity.ok(wards);
     }
 
-    // IDOR Protection: PARENT is restricted from directly accessing arbitrary student IDs.
-    // PARENT must use /my-wards instead.
+    // IDOR Protection: PARENT chỉ dùng /my-wards; TEACHER chỉ xem được học sinh thuộc lớp mình chủ nhiệm/giảng dạy.
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER')")
-    public ResponseEntity<Student> getStudentById(@PathVariable Long id) {
-        return studentService.getStudentById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Student> getStudentById(@PathVariable Long id, Authentication auth) {
+        Student student = accessPolicy.verifyCanAccessStudent(auth, id);
+        return ResponseEntity.ok(student);
     }
 
     @PostMapping
