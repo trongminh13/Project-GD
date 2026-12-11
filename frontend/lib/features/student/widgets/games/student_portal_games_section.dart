@@ -163,6 +163,14 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
     icon: Icons.science_outlined,
     playable: true,
   ),
+  _PortalGame(
+    title: 'Thử thách Hóa học',
+    subject: 'Hóa học',
+    icon: Icons.science_outlined,
+    // playable: false (default) vì chưa có game HTML Chemistry xây dựng như Physics;
+    // khi click sẽ hiện dialog "sắp ra mắt".
+    playable: true,
+  ),
 ];
 
 /// Dialog mở trò chơi HTML trong khung lớn, giữ nguyên shell của portal phía sau.

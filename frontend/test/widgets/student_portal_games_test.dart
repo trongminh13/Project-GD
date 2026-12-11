@@ -42,7 +42,7 @@ Widget _portalHome({required bool dark}) {
   );
 }
 
-const _gameTitles = <String>['Thử thách Vật lý'];
+const _gameTitles = <String>['Thử thách Vật lý', 'Thử thách Hóa học'];
 
 void main() {
   Future<void> pumpAt(

@@ -70,6 +70,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
+    expect(find.text('Thử thách Hóa học'), findsOneWidget);
     expect(find.text('Chơi ngay'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('student_portal_game_cover')));
