@@ -552,7 +552,7 @@ void main() {
     );
 
     testWidgets(
-      'TC-NAV-16: Marks tab features Hero KPI Card with prominent Rank Box, solid black grid dividers, and no progress bars',
+      'TC-NAV-16: Marks tab features Hero KPI Card with prominent Rank Box, theme divider grid lines, and no progress bars',
       (tester) async {
         await tester.pumpWidget(
           const MaterialApp(home: StudentDashboardScreen()),
@@ -570,16 +570,19 @@ void main() {
         // 2. Verify LinearProgressIndicator is completely removed from subject cards
         expect(find.byType(LinearProgressIndicator), findsNothing);
 
-        // 3. Verify KPI dividers use solid black border color
+        // 3. Verify KPI dividers use the shared theme divider color
+        final dividerColor = Theme.of(
+          tester.element(find.byType(StudentDashboardScreen)),
+        ).dividerColor;
         final dividers = tester.widgetList<Container>(
           find.byWidgetPredicate((widget) {
-            if (widget is Container && widget.color == Colors.black) {
+            if (widget is Container && widget.color == dividerColor) {
               return true;
             }
             return false;
           }),
         );
-        // At least horizontal divider + 2 vertical dividers = 3 black dividing line containers
+        // At least horizontal divider + 2 vertical dividers = 3 dividing lines
         expect(dividers.length, greaterThanOrEqualTo(3));
       },
     );

@@ -286,3 +286,8 @@ flutter build web        # Web
 ## License
 
 See [LICENSE](LICENSE) for details.
+
+## Game HTML Files
+
+- Nguồn gốc của game HTML: `game/` (ví dụ `game/Cứu Bóng Đèn.html`).
+- Bản copy đã đưa vào Flutter web: `frontend/web/games/` (ví dụ `frontend/web/games/cuu-bong-den.html`). Hai bản có thể lệch nhau; bản trong web là bản copy.

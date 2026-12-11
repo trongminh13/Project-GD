@@ -423,4 +423,41 @@ class AppColors {
 
   static Color timetablePeriodBadgeTextOf(BuildContext context) =>
       _isDark(context) ? _timetablePeriodTextDark : _timetablePeriodTextLight;
+
+  // Nền pastel nửa trái thẻ tiết học desktop (chỉ chế độ "Theo ngày").
+  // Chọn ổn định theo môn + số tiết (pseudo-random) để không đổi màu khi
+  // rebuild/scroll; màu nhạt, tương phản đủ với `onSurface` ở light và dark.
+  static const List<Color> _lessonTintLight = <Color>[
+    Color(0xFFEAF2FF),
+    Color(0xFFE8F7EE),
+    Color(0xFFFFF3E2),
+    Color(0xFFF2ECFF),
+    Color(0xFFFFEDF1),
+    Color(0xFFEEF6E5),
+  ];
+  static const List<Color> _lessonTintDark = <Color>[
+    Color(0xFF1A2637),
+    Color(0xFF172B22),
+    Color(0xFF2D2419),
+    Color(0xFF241D33),
+    Color(0xFF2E1F25),
+    Color(0xFF222B1B),
+  ];
+
+  static int _lessonTintIndex(String subject, int lessonIndex) {
+    var sum = 0;
+    for (final unit in subject.codeUnits) {
+      sum = (sum + unit) % 100000;
+    }
+    return (sum + lessonIndex * 7) % _lessonTintLight.length;
+  }
+
+  static Color lessonTintOf(
+    BuildContext context,
+    String subject,
+    int lessonIndex,
+  ) {
+    final palette = _isDark(context) ? _lessonTintDark : _lessonTintLight;
+    return palette[_lessonTintIndex(subject, lessonIndex)];
+  }
 }

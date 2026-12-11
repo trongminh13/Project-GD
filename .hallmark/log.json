@@ -230,5 +230,89 @@
       "unverified": "Screenshot trình duyệt thật trên/dưới 60rem và 4 trạng thái loading/empty/error/full chưa chạy",
       "note": "không dùng sloplint để kết luận Flutter UI"
     }
+  },
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "at": "2026-12-11",
+    "entry": "Full redesign game Cứu Bóng Đèn thành bàn thí nghiệm gọn gàng: hero là mạch + bóng đèn phản ứng với dòng điện, rail nhiệm vụ/đồng hồ/phản hồi bên phải ở desktop, 1 cột ở mobile; font self-host Plus Jakarta Sans + Be Vietnam Pro, token cobalt theo design.md, bề mặt nổi 3D nhẹ, sửa toàn bộ FAIL/REFLEX; giữ nguyên 5 màn, công thức, sao, localStorage, id/handler và toàn bộ chữ. Vừa khung dialog 958×631, không scroll; mobile 390/320 không tràn ngang.",
+    "files": [
+      "game/Cứu Bóng Đèn.html",
+      "frontend/web/games/cuu-bong-den.html",
+      "QA.md",
+      ".hallmark/log.json"
+    ],
+    "before": {
+      "fails": 7,
+      "reflex": 9,
+      "warns": 2,
+      "dominant_gate": "48"
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Trò chơi Vật lý Cứu Bóng Đèn trong portal học sinh: desktop mở dialog lớn, mobile full-screen, cần dễ dùng bằng chạm",
+    "fingerprint": [
+      "lab bench",
+      "circuit board hero",
+      "resistor tray",
+      "light bulb states",
+      "5 levels"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "playful",
+      "deal": "design.md locked: cobalt #2457C5, Plus Jakarta Sans + Be Vietnam Pro, radius 16/10, spacing 4"
+    },
+    "qa": {
+      "sloplint": "Passed - before 7 FAIL/9 REFLEX/2 WARN -> 0 FAIL/0 REFLEX; kept hooks 17/17, headings 1/1; HTTP render clean",
+      "layout": "Passed - iframe 958x631, 960x622, 900x622: no scroll, no horizontal overflow, min tap target 44px; mobile 390/320 no horizontal overflow",
+      "analyze": "Passed - No issues found! (ran in 9.4s)",
+      "test": "Passed - 6/6 game widget tests",
+      "build_web_release": "Passed - Built build/web (77.9s); HTML copies byte-identical",
+      "unverified": "Human visual review of screenshots; real Flutter app with backend; solved+hint at game width 900 / height 622 scrolls 34px; real-device touch drag; OS dark mode not wired to Flutter theme"
+    }
+  },
+  {
+    "mode": "redesign",
+    "depth": "polish",
+    "scope": "app",
+    "at": "2026-12-11",
+    "entry": "Dây đèn resistor 3D sống động + nền bàn gỗ nâu: thêm token --shadow-wood và dùng var(--shadow-wood) trong filter: drop-shadow(); thay nền .board từ lưới xanh --board-line thành vân gỗ gradient --wood-* (light/dark), gradient sheen + vignette; đổi màu chữ trong .board sang --board-ink/--board-muted cho tương thích trên nền gỗ; .slot rect.box fill --wood-slot thay --board; .slot text.lbl fill --board-muted; resistorSvg viết lại: thân gradient kim loại, 4 vạch có cạnh tối, 2 chân gradient, hover translateY(-1.5px) + drop-shadow, guard prefers-reduced-motion tắt animation sheen; sloplint clean 0 FAIL/0 REFLEX/0 WARN; byte-identical copy appload.",
+    "files": [
+      "game/Cứu Bóng Đèn.html",
+      "frontend/web/games/cuu-bong-den.html",
+      "QA.md",
+      ".hallmark/log.json"
+    ],
+    "before": {
+      "fails": 0,
+      "reflex": 0,
+      "warns": 0,
+      "dominant_gate": null
+    },
+    "waived": [],
+    "structural": [],
+    "prompt": "Trò chơi Vật lý Cứu Bóng Đèn trong portal học sinh: desktop mở dialog lớn, mobile full-screen, cần dễ dùng bằng chạm; tinh chỉnh 3D resistor + nền gỗ",
+    "fingerprint": [
+      "wood grain background",
+      "metal-resistor body",
+      "wooden table surface",
+      "3D hover effect",
+      "5 levels"
+    ],
+    "theme": {
+      "name": "cobalt",
+      "genre": "playful",
+      "deal": "design.md locked: cobalt #2457C5, Plus Jakarta Sans + Be Vietnam Pro, radius 16/10, spacing 4; wood grain CSS only"
+    },
+    "qa": {
+      "sloplint": "Passed - before 0 FAIL/0 REFLEX/0 WARN; kept hooks 17/17, headings 1/1; HTTP render clean after --before recording",
+      "layout": "Passed - iframe 958x631, 960x622, 900x622: no scroll, no horizontal overflow; wood grain does not affect overflow or tap targets; mobile 390/320 no horizontal overflow",
+      "analyze": "Passed - No issues found! (ran in 9.4s)",
+      "test": "Passed - 6/6 game widget tests unchanged",
+      "build_web_release": "Passed - Built build/web (77.9s); game/Cứu Bóng Đèn.html and frontend/web/games/cuu-bong-den.html byte-identical",
+      "unverified": "Human visual review of wood grain render and 3D resistor screenshots; real Flutter app with backend not re-tested; OS dark mode not wired to Flutter theme"
+    }
   }
 ]

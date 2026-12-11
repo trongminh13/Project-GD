@@ -3,6 +3,8 @@ import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/core/widgets/student_page_frame.dart';
 import 'package:ashadeep/core/widgets/student_page_header.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
@@ -11,9 +13,14 @@ import 'package:flutter/material.dart';
 
 enum _LessonStatus { completed, ongoing, upcoming }
 
-const BorderRadius _timetableCardRadius = BorderRadius.all(
-  Radius.circular(8),
-);
+const BorderRadius _timetableCardRadius = BorderRadius.all(Radius.circular(8));
+
+/// Desktop (chỉ chế độ "Theo ngày"): thẻ tiết học cao gấp đôi hàng mobile
+/// (hàng gọn đo thực tế 91px → 182px) để đủ chỗ cho 2 vùng thông tin.
+const double _timetableDesktopCardMinHeight = 182;
+
+/// Vùng phải cố định của thẻ desktop: nhãn + giá trị Giáo viên / Phòng học.
+const double _timetableDesktopInfoWidth = 280;
 
 /// Tab Lịch học (Thời khóa biểu) tối giản cho cả 3 cấp học:
 /// - Thanh công cụ gọn: tiêu đề + chip tuần/học kỳ, điều hướng tuần, chuyển Theo ngày / Theo tuần.
@@ -49,7 +56,6 @@ class StudentTimetableTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final educationLevel = EducationLevelHelper.fromGrade(
       profile?['grade'],
       profile?['educationLevel'],
@@ -100,13 +106,7 @@ class StudentTimetableTab extends StatelessWidget {
           isDesktop: isDesktop,
         ),
         if (!isWeeklyView) ...[
-          _buildDaySelectorRow(
-            context,
-            theme: theme,
-            monday: monday,
-            now: now,
-            isDesktop: isDesktop,
-          ),
+          _buildDaySelectorRow(monday: monday, now: now, isDesktop: isDesktop),
           Expanded(
             child: _buildDailyLessonList(
               context,
@@ -131,38 +131,12 @@ class StudentTimetableTab extends StatelessWidget {
       ],
     );
 
-    if (!isDesktop) {
-      return Container(color: theme.colorScheme.surface, child: bodyContent);
-    }
+    if (!isDesktop) return bodyContent;
 
     // Giữ nội dung tối đa 1240px và căn giữa, đồng bộ với trang chủ.
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1240),
-          child: DecoratedBox(
-            key: const Key('student_timetable_desktop_card'),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border.all(color: theme.dividerColor),
-              boxShadow: isDark
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: theme.colorScheme.shadow.withValues(alpha: 0.03),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.zero,
-              child: SizedBox(width: double.infinity, child: bodyContent),
-            ),
-          ),
-        ),
-      ),
+    return StudentPageFrame(
+      frameKey: const Key('student_timetable_desktop_card'),
+      child: bodyContent,
     );
   }
 
@@ -434,131 +408,35 @@ class StudentTimetableTab extends StatelessWidget {
     return expand ? Expanded(child: button) : button;
   }
 
-  Widget _buildDaySelectorRow(
-    BuildContext context, {
-    required ThemeData theme,
+  Widget _buildDaySelectorRow({
     required DateTime monday,
     required DateTime now,
     required bool isDesktop,
   }) {
     final todayWeekday = now.weekday - 1;
-    final selectedBg = AppColors.timetableSelectedDayBgOf(context);
-    // Nền ngày đã chọn luôn là navy đậm ở cả 2 theme, nên chữ phải luôn sáng.
-    // `onPrimary` là trắng ở light nhưng lại là đen ở dark -> dùng `onSurface`
-    // (trắng ở dark) để giữ tương phản.
-    final selectedFg = theme.brightness == Brightness.dark
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onPrimary;
     final hPad = isDesktop ? 22.0 : 12.0;
+    final tabs = List.generate(DateTimeUtils.schoolDays.length, (i) {
+      final dayDate = monday.add(Duration(days: i));
+      final dateLabel =
+          '${dayDate.day.toString().padLeft(2, '0')}/${dayDate.month.toString().padLeft(2, '0')}';
+      final isToday = weekOffset == 0 && todayWeekday == i;
+      return StudentSegmentedTab(
+        value: '$i',
+        label: DateTimeUtils.schoolDays[i],
+        supportingLabel: isToday ? 'Hôm nay' : dateLabel,
+        highlightSupportingLabel: isToday,
+      );
+    });
 
     return Padding(
       padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 6),
-      child: Row(
-        children: List.generate(DateTimeUtils.schoolDays.length, (i) {
-          final isSelected = selectedDay == i;
-          final dayDate = monday.add(Duration(days: i));
-          final dateLabel =
-              '${dayDate.day.toString().padLeft(2, '0')}/${dayDate.month.toString().padLeft(2, '0')}';
-          final isToday = weekOffset == 0 && todayWeekday == i;
-
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(
-                right: i < DateTimeUtils.schoolDays.length - 1
-                    ? (isDesktop ? 10 : 6)
-                    : 0,
-              ),
-              child: Material(
-                color: isSelected
-                    ? selectedBg
-                    : theme.colorScheme.surfaceContainerLowest,
-                borderRadius: _timetableCardRadius,
-                child: InkWell(
-                  key: Key('timetable_day_tab_$i'),
-                  onTap: () => onSelectDay(i),
-                  borderRadius: _timetableCardRadius,
-                  child: Container(
-                    height: 62,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: _timetableCardRadius,
-                      border: Border.all(
-                        color: isSelected
-                            ? selectedBg
-                            : (isToday
-                                  ? AppColors.primaryOf(
-                                      context,
-                                    ).withValues(alpha: 0.45)
-                                  : theme.dividerColor),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            DateTimeUtils.schoolDays[i],
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? selectedFg
-                                  : theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isToday) ...[
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.timetableTodayDot,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Hôm nay',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: isSelected
-                                        ? selectedFg.withValues(alpha: 0.92)
-                                        : AppColors.primaryOf(context),
-                                  ),
-                                ),
-                              ] else
-                                Text(
-                                  dateLabel,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: isSelected
-                                        ? selectedFg.withValues(alpha: 0.85)
-                                        : theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
+      child: StudentSegmentedTabBar(
+        tabs: tabs,
+        selectedValue: selectedDay.toString(),
+        keyPrefix: 'timetable_day_tab_',
+        minTabWidth: 56,
+        equalWidth: true,
+        onChanged: (value) => onSelectDay(int.parse(value)),
       ),
     );
   }
@@ -668,6 +546,8 @@ class StudentTimetableTab extends StatelessWidget {
             subject: lesson['subj'] ?? 'Môn học',
             time: _formatSpacedTimeRange(lesson['time'] ?? ''),
             metaParts: detailMeta,
+            teacher: lesson['teacher'] ?? '',
+            room: rawRoom,
             status: status,
             compactLeftColumn: !isDesktop,
             onTap: () => onOpenLessonDetail(
@@ -959,6 +839,8 @@ class _TimetableLessonCard extends StatelessWidget {
   final String subject;
   final String time;
   final List<String> metaParts;
+  final String teacher;
+  final String room;
   final _LessonStatus status;
   final bool compactLeftColumn;
   final VoidCallback onTap;
@@ -968,6 +850,8 @@ class _TimetableLessonCard extends StatelessWidget {
     required this.subject,
     required this.time,
     required this.metaParts,
+    required this.teacher,
+    required this.room,
     required this.status,
     required this.compactLeftColumn,
     required this.onTap,
@@ -983,111 +867,275 @@ class _TimetableLessonCard extends StatelessWidget {
     return Material(
       color: theme.colorScheme.surfaceContainerLowest,
       borderRadius: _timetableCardRadius,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         borderRadius: _timetableCardRadius,
         child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compactLeftColumn ? 12 : 16,
-            vertical: 14,
-          ),
-          decoration: BoxDecoration(
+          padding: compactLeftColumn
+              ? const EdgeInsets.symmetric(horizontal: 12, vertical: 14)
+              : EdgeInsets.zero,
+          decoration: const BoxDecoration(borderRadius: _timetableCardRadius),
+          foregroundDecoration: BoxDecoration(
             borderRadius: _timetableCardRadius,
             border: Border.all(color: borderColor, width: isOngoing ? 1.3 : 1),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: compactLeftColumn
+              ? _buildCompactContent(context, theme)
+              : _buildDesktopContent(context, theme),
+        ),
+      ),
+    );
+  }
+
+  /// Mobile: giữ nguyên hàng gọn (giờ, môn + meta, badge, chevron).
+  Widget _buildCompactContent(BuildContext context, ThemeData theme) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 86,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: compactLeftColumn ? 86 : 104,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.timetablePeriodBadgeBgOf(context),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Tiết $lessonIndex',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.timetablePeriodBadgeTextOf(context),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      time,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
+              _buildPeriodBadge(context),
+              const SizedBox(height: 6),
+              Text(
+                time,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
                 ),
-              ),
-              SizedBox(width: compactLeftColumn ? 10 : 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      subject,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    if (metaParts.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 2,
-                        children: [
-                          for (final part in metaParts)
-                            Text(
-                              part,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (!compactLeftColumn) ...[
-                _TimetableStatusBadge(status: status),
-                const SizedBox(width: 8),
-              ] else
-                _TimetableStatusBadge(
-                  status: status,
-                  compact: true,
-                ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
               ),
             ],
           ),
         ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                subject,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              if (metaParts.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 2,
+                  children: [
+                    for (final part in metaParts)
+                      Text(
+                        part,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        _TimetableStatusBadge(status: status, compact: true),
+        Icon(
+          Icons.chevron_right_rounded,
+          size: 18,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ],
+    );
+  }
+
+  /// Desktop: 2 vùng có kẻ dọc. Trái (nền pastel ổn định): tiết + giờ, môn,
+  /// trạng thái. Phải: Giáo viên + Phòng học luôn hiện, không cần mở modal.
+  Widget _buildDesktopContent(BuildContext context, ThemeData theme) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: _timetableDesktopCardMinHeight,
       ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ColoredBox(
+                color: AppColors.lessonTintOf(context, subject, lessonIndex),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 16,
+                  ),
+                  child: Center(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 104,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildPeriodBadge(context),
+                              const SizedBox(height: 8),
+                              Text(
+                                time,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                subject,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.25,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _TimetableStatusBadge(status: status),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: theme.dividerColor),
+            SizedBox(
+              width: _timetableDesktopInfoWidth,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 6, 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildInfoLine(
+                      context,
+                      icon: Icons.person_outline_rounded,
+                      label: 'Giáo viên',
+                      value: teacher,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildInfoLine(
+                      context,
+                      icon: Icons.meeting_room_outlined,
+                      label: 'Phòng học',
+                      value: room,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPeriodBadge(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.timetablePeriodBadgeBgOf(context),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'Tiết $lessonIndex',
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: AppColors.timetablePeriodBadgeTextOf(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoLine(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    final theme = Theme.of(context);
+    final trimmed = value.trim();
+    final hasValue = trimmed.isNotEmpty;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(
+            icon,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                hasValue ? trimmed : '—',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: hasValue ? FontWeight.w600 : FontWeight.w500,
+                  color: hasValue
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

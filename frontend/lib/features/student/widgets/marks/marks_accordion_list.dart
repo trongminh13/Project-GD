@@ -33,7 +33,9 @@ class MarksAccordionList extends StatelessWidget {
     if (lower.contains('toán')) return Icons.calculate_outlined;
     if (lower.contains('văn')) return Icons.menu_book_outlined;
     if (lower.contains('anh')) return Icons.translate_outlined;
-    if (lower.contains('lý') || lower.contains('vật lí')) return Icons.science_outlined;
+    if (lower.contains('lý') || lower.contains('vật lí')) {
+      return Icons.science_outlined;
+    }
     if (lower.contains('hóa')) return Icons.biotech_outlined;
     if (lower.contains('sinh')) return Icons.park_outlined;
     if (lower.contains('sử')) return Icons.history_edu_outlined;
@@ -47,6 +49,7 @@ class MarksAccordionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     if (markbook.subjects.isEmpty) {
       return const AppEmptyCard(
         title: 'Chưa có dữ liệu môn học',
@@ -58,7 +61,9 @@ class MarksAccordionList extends StatelessWidget {
     return Column(
       children: markbook.subjects.map((sub) {
         final isExpanded = expandedSubjectIds.contains(sub.subjectId);
-        final sem = selectedSemester == 2 ? sub.semester2 : (selectedSemester == 3 ? null : sub.semester1);
+        final sem = selectedSemester == 2
+            ? sub.semester2
+            : (selectedSemester == 3 ? null : sub.semester1);
         double? avg;
         if (selectedSemester == 1) {
           avg = sub.semester1?.avg;
@@ -66,13 +71,18 @@ class MarksAccordionList extends StatelessWidget {
           avg = sub.semester2?.avg;
         } else {
           // Cả năm (TT22): ĐTBmcn = (ĐTBmhk1 + 2 * ĐTBmhk2) / 3
-          avg = sub.yearAvg ??
+          avg =
+              sub.yearAvg ??
               (sub.semester1?.avg != null && sub.semester2?.avg != null
                   ? ((sub.semester1!.avg! + 2 * sub.semester2!.avg!) / 3.0)
                   : null);
         }
-        final isNarrativeOnly = markbook.isNarrativeOnly || (sem != null && sem.avg == null && sem.ckScore == null);
-        final classification = avg != null ? _classifyScore(avg) : (sub.academicClassification ?? 'Đạt');
+        final isNarrativeOnly =
+            markbook.isNarrativeOnly ||
+            (sem != null && sem.avg == null && sem.ckScore == null);
+        final classification = avg != null
+            ? _classifyScore(avg)
+            : (sub.academicClassification ?? 'Đạt');
 
         // Màu sắc theo thang điểm
         Color scoreColor = AppColors.primary;
@@ -90,9 +100,12 @@ class MarksAccordionList extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: AppColors.cardBorderRadius,
-            border: Border.all(color: AppColors.cardBorder, width: AppColors.cardBorderWidth),
+            border: Border.all(
+              color: AppColors.cardBorder,
+              width: AppColors.cardBorderWidth,
+            ),
           ),
           child: InkWell(
             onTap: () => onToggleExpand(sub.subjectId),
@@ -109,7 +122,11 @@ class MarksAccordionList extends StatelessWidget {
                           color: scoreColor.withValues(alpha: 0.10),
                           borderRadius: AppColors.cardBorderRadius,
                         ),
-                        child: Icon(_getSubjectIcon(sub.subjectName), color: scoreColor, size: 22),
+                        child: Icon(
+                          _getSubjectIcon(sub.subjectName),
+                          color: scoreColor,
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -126,8 +143,13 @@ class MarksAccordionList extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              isNarrativeOnly ? 'Đánh giá bằng nhận xét' : 'Đánh giá nhận xét & điểm số',
-                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSub),
+                              isNarrativeOnly
+                                  ? 'Đánh giá bằng nhận xét'
+                                  : 'Đánh giá nhận xét & điểm số',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSub,
+                              ),
                             ),
                           ],
                         ),
@@ -148,19 +170,32 @@ class MarksAccordionList extends StatelessWidget {
                                     color: scoreColor,
                                   ),
                                 ),
-                                const Text('/10', style: TextStyle(fontSize: 11, color: AppColors.textSub)),
+                                const Text(
+                                  '/10',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSub,
+                                  ),
+                                ),
                               ],
                             ),
                             Container(
                               margin: const EdgeInsets.only(top: 2),
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: scoreColor.withValues(alpha: 0.10),
                                 borderRadius: AppColors.cardBorderRadius,
                               ),
                               child: Text(
                                 classification,
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: scoreColor),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: scoreColor,
+                                ),
                               ),
                             ),
                           ],
@@ -179,35 +214,58 @@ class MarksAccordionList extends StatelessWidget {
                             ),
                             Container(
                               margin: const EdgeInsets.only(top: 2),
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.surfaceAlt,
                                 borderRadius: AppColors.cardBorderRadius,
-                                border: Border.all(color: AppColors.cardBorder, width: 0.8),
+                                border: Border.all(
+                                  color: AppColors.cardBorder,
+                                  width: 0.8,
+                                ),
                               ),
                               child: const Text(
                                 'Chưa có điểm',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSub),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textSub,
+                                ),
                               ),
                             ),
                           ],
                         )
                       else
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5E9),
+                            color: AppColors.successContainerOf(context),
                             borderRadius: AppColors.cardBorderRadius,
-                            border: Border.all(color: const Color(0xFFA5D6A7)),
+                            border: Border.all(
+                              color: AppColors.successOf(
+                                context,
+                              ).withValues(alpha: 0.4),
+                            ),
                           ),
                           child: Text(
                             classification,
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.onSuccessContainerOf(context),
+                            ),
                           ),
                         ),
                       const SizedBox(width: 8),
                       Icon(
-                        isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                        isExpanded
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
                         color: AppColors.textSub,
                         size: 20,
                       ),
@@ -228,68 +286,114 @@ class MarksAccordionList extends StatelessWidget {
                             // KHỐI ĐỐI SOÁT ĐẶC THÙ CHO CẢ NĂM (HK1, HK2, CẢ NĂM)
                             const Text(
                               'Tổng hợp điểm cả năm (chuẩn TT 22/2021):',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSub),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textSub,
+                              ),
                             ),
                             const SizedBox(height: 8),
-                            _buildScoreTable([
+                            _buildScoreTable(context, [
                               _ScoreTableRow(
                                 label: 'ĐTB Học kỳ I (x1)',
-                                value: sub.semester1?.avg != null ? sub.semester1!.avg!.toStringAsFixed(1) : '-',
+                                value: sub.semester1?.avg != null
+                                    ? sub.semester1!.avg!.toStringAsFixed(1)
+                                    : '-',
                               ),
                               _ScoreTableRow(
                                 label: 'ĐTB Học kỳ II (x2)',
-                                value: sub.semester2?.avg != null ? sub.semester2!.avg!.toStringAsFixed(1) : '-',
+                                value: sub.semester2?.avg != null
+                                    ? sub.semester2!.avg!.toStringAsFixed(1)
+                                    : '-',
                               ),
                               _ScoreTableRow(
                                 label: 'ĐTB Cả năm (Quy đổi)',
-                                value: sub.yearAvg != null ? sub.yearAvg!.toStringAsFixed(1) : (avg != null ? avg.toStringAsFixed(1) : '-'),
+                                value: sub.yearAvg != null
+                                    ? sub.yearAvg!.toStringAsFixed(1)
+                                    : (avg != null
+                                          ? avg.toStringAsFixed(1)
+                                          : '-'),
                                 isHighlight: true,
                               ),
                             ]),
                             const SizedBox(height: 6),
                             const Text(
                               'Công thức: ĐTBmcn = (ĐTBmhk1 + 2 x ĐTBmhk2) / 3',
-                              style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.textSub),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontStyle: FontStyle.italic,
+                                color: AppColors.textSub,
+                              ),
                             ),
                             const SizedBox(height: 10),
                           ] else ...[
                             // KHỐI ĐIỂM THÀNH PHẦN CHO HỌC KỲ I HOẶC HỌC KỲ II
                             Text(
                               'Điểm thành phần chi tiết (${selectedSemester == 2 ? "Học kỳ II" : "Học kỳ I"}):',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSub),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textSub,
+                              ),
                             ),
                             const SizedBox(height: 8),
-                            if (sem != null && (sem.txScores.isNotEmpty || sem.gkScore != null || sem.ckScore != null))
-                              _buildScoreTable([
+                            if (sem != null &&
+                                (sem.txScores.isNotEmpty ||
+                                    sem.gkScore != null ||
+                                    sem.ckScore != null))
+                              _buildScoreTable(context, [
                                 _ScoreTableRow(
                                   label: 'ĐĐGtx (Đánh giá thường xuyên x1)',
                                   value: (sem.txScores.isNotEmpty)
-                                      ? sem.txScores.map((e) => e != null ? e.toStringAsFixed(1) : '-').join(', ')
+                                      ? sem.txScores
+                                            .map(
+                                              (e) => e != null
+                                                  ? e.toStringAsFixed(1)
+                                                  : '-',
+                                            )
+                                            .join(', ')
                                       : '-',
                                 ),
                                 _ScoreTableRow(
                                   label: 'ĐĐGgk (Đánh giá giữa kỳ x2)',
-                                  value: sem.gkScore != null ? sem.gkScore!.toStringAsFixed(1) : '-',
+                                  value: sem.gkScore != null
+                                      ? sem.gkScore!.toStringAsFixed(1)
+                                      : '-',
                                 ),
                                 _ScoreTableRow(
                                   label: 'ĐĐGck (Đánh giá cuối kỳ x3)',
-                                  value: sem.ckScore != null ? sem.ckScore!.toStringAsFixed(1) : '-',
+                                  value: sem.ckScore != null
+                                      ? sem.ckScore!.toStringAsFixed(1)
+                                      : '-',
                                 ),
                               ])
                             else
                               Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                  horizontal: 12,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  border: Border.all(color: AppColors.cardBorder, width: 0.8),
+                                  color: theme.colorScheme.surface,
+                                  border: Border.all(
+                                    color: AppColors.cardBorder,
+                                    width: 0.8,
+                                  ),
                                 ),
                                 child: const Row(
                                   children: [
-                                    Icon(Icons.hourglass_empty, size: 16, color: AppColors.textSub),
+                                    Icon(
+                                      Icons.hourglass_empty,
+                                      size: 16,
+                                      color: AppColors.textSub,
+                                    ),
                                     SizedBox(width: 8),
                                     Text(
                                       'Chưa có dữ liệu điểm kiểm tra thường xuyên & định kỳ cho kỳ này.',
-                                      style: TextStyle(fontSize: 12, color: AppColors.textSub),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSub,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -301,12 +405,20 @@ class MarksAccordionList extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.comment_outlined, size: 16, color: AppColors.primary),
+                            const Icon(
+                              Icons.comment_outlined,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 _getTeacherComment(sub, selectedSemester, sem),
-                                style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textMain),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: AppColors.textMain,
+                                ),
                               ),
                             ),
                           ],
@@ -323,7 +435,11 @@ class MarksAccordionList extends StatelessWidget {
     );
   }
 
-  String _getTeacherComment(SubjectMarkbook sub, int semester, SemesterMark? sem) {
+  String _getTeacherComment(
+    SubjectMarkbook sub,
+    int semester,
+    SemesterMark? sem,
+  ) {
     if (semester == 3) {
       final yearComments = sub.semester2?.comments ?? sub.semester1?.comments;
       if (yearComments != null && yearComments.isNotEmpty) {
@@ -337,11 +453,12 @@ class MarksAccordionList extends StatelessWidget {
     return 'Học sinh nắm vững chuẩn kiến thức, tích cực phát biểu xây dựng bài.';
   }
 
-  Widget _buildScoreTable(List<_ScoreTableRow> rows) {
+  Widget _buildScoreTable(BuildContext context, List<_ScoreTableRow> rows) {
+    final theme = Theme.of(context);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
         border: Border.all(color: AppColors.cardBorder, width: 1.0),
       ),
@@ -349,9 +466,11 @@ class MarksAccordionList extends StatelessWidget {
         builder: (context, constraints) {
           const horizontalInset = 10.0;
           const dividerGap = 17.0;
-          final contentWidth = constraints.maxWidth - horizontalInset * 2 - dividerGap;
+          final contentWidth =
+              constraints.maxWidth - horizontalInset * 2 - dividerGap;
           final labelWidth = contentWidth * 0.62;
-          final dividerLeft = horizontalInset + labelWidth + (dividerGap - 1) / 2;
+          final dividerLeft =
+              horizontalInset + labelWidth + (dividerGap - 1) / 2;
 
           return Stack(
             children: [
@@ -360,8 +479,15 @@ class MarksAccordionList extends StatelessWidget {
                 children: [
                   for (var index = 0; index < rows.length; index++) ...[
                     Container(
-                      color: rows[index].isHighlight ? const Color(0xFFE8F0FE) : Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 8),
+                      color: rows[index].isHighlight
+                          ? theme.colorScheme.primaryContainer.withValues(
+                              alpha: 0.35,
+                            )
+                          : theme.colorScheme.surface,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: horizontalInset,
+                        vertical: 8,
+                      ),
                       child: Row(
                         children: [
                           SizedBox(
@@ -370,8 +496,12 @@ class MarksAccordionList extends StatelessWidget {
                               rows[index].label,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: rows[index].isHighlight ? FontWeight.bold : FontWeight.w500,
-                                color: rows[index].isHighlight ? AppColors.primary : AppColors.textSub,
+                                fontWeight: rows[index].isHighlight
+                                    ? FontWeight.bold
+                                    : FontWeight.w500,
+                                color: rows[index].isHighlight
+                                    ? AppColors.primary
+                                    : AppColors.textSub,
                               ),
                             ),
                           ),
@@ -382,7 +512,9 @@ class MarksAccordionList extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: rows[index].isHighlight ? AppColors.primary : AppColors.textMain,
+                                color: rows[index].isHighlight
+                                    ? AppColors.primary
+                                    : AppColors.textMain,
                               ),
                               textAlign: TextAlign.end,
                             ),
@@ -391,7 +523,11 @@ class MarksAccordionList extends StatelessWidget {
                       ),
                     ),
                     if (index < rows.length - 1)
-                      const Divider(height: 1, thickness: 1, color: AppColors.cardBorder),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.cardBorder,
+                      ),
                   ],
                 ],
               ),
@@ -417,5 +553,9 @@ class _ScoreTableRow {
   final String value;
   final bool isHighlight;
 
-  const _ScoreTableRow({required this.label, required this.value, this.isHighlight = false});
+  const _ScoreTableRow({
+    required this.label,
+    required this.value,
+    this.isHighlight = false,
+  });
 }

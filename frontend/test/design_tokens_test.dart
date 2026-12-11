@@ -98,13 +98,15 @@ Widget _wrapForTheme({required bool isDark, required Widget child}) {
   );
 }
 
-bool _hasWhiteCardDecoration(WidgetTester tester, Finder finder) {
+/// Card dùng `theme.colorScheme.surface` (thay cho literal trắng cũ).
+bool _hasThemeSurfaceCardDecoration(WidgetTester tester, Finder finder) {
+  final surface = Theme.of(tester.element(finder)).colorScheme.surface;
   final containers = tester.widgetList<Container>(
     find.ancestor(of: finder, matching: find.byType(Container)),
   );
   return containers.any((container) {
     final decoration = container.decoration;
-    return decoration is BoxDecoration && decoration.color == Colors.white;
+    return decoration is BoxDecoration && decoration.color == surface;
   });
 }
 
@@ -386,35 +388,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('MarksCriteriaCard giữ nền trắng và text light ở dark theme', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _wrapForTheme(
-          isDark: true,
-          child: const MarksCriteriaCard(
-            level: 'HIGH_SCHOOL',
-            markbook: _highSchoolMarkbook,
+    testWidgets(
+      'MarksCriteriaCard dùng surface theo theme và text light cho badge ở dark theme',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapForTheme(
+            isDark: true,
+            child: const MarksCriteriaCard(
+              level: 'HIGH_SCHOOL',
+              markbook: _highSchoolMarkbook,
+            ),
           ),
-        ),
-      );
+        );
 
-      final badgeText = find.text('THPT Cấp 3');
-      expect(
-        tester.widget<Text>(badgeText).style?.color,
-        core.AppColors.levelHighSchoolTextLight,
-        reason: 'Card nền trắng phải dùng text light kể cả dark theme',
-      );
-      expect(
-        _hasWhiteCardDecoration(tester, badgeText),
-        isTrue,
-        reason: 'Card markbook phải giữ nền trắng ở dark theme',
-      );
-      expect(tester.takeException(), isNull);
-    });
+        final badgeText = find.text('THPT Cấp 3');
+        expect(
+          tester.widget<Text>(badgeText).style?.color,
+          core.AppColors.levelHighSchoolTextLight,
+          reason: 'Badge nền pastel sáng phải dùng text light kể cả dark theme',
+        );
+        expect(
+          _hasThemeSurfaceCardDecoration(tester, badgeText),
+          isTrue,
+          reason: 'Card markbook phải dùng nền surface theo theme',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets(
-      'MarksNationalHeader giữ nền trắng và text light ở cả 2 theme',
+      'MarksNationalHeader dùng surface theo theme và text light cho badge ở cả 2 theme',
       (tester) async {
         for (final isDark in [false, true]) {
           await tester.pumpWidget(
@@ -435,7 +438,7 @@ void main() {
             reason: 'isDark=$isDark',
           );
           expect(
-            _hasWhiteCardDecoration(tester, badgeText),
+            _hasThemeSurfaceCardDecoration(tester, badgeText),
             isTrue,
             reason: 'isDark=$isDark',
           );

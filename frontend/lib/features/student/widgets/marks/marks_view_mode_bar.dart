@@ -17,12 +17,11 @@ class MarksViewModeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        AppSectionHeader(
-          title: 'Kết quả chi tiết môn học ($subjectCount)',
-        ),
+        AppSectionHeader(title: 'Kết quả chi tiết môn học ($subjectCount)'),
         Row(
           children: [
             InkWell(
@@ -30,13 +29,17 @@ class MarksViewModeBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: !isTableView ? AppColors.primary : Colors.white,
+                  color: !isTableView
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.surface,
                   border: Border.all(color: AppColors.cardBorder),
                 ),
                 child: Icon(
                   Icons.view_agenda_outlined,
                   size: 16,
-                  color: !isTableView ? Colors.white : AppColors.textMain,
+                  color: !isTableView
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface,
                 ),
               ),
             ),
@@ -45,13 +48,17 @@ class MarksViewModeBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isTableView ? AppColors.primary : Colors.white,
+                  color: isTableView
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.surface,
                   border: Border.all(color: AppColors.cardBorder),
                 ),
                 child: Icon(
                   Icons.table_chart_outlined,
                   size: 16,
-                  color: isTableView ? Colors.white : AppColors.textMain,
+                  color: isTableView
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface,
                 ),
               ),
             ),
