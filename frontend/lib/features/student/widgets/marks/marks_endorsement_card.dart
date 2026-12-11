@@ -15,16 +15,17 @@ class MarksEndorsementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final conduct = markbook.conduct?.trim();
     final conductLabel = (conduct != null && conduct.isNotEmpty)
         ? conduct
         : 'Chưa đối soát';
-    final conductText = AppColors.performanceTextLightOf(conductLabel);
-    final conductFill = AppColors.performanceFillLightOf(conductLabel);
+    final conductText = AppColors.performanceTextOf(context, conductLabel);
+    final conductFill = AppColors.performanceFillOf(context, conductLabel);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
         border: Border.all(
           color: AppColors.cardBorder,

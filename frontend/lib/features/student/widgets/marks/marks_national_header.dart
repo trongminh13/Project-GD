@@ -22,6 +22,7 @@ class MarksNationalHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     Color badgeColor = AppColors.levelElementaryFill; // Teal Cấp 1
     if (level == 'SECONDARY') {
       badgeColor = AppColors.levelMiddleSchoolFill; // Indigo Cấp 2
@@ -33,12 +34,15 @@ class MarksNationalHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
-        border: Border.all(color: AppColors.cardBorder, width: AppColors.cardBorderWidth),
+        border: Border.all(
+          color: AppColors.cardBorder,
+          width: AppColors.cardBorderWidth,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: theme.colorScheme.shadow.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -56,7 +60,11 @@ class MarksNationalHeader extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.10),
                   borderRadius: AppColors.cardBorderRadius,
                 ),
-                child: const Icon(Icons.school, color: AppColors.primary, size: 22),
+                child: const Icon(
+                  Icons.school,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -124,23 +132,46 @@ class MarksNationalHeader extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Mã HS: ${_display(markbook.studentAdmissionNumber)} • Lớp: ${_display(markbook.className)}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSub),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSub,
+                      ),
                     ),
                   ],
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () => showReportCardPreviewModal(context, markbook, selectedSemester),
-                icon: const Icon(Icons.print_outlined, size: 15, color: AppColors.primary),
+                onPressed: () => showReportCardPreviewModal(
+                  context,
+                  markbook,
+                  selectedSemester,
+                ),
+                icon: const Icon(
+                  Icons.print_outlined,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
                 label: const Text(
                   'In Phiếu Điểm',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: AppColors.cardBorder, width: 1.0),
-                  shape: const RoundedRectangleBorder(borderRadius: AppColors.cardBorderRadius),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  backgroundColor: theme.colorScheme.surface,
+                  side: const BorderSide(
+                    color: AppColors.cardBorder,
+                    width: 1.0,
+                  ),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppColors.cardBorderRadius,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   visualDensity: VisualDensity.compact,
                 ),
               ),

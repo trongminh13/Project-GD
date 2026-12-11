@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/student_page_frame.dart';
 
 import 'marks_national_header.dart';
 import 'marks_semester_selector.dart';
@@ -43,6 +45,8 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
   Widget build(BuildContext context) {
     final markbook = widget.markbook;
     final level = widget.level;
+    final theme = Theme.of(context);
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
     // 1. Tính toán số liệu thống kê học lực theo kỳ đang chọn
     double? currentSemAvg;
@@ -122,20 +126,22 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
         academicRank = 'Chưa đạt';
         rankIcon = Icons.trending_down_rounded;
       }
-      // Hero KPI card luôn giữ nền trắng ở cả 2 theme, nên dùng biến thể light
-      // và pha nền badge về độ đậm 12% trên trắng.
-      rankColor = AppColors.performanceTextLightOf(academicRank);
-      rankBg = Color.alphaBlend(
-        AppColors.performanceFillLightOf(academicRank).withValues(alpha: 0.12),
-        Colors.white,
-      );
+      // Hero KPI card dùng surface theo theme, nên dùng biến thể performance
+      // theme-aware và pha nền badge về độ đậm 12%.
+      rankColor = AppColors.performanceTextOf(context, academicRank);
+      rankBg = AppColors.performanceFillOf(
+        context,
+        academicRank,
+      ).withValues(alpha: 0.12);
     }
 
-    return RefreshIndicator(
+    final content = RefreshIndicator(
       color: AppColors.primary,
       onRefresh: widget.onRefresh,
       child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: isDesktop
+            ? const EdgeInsets.fromLTRB(22, 20, 22, 24)
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
           // Banner chế độ Demo (nếu đang bật)
           if (FeatureFlags.useDemoFallback)
@@ -143,7 +149,7 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: theme.colorScheme.surface,
                 borderRadius: AppColors.cardBorderRadius,
                 border: Border.all(color: AppColors.warning, width: 1.0),
               ),
@@ -246,5 +252,8 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
         ],
       ),
     );
+
+    if (!isDesktop) return content;
+    return StudentPageFrame(child: content);
   }
 }

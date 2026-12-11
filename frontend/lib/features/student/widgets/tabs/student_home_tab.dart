@@ -9,6 +9,7 @@ import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/features/student/widgets/games/student_portal_games_section.dart';
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
@@ -571,10 +572,28 @@ class StudentHomeTab extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 20),
+          FadeInListItem(
+            index: 4,
+            duration: const Duration(milliseconds: 400),
+            offset: 24.0,
+            animate: animateSections,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 12.0;
+                final itemWidth = (constraints.maxWidth - spacing) / 2;
+                return StudentPortalGamesSection(
+                  primary: AppColors.primaryOf(context),
+                  itemWidth: itemWidth,
+                  spacing: spacing,
+                );
+              },
+            ),
+          ),
           const SizedBox(height: 24),
           // Footer Trang Chủ: Đăng xuất tài khoản
           FadeInListItem(
-            index: 4,
+            index: 5,
             duration: const Duration(milliseconds: 400),
             offset: 24.0,
             animate: animateSections,

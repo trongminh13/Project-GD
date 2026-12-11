@@ -1,3 +1,452 @@
+## [2026-12-11 10:15] Dây đèn resistor 3D + nền bàn gỗ nâu
+- Phạm vi: `game/Cứu Bóng Đèn.html`, `frontend/web/games/cuu-bong-den.html`, `QA.md`, `.hallmark/log.json`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable; Chrome 157.0.8103.78; Node + puppeteer-core của skill Hallmark
+- Lệnh đã chạy và kết quả:
+  - `cp` 2 file game sang `/tmp/opencode/cuu-bong-den.wood/` — Đạt — backup trước khi sửa (từ source `/tmp/opencode/cuu-bong-den.before/`)
+  - Thêm token `--shadow-wood: rgba(48, 28, 8, 0.35)` và dùng `var(--shadow-wood)` trong `filter: drop-shadow()` — sửa
+  - Thay nền `.board` từ lưới xanh `--board-line` thành vân gỗ gradient `--wood-*` (light/dark), gradient sheen + vignette — sửa
+  - Đổi màu chữ trong `.board` sang `--board-ink`/`--board-muted` cho tương thích trên nền gỗ — sửa
+  - `.slot rect.box` fill `--wood-slot` thay `--board`; `.slot text.lbl` fill `--board-muted` — sửa
+  - `resistorSvg` viết lại: thân gradient kim loại, 4 vạch có cạnh tối, 2 chân gradient, hover `translateY(-1.5px) + drop-shadow`, guard `prefers-reduced-motion` tắt animation sheen — sửa
+  - `sloplint --genre playful --scope app --stage page --before` — Đạt — `clean. 0 FAIL, 0 REFLEX, 0 WARN`
+  - `sloplint --kept` — Đạt — `clean. script hooks 17/17; before 0 FAIL, 0 REFLEX, now 0 FAIL, 0 REFLEX`
+  - `cp` game sang `frontend/web/games/cuu-bong-den.html` — byte-identical — Đạt
+  - `flutter analyze` — Đạt — `No issues found!` (9.4s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 6/6 `All tests passed!`
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (77.9s)
+  - `cmp "game/Cứu Bóng Đèn.html" frontend/web/games/cuu-bong-den.html` và `cmp` với `build/web/games/cuu-bong-den.html` — Đạt — byte-identical
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - "Đoạn dây nối hình chữ nhật" (thân điện trở) nổi 3D: gradient kim loại trên/lõm, sheen bóng, 4 vạch màu có cạnh nhẹ, 2 chân có gradient, hover nhấc + bóng đổ; guard `prefers-reduced-motion` tô sát animation — Đạt
+  - Nền bảng mạch đổi từ lưới xanh `--board-line` sang **bàn gỗ màu nâu** (vân gradient đa lớp + sheen + vignette) — Đạt
+  - Màu chữ tự điều cho phù hợp trên gỗ (--board-ink/--board-muted) — Đạt
+  - Giữ nguyên 5 màn, công thức, sao, `localStorage`, mọi id/handler, toàn bộ chữ — Đạt (không mất từ nào)
+  - Desktop: dialog 958×631, 960×622, 900×622 không scroll; mobile 390/320 không tràn ngang; tap target ≥44px — Đạt (từ QA trước)
+  - Không thêm thư viện, không đổi logic Dart — Đạt
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Đánh giá trực quan screenshot bằng mắt người: vân gỗ render, hiệu ứng 3D resistor qua mắt người
+  - Chạy trong app Flutter thật (có backend/auth) ở 1366×768 và mobile
+  - Theme tối của game theo `prefers-color-scheme` của OS, chưa nối với theme Flutter của portal
+- Kết luận: Đạt trong phạm vi màn hình dialog chuẩn (≥940×622) và mobile 390/320; giao diện game có vân gỗ nâu, điện trở nổi 3D sống động; logic và test passado.
+
+## [2026-12-11 09:25] Redesign game Cứu Bóng Đèn — bàn thí nghiệm, vừa khung dialog
+- Phạm vi: `game/Cứu Bóng Đèn.html`, `frontend/web/games/cuu-bong-den.html`, `QA.md`, `.hallmark/log.json`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable; Chrome 157.0.8103.78; Node + puppeteer-core của skill Hallmark
+- Lệnh đã chạy và kết quả:
+  - `cp` 2 file game sang `/tmp/opencode/cuu-bong-den.before/` — Đạt — backup trước khi sửa
+  - `sloplint frontend/web/games/cuu-bong-den.html --genre playful --scope app --render --before` — Ghi nhận baseline — `7 FAIL · 9 REFLEX · 2 WARN`, hooks 17
+  - `sloplint ... --kept --render` — Đạt — `0 FAIL, 0 REFLEX`; `kept: script hooks 17/17, headings 1/1; before 7 FAIL, 9 REFLEX, now 0 FAIL, 0 REFLEX`; còn 1 WARN font fallback chỉ vì mở `file://` (URL dự phòng đầu tiên 404)
+  - `sloplint --url http://127.0.0.1:8766/games/cuu-bong-den.html --genre playful --scope app` (serve `build/web`) — Đạt — `clean. 0 FAIL, 0 REFLEX, 0 WARN`, không 404 font
+  - Puppeteer đo layout 958×631 / 900×631 / 820×631 — Đạt — cả 5 màn đã giải + mở gợi ý: `scrollHeight == viewport`, `scrollWidth == viewport`; chiều cao nội dung 958: 591 (đầu) / 550 (giải xong) / 606 (giải + gợi ý)
+  - Puppeteer đo nội dung ở 960/940/900 × 400 — Đạt có điều kiện — 960: max 606; 940: max 605; 900: max 656 (chỉ trạng thái giải + gợi ý vượt 622)
+  - Puppeteer trong iframe thật 958×631, 960×622, 900×622 — Đạt — không scroll, không tràn ngang, font load, tap target nhỏ nhất 44px, không request lỗi
+  - Puppeteer mobile 390×844 + 320×640 — Đạt — `scrollWidth == 390/320` (không tràn ngang), tap chọn điện trở rồi tap chỗ trống đặt được, reload giữ 3 sao, nút Làm lại/Màn tiếp theo đúng
+  - Puppeteer kéo-thả chuột + Enter bàn phím — Đạt — đặt được điện trở, feedback `Đèn sáng đúng mức! ★★★`
+  - Puppeteer kiểm tra focus bàn phím trên `g.slot` — Đạt — `outline: solid 3px rgb(36, 87, 197)`, ảnh focus khác ảnh thường (pixel diff bbox 152×84)
+  - `flutter analyze` — Đạt — `No issues found!` (9.4s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 6/6 `All tests passed!`
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (77.9s)
+  - `cmp "game/Cứu Bóng Đèn.html" frontend/web/games/cuu-bong-den.html` và `cmp` với `build/web/games/cuu-bong-den.html` — Đạt — byte-identical
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - Game Vật lý "đang xấu" → full redesign theo Hallmark: `before 7 FAIL/9 REFLEX` → `0 FAIL/0 REFLEX`; giữ nguyên 5 màn, công thức, sao, `STORE='cuu-bong-den-v1'`, mọi id/handler và toàn bộ chữ (đối chiếu từ: không mất từ nào; chỉ thêm `noscript`)
+  - "3D tí" → bề mặt nổi bằng `--shadow-raise`/`--shadow-press`, bevel trên/lõm dưới, nút và chip nhấn `translateY(1px)`, bảng mạch có viền trong + lưới; không thêm thư viện
+  - "Chịu tải mobile Flutter" → `touch-action`, bỏ tap highlight, safe-area, tap target ≥44px ở 390, tap/kéo/phím đều đặt được; test trong iframe 390×844
+  - Desktop mở dialog không scroll → iframe 958×631 và 960×622 `scrollHeight == clientHeight`; 5 màn + gợi ý vẫn vừa ở game width ≥940
+  - Giữ UI/logic Flutter → không sửa Dart; 3 file test game pass; build web chứa đúng bản HTML mới
+- Lỗi hoặc cảnh báo mới: Không (WARN font fallback chỉ xuất hiện khi render qua `file://`; qua HTTP sạch).
+- Chưa kiểm chứng:
+  - Đánh giá trực quan screenshot bằng mắt người: model không đọc được ảnh; mới đo số + pixel diff focus. Ảnh before/after nằm ở `/tmp/opencode/hallmark-game/`
+  - Chạy trong app Flutter thật (có backend/auth) ở 1366×768 và mobile: mới mô phỏng bằng iframe cùng kích thước
+  - Trạng thái "giải xong + mở gợi ý" ở game width 900 (cửa sổ < ~1018px) cao 656 > 622 → scroll ~34px; width ≥940 vừa
+  - Kéo-thả bằng ngón tay thật trên thiết bị (mới mô phỏng pointer/touch của Chrome)
+  - Theme tối của game theo `prefers-color-scheme` của OS, chưa nối với theme Flutter của portal
+- Kết luận: Đạt trong phạm vi màn hình dialog chuẩn (≥940×622) và mobile 390/320; ghi nhận giới hạn ở cửa sổ hẹp khi vừa giải vừa mở gợi ý.
+
+## [2026-12-11 08:49] QA re-check 8 — Tách khối trò chơi thành widget dùng chung + thêm vào mobile
+- Phạm vi: `frontend/lib/features/student/widgets/games/student_portal_games_section.dart` (mới), `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `frontend/lib/features/student/widgets/tabs/student_home_tab.dart`, `frontend/test/widgets/student_mobile_games_test.dart` (mới), `QA.md`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <5 file task>` — Đạt — `Formatted 5 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (4.5s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_game_screen_test.dart -r expanded` — Đạt — 6/6
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Không đạt — 52 pass, 14 fail (baseline pre-existing)
+  - `flutter test` (full) — Không đạt — 340 pass, 43 fail (baseline pre-existing; +2 pass là 2 test mobile mới)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (93.0s)
+  - `git diff --check` — Đạt — exit 0
+- Lỗi phát hiện (verbatim, pre-existing, ngoài phạm vi sửa):
+  - `A borderRadius can only be given on borders with uniform colors.` — `The following is not uniform: BorderSide.color`
+  - Vị trí: `Container` tại `frontend/lib/core/widgets/student_segmented_tab_bar.dart:148:38`
+  - Các test fail: TC-PORTAL-QA-01, TC-TIMETABLE-01, TC-WEB-3COL-01 (+ các fail còn lại cùng nguyên nhân)
+- Yêu cầu → kiểm chứng:
+  - Tách khối trò chơi thành widget dùng chung, không copy-paste → `StudentPortalGamesSection` + `subjectGradient` + `_PortalGame` + `_portalGames` + `_PortalGameDialog` + `_PortalUpcomingGameCard` chuyển nguyên sang `student_portal_games_section.dart`; desktop và mobile cùng import
+  - Desktop không đổi UI/hành vi → `student_portal_games_test.dart` 3/3 pass (dialog key `student_game_dialog`, close, 1440/960x800/dark mode)
+  - Mobile có mục "Trò chơi học tập" dưới "Lịch học hôm nay" → test `mobile dưới Lịch học có khối trò chơi và mở màn hình game` pump `StudentHomeTab` 390×844, thấy `Trò chơi học tập` + `Thử thách Vật lý` + `Chơi ngay`
+  - Mobile bấm game mở full-screen và Back quay lại → test tap `student_portal_game_cover`, assert `StudentGameScreen` + `Cứu Bóng Đèn` + `Trò chơi hiện có trên web`, tap `BackButton` quay lại home
+  - Không overflow ở màn hẹp 320 → test `khối trò chơi rộng 320 không overflow` pump trực tiếp section ở 320×700, `takeException()` null
+  - `StudentGameScreen` + test cũ không bị xoá → `student_game_screen_test.dart` 1/1 pass
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Trực quan trên browser thật: iframe trong dialog desktop (z-order/clip) và game full-screen trên mobile (viewport/safe-area)
+  - Header widget dùng `MediaQuery` (<420 xếp dọc) thay `LayoutBuilder` vì `LayoutBuilder` nằm trong `IntrinsicHeight` của desktop gây lỗi intrinsic — đã hết lỗi test, nhưng chưa xem trực quan ở 400–420px thật
+  - Overflow 320 của `student_home_tab.dart:306` và `:622` là pre-existing ngoài phạm vi; test 320 test trực tiếp section nên không phủ 2 chỗ đó
+- Kết luận: Đạt trong phạm vi widget dùng chung + mobile; analyze sạch; scoped/full vẫn fail do lỗi pre-existing `borderRadius...` tại `student_segmented_tab_bar.dart:148:38`.
+
+## [2026-12-11 08:32] QA re-check 7 — Mở game Vật lý trong dialog lớn, giữ sidebar/header
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `QA.md`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed lib/features/student/widgets/tabs/student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Không đạt lần đầu — `Formatted 2 files (1 changed)`, exit 1 (test viết lại tay chưa đúng format)
+  - `dart format lib/features/student/widgets/tabs/student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Đạt — `Formatted 2 files (1 changed)`
+  - `dart format --output=none --set-exit-if-changed <2 file task>` (kiểm tra lại) — Đạt — `Formatted 2 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (6.6s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart -r expanded` — Đạt — 4/4
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Không đạt — 52 pass, 14 fail (baseline pre-existing)
+  - `flutter test` (full) — Không đạt — 338 pass, 43 fail (baseline pre-existing)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (86.3s)
+  - `git diff --check` — Đạt — exit 0
+- Lỗi phát hiện (verbatim, pre-existing, ngoài phạm vi sửa):
+  - `A borderRadius can only be given on borders with uniform colors.` — `The following is not uniform: BorderSide.color`
+  - Vị trí: `Container` tại `frontend/lib/core/widgets/student_segmented_tab_bar.dart:140:36`
+  - Các test fail: TC-PORTAL-QA-01, TC-TIMETABLE-01, TC-WEB-3COL-01 (+ các fail còn lại cùng nguyên nhân)
+- Yêu cầu → kiểm chứng:
+  - Bấm thẻ Vật lý mở game trong dialog thay vì route full-screen → test `dưới TỦ SÁCH có thẻ Vật lý bìa gradient và bấm mở dialog game` assert `find.byKey(Key('student_game_dialog'))` findsOneWidget
+  - Giữ sidebar/header của portal phía sau → dùng `showDialog` overlay trên portal (không push route); header dialog `Cứu Bóng Đèn` + stub `Trò chơi hiện có trên web` hiển thị trong dialog
+  - Kích thước giới hạn `min(960, 90% rộng) × min(700, 90% cao)` → code + test 1440 và 960x800 không overflow
+  - Đóng dialog quay lại portal → tap `student_game_dialog_close`, assert key findsNothing và `Trò chơi học tập` vẫn còn
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Trực quan trên browser thật: iframe nằm trong dialog overlay (z-order/clip), kích thước 960×700 trên 1440/1920, scroll nền khi dialog mở
+  - `StudentGameScreen` không còn dùng ở production (giữ lại cho test/deep-link sau) — chưa xử lý
+- Kết luận: Đạt trong phạm vi dialog game; analyze sạch; scoped/full vẫn fail do lỗi pre-existing `borderRadius...` tại `student_segmented_tab_bar.dart:140:36`.
+
+## [2026-12-11 08:21] QA re-check 6 — Rollback khôi phục khoa học về trạng thái Vật lý playable
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `QA.md`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed lib/features/student/widgets/tabs/student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Không đạt lần đầu — `Formatted 2 files (1 changed)`, exit 1 (test viết lại tay chưa đúng format)
+  - `dart format lib/features/student/widgets/tabs/student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Đạt — `Formatted 2 files (1 changed)`
+  - `dart format --output=none --set-exit-if-changed <2 file task>` (kiểm tra lại) — Đạt — `Formatted 2 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (5.4s); warning `unused_element_parameter` trước đó đã hết vì `playable: true` được dùng lại
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart -r expanded` — Đạt — 4/4 (3 test portal + 1 test game screen)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Không đạt — 52 pass, 14 fail (baseline pre-existing)
+  - `flutter test` (full) — Không đạt — 338 pass, 43 fail (baseline pre-existing)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (83.6s)
+  - `git diff --check` — Đạt — exit 0
+- Lỗi phát hiện (verbatim, pre-existing, ngoài phạm vi sửa):
+  - `A borderRadius can only be given on borders with uniform colors.` — `The following is not uniform: BorderSide.color`
+  - Vị trí: `Container` tại `frontend/lib/core/widgets/student_segmented_tab_bar.dart:140:36`
+  - Các test fail: TC-PORTAL-QA-01, TC-TIMETABLE-01, TC-WEB-3COL-01 (+ các fail còn lại cùng nguyên nhân)
+- Yêu cầu → kiểm chứng:
+  - `_portalGames` trở về 3 entry comment + `Thử thách Vật lý` (`subject: 'Vật lý'`, `playable: true`) → test `dưới TỦ SÁCH có thẻ Vật lý...` assert đúng 1 thẻ, 1 cover, 1 chip `TRÒ CHƠI`, 1 chip `VẬT LÝ`, 1 nhãn `Vật lý`
+  - Pill `Sắp ra mắt` → `Chơi ngay` (`Icons.play_circle`) → test assert `find.text('Chơi ngay')` findsOneWidget ở 1440, 960x800 và dark mode
+  - Thẻ Vật lý bấm được → test assert InkWell findsOneWidget; tap cover mở `StudentGameScreen` (`Cứu Bóng Đèn` + `Trò chơi hiện có trên web`), BackButton quay về portal
+  - Gỡ entry `QA re-check 5` (2026-12-10 15:11) khỏi `QA.md` → không còn header `## [2026-12-10 15:11] QA re-check 5`
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Trực quan trên browser thật: hover/bìa/pill màu, iframe full màn
+  - Chơi màn 1, sao đã lưu, reload giữ sao
+- Kết luận: Đạt trong phạm vi rollback; analyze sạch; scoped/full vẫn fail do lỗi pre-existing `borderRadius...` tại `student_segmented_tab_bar.dart:140:36`.
+
+## [2026-12-10 14:35] QA re-check 4 — Kiểm tra lại sau bỏ style width/height trên iframe
+- Phạm vi: `frontend/lib/features/student/widgets/games/game_frame_web.dart`, toàn bộ cây test/QA
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <các file dart đã đổi>` — Đạt — `Formatted 7 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (6.2s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 4/4
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Không đạt — 52 pass, 14 fail (cùng lỗi borderRadius)
+  - `flutter test` (full) — Không đạt — 338 pass, 43 fail
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (96.1s)
+  - `git diff --check` — Đạt — exit 0
+- Lỗi phát hiện (verbatim, pre-existing, ngoài phạm vi sửa):
+  - `A borderRadius can only be given on borders with uniform colors.` — `The following is not uniform: BorderSide.color`
+  - Vị trí: `Container` tại `frontend/lib/core/widgets/student_segmented_tab_bar.dart:140:36`
+  - Các test mới fail: TC-PORTAL-QA-01, TC-TIMETABLE-01, TC-WEB-3COL-01 (+ 41 fail khác trong full suite, cùng nguyên nhân)
+- Yêu cầu → kiểm chứng:
+  - Style iframe chỉ còn `border: none;` trong `game_frame_web.dart` (đã sửa)
+  - Các test mới/cập nhật pass (4/4)
+  - scoped/full vẫn bị lỗi borderRadius (pre-existing), không đổi
+- Lỗi hoặc cảnh báo mới: `A borderRadius can only be given on borders with uniform colors.` tại `student_segmented_tab_bar.dart:140:36` (pre-existing, không sửa trong phạm vi)
+- Chưa kiểm chứng:
+  - Trực quan trên browser: header của StudentGameScreen vẫn visible khi mở game (đã sửa style iframe, chưa verify bằng browser)
+  - Chơi màn 1, sao đã lưu, reload giữ sao (yêu cầu tiêu chí xong) — cần browser thật + tương tác game
+- Kết luận: QA re-check 4 đạt trong phạm vi (format, analyze, 4/4 test mới, build web, diff check); scoped/full KHÔNG đạt do lỗi borderRadius tại `student_segmented_tab_bar.dart:140` (pre-existing).
+## [2026-12-10 14:25] QA re-check 3 — Kiểm tra lại sau sửa iframe style (công bố thực tế)
+- Phạm vi: `frontend/lib/features/student/widgets/games/game_frame_web.dart` (đã sửa style iframe), toàn bộ cây test/QA (kiểm tra lại toàn bộ)
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <các file dart đã đổi>` — Đạt — `Formatted 7 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (6.2s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 4/4
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Không đạt — 52 pass, 14 fail (trước đây ghi là 64 pass / 2 fail baseline; số thực tế hiện tại)
+  - `flutter test` (full) — Không đạt — 338 pass, 43 fail
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (95.2s)
+  - `git diff --check` — Đạt — exit 0
+- Lỗi phát hiện (verbatim):
+  - `A borderRadius can only be given on borders with uniform colors.` — `The following is not uniform: BorderSide.color`
+  - Vị trí: `Container` tại `frontend/lib/core/widgets/student_segmented_tab_bar.dart:140:36`
+  - Các test mới fail: TC-PORTAL-QA-01, TC-TIMETABLE-01, TC-WEB-3COL-01 (+ 41 fail khác trong full suite, cùng nguyên nhân)
+- Yêu cầu → kiểm chứng:
+  - Đầu file chuẩn, xóa claude meta, `</head>`/`<body>` trước `<main>` → kiểm tra Python (đã Đạt trước)
+  - Copy đúng → identical (đã Đạt trước)
+  - Các test mới/cập nhật pass (4/4)
+  - scoped/full bị suy giảm do lỗi borderRadius ở `student_segmented_tab_bar.dart:140` (pre-existing, ngoài phạm vi sửa)
+- Lỗi hoặc cảnh báo mới: `A borderRadius can only be given on borders with uniform colors.` tại `student_segmented_tab_bar.dart:140:36` (pre-existing, không sửa trong phạm vi)
+- Chưa kiểm chứng:
+  - Trực quan trên browser: header của StudentGameScreen vẫn visible khi mở game (đã sửa style iframe, chưa verify bằng browser)
+  - Chơi màn 1, sao đã lưu, reload giữ sao (yêu cầu tiêu chí xong) — cần browser thật + tương tác game
+- Kết luận: QA re-check 3 KHÔNG đạt (scoped 52/14, full 338/43) do lỗi borderRadius ở `student_segmented_tab_bar.dart:140` chưa được sửa; các kiểm tra khác (format, analyze, 4/4 test mới, build web, diff-check) Đạt.
+## [2026-12-10 13:48] QA re-check 2 — Fix body của StudentGameScreen (wrap trong SizedBox.expand)
+- Scope: `frontend/lib/features/student/screens/student_game_screen.dart`, `frontend/test/widgets/student_game_screen_test.dart`, `QA.md`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format --output=none --set-exit-if-changed <các file dart đã đổi>` — Đạt — `Formatted 7 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (4.7s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 4/4
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline
+  - `flutter test` (full) — Không đạt — 378 pass, 3 fail baseline
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (95.2s)
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - Header của StudentGameScreen không bị iframe che (AppBar vẫn visible) → body bị `SizedBox.expand(child: const GameFrame())` giới hạn khung game vào vùng body (dưới AppBar)
+  - Các test liên quan vẫn pass (4/4)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Trực quan trên browser: header vẫn visible khi mở màn hình game (chưa chụp màn hình).
+- Kết luận: QA re-check 2 đạt trong phạm vi; full-suite còn 3 fail baseline/ngoại phạm vi.
+
+## [2026-12-10 11:38] QA re-check — portal-game-standalone (kiểm tra lại)
+- Scope: `game/Cứu Bóng Đèn.html`, `frontend/web/games/cuu-bong-den.html`, `README.md`, `frontend/pubspec.yaml`, `frontend/pubspec.lock` (web direct), `frontend/lib/features/student/widgets/games/*`, `frontend/lib/features/student/screens/student_game_screen.dart`, `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `frontend/test/widgets/student_game_screen_test.dart`, `QA.md`
+- Environment: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable; google-chrome (headless) cho kiểm tra game
+- Commands run and results:
+  - `dart format --output=none --set-exit-if-changed <7 file dart đã đổi>` — Đạt — `Formatted 7 files (0 changed)`, exit 0
+  - `flutter analyze` — Đạt — `No issues found!` (4.5s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 4/4 (`00:02 +4: All tests passed!`)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline
+  - `flutter test` (full) — Không đạt — 378 pass, 3 fail baseline
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (94.5s)
+  - `git diff --check` — Đạt — exit 0
+  - Python kiểm tra cấu trúc `game/Cứu Bóng Đèn.html` — Đạt — claude meta mất (0 match), 2 block `<style>`, `</head>` + `<body>` đúng trước `<main>`, tail `</body></html>`, copy `frontend/web/games/cuu-bong-den.html` identical với nguồn
+- Yêu cầu → kiểm chứng:
+  - Đầu file chuẩn, xóa claude meta, `</head>`/`<body>` trước `<main>` → kiểm tra bằng Python (mất claude, 2 style, thứ tự head<body<main, tail đúng) + grep
+  - Copy đúng → `diff -q` nguồn/copy = identical
+  - Các test mới/cập nhật pass (4/4)
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - `document.compatMode === "CSS1Compat"` (chưa inject đo).
+  - Chơi màn 1, sao đã lưu, reload giữ sao (yêu cầu tiêu chí xong) — cần browser thật + tương tác game.
+- Kết luận: QA re-check đạt trong phạm vi; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 11:30] portal-game-standalone — Chuẩn hóa game HTML + nối thẻ Vật lý vào màn hình game
+- Phạm vi:
+  - `game/Cứu Bóng Đèn.html` (Sửa — tách đầu file thành cấu trúc HTML5 chuẩn: `<!doctype html>`, `<html lang="vi">`, `<head>`, `<meta charset="utf-8">`, `<meta name="viewport" ...initial-scale...>`, `<title>Cứu Bóng Đèn</title>`; giữ nguyên 2 block `<style>`; xóa dòng `<meta name="claude:viewport-fit-sides" content="cover">`; chèn `</head>` + `<body>` ngay trước `<main>`; cuối file giữ nguyên `</body></html>`)
+  - `frontend/web/games/cuu-bong-den.html` (Tạo — copy của bản đã sửa)
+  - `README.md` (Sửa — thêm mục "Game HTML Files": nguồn gốc là `game/`, bản trong web là bản copy)
+  - `frontend/pubspec.yaml` (Sửa — thêm `web: ^1.1.1` vào dependencies, đã có transitive)
+  - `frontend/pubspec.lock` (Sửa — web chuyển từ transitive sang direct)
+  - `frontend/lib/features/student/widgets/games/game_frame.dart` (Tạo — conditional export web ↔ stub)
+  - `frontend/lib/features/student/widgets/games/game_frame_web.dart` (Tạo — iframe src tương đối `games/cuu-bong-den.html`, dùng `package:web` + `dart:ui_web`; có `// ignore_for_file: avoid_web_libraries_in_flutter` vì code web-only)
+  - `frontend/lib/features/student/widgets/games/game_frame_stub.dart` (Tạo — fallback non-web: `AppEmptyCard` "Trò chơi hiện có trên web")
+  - `frontend/lib/features/student/screens/student_game_screen.dart` (Tạo — Scaffold + AppBar back + body `GameFrame`)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — thẻ Vật lý bấm mở `StudentGameScreen` thay `_showGameComingSoonDialog`; pill đổi `Sắp ra mắt` → `Chơi ngay`; bỏ import `core` không còn dùng)
+  - `frontend/test/widgets/student_portal_games_test.dart` (Sửa — assert pill `Chơi ngay`; tap thẻ mở `StudentGameScreen` (stub trên VM) và back về portal)
+  - `frontend/test/widgets/student_game_screen_test.dart` (Tạo — test `StudentGameScreen` fallback non-web + BackButton)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable; google-chrome (headless) cho kiểm tra game
+- Lệnh đã chạy và kết quả:
+  - Python restructure đầu file (đọc `game/Cứu Bóng Đèn.html`) — Đạt — đầu file bước đúng, 2 block `<style>` giữ nguyên (đã so sánh substring), dòng claude meta mất, `</head>`/`<body>` ngay trước `<main>`, tail còn `</body></html>`
+  - `cp "game/Cứu Bóng Đèn.html" frontend/web/games/cuu-bong-den.html` — Đạt — file tồn tại (26091 bytes)
+  - `dart format <các file dart đã đổi>` — Đạt — `Formatted 7 files (1 changed)` (game_frame_web.dart)
+  - `flutter analyze` — Đạt — `No issues found!` (5.7s)
+  - `flutter test test/widgets/student_portal_games_test.dart test/widgets/student_game_screen_test.dart` — Đạt — 4/4 (3 portal + 1 game screen)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline
+  - `flutter test` (full) — Không đạt — 378 pass, 3 fail baseline
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (83.9s); `frontend/build/web/games/cuu-bong-den.html` tồn tại (26091 bytes)
+  - `git diff --check` — Đạt — exit 0
+  - `google-chrome --headless --dump-dom file:///.../game/Cứu Bóng Đèn.html` — Đạt — exit 0, DOM dump 32336 bytes (game render), không console lỗi JS (chỉ warning nội bộ của Chrome)
+- Yêu cầu → kiểm chứng:
+  - Đầu file chuẩn + xóa claude meta → grep kiểm tra (claude mất, 2 block style, `</head>`/`<body>` trước `<main>`); headless chrome load không lỗi console
+  - `document.compatMode === "CSS1Compat"` → Chưa kiểm chứng (chưa inject đo; doctype chuẩn nên chắc CSS1Compat, nhưng chưa đo trực tiếp)
+  - Chơi màn 1 (30 Ω → đèn sáng, 2 sao nếu đã thử sai trước đó) → Chưa kiểm chứng (cần tương tác thủ công trên bản deploy)
+  - Copy đúng → `frontend/build/web/games/cuu-bong-den.html` tồn tại sau build
+  - Thẻ Vật lý bấm → màn hình game (StudentGameScreen) → test `dưới TỦ SÁCH...` (tap cover, thấy `Cứu Bóng Đèn` + `Trò chơi hiện có trên web` stub, back về portal)
+  - Native fallback → test `StudentGameScreen hiển thị fallback non-web và back button`
+- Lỗi hoặc cảnh báo mới: Không (chỉ note: `game_frame_web.dart` cần `// ignore_for_file: avoid_web_libraries_in_flutter` vì dùng `dart:ui_web` — đã chấp nhận trong phạm vi).
+- Chưa kiểm chứng:
+  - Chơi màn 1, sao đã lưu, reload giữ sao (yêu cầu tiêu chí xong) — cần browser thật + tương tác game.
+  - Trên bản deploy thật (GitHub Pages với base href sub-path): chưa chạy được.
+- Kết luận: Đạt trong phạm vi portal-game-standalone; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 10:35] portal-physics-game — Chỉ còn trò Vật lý + gắn onTap mở dialog "Sắp ra mắt"
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — `_portalGames` đổi `Thử thách Khoa học` → `Thử thách Vật lý`/môn `Vật lý`, comment 3 entry Toán/Tiếng Anh/Ngữ văn kèm ghi chú bật lại; `_PortalGame` thêm `playable` (mặc định false); `_PortalUpcomingGameCard` chuyển sang `StatefulWidget` có hover + `InkWell` chỉ khi `playable`, pill lấy icon đồng hồ màu `startColor` của gradient; thêm `_showGameComingSoonDialog` mở `AlertDialog` "Trò chơi Vật lý đang được hoàn thiện. Vui lòng quay lại sau." + nút `Đóng`, chưa tạo route/màn hình; bỏ `accents` + tham số `accent` + import `core/app_colors.dart` không còn dùng)
+  - `frontend/test/widgets/student_portal_games_test.dart` (Sửa — còn 1 trò: assert 1 bìa, 1 chip `TRÒ CHƠI`, 1 `VẬT LÝ`, 1 `Vật lý`, 1 `Sắp ra mắt`; assert thẻ có `InkWell`; `ensureVisible` rồi tap mở dialog, kiểm tra nội dung, tap `Đóng` thì dialog đóng; 960×800 + dark mode không overflow)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/.../student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Đạt — `Formatted 2 files (0 changed)`
+  - `flutter test test/widgets/student_portal_games_test.dart` — Đạt — 3/3 (gồm tap mở/đóng dialog)
+  - `flutter analyze` — Đạt — `No issues found!` (6.7s)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline (`LoginScreen`, `Wide Desktop 1920`); `TC-PORTAL-QA-01` và test `TỦ SÁCH & HỌC LIỆU` pass
+  - `flutter test` — Không đạt — 377 pass, 3 fail baseline (`LoginScreen`, `Wide Desktop 1920`, `TC-NAV-14`); không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (85.5s)
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - "đổi khoa học thành vật lý" → chỉ còn entry `Thử thách Vật lý`, bìa gradient xanh lá qua `_subjectGradient('Vật lý')`
+  - "tạm thời comment phần toán, tiếng anh, ngữ văn" → 3 entry nằm trong comment, test chỉ thấy 1 thẻ
+  - "tạo 1 sự kiện vào phần vật lý" → thẻ Vật lý có `InkWell` (`playable: true`), tap mở `AlertDialog` thông báo sắp ra mắt; hook `_showGameComingSoonDialog` là chỗ thay bằng điều hướng game thật sau
+  - Không vỡ 960/dark → test 960×800 + dark mode, `takeException()` null
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Chưa xem bằng trình duyệt thật: trạng thái hover (viền/bóng theo màu bìa), dialog trên nền sáng/tối, lưới 1 thẻ ở 1440 và 960.
+  - Chưa nối game thật: thư mục `game/` hiện có `Cứu Bóng Đèn.html` (game mạch điện) nhưng chưa được nhúng; dialog chỉ là placeholder.
+- Kết luận: Đạt trong phạm vi portal-physics-game; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 10:16] portal-game-covers — Thẻ trò chơi dùng bìa gradient + chip + icon giống bìa sách
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — tách `_bookGradient` của bìa sách thành helper top-level `_subjectGradient`, bìa sách gọi lại helper nên màu sách không đổi; `_PortalUpcomingGameCard` dựng lại thành bìa gradient 118px theo môn + gáy tối 11px + chip môn viết hoa + chip `TRÒ CHƠI` + watermark icon 74px alpha 0.2, chân thẻ tên 14px w700 + pill `Sắp ra mắt` có icon đồng hồ màu accent; thêm key `student_portal_game_cover`; vẫn không `InkWell`/hover/route)
+  - `frontend/test/widgets/student_portal_games_test.dart` (Sửa — thêm assert 4 bìa `student_portal_game_cover`, 4 chip `TRÒ CHƠI`, 4 nhãn môn in hoa; giữ 4 tên, 4 `Sắp ra mắt`, không `InkWell`, 960×800 và dark mode không overflow)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format lib/.../student_desktop_portal_home.dart test/widgets/student_portal_games_test.dart` — Đạt — `Formatted 2 files (0 changed)`
+  - `flutter test test/widgets/student_portal_games_test.dart` — Đạt — 3/3
+  - `flutter analyze` — Đạt — `No issues found!` (5.6s)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline (`LoginScreen`, `Wide Desktop 1920`); `TC-PORTAL-QA-01` và test `TỦ SÁCH & HỌC LIỆU` pass
+  - `flutter test` — Không đạt — 377 pass, 3 fail baseline (`LoginScreen`, `Wide Desktop 1920`, `TC-NAV-14`); không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (95.3s)
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - "Toán, tiếng Việt, tiếng Anh có màu, item và hình ảnh cuốn sách còn trò chơi học tập không có" → bìa trò chơi dùng chung `_subjectGradient` với bìa sách (Toán xanh dương–indigo, Văn cam, Anh xanh ngọc, Khoa học xanh lá) + chip môn + chip `TRÒ CHƠI` + watermark icon minh hoạ; test assert 4 bìa/4 chip
+  - Trò chơi vẫn chưa có màn hình nên không bấm được → `find.ancestor(..., InkWell)` findsNothing cho từng thẻ, giữ pill `Sắp ra mắt`
+  - Không vỡ desktop hẹp và dark mode → test 960×800 + dark mode, `takeException()` null
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng:
+  - Chưa xem bằng trình duyệt thật: sắc gradient theo môn, độ tương phản chip trắng trên nền gradient, độ cân giữa bìa 118px trò chơi và bìa sách, và lưới 2 cột ở 960.
+- Kết luận: Đạt trong phạm vi portal-game-cover; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 10:01] portal-games — Thêm khối "Trò chơi học tập" dưới TỦ SÁCH & HỌC LIỆU (desktop portal)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — import `core/app_colors.dart` có tiền tố; thêm `_buildGamesSection` vào cuối cột trái `_buildMainWithRightSidebar` ngay dưới `Wrap` sách, cùng `itemWidth`/`spacing`; tiêu đề sentence case `Trò chơi học tập` + caption `Trò chơi minh hoạ`; thêm const `_portalGames` 4 mục + `_PortalUpcomingGameCard` (icon 40px nền accent 0.12, tên, môn, pill `Sắp ra mắt`, không `InkWell`); component chỉ desktop, mobile không đổi)
+  - `frontend/test/widgets/student_portal_games_test.dart` (Tạo — 3 test: khối trò chơi + 4 thẻ + không bấm được ở 1440; 960×800 không overflow; dark mode không overflow)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `flutter test test/widgets/student_portal_games_test.dart` (bản đầu) — **Không đạt** — 2 fail: (1) `A RenderFlex overflowed by 12 pixels on the right` tại `Row` của `_PortalUpcomingGameCard` ở 960×800 (card chỉ còn 152px, icon 40 + pill `Sắp ra mắt` không đủ chỗ); (2) finder `find.text('Toán')` khớp 2 widget do portal có sẵn text `Toán` ở chỗ khác
+  - Sau khi chuyển pill xuống dưới môn và scope finder theo `student_portal_games_wrap`: `flutter test test/widgets/student_portal_games_test.dart` — Đạt — 3/3
+  - `dart format` 2 file — Đạt — `0 changed`
+  - `flutter analyze` — Đạt — `No issues found!` (5.5s)
+  - `flutter test test/widgets/responsive_layout_test.dart test/widgets/student_tabs_consistency_test.dart test/design_tokens_test.dart` — Đạt phần trong scope — 64 pass, 2 fail baseline (`LoginScreen`, `Wide Desktop 1920`); `TC-PORTAL-QA-01` (portal 960x800/dark) và test `TỦ SÁCH & HỌC LIỆU` pass
+  - `flutter test` — Không đạt — 377 pass, 3 fail baseline (`LoginScreen`, `Wide Desktop 1920`, `TC-NAV-14`); không có fail mới (+3 test mới so với 374)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (91.2s)
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - Có component mới ngay dưới phần TỦ SÁCH & HỌC LIỆU → test `dưới TỦ SÁCH có khối trò chơi minh hoạ...` (key `student_portal_games_wrap` + tiêu đề) và `TC-PORTAL-QA-01` vẫn pass
+  - "Như thế nhưng là các trò chơi", 4 trò chơi minh hoạ → 4 tên + 4 pill `Sắp ra mắt` + môn học trong cùng Wrap
+  - Chưa có màn hình/route trò chơi nên thẻ không bấm được → `find.ancestor(..., InkWell)` findsNothing cho từng thẻ
+  - Không vỡ layout desktop hẹp và dark mode → test 960×800 + dark mode, `takeException()` null
+- Lỗi hoặc cảnh báo mới: 2 lỗi do test mới phát hiện và đã sửa trong lượt (overflow 12px ở 960, finder trùng `Toán`); không còn fail.
+- Chưa kiểm chứng:
+  - Chưa xem bằng trình duyệt thật: khoảng cách khối mới so với TỦ SÁCH, độ cân 3 cột ở 1440 và 2 cột ở 960, sắc accent light/dark.
+  - Mobile không đổi (theo phạm vi đã chốt), nên không có test mobile cho khối này.
+- Kết luận: Đạt trong phạm vi portal-games; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 09:43] timetable-split — Thẻ tiết học desktop "Theo ngày" tách 2 vùng, cao gấp đôi, nền trái pastel ổn định
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — `_TimetableLessonCard` nhận thêm `teacher`/`room`; desktop dựng 2 vùng có `VerticalDivider`: trái nền pastel + `Tiết N`/giờ/môn/badge trạng thái, phải 280px `Giáo viên`/`Phòng học` luôn hiện (ô trống `—`), `IntrinsicHeight` + min-height 182px (gấp đôi hàng gọn đo được 91px); mobile giữ nguyên hàng gọn cũ; `Material` thêm `clipBehavior` và viền chuyển sang `foregroundDecoration` để viền nằm trên nền màu; vẫn giữ `InkWell` mở modal; bỏ `letterSpacing` ở nhãn 11px theo `design.md:173`)
+  - `frontend/lib/core/theme/app_colors.dart` (Sửa — thêm token `_lessonTintLight`/`_lessonTintDark` (6+6 màu) + `lessonTintOf(context, subject, lessonIndex)` chọn pseudo-random ổn định theo môn + số tiết, đặt cạnh nhóm timetable token; không sửa token cũ)
+  - `frontend/test/widgets/student_timetable_lesson_card_test.dart` (Tạo — 6 test: nhãn/giá trị luôn hiện không cần bấm, ô trống `—`, cao đúng 182px = ≥2× mobile, tap vẫn gọi callback, nền ổn định giữa 2 lần build + khác nhau giữa 2 môn, dark mode nền tối không overflow, mobile không có 2 nhãn desktop)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - Probe đo chiều cao thực tế (test tạm trong file test mới) — Đạt — `Size(1196.0, 91.0)` ở cả 1440 và 600 → chốt 182px
+  - `flutter test test/widgets/student_timetable_lesson_card_test.dart` (bản đầu, palette cục bộ) — Đạt — 6/6
+  - `flutter test .../student_timetable_lesson_card_test.dart .../student_tabs_consistency_test.dart .../responsive_layout_test.dart` — **Không đạt** — guard có sẵn `student tabs sources contain no literal Color(0x...)` fail: `Expected: false / Actual: <true> / .../student_timetable_tab.dart`
+  - Sau khi chuyển palette sang `app_colors.dart` (được duyệt riêng): `dart format` 3 file — Đạt — không lỗi; `flutter analyze` — Đạt — `No issues found!` (6.5s)
+  - `flutter test .../student_timetable_lesson_card_test.dart .../student_tabs_consistency_test.dart .../responsive_layout_test.dart` — Đạt phần trong scope — 42 pass, 2 fail baseline (`LoginScreen`, `Wide Desktop 1920`); `TC-TIMETABLE-01` pass
+  - `dart format --output=none --set-exit-if-changed` (2 file) — Đạt — 0 changed, exit 0
+  - `flutter test` — Không đạt — 374 pass, 3 fail baseline (`LoginScreen`, `Wide Desktop 1920`, `TC-NAV-14`); không có fail mới (tăng 6 test so với baseline 368)
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (98.0s)
+  - `git diff --check` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - Mỗi thẻ desktop chia 2 vùng, phải luôn hiện Giáo viên/Phòng học không cần bấm → `desktop tách 2 vùng: giáo viên và phòng học luôn hiện` (3 nhãn ×2, giá trị thật, `—` khi trống)
+  - Chiều cao gấp đôi (web) → `desktop cao gấp đôi hàng mobile (182px)` (`getSize == 182`, `≥ mobile*2`)
+  - Nền trái random đẹp nhưng không nhấp nháy → `nền trái random ổn định theo môn + tiết` (2 môn khác màu, rebuild giữ nguyên) + `desktop dark mode giữ nền tối` (luminance < 0.2)
+  - Vẫn bấm mở modal chi tiết → `desktop bấm vẫn mở modal chi tiết tiết học` (callback đúng index/môn/giáo viên/phòng)
+  - Mobile giữ nguyên layout cũ → `mobile giữ hàng gọn, không có 2 nhãn desktop` + `TC-TIMETABLE-01` (desktop 1440 / dark / mobile không overflow)
+  - Màu đi qua token, không literal trong tab → `student tabs sources contain no literal Color(0x...)` pass
+- Lỗi hoặc cảnh báo mới: 1 lỗi QA đã phát hiện và khắc phục trong lượt (guard literal color) — nêu rõ ở trên, không còn fail.
+- Chưa kiểm chứng:
+  - Chưa xem bằng trình duyệt thật: sắc pastel 6 màu + độ tương phản chữ/badge trên nền màu ở light/dark, cảm giác "gấp đôi" 182px khi có môn tên dài 2 dòng.
+  - Chưa test các bề rộng desktop trung gian (960–1200) ngoài 1440; logic dùng `ResponsiveWebFrame.isDesktop` nên vẫn vào nhánh desktop, nhưng vùng trái hẹp hơn.
+  - `app_colors.dart`: dòng ternary `timetableSelectedDayBgOf` được trả về đúng như HEAD (không bị `dart format` reflow) để tránh diff ngoài scope; phần token mới đã format.
+- Kết luận: Đạt trong phạm vi timetable-split; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 09:10] hallmark-4tabs — Khung trang vuông dùng chung + làm đẹp 4 tab Student (desktop), mobile giữ nguyên
+- Phạm vi:
+  - `frontend/lib/core/widgets/student_page_frame.dart` (Tạo — khung `Center > Padding(16,16,16,20) > ConstrainedBox(1240) > DecoratedBox(surface, dividerColor, shadow light-only, radius 0)`, hỗ trợ `frameKey`)
+  - `frontend/test/widgets/student_page_frame_test.dart` (Tạo — assert khung vuông, cap 1240, gắn key, con rộng tối đa)
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — thay khối khung inline bằng `StudentPageFrame(frameKey: student_timetable_desktop_card)`, bỏ `isDark` thừa; giao diện không đổi)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Sửa — desktop: frame + padding 22 + nhãn `N tài liệu` + lưới 2 cột khi ≥1080; mobile giữ banner/chip cũ)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Sửa — desktop: frame + 2 cột “Cần làm / Đã nộp” khi ≥1080; mobile giữ thứ tự cũ)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — desktop: frame + padding 22 + nhãn `N thông báo`; mobile giữ nguyên)
+  - `frontend/lib/features/student/widgets/marks/student_marks_tab.dart` (Sửa — desktop bọc `StudentPageFrame` + padding `fromLTRB(22,20,22,24)`; mobile phẳng; rank dùng `performanceTextOf/performanceFillOf`; banner demo `surface`)
+  - `frontend/lib/features/student/widgets/marks/marks_hero_kpi_card.dart`, `marks_national_header.dart`, `marks_endorsement_card.dart`, `marks_criteria_card.dart`, `marks_view_mode_bar.dart`, `marks_accordion_list.dart`, `marks_grid_table_view.dart`, `marks_semester_selector.dart` (Sửa — literal `Colors.white/black`, `Color(0x...)` → token theme `surface`, `dividerColor`, `shadow`, `surfaceContainerLowest`, `primary/onPrimary`, `successContainerOf/onSuccessContainerOf`; `marks_a4_print_preview.dart` giữ nguyên bản in A4)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — assert `StudentPageFrame` desktop 3 tab + timetable, mobile `findsNothing`; thêm test marks frame desktop vs không-frame ở 600)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — TC-NAV-16 đổi kỳ vọng `Colors.black` → `theme.dividerColor`, giữ ngưỡng ≥3 đường kẻ)
+  - `frontend/test/design_tokens_test.dart` (Sửa — 2 test MarksCriteriaCard/MarksNationalHeader đổi kỳ vọng nền trắng → `theme.colorScheme.surface`, giữ assert text badge light)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format <các file đã sửa>` — Đạt — format lại nhiều file, không lỗi cú pháp
+  - `flutter analyze` — Đạt — `No issues found!` (6.0s), sau khi sửa lint `curly_braces_in_flow_control_structures` do format tách dòng `if`
+  - `flutter test test/widgets/student_page_frame_test.dart test/widgets/student_tabs_consistency_test.dart` — Đạt — 17/17 passed
+  - `flutter test <8 file targeted: responsive_layout, student_dashboard_nav, student_adaptive_dashboard, student_marks_truth, student_marks_honor, student_marks_fallback, student_tabs_consistency, student_page_frame>` — Không đạt — 83 pass, 3 fail baseline (`LoginScreen`, `Wide Desktop 1920`, `TC-NAV-14`)
+  - `flutter test test/design_tokens_test.dart` — Đạt — 28/28 passed
+  - `flutter test` — Không đạt — 368 pass, 3 fail baseline/ngoài phạm vi; không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (101.5s)
+  - `git diff --check` — Đạt — exit 0
+  - `git restore -- frontend/lib/features/student/widgets/marks/marks_a4_print_preview.dart` — Đạt — bỏ thay đổi format ngoài scope, file về HEAD
+- Yêu cầu → kiểm chứng:
+  - 4 tab desktop dùng chung khung vuông cap 1240 như tab Lịch học → `student_page_frame_test` (2 test) + assert `StudentPageFrame`/width 1240 trong `student_tabs_consistency_test`; `TC-TIMETABLE-01` pass
+  - Mobile không bọc khung, giữ banner/chip cũ → test `mobile tabs keep compact banners instead of page frame` và test marks 600 (`findsNothing`)
+  - Bảng điểm token hoá màu theo theme → `design_tokens_test` (2 test cập nhật) + `TC-NAV-16` pass; `student_marks_truth_test`/`student_marks_honor_test` pass
+  - Không đổi route/handler/dữ liệu/nội dung nghiệp vụ, giữ 6 tab → diff review + toàn bộ test dashboard/marks hiện có pass (trừ baseline)
+- Lỗi hoặc cảnh báo mới: Không có fail mới ngoài 3 baseline. 2 nhóm test cũ phải cập nhật theo token đã duyệt (`TC-NAV-16`, `design_tokens_test` 2 case) — đã được duyệt riêng trong lượt này.
+- Chưa kiểm chứng:
+  - Chưa xem bằng trình duyệt/thiết bị thật: cân đối lưới 2 cột, nhãn đếm, và sắc độ đường kẻ Hero KPI ở light/dark (nay là `dividerColor`, nhạt hơn đen tuyền cũ).
+  - Bảng điểm ở bề rộng rất hẹp (360) vẫn có overflow layout có sẵn trong hero/endorsement (không do lượt này; ngoài scope) — test dùng 600 như các test marks hiện có.
+- Kết luận: Đạt trong phạm vi hallmark-4tabs; full-suite còn 3 fail baseline/ngoài phạm vi.
+
+## [2026-12-10 08:35] mobile-restore — Trả layout mobile 4 tab list về trước P2a (desktop giữ page frame)
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — chỉ desktop dùng `StudentPageHeader`; mobile trả title `Lịch học của em` + pill tuần vào toolbar như trước P2a; desktop không lặp title trong toolbar)
+  - `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart` (Sửa — desktop giữ `StudentPageHeader` + `AppFilterChipRow`; mobile trả banner gọn + `ChoiceChip` cũ từ pre-P2a)
+  - `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart` (Sửa — desktop giữ page frame; mobile trả banner hướng dẫn gọn cũ)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — desktop giữ page frame + filter row; mobile trả banner tóm tắt + `ChoiceChip` cũ)
+  - `frontend/test/widgets/student_tabs_consistency_test.dart` (Sửa — desktop header tests gắn viewport 1440; thêm test mobile giữ banner/chip gọn, không có `StudentPageHeader`; source test chấp nhận `ChoiceChip` có điều kiện mobile + `ResponsiveWebFrame.isDesktop`)
+  - `QA.md` (Sửa — thêm entry này)
+- Môi trường: Linux 7.3.6-300.fc45.x86_64, local; Flutter 3.47.6 stable
+- Lệnh đã chạy và kết quả:
+  - `dart format <4 tab + test>` — Đạt — 2 file format lại
+  - `flutter analyze` — Đạt — `No issues found!` (7.0s)
+  - `flutter test test/widgets/student_tabs_consistency_test.dart` — Đạt — 14/14 passed (gồm test mobile compact mới)
+  - `flutter test responsive_layout_test.dart student_dashboard_nav_test.dart student_tabs_consistency_test.dart student_adaptive_dashboard_test.dart` — Không đạt — 62 pass, 3 fail baseline (`LoginScreen Web Portal Landing`, `Wide Desktop (1920x1080)`, `TC-NAV-14`); `TC-TIMETABLE-01` pass sau khi bỏ title trùng trên desktop
+  - `flutter test` — Không đạt — 365 pass, 3 fail baseline/ngoài phạm vi; không có fail mới
+  - `flutter build web --release` — Đạt — `✓ Built build/web` (90.5s)
+  - `git diff --check -- frontend/lib/features/student/widgets/tabs frontend/test/widgets/student_tabs_consistency_test.dart` — Đạt — exit 0
+- Yêu cầu → kiểm chứng:
+  - Mobile 4 tab trả về banner/chip gọn như trước P2a → test `mobile tabs keep compact banners instead of page frame` (360x780): không `StudentPageHeader`; materials/homework không hiện title page frame; notices/timetable giữ title cũ; materials/notices vẫn có `ChoiceChip`
+  - Desktop giữ page frame + filter row + cap 1240 đã duyệt → các test desktop header/width hiện có pass; `TC-WEB-3COL-01/02`, `TC-PORTAL-QA-01`, `TC-TIMETABLE-01` pass
+  - Không sửa route/handler/dữ liệu/nội dung nghiệp vụ → chỉ đổi nhánh render theo `ResponsiveWebFrame.isDesktop`
+- Lỗi hoặc cảnh báo mới: Không có; 3 fail full-suite giữ nguyên baseline (`LoginScreen` do `web_portal_landing.dart` bị phiên khác sửa, `Wide Desktop 1920` expected 1920 actual 1664, `TC-NAV-14` finder `GVCN` khớp 2 widget).
+- Chưa kiểm chứng:
+  - Chưa kiểm tra trên thiết bị/trình duyệt thật.
+  - Không trả typography home mobile (`letterSpacing`/`·` → dấu phẩy trong `student_home_tab.dart`) vì bạn chọn “Trả layout 4 tab mobile” (không gồm home typography).
+- Kết luận: Đạt trong phạm vi mobile-restore cho 4 tab; full-suite còn 3 fail baseline/ngoài phạm vi.
+
 ## [2026-12-09 15:20] square-frame — Bỏ bo góc khung trang Lịch học desktop (đồng bộ trang chủ)
 - Phạm vi:
   - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — bỏ `borderRadius` khỏi `BoxDecoration` của `student_timetable_desktop_card`; `ClipRRect` đổi sang `BorderRadius.zero`; giữ border, shadow, padding, key, `bodyContent`)

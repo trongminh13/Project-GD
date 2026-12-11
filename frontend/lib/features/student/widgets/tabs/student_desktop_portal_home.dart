@@ -5,6 +5,7 @@ import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_book_detail_screen.dart';
+import 'package:ashadeep/features/student/widgets/games/student_portal_games_section.dart';
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
@@ -1219,6 +1220,12 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
                             );
                           }).toList(),
                         ),
+                      const SizedBox(height: 28),
+                      StudentPortalGamesSection(
+                        primary: primary,
+                        itemWidth: itemWidth,
+                        spacing: spacing,
+                      ),
                     ],
                   ),
                 ),
@@ -1530,30 +1537,6 @@ class _DesktopBookShowcaseCard extends StatefulWidget {
 class _DesktopBookShowcaseCardState extends State<_DesktopBookShowcaseCard> {
   bool _hovered = false;
 
-  (Color start, Color end) _bookGradient(String subject) {
-    final normalized = subject.toLowerCase();
-    if (normalized.contains('toán')) {
-      return (const Color(0xFF1D4ED8), const Color(0xFF4F46E5));
-    }
-    if (normalized.contains('văn') || normalized.contains('tiếng việt')) {
-      return (const Color(0xFFD97706), const Color(0xFFEA580C));
-    }
-    if (normalized.contains('anh') || normalized.contains('english')) {
-      return (const Color(0xFF0891B2), const Color(0xFF0D9488));
-    }
-    if (normalized.contains('khoa') ||
-        normalized.contains('lý') ||
-        normalized.contains('hóa') ||
-        normalized.contains('sinh') ||
-        normalized.contains('tự nhiên')) {
-      return (const Color(0xFF15803D), const Color(0xFF16A34A));
-    }
-    if (normalized.contains('tin')) {
-      return (const Color(0xFF4338CA), const Color(0xFF6366F1));
-    }
-    return (const Color(0xFF7C3AED), const Color(0xFF9333EA));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1570,7 +1553,7 @@ class _DesktopBookShowcaseCardState extends State<_DesktopBookShowcaseCard> {
         : null;
     final pageCount =
         (data['pageCount'] ?? firstFile?['pageCount'])?.toString().trim() ?? '';
-    final (startColor, endColor) = _bookGradient(subject);
+    final (startColor, endColor) = subjectGradient(subject);
 
     final metaParts = <String>[
       if (teacher.isNotEmpty) teacher,

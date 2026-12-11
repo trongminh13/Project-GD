@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:ashadeep/core/config/feature_flags.dart';
+import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
-import 'package:ashadeep/core/widgets/app_filter_chip_row.dart';
+import 'package:ashadeep/core/widgets/student_page_frame.dart';
 import 'package:ashadeep/core/widgets/student_page_header.dart';
+import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/features/student/widgets/marks/student_marks_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_homework_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_materials_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_notices_tab.dart';
@@ -178,7 +181,7 @@ void main() {
       expect(find.textContaining('·'), findsNothing);
     });
 
-    testWidgets('materials tab uses shared header and filter row', (
+    testWidgets('materials tab uses shared header and segmented filter', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -204,9 +207,9 @@ void main() {
       );
 
       expect(find.byType(StudentPageHeader), findsOneWidget);
-      expect(find.byType(AppFilterChipRow), findsOneWidget);
+      expect(find.byType(StudentSegmentedTabBar), findsOneWidget);
       expect(find.text('Sách học liệu'), findsOneWidget);
-      expect(find.byType(ChoiceChip), findsWidgets);
+      expect(find.byType(ChoiceChip), findsNothing);
     });
 
     testWidgets('homework tab uses shared header', (tester) async {
@@ -237,7 +240,7 @@ void main() {
       expect(find.text('Bài tập của em'), findsOneWidget);
     });
 
-    testWidgets('notices tab uses shared header and filter row', (
+    testWidgets('notices tab uses shared header and segmented filter', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -265,7 +268,7 @@ void main() {
       );
 
       expect(find.byType(StudentPageHeader), findsOneWidget);
-      expect(find.byType(AppFilterChipRow), findsOneWidget);
+      expect(find.byType(StudentSegmentedTabBar), findsOneWidget);
       expect(find.text('Bảng tin & Thông báo nhà trường'), findsOneWidget);
     });
 
@@ -293,6 +296,7 @@ void main() {
           onSubjectFilterChanged: (_) {},
         ),
       );
+      expect(find.byType(StudentPageFrame), findsOneWidget);
       expect(tester.getSize(find.byType(ListView)).width, 1240.0);
 
       await pump(
@@ -307,6 +311,7 @@ void main() {
           onOpenHomeworkResult: (_) {},
         ),
       );
+      expect(find.byType(StudentPageFrame), findsOneWidget);
       expect(tester.getSize(find.byType(ListView)).width, 1240.0);
 
       await pump(
@@ -322,6 +327,7 @@ void main() {
           onOpenNoticeDetail: (_) {},
         ),
       );
+      expect(find.byType(StudentPageFrame), findsOneWidget);
       expect(tester.getSize(find.byType(ListView)).width, 1240.0);
 
       await pump(
@@ -345,6 +351,7 @@ void main() {
               }) {},
         ),
       );
+      expect(find.byType(StudentPageFrame), findsOneWidget);
       expect(
         tester
             .getSize(find.byKey(const Key('student_timetable_desktop_card')))
@@ -376,6 +383,7 @@ void main() {
           ),
         ),
       );
+      expect(find.byType(StudentPageFrame), findsNothing);
       expect(tester.getSize(find.byType(ListView)).width, 360.0);
 
       await tester.pumpWidget(
@@ -436,8 +444,8 @@ void main() {
         ),
       );
       expect(find.byType(StudentPageHeader), findsNothing);
-      expect(find.byType(AppFilterChipRow), findsNothing);
-      expect(find.byType(ChoiceChip), findsWidgets);
+      expect(find.byType(StudentSegmentedTabBar), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
       expect(find.text('Sách học liệu'), findsNothing);
 
       await pump(
@@ -522,6 +530,44 @@ void main() {
       expect(find.text('TRANG CHỦ CỦA EM'), findsNothing);
     });
 
+    testWidgets(
+      'marks tab uses page frame on desktop and stays flat on mobile',
+      (tester) async {
+        const markbook = StudentMarkbook(
+          studentId: 9,
+          studentName: 'Học sinh Test',
+          educationLevel: 'HIGH_SCHOOL',
+          educationLevelDisplayName: 'THPT',
+          subjects: [],
+        );
+        Widget buildTab() => StudentMarksTab(
+          markbook: markbook,
+          level: 'HIGH_SCHOOL',
+          classTeacher: 'GVCN Test',
+          rawMarks: const [],
+          onRefresh: () async {},
+        );
+
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildTab())));
+        await tester.pumpAndSettle();
+        expect(find.byType(StudentPageFrame), findsOneWidget);
+
+        // 600 < 960 nên vẫn là nhánh không-desktop; tránh bề rộng 360 vì các
+        // widget marks hiện có chưa hỗ trợ layout hẹp (lỗi có sẵn, ngoài scope).
+        tester.view.physicalSize = const Size(600, 1400);
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: buildTab())));
+        await tester.pumpAndSettle();
+        expect(find.byType(StudentPageFrame), findsNothing);
+      },
+    );
+
     test('student tab sources use shared page frame', () {
       const headerFiles = [
         'lib/features/student/widgets/tabs/student_timetable_tab.dart',
@@ -540,8 +586,12 @@ void main() {
       ];
       for (final path in filterFiles) {
         final content = File(path).readAsStringSync();
-        expect(content.contains('AppFilterChipRow('), isTrue, reason: path);
-        // Chip cũ chỉ còn cho mobile; desktop phải đi qua AppFilterChipRow.
+        expect(
+          content.contains('StudentSegmentedTabBar('),
+          isTrue,
+          reason: path,
+        );
+        // Mọi kích thước màn hình đều dùng chung thanh tab segmented.
         expect(
           content.contains('ResponsiveWebFrame.isDesktop('),
           isTrue,

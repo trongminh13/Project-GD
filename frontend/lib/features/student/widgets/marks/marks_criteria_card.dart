@@ -46,10 +46,11 @@ class MarksCriteriaCard extends StatelessWidget {
   /// Model hiện tại chưa có dữ liệu đánh giá phẩm chất/năng lực, nên card chỉ
   /// hiển thị empty state. Không dựng sẵn giá trị "Đạt"/"Tốt" cho mọi học sinh.
   Widget _buildPrimaryQualitiesAndCompetenciesCard(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
         border: Border.all(
           color: AppColors.cardBorder,
@@ -121,6 +122,7 @@ class MarksCriteriaCard extends StatelessWidget {
 
   /// KHU VỰC ĐẶC THÙ CẤP 3: Dự báo & Điều kiện đạt Danh hiệu HS Giỏi / Xuất sắc (Thông tư 22)
   Widget _buildHighSchoolHonorSimulatorCard(BuildContext context) {
+    final theme = Theme.of(context);
     int count8 = 0;
     int count9 = 0;
     double minScore = 10.0;
@@ -152,7 +154,7 @@ class MarksCriteriaCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
         border: Border.all(
           color: AppColors.cardBorder,
@@ -198,7 +200,7 @@ class MarksCriteriaCard extends StatelessWidget {
           Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: theme.colorScheme.surface,
               borderRadius: AppColors.cardBorderRadius,
               border: Border.all(color: AppColors.cardBorder, width: 1.0),
             ),

@@ -28,6 +28,7 @@ class MarksHeroKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final semTitle = selectedSemester == 1
         ? 'học kỳ I'
         : (selectedSemester == 2 ? 'học kỳ II' : 'cả năm');
@@ -35,12 +36,12 @@ class MarksHeroKpiCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: AppColors.cardBorderRadius,
-        border: Border.all(color: Colors.black, width: 1.0),
+        border: Border.all(color: theme.dividerColor, width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: theme.colorScheme.shadow.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -111,7 +112,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: rankBg,
                       borderRadius: AppColors.cardBorderRadius,
-                      border: Border.all(color: Colors.black, width: 1.0),
+                      border: Border.all(color: theme.dividerColor, width: 1.0),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -135,8 +136,8 @@ class MarksHeroKpiCard extends StatelessWidget {
               ),
             ),
           ),
-          // Đường kẻ ngang màu đen ngăn cách
-          Container(height: 1, color: Colors.black),
+          // Đường kẻ ngang màu divider ngăn cách
+          Container(height: 1, color: theme.dividerColor),
           // 3 Chỉ số phụ với đường nối phẳng liền mạch và viền dọc đen
           IntrinsicHeight(
             child: Row(
@@ -155,7 +156,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, color: Colors.black),
+                Container(width: 1, color: theme.dividerColor),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -169,7 +170,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, color: Colors.black),
+                Container(width: 1, color: theme.dividerColor),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
