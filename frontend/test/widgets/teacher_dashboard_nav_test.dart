@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,6 +23,7 @@ import 'package:ashadeep/core/models/assessment.dart';
 import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/models/student.dart';
 import 'package:ashadeep/features/profile/screens/profile_screen.dart';
+import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 import 'package:ashadeep/features/teacher/screens/upload_marks_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
@@ -885,6 +887,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('teacher_pinned_sidebar')), findsOneWidget);
+        expect(find.byKey(const Key('teacher_web_stats_strip')), findsOneWidget);
+        expect(find.text('GIÁO VIÊN CHỦ NHIỆM LỚP 3-A'), findsOneWidget);
 
         // 1. Notification Bell opens dropdown popover instead of full-page push
         await tester.tap(find.byKey(const Key('teacher_web_notification_bell')));
@@ -1075,6 +1079,79 @@ void main() {
           find.byKey(const Key('teacher_sidebar_active_cutout_Trang chủ')),
           findsNothing,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-WEB-11: Tài liệu & Sách PDF opens inline preserving sidebar/header and opens PDF reader on item tap',
+      (tester) async {
+        const storageChannel = MethodChannel(
+          'plugins.it_nomads.com/flutter_secure_storage',
+        );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(storageChannel, (call) async {
+          if (call.method == 'read') {
+            return 'mock_jwt_token_teacher';
+          }
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(storageChannel, null);
+        });
+        SharedPreferences.setMockInitialValues({
+          'jwt_token': 'mock_jwt_token_teacher',
+        });
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO-01',
+                teacherName: 'Cô Lê Thu Hà',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Tài liệu & Sách PDF'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(sidebarFinder, findsOneWidget);
+        expect(find.byKey(const Key('teacher_desktop_top_nav')), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('teacher_sidebar_active_cutout_Tài liệu & Sách PDF'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('teacher_upload_pdf_btn')),
+          findsOneWidget,
+        );
+        expect(find.text('Sách Toán 3 - Tập 1 (Demo)'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('open_material_101')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(StudentBookReaderScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

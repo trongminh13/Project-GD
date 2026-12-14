@@ -7,6 +7,7 @@ import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/student_attendance_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
+import 'package:ashadeep/features/teacher/screens/teacher_materials_screen.dart';
 import 'package:ashadeep/features/teacher/screens/timetable_screen.dart';
 import 'package:ashadeep/features/teacher/screens/upload_marks_screen.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
@@ -254,7 +255,9 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           Expanded(
             child: widget.onTabChanged != null
                 ? Text(
-                    _activeTabIndex == 5
+                    _activeTabIndex == 6
+                        ? 'Tài liệu & Sách PDF'
+                        : _activeTabIndex == 5
                         ? 'Hồ sơ cá nhân'
                         : _labels[_activeTabIndex.clamp(0, _labels.length - 1)],
                     maxLines: 1,
@@ -596,6 +599,8 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         return _buildMoreTab();
       case 5:
         return const ProfileScreen(embedded: true);
+      case 6:
+        return const TeacherMaterialsScreen(embedded: true);
       default:
         return _buildHomeTab();
     }

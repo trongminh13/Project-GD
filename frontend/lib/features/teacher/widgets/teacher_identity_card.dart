@@ -95,6 +95,9 @@ class TeacherIdentityCard extends StatelessWidget {
     final primary = TeacherUiStyle.primary(context);
     final isWideWeb = ResponsiveWebFrame.isDesktop(context);
 
+    final webClassLabel = assignedClass == null
+        ? 'CHƯA PHÂN CÔNG LỚP CHỦ NHIỆM'
+        : 'GIÁO VIÊN CHỦ NHIỆM LỚP ${assignedClass!.name.toUpperCase()}';
     if (isWideWeb) {
       return _buildWebHeroCard(
         context,
@@ -103,7 +106,7 @@ class TeacherIdentityCard extends StatelessWidget {
         textSub: textSub,
         primary: primary,
         resolvedSchool: resolvedSchool,
-        classLabel: classLabel,
+        classLabel: webClassLabel,
         subjectLabel: subjectLabel,
         level: level,
       );
@@ -296,12 +299,6 @@ class TeacherIdentityCard extends StatelessWidget {
     final isDark = TeacherUiStyle.isDark(context);
     const blueAccent = Color(0xFF2563EB);
     const blueBg = Color(0xFFEFF6FF);
-    const purpleAccent = Color(0xFF7C3AED);
-    const purpleBg = Color(0xFFF5F3FF);
-    const greenAccent = Color(0xFF059669);
-    const greenBg = Color(0xFFECFDF5);
-    const orangeAccent = Color(0xFFD97706);
-    const orangeBg = Color(0xFFFFF7ED);
 
     return Container(
       width: double.infinity,
@@ -384,38 +381,13 @@ class TeacherIdentityCard extends StatelessWidget {
                   style: TextStyle(fontSize: 13, color: textSub),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _webColorChip(
-                      Icons.school_outlined,
-                      classLabel,
-                      accent: blueAccent,
-                      bg: isDark ? blueAccent.withValues(alpha: 0.16) : blueBg,
-                    ),
-                    if (teacherId.isNotEmpty)
-                      _webColorChip(
-                        Icons.badge_outlined,
-                        'Mã GV: $teacherId',
-                        accent: purpleAccent,
-                        bg: isDark ? purpleAccent.withValues(alpha: 0.16) : purpleBg,
-                      ),
-                    if (todayLessonCount > 0)
-                      _webColorChip(
-                        Icons.schedule_outlined,
-                        '$todayLessonCount tiết hôm nay',
-                        accent: greenAccent,
-                        bg: isDark ? greenAccent.withValues(alpha: 0.16) : greenBg,
-                      ),
-                    if (pendingLeaveCount > 0)
-                      _webColorChip(
-                        Icons.assignment_late_outlined,
-                        '$pendingLeaveCount đơn chờ duyệt',
-                        accent: orangeAccent,
-                        bg: isDark ? orangeAccent.withValues(alpha: 0.16) : orangeBg,
-                      ),
-                  ],
+                _buildWebSegmentedStatsStrip(
+                  context,
+                  isDark: isDark,
+                  primary: isDark ? primary : blueAccent,
+                  textMain: textMain,
+                  textSub: textSub,
+                  classLabel: classLabel,
                 ),
                 const SizedBox(height: 12),
                 RichText(
@@ -478,30 +450,104 @@ class TeacherIdentityCard extends StatelessWidget {
     );
   }
 
-  Widget _webColorChip(
-    IconData icon,
-    String label, {
-    required Color accent,
+  Widget _buildWebSegmentedStatsStrip(
+    BuildContext context, {
+    required bool isDark,
+    required Color primary,
+    required Color textMain,
+    required Color textSub,
+    required String classLabel,
+  }) {
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : const Color(0xFFCBD5E1);
+    final neutralBg = isDark
+        ? TeacherUiStyle.surfaceAlt(context)
+        : const Color(0xFFF8FAFC);
+
+    final cells = <Widget>[
+      _webRectCell(
+        icon: Icons.school_outlined,
+        label: classLabel,
+        bg: primary,
+        fg: Colors.white,
+        iconColor: Colors.white,
+        isHighlighted: true,
+      ),
+      if (teacherId.isNotEmpty)
+        _webRectCell(
+          icon: Icons.badge_outlined,
+          label: 'Mã GV: $teacherId',
+          bg: neutralBg,
+          fg: textMain,
+          iconColor: textSub,
+        ),
+      if (todayLessonCount > 0)
+        _webRectCell(
+          icon: Icons.schedule_outlined,
+          label: '$todayLessonCount tiết hôm nay',
+          bg: neutralBg,
+          fg: textMain,
+          iconColor: textSub,
+        ),
+      if (pendingLeaveCount > 0)
+        _webRectCell(
+          icon: Icons.assignment_late_outlined,
+          label: '$pendingLeaveCount đơn chờ duyệt',
+          bg: neutralBg,
+          fg: textMain,
+          iconColor: textSub,
+        ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Container(
+        key: const Key('teacher_web_stats_strip'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          border: Border.all(color: borderColor, width: 1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int i = 0; i < cells.length; i++) ...[
+                if (i > 0) Container(width: 1, color: borderColor),
+                cells[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _webRectCell({
+    required IconData icon,
+    required String label,
     required Color bg,
+    required Color fg,
+    required Color iconColor,
+    bool isHighlighted = false,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      color: bg,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: accent),
+          Icon(icon, size: 15, color: iconColor),
           const SizedBox(width: 6),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: accent,
+              fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
+              color: fg,
+              letterSpacing: isHighlighted ? 0.2 : 0,
             ),
           ),
         ],

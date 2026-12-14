@@ -2,6 +2,7 @@ import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -10,8 +11,13 @@ import 'package:http/http.dart' as http;
 
 class TeacherMaterialsScreen extends StatefulWidget {
   final bool? demoModeOverride;
+  final bool embedded;
 
-  const TeacherMaterialsScreen({super.key, this.demoModeOverride});
+  const TeacherMaterialsScreen({
+    super.key,
+    this.demoModeOverride,
+    this.embedded = false,
+  });
 
   @override
   State<TeacherMaterialsScreen> createState() => _TeacherMaterialsScreenState();
@@ -451,8 +457,169 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     }
   }
 
+  Map<String, dynamic> _toReaderBookData(Map<String, dynamic> item) {
+    final files = item['files'];
+    Map<String, dynamic>? firstFile;
+    if (files is List && files.isNotEmpty && files.first is Map) {
+      firstFile = Map<String, dynamic>.from(files.first as Map);
+    }
+    final subj = item['subject'];
+    final subjectName = subj is Map
+        ? (subj['name']?.toString() ?? 'Môn học')
+        : (item['subjectName']?.toString() ?? 'Môn học');
+
+    final rawFileId = item['fileId'] ?? firstFile?['id'];
+    final resolvedFileId = rawFileId is int
+        ? rawFileId
+        : int.tryParse(rawFileId?.toString() ?? '');
+    final rawPageCount = item['pageCount'] ?? firstFile?['pageCount'];
+    final resolvedPageCount = rawPageCount is int
+        ? rawPageCount
+        : int.tryParse(rawPageCount?.toString() ?? '');
+
+    return {
+      ...item,
+      'subjectName': subjectName,
+      'fileId': ?resolvedFileId,
+      'pageCount': ?resolvedPageCount,
+    };
+  }
+
+  void _openMaterialReader(Map<String, dynamic> item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StudentBookReaderScreen(data: _toReaderBookData(item)),
+      ),
+    );
+  }
+
+  Widget _buildMaterialListBody({bool isEmbedded = false}) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(_errorMessage!, textAlign: TextAlign.center),
+        ),
+      );
+    }
+    if (_materials.isEmpty) {
+      return const Center(
+        child: Text('Chưa có tài liệu PDF nào được tải lên.'),
+      );
+    }
+
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(16, isEmbedded ? 8 : 16, 16, isEmbedded ? 24 : 88),
+      itemCount: _materials.length,
+      itemBuilder: (context, index) {
+        final item = _materials[index];
+        final subj = item['subject'];
+        final subjName = subj is Map
+            ? (subj['name']?.toString() ?? 'Môn học')
+            : 'Môn học';
+        final primary = AppColors.primaryOf(context);
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: ListTile(
+            key: ValueKey('material_tile_${item['id']}'),
+            onTap: () => _openMaterialReader(item),
+            leading: CircleAvatar(
+              backgroundColor: primary.withValues(alpha: 0.12),
+              child: Icon(Icons.picture_as_pdf, color: primary),
+            ),
+            title: Text(
+              item['title']?.toString() ?? 'Tài liệu',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: ValueKey('open_material_${item['id']}'),
+                  icon: Icon(Icons.menu_book_outlined, color: primary),
+                  tooltip: 'Đọc sách PDF',
+                  onPressed: () => _openMaterialReader(item),
+                ),
+                IconButton(
+                  key: ValueKey('delete_material_${item['id']}'),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.error,
+                  ),
+                  tooltip: 'Xóa tài liệu',
+                  onPressed: () => _confirmAndDelete(item),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      final primary = AppColors.primaryOf(context);
+      return Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Kho sách giáo khoa & tài liệu PDF (${_materials.length})',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Làm mới danh sách',
+                    onPressed: _isLoading ? null : _loadData,
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    key: const ValueKey('teacher_upload_pdf_btn'),
+                    style: FilledButton.styleFrom(backgroundColor: primary),
+                    onPressed: _isUploading ? null : _openUploadDialog,
+                    icon: _isUploading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.upload_file, size: 18),
+                    label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildMaterialListBody(isEmbedded: true)),
+          ],
+        ),
+      );
+    }
+
     return ResponsiveWebFrame.wrap(
       context,
       LayoutBuilder(
@@ -477,74 +644,19 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                       ),
                     ],
             ),
-        floatingActionButton: FloatingActionButton.extended(
-          key: const ValueKey('teacher_upload_pdf_fab'),
-          onPressed: _isUploading ? null : _openUploadDialog,
-          icon: _isUploading
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.upload_file),
-          label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
-        ),
-        body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_errorMessage!, textAlign: TextAlign.center),
-                    ),
-                  )
-                : _materials.isEmpty
-                    ? const Center(
-                        child: Text('Chưa có tài liệu PDF nào được tải lên.'),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-                        itemCount: _materials.length,
-                        itemBuilder: (context, index) {
-                          final item = _materials[index];
-                          final subj = item['subject'];
-                          final subjName = subj is Map
-                              ? (subj['name']?.toString() ?? 'Môn học')
-                              : 'Môn học';
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: AppColors.primaryOf(context)
-                                    .withValues(alpha: 0.12),
-                                child: Icon(
-                                  Icons.picture_as_pdf,
-                                  color: AppColors.primaryOf(context),
-                                ),
-                              ),
-                              title: Text(
-                                item['title']?.toString() ?? 'Tài liệu',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
-                              ),
-                              trailing: IconButton(
-                                key: ValueKey('delete_material_${item['id']}'),
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  color: AppColors.error,
-                                ),
-                                tooltip: 'Xóa tài liệu',
-                                onPressed: () => _confirmAndDelete(item),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+            floatingActionButton: FloatingActionButton.extended(
+              key: const ValueKey('teacher_upload_pdf_fab'),
+              onPressed: _isUploading ? null : _openUploadDialog,
+              icon: _isUploading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file),
+              label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
+            ),
+            body: _buildMaterialListBody(),
           );
         },
       ),

@@ -11,7 +11,6 @@ class TeacherCollapsibleSidebar extends StatefulWidget {
   final ThemeManager? themeManager;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenAppearance;
-  final VoidCallback onOpenMaterials;
   final VoidCallback onSyncData;
   final VoidCallback onLogout;
 
@@ -22,7 +21,6 @@ class TeacherCollapsibleSidebar extends StatefulWidget {
     required this.selectedTabIndex,
     required this.onSelectTab,
     required this.onOpenAppearance,
-    required this.onOpenMaterials,
     required this.onSyncData,
     required this.onLogout,
     this.themeManager,
@@ -264,10 +262,10 @@ class _TeacherCollapsibleSidebarState extends State<TeacherCollapsibleSidebar>
                                 icon: Icons.menu_book_outlined,
                                 activeIcon: Icons.menu_book_rounded,
                                 label: 'Tài liệu & Sách PDF',
-                                selected: false,
+                                selected: widget.selectedTabIndex == 6,
                                 activeBgColor: activeBgColor,
                                 activeFgColor: activeFgColor,
-                                onTap: widget.onOpenMaterials,
+                                onTap: () => widget.onSelectTab(6),
                               ),
                               _buildMenuItem(
                                 staggerIndex: 9,

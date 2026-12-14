@@ -1,3 +1,64 @@
+## [2026-12-14 16:39] Gom 4 chip thông tin Trang chủ Giáo viên (Web) thành dải 4 ô chữ nhật sát nhau với ô đầu màu xanh
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_identity_card.dart` (Sửa — đổi 4 `_webColorChip` rời rạc trên Desktop Web thành `_buildWebSegmentedStatsStrip` gồm 4 ô chữ nhật liền sát nhau, ô đầu tiên nền xanh `#2563EB` hiển thị `GIÁO VIÊN CHỦ NHIỆM LỚP ...`, 3 ô sau nền trung tính; giữ nguyên `GVCN lớp ...` trên Mobile `< 960px`)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — bổ sung assertion kiểm chứng `Key('teacher_web_stats_strip')` và `GIÁO VIÊN CHỦ NHIỆM LỚP 3-A` trong `TC-TEACHER-WEB-08`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/widgets/teacher_identity_card.dart Project-GD/frontend/test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 6.1s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test --name "TC-TEACHER-WEB-08|TC-TEACHER-NAV-04" test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:04 +2: All tests passed!`.
+- Yêu cầu → test:
+  - Hiển thị `GIÁO VIÊN CHỦ NHIỆM LỚP 3-A` nổi bật màu xanh ở ô đầu và 4 ô chữ nhật sát nhau trên Trang chủ Web, không vỡ bản Mobile → `TC-TEACHER-WEB-08` & `TC-TEACHER-NAV-04`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome để xem bằng mắt sau lần sửa này (bấm `R` Hot Restart để kiểm tra ngay).
+- Kết luận: Đạt
+
+## [2026-12-14 16:31] Sửa màu nền chip chọn màu chữ trong Giao diện & Cá nhân hóa (không bị dính màu đỏ đô)
+- Phạm vi:
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — truyền `selectedColor`, `checkmarkColor`, `side`, `labelStyle` theo màu riêng của từng chip trong `_colorChip` thay vì dùng mặc định `colorScheme.secondary` đỏ đô `#800020`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` — Đạt — `No issues found! (ran in 6.0s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test --plain-name "TC-TEACHER-WEB-08" test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:03 +1: All tests passed!`.
+- Yêu cầu → test:
+  - Chip chọn màu chữ hiển thị đúng tông màu của từng lựa chọn thay vì bị tô đỏ đô → `TC-TEACHER-WEB-08` + `flutter analyze`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome để xem bằng mắt sau lần sửa này (bấm `R` Hot Restart để kiểm tra ngay).
+- Kết luận: Đạt
+
+## [2026-12-14 16:21] Sửa lỗi ép Demo Mode ở Tài liệu & Sách PDF và chống tràn AppBar Mobile khi co giãn cửa sổ
+- Phạm vi:
+  - `frontend/lib/features/teacher/screens/teacher_materials_screen.dart` (Sửa — gỡ bỏ `if (FeatureFlags.useDemoFallback) return true;` trong `_isEffectiveDemoSession()`, chỉ dùng Demo khi `demoModeOverride == true` hoặc `AuthService().isDemoSessionActive()` để tài khoản GV thật luôn gọi `/api/teacher/materials`, `/api/teacher/materials/upload` và đọc PDF thật từ GCS)
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — bọc `LayoutBuilder` quanh `Scaffold` Mobile và ẩn `title`/`actions` khi `constraints.maxWidth < 260` để triệt tiêu lỗi `RenderFlex overflowed by 119 pixels` khi kéo co cửa sổ Chrome)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — mock `flutter_secure_storage` trong `TC-TEACHER-WEB-11` trả về `mock_jwt_token_teacher` đúng hành vi thực tế của `AuthService`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/ Project-GD/frontend/test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 20.1s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `+27: All tests passed!` (27/27 tests).
+- Yêu cầu → test:
+  - Không ép Demo Mode khi đăng nhập bằng tài khoản GV thật; phiên Demo vẫn hoạt động đúng khi có `mock_jwt_token_*` hoặc `DEMO_MODE=true` → `TC-TEACHER-WEB-11`.
+  - Chống tràn `AppBar` Mobile khi co giãn kích thước cửa sổ → `TC-TEACHER-MOBILE-09` + `flutter analyze`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa đăng nhập bằng tài khoản GV thật (`T001` / `teacher123`) trên trình duyệt Chrome nối Backend `8082` để upload & đọc PDF thật từ GCS sau lần sửa này (bấm `R` Hot Restart và đăng nhập bằng tài khoản thật để xác nhận).
+- Kết luận: Đạt
+
+## [2026-12-14 16:01] Hiển thị nội tuyến Tài liệu & Sách PDF trên Web và mở trình đọc sách PDF lật trang
+- Phạm vi:
+  - `frontend/lib/features/teacher/screens/teacher_materials_screen.dart` (Sửa — thêm `embedded: true` giữ nguyên Sidebar/Header Web kèm thanh công cụ Làm mới + `Tải lên PDF` `ValueKey('teacher_upload_pdf_btn')`; gắn `onTap` và nút `Đọc sách PDF` `ValueKey('open_material_{id}')` chuẩn hóa `fileId`/`pageCount`/`subjectName` để mở `StudentBookReaderScreen` / `PageFlipView`; hỗ trợ `FeatureFlags.useDemoFallback`)
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — thêm `case 6: return const TeacherMaterialsScreen(embedded: true);` và tiêu đề Desktop Header `'Tài liệu & Sách PDF'`)
+  - `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart` (Sửa — nối mục `'Tài liệu & Sách PDF'` vào tab index `6` với trạng thái active nối màu)
+  - `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` (Sửa — cập nhật lời gọi `TeacherCollapsibleSidebar` dùng `onSelectTab`)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — thêm `TC-TEACHER-WEB-11` kiểm chứng mở nội tuyến giữ nguyên Sidebar/Header, active nối màu và bấm vào sách mở `StudentBookReaderScreen`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/ Project-GD/frontend/test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 10.6s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:16 +27: All tests passed!` (27/27 tests).
+- Yêu cầu → test:
+  - Bấm `Tài liệu & Sách PDF` trên Sidebar Web giữ nguyên Sidebar trái & Header Web, active nối màu → `TC-TEACHER-WEB-11`.
+  - Bấm vào tài liệu PDF mở trình đọc lật trang `StudentBookReaderScreen` (`PageFlipView`) → `TC-TEACHER-WEB-11`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa bấm trực tiếp trên trình duyệt Chrome để đọc file PDF thật từ GCS sau đợt sửa này (bấm `R` Hot Restart trên terminal `flutter run` để kiểm tra ngay).
+- Kết luận: Đạt
+
 ## [2026-12-14 15:32] Nâng cấp Sidebar Website Giáo viên thu gọn 68px, bung 220px mượt mà & Active Nối màu
 - Phạm vi:
   - `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart` (Tạo mới — `TeacherCollapsibleSidebar` mặc định thu gọn `68px`, bung `220px` bằng `AnimatedContainer` `400ms` `Curves.easeOutCubic` khi hover hoặc click ghim `Key('teacher_sidebar_toggle_btn')`, animation chữ lần lượt với `Interval` stagger, nền Deep Indigo Gradient kèm họa tiết vòng tròn, và `_ConnectedSidebarTabPainter` vẽ tab active nối màu với 2 góc cong lõm ngược ở mép phải)

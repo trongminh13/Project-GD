@@ -201,51 +201,60 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final bgImagePath =
         themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
 
-    final scaffold = Scaffold(
-      backgroundColor: themeManager != null
-          ? Colors.transparent
-          : (isDark
-                ? Theme.of(context).scaffoldBackgroundColor
-                : AppColors.background),
-      drawer: isDesktop ? null : _buildTeacherDrawer(themeManager),
-      appBar: isDesktop
-          ? null
-          : AppBar(
-              automaticallyImplyLeading: true,
-              title: const Text(
-                'Bảng điều khiển giáo viên',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              elevation: 0,
-              backgroundColor: TeacherUiStyle.cardBg(context),
-              foregroundColor: TeacherUiStyle.textMain(context),
-              actions: [
-                IconButton(
-                  key: const Key('teacher_mobile_notification_bell'),
-                  tooltip: 'Thông báo & Nhắc việc',
-                  onPressed: _showMobileNotificationsSheet,
-                  icon: totalNotificationBadge > 0
-                      ? Badge.count(
-                          count: totalNotificationBadge,
-                          backgroundColor: AppColors.error,
-                          child: const Icon(Icons.notifications_none_rounded),
-                        )
-                      : const Icon(Icons.notifications_none_rounded),
+    final scaffold = LayoutBuilder(
+      builder: (context, constraints) {
+        final isUltraNarrow = constraints.maxWidth < 260;
+        return Scaffold(
+          backgroundColor: themeManager != null
+              ? Colors.transparent
+              : (isDark
+                    ? Theme.of(context).scaffoldBackgroundColor
+                    : AppColors.background),
+          drawer: isDesktop ? null : _buildTeacherDrawer(themeManager),
+          appBar: isDesktop
+              ? null
+              : AppBar(
+                  automaticallyImplyLeading: !isUltraNarrow,
+                  title: isUltraNarrow
+                      ? null
+                      : const Text(
+                          'Bảng điều khiển giáo viên',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                  elevation: 0,
+                  backgroundColor: TeacherUiStyle.cardBg(context),
+                  foregroundColor: TeacherUiStyle.textMain(context),
+                  actions: isUltraNarrow
+                      ? const []
+                      : [
+                          IconButton(
+                            key: const Key('teacher_mobile_notification_bell'),
+                            tooltip: 'Thông báo & Nhắc việc',
+                            onPressed: _showMobileNotificationsSheet,
+                            icon: totalNotificationBadge > 0
+                                ? Badge.count(
+                                    count: totalNotificationBadge,
+                                    backgroundColor: AppColors.error,
+                                    child: const Icon(
+                                      Icons.notifications_none_rounded,
+                                    ),
+                                  )
+                                : const Icon(Icons.notifications_none_rounded),
+                          ),
+                          if (themeManager != null)
+                            IconButton(
+                              icon: const Icon(Icons.palette_outlined),
+                              tooltip: 'Giao diện & Màu sắc',
+                              onPressed: _showAppearanceBottomSheet,
+                            ),
+                          IconButton(
+                            icon: const Icon(Icons.logout),
+                            tooltip: 'Đăng xuất',
+                            onPressed: _logout,
+                          ),
+                        ],
                 ),
-                if (themeManager != null)
-                  IconButton(
-                    icon: const Icon(Icons.palette_outlined),
-                    tooltip: 'Giao diện & Màu sắc',
-                    onPressed: _showAppearanceBottomSheet,
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.logout),
-                  tooltip: 'Đăng xuất',
-                  onPressed: _logout,
-                ),
-              ],
-            ),
       body: SafeArea(
         child: Column(
           children: [
@@ -276,6 +285,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           ],
         ),
       ),
+    );
+      },
     );
 
     final Widget desktopOrMobileBody = isDesktop
@@ -368,11 +379,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         themeManager: themeManager,
         onSelectTab: (idx) => setState(() => _selectedTabIndex = idx),
         onOpenAppearance: _showAppearanceBottomSheet,
-        onOpenMaterials: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const TeacherMaterialsScreen(),
-          ),
-        ),
         onSyncData: _loadTeacherDataAsync,
         onLogout: _logout,
       );
@@ -974,10 +980,28 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final isDark = TeacherUiStyle.isDark(context);
+    final activeAccent = (isDark && color == const Color(0xFF202124))
+        ? TeacherUiStyle.primary(context)
+        : color;
+
     return ChoiceChip(
-      label: Text(label),
+      label: Text(
+        label,
+        style: TextStyle(
+          color: selected ? activeAccent : TeacherUiStyle.textMain(context),
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
       avatar: CircleAvatar(backgroundColor: color, radius: 8),
       selected: selected,
+      selectedColor: activeAccent.withValues(alpha: 0.14),
+      backgroundColor: TeacherUiStyle.surfaceAlt(context),
+      checkmarkColor: activeAccent,
+      side: BorderSide(
+        color: selected ? activeAccent : TeacherUiStyle.subtleBorder(context),
+        width: selected ? 1.5 : 1.0,
+      ),
       onSelected: (_) => onTap(),
     );
   }
