@@ -1,6 +1,7 @@
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
+import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 import 'package:ashadeep/utils/constants.dart';
@@ -521,44 +522,49 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             ? (subj['name']?.toString() ?? 'Môn học')
             : 'Môn học';
         final primary = AppColors.primaryOf(context);
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: ListTile(
-            key: ValueKey('material_tile_${item['id']}'),
-            onTap: () => _openMaterialReader(item),
-            leading: CircleAvatar(
-              backgroundColor: primary.withValues(alpha: 0.12),
-              child: Icon(Icons.picture_as_pdf, color: primary),
+        return FadeInListItem(
+          index: (index + 1).clamp(1, 6),
+          duration: const Duration(milliseconds: 400),
+          offset: 24.0,
+          child: Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            title: Text(
-              item['title']?.toString() ?? 'Tài liệu',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: ValueKey('open_material_${item['id']}'),
-                  icon: Icon(Icons.menu_book_outlined, color: primary),
-                  tooltip: 'Đọc sách PDF',
-                  onPressed: () => _openMaterialReader(item),
-                ),
-                IconButton(
-                  key: ValueKey('delete_material_${item['id']}'),
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: AppColors.error,
+            child: ListTile(
+              key: ValueKey('material_tile_${item['id']}'),
+              onTap: () => _openMaterialReader(item),
+              leading: CircleAvatar(
+                backgroundColor: primary.withValues(alpha: 0.12),
+                child: Icon(Icons.picture_as_pdf, color: primary),
+              ),
+              title: Text(
+                item['title']?.toString() ?? 'Tài liệu',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: ValueKey('open_material_${item['id']}'),
+                    icon: Icon(Icons.menu_book_outlined, color: primary),
+                    tooltip: 'Đọc sách PDF',
+                    onPressed: () => _openMaterialReader(item),
                   ),
-                  tooltip: 'Xóa tài liệu',
-                  onPressed: () => _confirmAndDelete(item),
-                ),
-              ],
+                  IconButton(
+                    key: ValueKey('delete_material_${item['id']}'),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.error,
+                    ),
+                    tooltip: 'Xóa tài liệu',
+                    onPressed: () => _confirmAndDelete(item),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -575,43 +581,48 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Kho sách giáo khoa & tài liệu PDF (${_materials.length})',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.onSurface,
+            FadeInListItem(
+              index: 0,
+              duration: const Duration(milliseconds: 400),
+              offset: 24.0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Kho sách giáo khoa & tài liệu PDF (${_materials.length})',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh),
-                    tooltip: 'Làm mới danh sách',
-                    onPressed: _isLoading ? null : _loadData,
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    key: const ValueKey('teacher_upload_pdf_btn'),
-                    style: FilledButton.styleFrom(backgroundColor: primary),
-                    onPressed: _isUploading ? null : _openUploadDialog,
-                    icon: _isUploading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.upload_file, size: 18),
-                    label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
-                  ),
-                ],
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Làm mới danh sách',
+                      onPressed: _isLoading ? null : _loadData,
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('teacher_upload_pdf_btn'),
+                      style: FilledButton.styleFrom(backgroundColor: primary),
+                      onPressed: _isUploading ? null : _openUploadDialog,
+                      icon: _isUploading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.upload_file, size: 18),
+                      label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(child: _buildMaterialListBody(isEmbedded: true)),

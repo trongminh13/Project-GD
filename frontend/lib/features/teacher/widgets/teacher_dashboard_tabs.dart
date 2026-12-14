@@ -55,17 +55,29 @@ class TeacherDashboardTabs extends StatefulWidget {
 
 class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
   int _currentIndex = 0; // 0..4
-  bool _hasAnimatedHomeTab = false;
   String? _selectedAttendanceClassId;
 
   int get _activeTabIndex => widget.selectedIndex ?? _currentIndex;
 
   void _selectTab(int index) {
     setState(() {
-      if (index != 0) _hasAnimatedHomeTab = true;
       _currentIndex = index;
     });
     widget.onTabChanged?.call(index);
+  }
+
+  Widget _staggeredBlock({
+    required int tabIndex,
+    required int itemIndex,
+    required Widget child,
+  }) {
+    return FadeInListItem(
+      key: ValueKey('teacher_tab_${tabIndex}_block_$itemIndex'),
+      index: itemIndex,
+      duration: const Duration(milliseconds: 400),
+      offset: 24.0,
+      child: child,
+    );
   }
 
   static const List<String> _labels = [
@@ -636,11 +648,9 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FadeInListItem(
-                index: 0,
-                duration: const Duration(milliseconds: 400),
-                offset: 24.0,
-                animate: !_hasAnimatedHomeTab,
+              _staggeredBlock(
+                tabIndex: 0,
+                itemIndex: 0,
                 child: TeacherIdentityCard(
                   teacherName: widget.teacherName,
                   teacherId: widget.teacherId,
@@ -654,11 +664,9 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
               ),
               if (widget.todayLessons.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                FadeInListItem(
-                  index: 1,
-                  duration: const Duration(milliseconds: 400),
-                  offset: 24.0,
-                  animate: !_hasAnimatedHomeTab,
+                _staggeredBlock(
+                  tabIndex: 0,
+                  itemIndex: 1,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -772,11 +780,9 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                 ),
               ],
               const SizedBox(height: 24),
-              FadeInListItem(
-                index: 2,
-                duration: const Duration(milliseconds: 400),
-                offset: 24.0,
-                animate: !_hasAnimatedHomeTab,
+              _staggeredBlock(
+                tabIndex: 0,
+                itemIndex: 2,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -924,50 +930,74 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Lớp của tôi',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: textMain,
+          _staggeredBlock(
+            tabIndex: 1,
+            itemIndex: 0,
+            child: Text(
+              'Lớp của tôi',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: textMain,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          _sectionCard(
-            icon: Icons.school_outlined,
-            title: 'Lớp chủ nhiệm',
-            value: assignedClass == null
-                ? 'Chưa phân công lớp chủ nhiệm'
-                : '${assignedClass.name} · ${EducationLevelHelper.getShortTitle(level)}',
+          _staggeredBlock(
+            tabIndex: 1,
+            itemIndex: 1,
+            child: _sectionCard(
+              icon: Icons.school_outlined,
+              title: 'Lớp chủ nhiệm',
+              value: assignedClass == null
+                  ? 'Chưa phân công lớp chủ nhiệm'
+                  : '${assignedClass.name} · ${EducationLevelHelper.getShortTitle(level)}',
+            ),
           ),
           const SizedBox(height: 10),
           if (_availableClasses.length > 1) ...[
-            _sectionCard(
-              icon: Icons.groups_outlined,
-              title: 'Các lớp phụ trách giảng dạy',
-              value: _availableClasses.map(_displayClassName).join(', '),
+            _staggeredBlock(
+              tabIndex: 1,
+              itemIndex: 2,
+              child: _sectionCard(
+                icon: Icons.groups_outlined,
+                title: 'Các lớp phụ trách giảng dạy',
+                value: _availableClasses.map(_displayClassName).join(', '),
+              ),
             ),
             const SizedBox(height: 10),
           ],
-          _sectionCard(
-            icon: Icons.book_outlined,
-            title: 'Môn đang giảng dạy',
-            value: widget.assignedSubjects.isEmpty
-                ? 'Chưa có môn phân công'
-                : widget.assignedSubjects.join(', '),
+          _staggeredBlock(
+            tabIndex: 1,
+            itemIndex: 3,
+            child: _sectionCard(
+              icon: Icons.book_outlined,
+              title: 'Môn đang giảng dạy',
+              value: widget.assignedSubjects.isEmpty
+                  ? 'Chưa có môn phân công'
+                  : widget.assignedSubjects.join(', '),
+            ),
           ),
           const SizedBox(height: 10),
-          _sectionCard(
-            icon: Icons.schedule,
-            title: 'Thời khóa biểu',
-            value: timetable.isEmpty
-                ? 'Chưa có thời khóa biểu'
-                : timetable.entries
-                      .map((e) => '${e.key}: ${e.value.join(', ')}')
-                      .join('\n'),
+          _staggeredBlock(
+            tabIndex: 1,
+            itemIndex: 4,
+            child: _sectionCard(
+              icon: Icons.schedule,
+              title: 'Thời khóa biểu',
+              value: timetable.isEmpty
+                  ? 'Chưa có thời khóa biểu'
+                  : timetable.entries
+                        .map((e) => '${e.key}: ${e.value.join(', ')}')
+                        .join('\n'),
+            ),
           ),
           const SizedBox(height: 12),
-          _outlineButton('Xem thời khóa biểu đầy đủ', _openTimetable),
+          _staggeredBlock(
+            tabIndex: 1,
+            itemIndex: 5,
+            child: _outlineButton('Xem thời khóa biểu đầy đủ', _openTimetable),
+          ),
         ],
       ),
     );
@@ -984,48 +1014,69 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Điểm danh lớp học',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: textMain,
+          _staggeredBlock(
+            tabIndex: 2,
+            itemIndex: 0,
+            child: Text(
+              'Điểm danh lớp học',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: textMain,
+              ),
             ),
           ),
           const SizedBox(height: 12),
           if (classes.length > 1) ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: classes.map((c) {
-                final isSelected = activeClass?.id == c.id;
-                return ChoiceChip(
-                  label: Text(_displayClassName(c)),
-                  selected: isSelected,
-                  onSelected: (_) {
-                    setState(() => _selectedAttendanceClassId = c.id);
-                  },
-                );
-              }).toList(),
+            _staggeredBlock(
+              tabIndex: 2,
+              itemIndex: 1,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: classes.map((c) {
+                  final isSelected = activeClass?.id == c.id;
+                  return ChoiceChip(
+                    label: Text(_displayClassName(c)),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() => _selectedAttendanceClassId = c.id);
+                    },
+                  );
+                }).toList(),
+              ),
             ),
             const SizedBox(height: 12),
           ],
-          _sectionCard(
-            icon: Icons.how_to_reg,
-            title: activeClass == null
-                ? 'Chưa có lớp được phân công'
-                : _displayClassName(activeClass),
-            value: 'Theo dõi chuyên cần và ghi nhận trạng thái từng học sinh.',
+          _staggeredBlock(
+            tabIndex: 2,
+            itemIndex: 2,
+            child: _sectionCard(
+              icon: Icons.how_to_reg,
+              title: activeClass == null
+                  ? 'Chưa có lớp được phân công'
+                  : _displayClassName(activeClass),
+              value:
+                  'Theo dõi chuyên cần và ghi nhận trạng thái từng học sinh.',
+            ),
           ),
           const SizedBox(height: 12),
-          _outlineButton(
-            'Mở trang điểm danh',
-            () => _openAttendanceFor(activeClass),
+          _staggeredBlock(
+            tabIndex: 2,
+            itemIndex: 3,
+            child: _outlineButton(
+              'Mở trang điểm danh',
+              () => _openAttendanceFor(activeClass),
+            ),
           ),
           const SizedBox(height: 10),
-          _outlineButton(
-            'Duyệt đơn xin nghỉ phép (${widget.pendingLeaveCount})',
-            () => _open(const TeacherLeaveApprovalScreen()),
+          _staggeredBlock(
+            tabIndex: 2,
+            itemIndex: 4,
+            child: _outlineButton(
+              'Duyệt đơn xin nghỉ phép (${widget.pendingLeaveCount})',
+              () => _open(const TeacherLeaveApprovalScreen()),
+            ),
           ),
         ],
       ),
@@ -1040,29 +1091,45 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Kho bài tập giáo viên',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: textMain,
+          _staggeredBlock(
+            tabIndex: 3,
+            itemIndex: 0,
+            child: Text(
+              'Kho bài tập giáo viên',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: textMain,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          _sectionCard(
-            icon: Icons.menu_book_outlined,
-            title: 'Soạn bài & giao bài',
-            value: widget.pendingGradeCount > 0
-                ? 'Quản lý bài tập đã giao và ${widget.pendingGradeCount} bài nộp chờ chấm.'
-                : 'Quản lý bài tập đã giao và bài nộp của học sinh.',
+          _staggeredBlock(
+            tabIndex: 3,
+            itemIndex: 1,
+            child: _sectionCard(
+              icon: Icons.menu_book_outlined,
+              title: 'Soạn bài & giao bài',
+              value: widget.pendingGradeCount > 0
+                  ? 'Quản lý bài tập đã giao và ${widget.pendingGradeCount} bài nộp chờ chấm.'
+                  : 'Quản lý bài tập đã giao và bài nộp của học sinh.',
+            ),
           ),
           const SizedBox(height: 12),
-          _outlineButton(
-            'Mở kho bài tập',
-            () => _open(const TeacherHomeworkListScreen()),
+          _staggeredBlock(
+            tabIndex: 3,
+            itemIndex: 2,
+            child: _outlineButton(
+              'Mở kho bài tập',
+              () => _open(const TeacherHomeworkListScreen()),
+            ),
           ),
           const SizedBox(height: 10),
-          _outlineButton('Nhập điểm', _openUploadMarks),
+          _staggeredBlock(
+            tabIndex: 3,
+            itemIndex: 3,
+            child: _outlineButton('Nhập điểm', _openUploadMarks),
+          ),
         ],
       ),
     );
@@ -1080,16 +1147,23 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Tiện ích giáo viên',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: textMain,
+              _staggeredBlock(
+                tabIndex: 4,
+                itemIndex: 0,
+                child: Text(
+                  'Tiện ích giáo viên',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: textMain,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
-              GridView.count(
+              _staggeredBlock(
+                tabIndex: 4,
+                itemIndex: 1,
+                child: GridView.count(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 crossAxisCount: cols,
@@ -1121,6 +1195,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                       widget.onOpenAppearanceSettings!,
                     ),
                 ],
+                ),
               ),
             ],
           ),

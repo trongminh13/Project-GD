@@ -7,6 +7,7 @@ import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/intro/intro_setting_tile.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 
@@ -283,8 +284,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 SizedBox(
                   width: 280,
-                  child: Column(
-                    children: [
+                  child: FadeInListItem(
+                    index: 0,
+                    duration: const Duration(milliseconds: 400),
+                    offset: 24.0,
+                    child: Column(
+                      children: [
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
@@ -373,9 +378,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ),
                 ),
+                ),
                 const SizedBox(width: 24),
                 Expanded(
-                  child: Container(
+                  child: FadeInListItem(
+                    index: 1,
+                    duration: const Duration(milliseconds: 400),
+                    offset: 24.0,
+                    child: Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: surface,
@@ -490,6 +500,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ],
                     ),
+                  ),
                   ),
                 ),
               ],

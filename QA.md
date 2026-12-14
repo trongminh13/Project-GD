@@ -1,3 +1,33 @@
+## [2026-12-14 17:03] Bật lại hiệu ứng FadeInListItem mỗi khi chuyển tab (bao gồm quay lại Trang chủ)
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — bỏ `_animatedTabs` và `didUpdateWidget`, gắn `ValueKey('teacher_tab_${tabIndex}_block_$itemIndex')` để `FadeInListItem` chạy lại mượt mà mỗi lần chuyển tab)
+  - `frontend/lib/features/profile/screens/profile_screen.dart` (Sửa — bỏ `_hasAnimatedEntry` để `FadeInListItem` chạy mượt mỗi lần mở `Hồ sơ cá nhân`)
+  - `frontend/lib/features/teacher/screens/teacher_materials_screen.dart` (Sửa — bỏ `_hasAnimatedList` để `FadeInListItem` chạy mượt mỗi lần mở `Tài liệu & Sách PDF`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/ Project-GD/frontend/lib/features/profile/` — Đạt — `No issues found! (ran in 12.6s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:16 +27: All tests passed!` (27/27 tests).
+- Yêu cầu → test:
+  - Chuyển sang tab khác rồi bấm quay lại Trang chủ (và mọi tab khác) đều phát lại hiệu ứng trượt lên mềm mại → `teacher_dashboard_nav_test.dart` (27/27 PASS).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa bấm trực tiếp trên trình duyệt Chrome để xem chuyển động thực tế khi quay lại Trang chủ (bấm `R` Hot Restart để xem ngay).
+- Kết luận: Đạt
+
+## [2026-12-14 16:49] Kế thừa hiệu ứng FadeInListItem trượt lên mềm mại cho 6 màn hình/tab Giáo viên
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — thay `_hasAnimatedHomeTab` bằng `Set<int> _animatedTabs` và helper `_staggeredBlock` bọc `FadeInListItem(duration: 400ms, offset: 24.0)` cho `Lớp của tôi`, `Điểm danh`, `Bài tập`, `Thêm` đồng bộ với Trang chủ)
+  - `frontend/lib/features/profile/screens/profile_screen.dart` (Sửa — bọc `FadeInListItem` cho 2 cột thông tin trên Web trong `_buildDesktopWebBody`, chỉ chạy lần đầu qua `_hasAnimatedEntry`)
+  - `frontend/lib/features/teacher/screens/teacher_materials_screen.dart` (Sửa — bọc `FadeInListItem` cho thanh công cụ trên cùng và danh sách thẻ tài liệu PDF, chỉ chạy lần đầu qua `_hasAnimatedList`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/ Project-GD/frontend/lib/features/profile/` — Đạt — `No issues found! (ran in 10.3s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +27: All tests passed!` (27/27 tests).
+- Yêu cầu → test:
+  - Hiệu ứng trượt lên nối tiếp mượt mà cho 6 màn hình/tab không làm lỗi Timer/pumpAndSettle hay tràn layout → `teacher_dashboard_nav_test.dart` (27/27 PASS).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa bấm trực tiếp trên trình duyệt Chrome để xem chuyển động thực tế ở từng tab (bấm `R` Hot Restart để xem ngay).
+- Kết luận: Đạt
+
 ## [2026-12-14 16:39] Gom 4 chip thông tin Trang chủ Giáo viên (Web) thành dải 4 ô chữ nhật sát nhau với ô đầu màu xanh
 - Phạm vi:
   - `frontend/lib/features/teacher/widgets/teacher_identity_card.dart` (Sửa — đổi 4 `_webColorChip` rời rạc trên Desktop Web thành `_buildWebSegmentedStatsStrip` gồm 4 ô chữ nhật liền sát nhau, ô đầu tiên nền xanh `#2563EB` hiển thị `GIÁO VIÊN CHỦ NHIỆM LỚP ...`, 3 ô sau nền trung tính; giữ nguyên `GVCN lớp ...` trên Mobile `< 960px`)
