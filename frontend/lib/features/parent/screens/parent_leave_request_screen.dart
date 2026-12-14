@@ -48,6 +48,54 @@ class _ParentLeaveRequestScreenState extends State<ParentLeaveRequestScreen> {
     }
   }
 
+  Future<void> _confirmAndCancelRequest(dynamic item) async {
+    final id = int.tryParse(item['id']?.toString() ?? '');
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hủy đơn xin nghỉ phép'),
+        content: Text(
+          'Bạn có chắc muốn hủy đơn nghỉ phép từ ${item['startDate']} đến ${item['endDate']}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Đóng'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hủy đơn', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final service = widget.leaveRequestService ?? LeaveRequestService();
+    final res = await service.cancelLeaveRequest(id);
+    if (!mounted) return;
+
+    if (res['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã hủy đơn xin nghỉ phép.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      await _loadHistory();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message']?.toString() ?? 'Không thể hủy đơn.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Future<void> _pickDateRange() async {
     final picked = await showDateRangePicker(
       context: context,
@@ -254,6 +302,9 @@ class _ParentLeaveRequestScreenState extends State<ParentLeaveRequestScreen> {
                           } else if (status == 'REJECTED') {
                             statusColor = AppColors.error;
                             statusText = 'Từ chối';
+                          } else if (status == 'CANCELLED') {
+                            statusColor = Colors.grey.shade600;
+                            statusText = 'Đã hủy';
                           }
 
                           return Card(
@@ -266,28 +317,34 @@ class _ParentLeaveRequestScreenState extends State<ParentLeaveRequestScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '${item['startDate']} → ${item['endDate']}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Chip(
-                                        label: Text(
-                                          statusText,
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        Text(
+                                          '${item['startDate']} → ${item['endDate']}',
                                           style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                        backgroundColor: statusColor,
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                    ],
+                                        Chip(
+                                          label: Text(
+                                            statusText,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          backgroundColor: statusColor,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                   Text('Lý do: ${item['reason'] ?? ''}'),
                                   if (item['teacherNote'] != null &&
@@ -300,6 +357,25 @@ class _ParentLeaveRequestScreenState extends State<ParentLeaveRequestScreen> {
                                       style: TextStyle(
                                         color: AppColors.primaryOf(context),
                                         fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ],
+                                  if (status == 'PENDING') ...[
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton.icon(
+                                        key: ValueKey('cancel_leave_${item['id']}'),
+                                        onPressed: () =>
+                                            _confirmAndCancelRequest(item),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppColors.error,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.cancel_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Hủy đơn'),
                                       ),
                                     ),
                                   ],

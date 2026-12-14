@@ -93,6 +93,21 @@ class TeacherIdentityCard extends StatelessWidget {
     final textMain = TeacherUiStyle.textMain(context);
     final textSub = TeacherUiStyle.textSub(context);
     final primary = TeacherUiStyle.primary(context);
+    final isWideWeb = ResponsiveWebFrame.isDesktop(context);
+
+    if (isWideWeb) {
+      return _buildWebHeroCard(
+        context,
+        cardBg: cardBg,
+        textMain: textMain,
+        textSub: textSub,
+        primary: primary,
+        resolvedSchool: resolvedSchool,
+        classLabel: classLabel,
+        subjectLabel: subjectLabel,
+        level: level,
+      );
+    }
 
     return Container(
       width: double.infinity,
@@ -260,6 +275,233 @@ class TeacherIdentityCard extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: highlightColor ?? TeacherUiStyle.textMain(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWebHeroCard(
+    BuildContext context, {
+    required Color cardBg,
+    required Color textMain,
+    required Color textSub,
+    required Color primary,
+    required String resolvedSchool,
+    required String classLabel,
+    required String subjectLabel,
+    required EducationLevel level,
+  }) {
+    final isDark = TeacherUiStyle.isDark(context);
+    const blueAccent = Color(0xFF2563EB);
+    const blueBg = Color(0xFFEFF6FF);
+    const purpleAccent = Color(0xFF7C3AED);
+    const purpleBg = Color(0xFFF5F3FF);
+    const greenAccent = Color(0xFF059669);
+    const greenBg = Color(0xFFECFDF5);
+    const orangeAccent = Color(0xFFD97706);
+    const orangeBg = Color(0xFFFFF7ED);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      decoration: BoxDecoration(
+        color: cardBg,
+        border: Border.all(
+          color: isDark
+              ? Colors.white12
+              : const Color(0xFF3B82F6).withValues(alpha: 0.14),
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.08 : 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: isDark ? primary.withValues(alpha: 0.16) : blueBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.school_rounded,
+                  size: 34,
+                  color: isDark ? primary : const Color(0xFF3B82F6),
+                ),
+              ),
+              Positioned(
+                right: 2,
+                bottom: 2,
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF22C55E),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: cardBg, width: 2),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Chức danh chính',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? primary : const Color(0xFF3B82F6),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  teacherName,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: textMain,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Giáo viên • ${EducationLevelHelper.getShortTitle(level)}',
+                  style: TextStyle(fontSize: 13, color: textSub),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _webColorChip(
+                      Icons.school_outlined,
+                      classLabel,
+                      accent: blueAccent,
+                      bg: isDark ? blueAccent.withValues(alpha: 0.16) : blueBg,
+                    ),
+                    if (teacherId.isNotEmpty)
+                      _webColorChip(
+                        Icons.badge_outlined,
+                        'Mã GV: $teacherId',
+                        accent: purpleAccent,
+                        bg: isDark ? purpleAccent.withValues(alpha: 0.16) : purpleBg,
+                      ),
+                    if (todayLessonCount > 0)
+                      _webColorChip(
+                        Icons.schedule_outlined,
+                        '$todayLessonCount tiết hôm nay',
+                        accent: greenAccent,
+                        bg: isDark ? greenAccent.withValues(alpha: 0.16) : greenBg,
+                      ),
+                    if (pendingLeaveCount > 0)
+                      _webColorChip(
+                        Icons.assignment_late_outlined,
+                        '$pendingLeaveCount đơn chờ duyệt',
+                        accent: orangeAccent,
+                        bg: isDark ? orangeAccent.withValues(alpha: 0.16) : orangeBg,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                RichText(
+                  text: TextSpan(
+                    style: TextStyle(fontSize: 13, color: textSub),
+                    children: [
+                      const TextSpan(text: 'Giảng dạy: '),
+                      TextSpan(
+                        text: subjectLabel,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: textMain,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    resolvedSchool,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: textSub,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.account_balance_outlined,
+                    size: 15,
+                    color: isDark ? primary : blueAccent,
+                  ),
+                ],
+              ),
+              if (onTapSettings != null) ...[
+                const SizedBox(height: 16),
+                IconButton(
+                  onPressed: onTapSettings,
+                  icon: Icon(
+                    Icons.apps_rounded,
+                    color: isDark ? primary : blueAccent,
+                    size: 22,
+                  ),
+                  tooltip: 'Cài đặt giao diện',
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _webColorChip(
+    IconData icon,
+    String label, {
+    required Color accent,
+    required Color bg,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: accent),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: accent,
             ),
           ),
         ],

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/student_portal_service.dart';
+import 'package:ashadeep/core/services/textbook_service.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
@@ -317,11 +318,25 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
     setState(() => _hasMaterialsError = false);
     try {
-      final mat = await _portalService.getMyMaterials();
+      final results = await Future.wait([
+        _portalService.getMyMaterials(),
+        TextbookService().getStudentTextbooks(),
+      ]);
+      final mat = results[0];
+      final textbooks = results[1]
+          .map((book) => <String, dynamic>{
+                ...book,
+                'teacherName': book['publisher'] ?? 'Bộ GD&ĐT',
+                'fileType': 'PDF',
+                'fileSize': book['fileSizeLabel'] ?? 'SGK Điện tử',
+                'isTextbook': true,
+              })
+          .toList();
+      final merged = [...textbooks, ...mat];
       if (mounted) {
         setState(() {
-          if (mat.isNotEmpty) {
-            _materials = mat;
+          if (merged.isNotEmpty) {
+            _materials = merged;
           } else if (FeatureFlags.useDemoFallback) {
             _materials = _getAdaptiveMockMaterials(level);
           } else {
@@ -738,7 +753,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Widget _buildStudentWebRightAdBanner(BuildContext context, ThemeData theme) {
     final bannerWidth = ResponsiveWebFrame.webRightBannerWidth(context);
     final isDark = theme.brightness == Brightness.dark;
-    final primary = AppColors.primaryOf(context);
     return SizedBox(
       key: const Key('student_web_right_ad_banner'),
       width: bannerWidth,
@@ -747,16 +761,22 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         child: Container(
           key: const Key('student_web_right_ad_card'),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0E1F4D), Color(0xFF173B8F), Color(0xFF2457C5)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.dividerColor),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.22),
+            ),
             boxShadow: isDark
                 ? null
                 : [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
+                      color: const Color(0xFF0E1F4D).withValues(alpha: 0.16),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
           ),
@@ -782,32 +802,28 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFFF59E0B).withValues(alpha: 0.22)
-                              : const Color(0xFFFEF3C7),
+                          color: const Color(0xFFF59E0B),
                           borderRadius: BorderRadius.circular(5),
                         ),
-                        child: Text(
+                        child: const Text(
                           'KHUYẾN HỌC 2026–2027',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.3,
-                            color: isDark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFF92400E),
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(
+                    const Text(
                       'Thư viện Học liệu Số 24/7',
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                         height: 1.25,
-                        color: theme.colorScheme.onSurface,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -816,46 +832,46 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.45,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: Colors.white.withValues(alpha: 0.86),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
+                    const Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.check_rounded,
                           size: 16,
-                          color: Color(0xFF16A34A),
+                          color: Color(0xFF4ADE80),
                         ),
-                        const SizedBox(width: 7),
+                        SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             'Sách mới hàng tuần',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
+                              color: Colors.white,
                             ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    const Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.check_rounded,
                           size: 16,
-                          color: Color(0xFF16A34A),
+                          color: Color(0xFF4ADE80),
                         ),
-                        const SizedBox(width: 7),
+                        SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             'Đồng bộ lịch & bài tập',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -866,15 +882,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          OutlinedButton(
+                          ElevatedButton(
                             key: const Key('student_web_right_ad_cta'),
                             onPressed: () => _selectTab(2),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.colorScheme.onSurface,
-                              side: BorderSide(color: theme.dividerColor),
-                              backgroundColor: isDark
-                                  ? Colors.white.withValues(alpha: 0.04)
-                                  : const Color(0xFFF8FAFC),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF0E1F4D),
+                              elevation: 0,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 11,
@@ -882,10 +896,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              textStyle: TextStyle(
+                              textStyle: const TextStyle(
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: primary,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             child: const Text('Mở Thư viện SGK →'),
@@ -896,7 +909,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: Colors.white.withValues(alpha: 0.78),
                             ),
                           ),
                         ],

@@ -23,6 +23,7 @@ import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/features/admin/screens/bulk_import_screen.dart';
+import 'package:ashadeep/features/admin/screens/academic_management_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -480,6 +481,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   MaterialPageRoute(
                                     builder: (context) =>
                                         const BulkImportScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          FadeInListItem(
+                            index: 10,
+                            child: _buildActionCard(
+                              context,
+                              'Quản lý học vụ',
+                              Icons.school_outlined,
+                              AppColors.primaryOf(context),
+                              () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const AcademicManagementScreen(),
                                   ),
                                 );
                               },

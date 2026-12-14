@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +24,7 @@ import 'package:ashadeep/core/models/student.dart';
 import 'package:ashadeep/features/profile/screens/profile_screen.dart';
 import 'package:ashadeep/features/teacher/screens/upload_marks_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
+import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
 import 'package:ashadeep/features/teacher/screens/timetable_screen.dart';
 
 class _FakeAuthService extends AuthService {
@@ -858,6 +860,222 @@ void main() {
             .getTopLeft(find.text('Kho bài tập giáo viên'))
             .dy;
         expect(hwTitleY, lessThan(120.0));
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-WEB-08: Desktop Web uses dropdown notification popover, centered appearance dialog, and inline 2-col profile without losing sidebar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO-01',
+                teacherName: 'Cô Lê Thu Hà',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('teacher_pinned_sidebar')), findsOneWidget);
+
+        // 1. Notification Bell opens dropdown popover instead of full-page push
+        await tester.tap(find.byKey(const Key('teacher_web_notification_bell')));
+        await tester.pumpAndSettle();
+        expect(find.text('Thông báo & Nhắc việc'), findsOneWidget);
+        expect(find.text('Xem tất cả đơn nghỉ phép →'), findsOneWidget);
+        expect(find.byKey(const Key('teacher_pinned_sidebar')), findsOneWidget);
+
+        // Dismiss popover by tapping outside
+        await tester.tapAt(const Offset(600, 400));
+        await tester.pumpAndSettle();
+
+        // 2. Expand sidebar via toggle button, then open Appearance centered Dialog (3-col grid), NOT BottomSheet
+        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('teacher_pinned_sidebar')),
+            matching: find.text('Giao diện & Màu sắc'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('teacher_web_appearance_dialog')),
+          findsOneWidget,
+        );
+        expect(find.byType(BottomSheet), findsNothing);
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+
+        // 3. Profile opens inline 2-column Web layout with sidebar still pinned
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('teacher_pinned_sidebar')),
+            matching: find.text('Hồ sơ cá nhân'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('teacher_pinned_sidebar')), findsOneWidget);
+        expect(find.text('Thông tin cá nhân'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-MOBILE-09: Mobile AppBar (<960px) displays notification bell with badge and opens mobile notification BottomSheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO-01',
+                teacherName: 'Cô Lê Thu Hà',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('teacher_mobile_notification_bell')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('teacher_web_notification_bell')),
+          findsNothing,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('teacher_mobile_notification_bell')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BottomSheet), findsOneWidget);
+        final sheetFinder = find.byKey(
+          const Key('teacher_mobile_notification_sheet'),
+        );
+        expect(sheetFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.text('Thông báo & Nhắc việc'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.text('Đơn xin nghỉ phép'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.text('Bài tập & Chấm điểm'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.text('Lịch dạy hôm nay'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.descendant(
+            of: sheetFinder,
+            matching: find.text('Đơn xin nghỉ phép'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TeacherLeaveApprovalScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-WEB-10: Desktop sidebar starts collapsed (68px), expands smoothly on hover/click (220px), and moves connected active cutout',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO-01',
+                teacherName: 'Cô Lê Thu Hà',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        expect(sidebarFinder, findsOneWidget);
+        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+        expect(
+          find.byKey(const Key('teacher_sidebar_active_cutout_Trang chủ')),
+          findsOneWidget,
+        );
+
+        // Hover chuột -> bung rộng ra 220px
+        final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await gesture.addPointer(location: Offset.zero);
+        addTearDown(gesture.removePointer);
+        await gesture.moveTo(tester.getCenter(sidebarFinder));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
+        expect(tester.takeException(), isNull);
+
+        // Rời chuột -> thu gọn về 68px
+        await gesture.moveTo(const Offset(800, 400));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+
+        // Click nút ghim -> giữ mở 220px và đổi tab nối màu sang Lớp của tôi
+        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
+
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Lớp của tôi'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('teacher_sidebar_active_cutout_Lớp của tôi')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('teacher_sidebar_active_cutout_Trang chủ')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

@@ -1,0 +1,141 @@
+package com.school.backend.service;
+
+import com.school.backend.entity.Material;
+import com.school.backend.entity.MaterialFile;
+import com.school.backend.entity.SchoolClass;
+import com.school.backend.entity.Subject;
+import com.school.backend.entity.Teacher;
+import com.school.backend.entity.User;
+import com.school.backend.repository.EnrollmentRepository;
+import com.school.backend.repository.MaterialClassRepository;
+import com.school.backend.repository.MaterialFileRepository;
+import com.school.backend.repository.MaterialRepository;
+import com.school.backend.repository.SchoolClassRepository;
+import com.school.backend.repository.StudentRepository;
+import com.school.backend.repository.SubjectRepository;
+import com.school.backend.repository.TeacherRepository;
+import com.school.backend.repository.UserRepository;
+import com.school.backend.security.SchoolAccessPolicy;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class MaterialUploadAndDeleteSecurityTest {
+
+    @Mock private MaterialRepository materialRepository;
+    @Mock private MaterialFileRepository materialFileRepository;
+    @Mock private MaterialClassRepository materialClassRepository;
+    @Mock private TeacherRepository teacherRepository;
+    @Mock private SubjectRepository subjectRepository;
+    @Mock private SchoolClassRepository schoolClassRepository;
+    @Mock private StudentRepository studentRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private EnrollmentRepository enrollmentRepository;
+    @Mock private SchoolAccessPolicy accessPolicy;
+    @Mock private PdfPreRenderJob pdfPreRenderJob;
+    @Mock private MaterialBlobStore materialBlobStore;
+
+    @InjectMocks
+    private MaterialService materialService;
+
+    @Test
+    void uploadMaterialPdf_rejectsNonPdfMagicBytes() {
+        MockMultipartFile fakePdf = new MockMultipartFile(
+                "file", "hack.pdf", "application/pdf", "<html>not pdf</html>".getBytes(StandardCharsets.UTF_8));
+
+        assertThrows(ResponseStatusException.class, () ->
+                materialService.uploadMaterialPdf("gv_lan", "Tài liệu giả", null, 1L, List.of(1L), fakePdf));
+        verifyNoInteractions(materialBlobStore);
+    }
+
+    @Test
+    void uploadMaterialPdf_savesRawPdfAndSchedulesPreRender() throws Exception {
+        byte[] validPdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+        MockMultipartFile pdfFile = new MockMultipartFile("file", "toan_5.pdf", "application/pdf", validPdf);
+
+        Teacher teacher = new Teacher();
+        teacher.setId(10L);
+        Subject subject = new Subject();
+        subject.setId(2L);
+        SchoolClass sc = new SchoolClass();
+        sc.setId(3L);
+
+        when(teacherRepository.findByUserUsername("gv_lan")).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(3L)).thenReturn(Optional.of(sc));
+        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> {
+            Material m = inv.getArgument(0);
+            m.setId(100L);
+            return m;
+        });
+        when(materialFileRepository.save(any(MaterialFile.class))).thenAnswer(inv -> {
+            MaterialFile mf = inv.getArgument(0);
+            mf.setId(200L);
+            return mf;
+        });
+        when(materialRepository.findById(100L)).thenAnswer(inv -> {
+            Material m = new Material();
+            m.setId(100L);
+            return Optional.of(m);
+        });
+
+        Material result = materialService.uploadMaterialPdf("gv_lan", "Toán lớp 5", "Mô tả", 2L, List.of(3L), pdfFile);
+
+        assertNotNull(result);
+        assertEquals(100L, result.getId());
+        verify(materialBlobStore, times(1)).saveRawPdf(eq(200L), eq("toan_5.pdf"), eq(validPdf));
+        verify(pdfPreRenderJob, times(1)).preRenderAllPages(200L);
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void deleteMaterial_rejectsOtherTeacherAndDeletesBlobsForOwner() {
+        User ownerUser = new User();
+        ownerUser.setUsername("gv_lan");
+        Teacher owner = new Teacher();
+        owner.setUser(ownerUser);
+
+        Material material = new Material();
+        material.setId(55L);
+        material.setCreatedByTeacher(owner);
+
+        when(materialRepository.findById(55L)).thenReturn(Optional.of(material));
+
+        Authentication intruder = mock(Authentication.class);
+        when(intruder.getName()).thenReturn("gv_khac");
+        when(intruder.getAuthorities()).thenReturn((Collection) List.of(new SimpleGrantedAuthority("TEACHER")));
+
+        assertThrows(AccessDeniedException.class, () -> materialService.deleteMaterial(55L, intruder));
+        verify(materialBlobStore, never()).deleteFileBlobs(any());
+
+        MaterialFile mf = new MaterialFile();
+        mf.setId(550L);
+        when(materialFileRepository.findByMaterialId(55L)).thenReturn(List.of(mf));
+        when(materialClassRepository.findByMaterialId(55L)).thenReturn(List.of());
+
+        Authentication realOwner = mock(Authentication.class);
+        when(realOwner.getName()).thenReturn("gv_lan");
+        when(realOwner.getAuthorities()).thenReturn((Collection) List.of(new SimpleGrantedAuthority("TEACHER")));
+
+        materialService.deleteMaterial(55L, realOwner);
+        verify(materialBlobStore, times(1)).deleteFileBlobs(550L);
+        verify(materialRepository, times(1)).delete(material);
+    }
+}

@@ -1,7 +1,11 @@
 import 'package:ashadeep/core/enums/education_level.dart';
+import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_webview_platform.dart';
 
 Widget _portalHome({required bool dark}) {
   return MaterialApp(
@@ -50,9 +54,12 @@ void main() {
     required double width,
     bool dark = false,
   }) async {
+    installFakeWebViewPlatform();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = Size(width, 900);
     addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
@@ -85,7 +92,7 @@ void main() {
     expect(
       find.descendant(
         of: gamesWrap,
-        matching: find.byKey(const Key('student_portal_game_cover')),
+        matching: find.byKey(const Key('student_portal_game_physics_cover')),
       ),
       findsOneWidget,
     );
@@ -103,9 +110,11 @@ void main() {
     );
 
     await tester.ensureVisible(
-      find.byKey(const Key('student_portal_game_cover')),
+      find.byKey(const Key('student_portal_game_physics_cover')),
     );
-    await tester.tap(find.byKey(const Key('student_portal_game_cover')));
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_physics_cover')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('student_game_dialog')), findsOneWidget);
@@ -117,6 +126,28 @@ void main() {
 
     expect(find.byKey(const Key('student_game_dialog')), findsNothing);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
+  });
+
+  testWidgets('thẻ Hóa học mở đúng dialog game Hóa học', (tester) async {
+    await pumpAt(tester, width: 1440);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('student_portal_game_chemistry_cover')),
+    );
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_chemistry_cover')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('student_game_dialog')), findsOneWidget);
+    expect(find.text('Thử thách Hóa học'), findsOneWidget);
+    expect(find.text('Cứu Bóng Đèn'), findsNothing);
+    expect(find.byType(StudentChemistryGameScreen), findsOneWidget);
+    expect(
+      find.byKey(const Key('student_chemistry_3d_webview')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('desktop hẹp 960x800 hiển thị khối trò chơi không overflow', (

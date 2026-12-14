@@ -1,0 +1,553 @@
+import 'package:ashadeep/core/network/api_client.dart';
+import 'package:ashadeep/core/network/api_timeout_policy.dart';
+import 'package:ashadeep/core/services/auth_service.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/utils/constants.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+class TeacherMaterialsScreen extends StatefulWidget {
+  final bool? demoModeOverride;
+
+  const TeacherMaterialsScreen({super.key, this.demoModeOverride});
+
+  @override
+  State<TeacherMaterialsScreen> createState() => _TeacherMaterialsScreenState();
+}
+
+class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
+  bool _isLoading = true;
+  bool _isUploading = false;
+  String? _errorMessage;
+
+  List<Map<String, dynamic>> _materials = [];
+  List<Map<String, dynamic>> _subjects = [
+    {'id': 1, 'name': 'Toán'},
+    {'id': 2, 'name': 'Tiếng Việt'},
+  ];
+  List<Map<String, dynamic>> _classes = [
+    {'id': 1, 'name': 'Lớp 3A'},
+  ];
+
+  Future<bool> _isEffectiveDemoSession() async {
+    if (widget.demoModeOverride != null) {
+      return widget.demoModeOverride!;
+    }
+    return AuthService().isDemoSessionActive();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    if (await _isEffectiveDemoSession()) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      if (!mounted) return;
+      setState(() {
+        _materials = [
+          {
+            'id': 101,
+            'title': 'Sách Toán 3 - Tập 1 (Demo)',
+            'description': 'Tài liệu ôn tập chương 1',
+            'subject': {'id': 1, 'name': 'Toán'},
+            'createdAt': '2026-12-14',
+          },
+          {
+            'id': 102,
+            'title': 'Đề cương Tiếng Việt (Demo)',
+            'description': 'Bài đọc tuần 12',
+            'subject': {'id': 2, 'name': 'Tiếng Việt'},
+            'createdAt': '2026-12-12',
+          },
+        ];
+        _isLoading = false;
+      });
+      return;
+    }
+
+    try {
+      final res = await ApiClient.instance.get(
+        '/teacher/materials',
+        policy: ApiTimeoutPolicy.fastRead,
+      );
+      final subjRes = await ApiClient.instance.get(
+        '/subjects',
+        policy: ApiTimeoutPolicy.fastRead,
+      );
+      final assignRaw = await ApiClient.instance.get(
+        '/teaching-assignments/me',
+        policy: ApiTimeoutPolicy.fastRead,
+      );
+      final assignRes = assignRaw is List
+          ? assignRaw.whereType<Map>().toList()
+          : const <Map>[];
+
+      if (!mounted) return;
+      final loadedMaterials = res is List
+          ? res.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+
+      final loadedSubjects = subjRes is List
+          ? subjRes
+              .whereType<Map>()
+              .map((e) => {
+                    'id': e['id'],
+                    'name': e['name']?.toString() ?? 'Môn học',
+                  })
+              .toList()
+          : _subjects;
+
+      final classMap = <int, String>{};
+      for (final item in assignRes) {
+        final sc = item['schoolClass'];
+        if (sc is Map && sc['id'] != null) {
+          final id = int.tryParse(sc['id'].toString());
+          if (id != null) {
+            final grade = sc['grade']?.toString() ?? '';
+            final sec = sc['section']?.toString() ?? '';
+            classMap[id] = 'Lớp $grade$sec'.trim();
+          }
+        }
+      }
+
+      setState(() {
+        _materials = loadedMaterials;
+        if (loadedSubjects.isNotEmpty) _subjects = loadedSubjects;
+        if (classMap.isNotEmpty) {
+          _classes = classMap.entries
+              .map((e) => {'id': e.key, 'name': e.value})
+              .toList();
+        }
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final errText = e.toString();
+      final isUnauthorized = errText.contains('401') || errText.contains('UnauthorizedException');
+      setState(() {
+        _errorMessage = isUnauthorized
+            ? 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.'
+            : 'Không thể tải danh sách tài liệu: $e';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openUploadDialog() async {
+    final titleController = TextEditingController();
+    final descController = TextEditingController();
+    int? selectedSubjectId = _subjects.isNotEmpty
+        ? int.tryParse(_subjects.first['id'].toString())
+        : null;
+    int? selectedClassId = _classes.isNotEmpty
+        ? int.tryParse(_classes.first['id'].toString())
+        : null;
+    PlatformFile? pickedPdf;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Tải lên tài liệu PDF'),
+          content: SingleChildScrollView(
+            child: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: titleController,
+                    decoration: const InputDecoration(
+                      labelText: 'Tiêu đề tài liệu',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Mô tả ngắn (không bắt buộc)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedSubjectId,
+                    decoration: const InputDecoration(
+                      labelText: 'Môn học',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _subjects
+                        .map(
+                          (s) => DropdownMenuItem<int>(
+                            value: int.tryParse(s['id'].toString()),
+                            child: Text(s['name']?.toString() ?? ''),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => selectedSubjectId = v),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedClassId,
+                    decoration: const InputDecoration(
+                      labelText: 'Lớp áp dụng',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _classes
+                        .map(
+                          (c) => DropdownMenuItem<int>(
+                            value: int.tryParse(c['id'].toString()),
+                            child: Text(c['name']?.toString() ?? ''),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => selectedClassId = v),
+                  ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['pdf'],
+                        withData: true,
+                      );
+                      if (result != null && result.files.isNotEmpty) {
+                        setDialogState(() => pickedPdf = result.files.single);
+                      }
+                    },
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text(
+                      pickedPdf != null
+                          ? pickedPdf!.name
+                          : 'Chọn tệp PDF (tối đa 10MB)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final title = titleController.text.trim();
+                if (title.isEmpty ||
+                    selectedSubjectId == null ||
+                    pickedPdf == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Vui lòng nhập tiêu đề, chọn môn và tệp PDF.'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  return;
+                }
+                Navigator.of(ctx).pop();
+                await _uploadPdf(
+                  title: title,
+                  description: descController.text.trim(),
+                  subjectId: selectedSubjectId!,
+                  classId: selectedClassId,
+                  pickedPdf: pickedPdf!,
+                );
+              },
+              child: const Text('Tải lên'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uploadPdf({
+    required String title,
+    required String description,
+    required int subjectId,
+    required int? classId,
+    required PlatformFile pickedPdf,
+  }) async {
+    setState(() => _isUploading = true);
+    try {
+      if (await _isEffectiveDemoSession()) {
+        await Future.delayed(const Duration(milliseconds: 250));
+        if (!mounted) return;
+        setState(() {
+          _materials.insert(0, {
+            'id': DateTime.now().millisecondsSinceEpoch,
+            'title': title,
+            'description': description,
+            'subject': {'id': subjectId, 'name': 'Môn học'},
+            'createdAt': 'Hôm nay (Demo)',
+          });
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã tải lên tài liệu PDF (Demo)!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        return;
+      }
+
+      final token = await AuthService().getToken();
+      if (token == null || token.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Chưa có phiên đăng nhập hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+      final uri = Uri.parse('${ApiConstants.baseUrl}/teacher/materials/upload');
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+      request.fields['title'] = title;
+      if (description.isNotEmpty) {
+        request.fields['description'] = description;
+      }
+      request.fields['subjectId'] = subjectId.toString();
+      if (classId != null) {
+        request.fields['classIds'] = classId.toString();
+      }
+
+      final bytes = pickedPdf.bytes;
+      final filePath = kIsWeb ? null : pickedPdf.path;
+      if (bytes != null) {
+        request.files.add(
+          http.MultipartFile.fromBytes('file', bytes, filename: pickedPdf.name),
+        );
+      } else if (filePath != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath('file', filePath),
+        );
+      }
+
+      final streamed = await request.send();
+      final response = await http.Response.fromStream(streamed);
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã tải lên PDF và khởi chạy tách trang lên GCS!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        await _loadData();
+      } else if (response.statusCode == 401) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Phiên đăng nhập đã hết hạn hoặc không hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi tải lên (${response.statusCode}): ${response.body}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể tải lên tài liệu: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  Future<void> _confirmAndDelete(Map<String, dynamic> material) async {
+    final id = int.tryParse(material['id']?.toString() ?? '');
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xóa tài liệu'),
+        content: Text(
+          'Bạn chắc chắn muốn xóa "${material['title']}"? Toàn bộ file PDF và ảnh trang trên lưu trữ sẽ bị xóa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Xóa', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    if (await _isEffectiveDemoSession()) {
+      if (!mounted) return;
+      setState(() {
+        _materials.removeWhere((m) => m['id'] == material['id']);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã xóa tài liệu (Demo).'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      return;
+    }
+
+    try {
+      await ApiClient.instance.delete(
+        '/teacher/materials/$id',
+        policy: ApiTimeoutPolicy.mutation,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã xóa tài liệu và dọn sạch tệp trên GCS.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      await _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể xóa tài liệu: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ResponsiveWebFrame.wrap(
+      context,
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final isUltraNarrow = constraints.maxWidth < 160;
+          return Scaffold(
+            backgroundColor: AppColors.backgroundOf(context),
+            appBar: AppBar(
+              automaticallyImplyLeading: !isUltraNarrow,
+              title: isUltraNarrow
+                  ? null
+                  : const Text(
+                      'Tài liệu & Sách PDF',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              actions: isUltraNarrow
+                  ? const []
+                  : [
+                      IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: _isLoading ? null : _loadData,
+                      ),
+                    ],
+            ),
+        floatingActionButton: FloatingActionButton.extended(
+          key: const ValueKey('teacher_upload_pdf_fab'),
+          onPressed: _isUploading ? null : _openUploadDialog,
+          icon: _isUploading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.upload_file),
+          label: Text(_isUploading ? 'Đang tải...' : 'Tải lên PDF'),
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_errorMessage!, textAlign: TextAlign.center),
+                    ),
+                  )
+                : _materials.isEmpty
+                    ? const Center(
+                        child: Text('Chưa có tài liệu PDF nào được tải lên.'),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                        itemCount: _materials.length,
+                        itemBuilder: (context, index) {
+                          final item = _materials[index];
+                          final subj = item['subject'];
+                          final subjName = subj is Map
+                              ? (subj['name']?.toString() ?? 'Môn học')
+                              : 'Môn học';
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: AppColors.primaryOf(context)
+                                    .withValues(alpha: 0.12),
+                                child: Icon(
+                                  Icons.picture_as_pdf,
+                                  color: AppColors.primaryOf(context),
+                                ),
+                              ),
+                              title: Text(
+                                item['title']?.toString() ?? 'Tài liệu',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
+                              ),
+                              trailing: IconButton(
+                                key: ValueKey('delete_material_${item['id']}'),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: AppColors.error,
+                                ),
+                                tooltip: 'Xóa tài liệu',
+                                onPressed: () => _confirmAndDelete(item),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          );
+        },
+      ),
+    );
+  }
+}

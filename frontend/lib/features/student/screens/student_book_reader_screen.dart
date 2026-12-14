@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
+import 'package:ashadeep/core/services/textbook_service.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:ashadeep/core/page_flip/page_flip_view.dart';
 import 'package:ashadeep/core/page_flip/material_pdf_page_image_source.dart';
@@ -30,6 +31,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   late int _totalPages;
   bool _isDarkMode = false;
   bool _isBookmarked = false;
+  final Map<int, int> _bookmarkedNoteIds = {};
   bool _isZoomMode = false;
   String? _jwtToken;
 
@@ -49,6 +51,24 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
     _flipController = PageFlipController();
     _initPageSource();
     _loadToken();
+    _loadBookNotes();
+  }
+
+  Future<void> _loadBookNotes() async {
+    final bookId = widget.data['id'];
+    if (bookId is! int || bookId <= 0) return;
+    final notes = await TextbookService().getBookNotes(bookId);
+    if (!mounted) return;
+    setState(() {
+      for (final n in notes) {
+        final page = n['pageNumber'];
+        final id = n['id'];
+        if (page is int && id is int && n['noteType'] == 'BOOKMARK') {
+          _bookmarkedNoteIds[page] = id;
+        }
+      }
+      _isBookmarked = _bookmarkedNoteIds.containsKey(_currentPage);
+    });
   }
 
   void _initPageSource() {
@@ -462,7 +482,13 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             Icons.arrow_back,
             color: _isDarkMode ? Colors.white : AppColors.textMain,
           ),
-          onPressed: () => Navigator.of(context).pop(_currentPage),
+          onPressed: () {
+            final bookId = widget.data['id'];
+            if (bookId is int && bookId > 0) {
+              TextbookService().updateReadingProgress(bookId, _currentPage);
+            }
+            Navigator.of(context).pop(_currentPage);
+          },
           tooltip: 'Thoát trình đọc',
         ),
         title: Column(
@@ -500,6 +526,28 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
               setState(() {
                 _isBookmarked = !_isBookmarked;
               });
+              final bookId = widget.data['id'];
+              if (bookId is int && bookId > 0) {
+                if (_isBookmarked) {
+                  TextbookService()
+                      .addBookNote(
+                        textbookId: bookId,
+                        pageNumber: _currentPage,
+                        noteType: 'BOOKMARK',
+                      )
+                      .then((saved) {
+                        final id = saved?['id'];
+                        if (id is int && mounted) {
+                          _bookmarkedNoteIds[_currentPage] = id;
+                        }
+                      });
+                } else {
+                  final existingId = _bookmarkedNoteIds.remove(_currentPage);
+                  if (existingId != null) {
+                    TextbookService().deleteBookNote(existingId);
+                  }
+                }
+              }
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(

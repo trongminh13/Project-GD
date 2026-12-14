@@ -5,9 +5,16 @@ import com.school.backend.payload.request.MaterialCreateRequest;
 import com.school.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
+import java.io.IOException;
 import java.util.*;
 
 @Service
@@ -74,22 +81,120 @@ public class MaterialService {
             file = materialFileRepository.save(file);
 
             if ("PUBLISHED".equals(saved.getStatus())) {
-                pdfPreRenderJob.preRenderAllPages(file.getId());
+                schedulePreRenderAfterCommit(file.getId());
             }
         }
 
-        if (req.getTargetClassIds() != null) {
-            for (Long classId : req.getTargetClassIds()) {
-                schoolClassRepository.findById(classId).ifPresent(sc -> {
-                    MaterialClass mc = new MaterialClass();
-                    mc.setMaterial(saved);
-                    mc.setSchoolClass(sc);
-                    materialClassRepository.save(mc);
-                });
-            }
-        }
+        saveTargetClasses(saved, req.getTargetClassIds());
 
         return materialRepository.findById(saved.getId()).orElse(saved);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Material uploadMaterialPdf(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn tệp PDF để tải lên.");
+        }
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
+        if (!originalName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ định dạng tệp PDF (.pdf).");
+        }
+        byte[] pdfBytes = file.getBytes();
+        if (pdfBytes.length < 5
+                || pdfBytes[0] != '%'
+                || pdfBytes[1] != 'P'
+                || pdfBytes[2] != 'D'
+                || pdfBytes[3] != 'F'
+                || pdfBytes[4] != '-') {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung tệp không phải định dạng PDF hợp lệ.");
+        }
+
+        Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
+                .orElseThrow(() -> new AccessDeniedException("Hồ sơ giáo viên không tồn tại."));
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
+
+        Material m = new Material();
+        m.setSubject(subject);
+        m.setCreatedByTeacher(teacher);
+        m.setTitle(title != null ? title.trim() : originalName);
+        m.setDescription(description);
+        m.setStatus("PUBLISHED");
+        Material saved = materialRepository.save(m);
+
+        String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(originalName);
+        MaterialFile mf = new MaterialFile();
+        mf.setMaterial(saved);
+        mf.setFileName(safeFileName);
+        mf.setFileUrl("blob://materials/raw/" + safeFileName);
+        mf.setVersion(1);
+        mf = materialFileRepository.save(mf);
+
+        blobStore().saveRawPdf(mf.getId(), safeFileName, pdfBytes);
+        saveTargetClasses(saved, classIds);
+        schedulePreRenderAfterCommit(mf.getId());
+
+        return materialRepository.findById(saved.getId()).orElse(saved);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteMaterial(Long materialId, Authentication auth) {
+        Material material = materialRepository.findById(materialId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tài liệu không tồn tại."));
+
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            String ownerUsername = material.getCreatedByTeacher() != null
+                    && material.getCreatedByTeacher().getUser() != null
+                    ? material.getCreatedByTeacher().getUser().getUsername()
+                    : null;
+            if (auth == null || ownerUsername == null || !ownerUsername.equals(auth.getName())) {
+                throw new AccessDeniedException("Bạn không có quyền xóa tài liệu của giáo viên khác.");
+            }
+        }
+
+        List<MaterialFile> files = materialFileRepository.findByMaterialId(materialId);
+        for (MaterialFile mf : files) {
+            deleteMaterialFileBlobs(mf.getId());
+        }
+        materialFileRepository.deleteAll(files);
+
+        List<MaterialClass> classLinks = materialClassRepository.findByMaterialId(materialId);
+        materialClassRepository.deleteAll(classLinks);
+        materialRepository.delete(material);
+    }
+
+    private void saveTargetClasses(Material saved, List<Long> classIds) {
+        if (classIds == null) return;
+        for (Long classId : classIds) {
+            if (classId == null) continue;
+            schoolClassRepository.findById(classId).ifPresent(sc -> {
+                MaterialClass mc = new MaterialClass();
+                mc.setMaterial(saved);
+                mc.setSchoolClass(sc);
+                materialClassRepository.save(mc);
+            });
+        }
+    }
+
+    private void schedulePreRenderAfterCommit(Long fileId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    pdfPreRenderJob.preRenderAllPages(fileId);
+                }
+            });
+        } else {
+            pdfPreRenderJob.preRenderAllPages(fileId);
+        }
     }
 
     public List<Material> getMyMaterials(String teacherUsername) {
@@ -147,12 +252,34 @@ public class MaterialService {
         return result;
     }
 
+    @Autowired(required = false)
+    private MaterialBlobStore materialBlobStore;
+
+    private MaterialBlobStore blobStore() {
+        return materialBlobStore != null ? materialBlobStore : new LocalMaterialBlobStore();
+    }
+
+    /**
+     * Xóa toàn bộ blob (PDF gốc + trang pre-render) của một MaterialFile khi xóa hoặc cập nhật phiên bản.
+     */
+    public void deleteMaterialFileBlobs(Long fileId) {
+        blobStore().deleteFileBlobs(fileId);
+    }
+
     public org.springframework.http.ResponseEntity<?> downloadFile(Long fileId, org.springframework.security.core.Authentication auth) {
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
         String fileUrl = mf.getFileUrl();
         if (fileUrl != null && (fileUrl.startsWith("http://") || fileUrl.startsWith("https://"))) {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
                     .location(java.net.URI.create(fileUrl))
+                    .build();
+        }
+
+        // Nếu đang bật GCS và file PDF gốc có trên GCS, chuyển hướng sang V4 Signed URL
+        java.util.Optional<String> signedPdfUrl = blobStore().generateRawPdfSignedUrl(mf.getId(), mf.getFileName());
+        if (signedPdfUrl.isPresent()) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
+                    .location(java.net.URI.create(signedPdfUrl.get()))
                     .build();
         }
 

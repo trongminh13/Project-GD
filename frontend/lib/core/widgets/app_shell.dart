@@ -5,6 +5,7 @@ import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 /// Một đích đến chính của shell (sidebar desktop / bottom navigation mobile).
 class AppShellDestination {
@@ -1341,8 +1342,15 @@ class AppThemedBackdrop extends StatelessWidget {
       return const PortalPaperBackdrop();
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final image = Image.asset(
-      bgImagePath,
+    final resolvedPath = ApiConstants.buildPublicAssetUrl(bgImagePath);
+    final isNetworkUrl =
+        resolvedPath.startsWith('https://') || resolvedPath.startsWith('http://');
+    final ImageProvider provider = isNetworkUrl
+        ? CachedNetworkImageProvider(resolvedPath)
+        : AssetImage(resolvedPath) as ImageProvider;
+
+    final image = Image(
+      image: provider,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => const PortalPaperBackdrop(),
     );

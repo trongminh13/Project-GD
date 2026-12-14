@@ -13,4 +13,7 @@ public interface TeachingAssignmentRepository extends JpaRepository<TeachingAssi
     List<TeachingAssignment> findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(Long teacherId, Long classId);
     List<TeachingAssignment> findByTeacherIdAndSchoolClassIdAndSubjectIdAndAcademicYearIsCurrentTrue(Long teacherId, Long classId, Long subjectId);
     List<TeachingAssignment> findByTeacherId(Long teacherId);
+    List<TeachingAssignment> findByAcademicYearIsCurrentTrue();
+    boolean existsBySubjectId(Long subjectId);
+    boolean existsByTeacherIdAndSchoolClassIdAndSubjectIdAndAcademicYearId(Long teacherId, Long schoolClassId, Long subjectId, Long academicYearId);
 }

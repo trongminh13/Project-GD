@@ -24,6 +24,16 @@ class AuthService {
 
   bool get isDemoMode =>
       kDebugMode && (_isDemoModeOverride ?? ApiConstants.isDemoMode);
+
+  static bool isMockToken(String? token) =>
+      token != null && token.startsWith('mock_jwt_token_');
+
+  Future<bool> isDemoSessionActive() async {
+    if (isDemoMode) return true;
+    if (!kDebugMode) return false;
+    final token = await getToken();
+    return isMockToken(token);
+  }
   http.Client get _client => _httpClient ?? http.Client();
 
   /// Loại bỏ JWT khỏi payload trước khi lưu metadata người dùng vào SharedPreferences.

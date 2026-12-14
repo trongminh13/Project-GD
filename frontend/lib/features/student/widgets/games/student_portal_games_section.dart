@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:ashadeep/core/services/game_progress_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
@@ -68,7 +71,7 @@ class StudentPortalGamesSection extends StatelessWidget {
               width: itemWidth,
               child: _PortalUpcomingGameCard(
                 game: game,
-                onTap: game.playable ? () => _openGame(context) : null,
+                onTap: game.playable ? () => _openGame(context, game) : null,
               ),
             );
           }).toList(),
@@ -86,60 +89,101 @@ class StudentPortalGamesSection extends StatelessWidget {
         color: primary,
       ),
     );
-    final caption = Text(
-      'Trò chơi minh hoạ',
-      style: TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w500,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-    // Màn hẹp: xếp dọc để tiêu đề không đè lên caption.
-    if (MediaQuery.sizeOf(context).width < 420) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [title, const SizedBox(height: 2), caption],
-      );
-    }
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [title, caption],
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: GameProgressService().getSummary(),
+      builder: (context, snapshot) {
+        final summary = snapshot.data;
+        final badgeCount = (summary?['badges'] as List?)?.length ?? 0;
+        final totalPlays = summary?['totalPlays'] as int? ?? 0;
+        final captionText = summary != null
+            ? 'Huy hiệu: $badgeCount · Đã chơi $totalPlays lượt'
+            : 'Trò chơi minh hoạ';
+        final caption = Text(
+          captionText,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        );
+        // Màn hẹp: xếp dọc để tiêu đề không đè lên caption.
+        if (MediaQuery.sizeOf(context).width < 420) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, const SizedBox(height: 2), caption],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [title, caption],
+        );
+      },
     );
   }
 
   /// Desktop mở dialog để giữ shell phía sau; mobile mở màn hình game đầy đủ.
-  void _openGame(BuildContext context) {
+  void _openGame(BuildContext context, _PortalGame game) {
+    final startedAt = DateTime.now();
+    Future<void> onClosed() async {
+      final elapsed = DateTime.now().difference(startedAt).inSeconds;
+      if (elapsed >= 3) {
+        await GameProgressService().submitScore(
+          gameCode: game.id,
+          subjectName: game.subject,
+          score: 0,
+          durationSeconds: elapsed,
+        );
+      }
+    }
+
     if (MediaQuery.sizeOf(context).width <
         ResponsiveWebFrame.desktopBreakpoint) {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const StudentGameScreen()));
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => _gameScreen(game)))
+          .then((_) => onClosed());
       return;
     }
     showDialog<void>(
       context: context,
-      builder: (_) => const _PortalGameDialog(),
-    );
+      builder: (_) => _PortalGameDialog(game: game),
+    ).then((_) => onClosed());
   }
 }
 
+Widget _gameScreen(_PortalGame game) {
+  if (_supportsChemistryWebView && game.id == 'chemistry') {
+    return const StudentChemistryGameScreen();
+  }
+  return StudentGameScreen(title: game.gameTitle, gameFile: game.gameFile);
+}
+
+bool get _supportsChemistryWebView =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
 class _PortalGame {
+  final String id;
   final String title;
   final String subject;
+  final String gameTitle;
+  final String gameFile;
   final IconData icon;
   final bool playable;
 
   const _PortalGame({
+    required this.id,
     required this.title,
     required this.subject,
+    required this.gameTitle,
+    required this.gameFile,
     required this.icon,
     this.playable = false,
   });
 }
 
-/// Trò chơi học tập minh hoạ cho cổng desktop. Chưa có API/màn hình trò chơi:
-/// thẻ `playable` mở dialog báo sắp ra mắt (hook để nối game sau), thẻ còn lại
-/// chỉ hiển thị và không bấm được.
+/// Danh sách game đã nối tới từng file HTML riêng trong `web/games`.
 const List<_PortalGame> _portalGames = <_PortalGame>[
   // Tạm ẩn 3 trò chơi cũ để trình bày Vật lý; bỏ comment để bật lại.
   // _PortalGame(
@@ -158,24 +202,31 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
   //   icon: Icons.extension_outlined,
   // ),
   _PortalGame(
+    id: 'physics',
     title: 'Thử thách Vật lý',
     subject: 'Vật lý',
+    gameTitle: 'Cứu Bóng Đèn',
+    gameFile: 'cuu-bong-den.html',
     icon: Icons.science_outlined,
     playable: true,
   ),
   _PortalGame(
+    id: 'chemistry',
     title: 'Thử thách Hóa học',
     subject: 'Hóa học',
+    gameTitle: 'Thử thách Hóa học',
+    gameFile: 'chemistry-mystery.html',
     icon: Icons.science_outlined,
-    // playable: false (default) vì chưa có game HTML Chemistry xây dựng như Physics;
-    // khi click sẽ hiện dialog "sắp ra mắt".
+    // Game Chemistry có HTML riêng trong frontend/web/games.
     playable: true,
   ),
 ];
 
 /// Dialog mở trò chơi HTML trong khung lớn, giữ nguyên shell của portal phía sau.
 class _PortalGameDialog extends StatelessWidget {
-  const _PortalGameDialog();
+  final _PortalGame game;
+
+  const _PortalGameDialog({required this.game});
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +257,7 @@ class _PortalGameDialog extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Cứu Bóng Đèn',
+                      game.gameTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -226,7 +277,14 @@ class _PortalGameDialog extends StatelessWidget {
               ),
             ),
             Divider(height: 1, color: theme.dividerColor),
-            const Expanded(child: GameFrame()),
+            Expanded(
+              child: _supportsChemistryWebView && game.id == 'chemistry'
+                  ? const StudentChemistryGameScreen(showAppBar: false)
+                  : GameFrame(
+                      gameTitle: game.gameTitle,
+                      gameFile: game.gameFile,
+                    ),
+            ),
           ],
         ),
       ),
@@ -280,7 +338,7 @@ class _PortalUpcomingGameCardState extends State<_PortalUpcomingGameCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              key: const Key('student_portal_game_cover'),
+              key: Key('student_portal_game_${game.id}_cover'),
               height: 118,
               child: Stack(
                 fit: StackFit.expand,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
-import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -29,6 +28,8 @@ class TeacherDashboardTabs extends StatefulWidget {
   final int pendingGradeCount;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onOpenAppearanceSettings;
+  final int? selectedIndex;
+  final ValueChanged<int>? onTabChanged;
 
   const TeacherDashboardTabs({
     super.key,
@@ -43,6 +44,8 @@ class TeacherDashboardTabs extends StatefulWidget {
     this.pendingGradeCount = 0,
     this.onRefresh,
     this.onOpenAppearanceSettings,
+    this.selectedIndex,
+    this.onTabChanged,
   });
 
   @override
@@ -54,11 +57,14 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
   bool _hasAnimatedHomeTab = false;
   String? _selectedAttendanceClassId;
 
+  int get _activeTabIndex => widget.selectedIndex ?? _currentIndex;
+
   void _selectTab(int index) {
     setState(() {
       if (index != 0) _hasAnimatedHomeTab = true;
       _currentIndex = index;
     });
+    widget.onTabChanged?.call(index);
   }
 
   static const List<String> _labels = [
@@ -152,19 +158,10 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DesktopHorizontalNavBar(
-            navKey: const Key('teacher_desktop_top_nav'),
-            items: [
-              for (final label in _labels)
-                DesktopHorizontalNavItem(label: label),
-            ],
-            selectedIndex: _currentIndex,
-            onItemSelected: _selectTab,
-            onHomePressed: () => _selectTab(0),
-            homeTooltip: 'Trang chủ',
-            primaryColor: primary,
-            backgroundColor: navBg,
-            borderColor: navBorder,
+          _buildMockupDesktopHeader(
+            context,
+            isDark: isDark,
+            primary: primary,
             idleTextColor: idleTextColor,
             contextLabel: teacherContextLabel,
           ),
@@ -207,8 +204,388 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     );
   }
 
+  Widget _buildMockupDesktopHeader(
+    BuildContext context, {
+    required bool isDark,
+    required Color primary,
+    required Color idleTextColor,
+    required String contextLabel,
+  }) {
+    const blue = Color(0xFF2563EB);
+    const blueBg = Color(0xFFEFF6FF);
+    final headerBg = isDark
+        ? Theme.of(context).colorScheme.surface
+        : Colors.white.withValues(alpha: 0.92);
+    final borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+    final activeColor = isDark ? primary : blue;
+
+    return Material(
+      key: const Key('teacher_desktop_top_nav'),
+      color: headerBg,
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+        ),
+      child: Row(
+        children: [
+          Tooltip(
+            message: 'Trang chủ',
+            child: InkWell(
+              onTap: () => _selectTab(0),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: activeColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.home_rounded,
+                  size: 21,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: widget.onTabChanged != null
+                ? Text(
+                    _activeTabIndex == 5
+                        ? 'Hồ sơ cá nhân'
+                        : _labels[_activeTabIndex.clamp(0, _labels.length - 1)],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: TeacherUiStyle.textMain(context),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(_labels.length, (index) {
+                        final selected = _activeTabIndex == index;
+                        final isMore = index == _labels.length - 1;
+                        return InkWell(
+                          onTap: () => _selectTab(index),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            height: 60,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: selected
+                                      ? activeColor
+                                      : Colors.transparent,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _labels[index],
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? activeColor
+                                        : idleTextColor,
+                                  ),
+                                ),
+                                if (isMore) ...[
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 18,
+                                    color: selected
+                                        ? activeColor
+                                        : idleTextColor,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 12),
+          InkWell(
+            onTap: () => _selectTab(1),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: isDark ? activeColor.withValues(alpha: 0.16) : blueBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: activeColor.withValues(alpha: 0.22)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.group_outlined, size: 16, color: activeColor),
+                  const SizedBox(width: 6),
+                  Text(
+                    widget.pendingLeaveCount > 0
+                        ? '${widget.pendingLeaveCount} đơn, ${_displayClassName(_activeAttendanceClass)}'
+                        : contextLabel,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: activeColor,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: activeColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildNotificationPopoverButton(
+            context,
+            isDark: isDark,
+            activeColor: activeColor,
+            idleTextColor: idleTextColor,
+          ),
+          if (widget.onOpenAppearanceSettings != null)
+            IconButton(
+              tooltip: 'Giao diện & Màu sắc',
+              onPressed: widget.onOpenAppearanceSettings,
+              icon: Icon(
+                Icons.fullscreen_rounded,
+                color: idleTextColor,
+                size: 22,
+              ),
+            ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  Widget _buildNotificationPopoverButton(
+    BuildContext context, {
+    required bool isDark,
+    required Color activeColor,
+    required Color idleTextColor,
+  }) {
+    final totalBadge = widget.pendingLeaveCount + widget.pendingGradeCount;
+    final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final border = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+
+    return PopupMenuButton<String>(
+      key: const Key('teacher_web_notification_bell'),
+      tooltip: 'Thông báo & Nhắc việc',
+      offset: const Offset(0, 48),
+      elevation: 10,
+      color: cardBg,
+      surfaceTintColor: Colors.transparent,
+      constraints: const BoxConstraints(minWidth: 340, maxWidth: 380),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: border),
+      ),
+      icon: totalBadge > 0
+          ? Badge.count(
+              count: totalBadge,
+              backgroundColor: const Color(0xFFDC2626),
+              child: Icon(
+                Icons.notifications_none_rounded,
+                color: idleTextColor,
+                size: 22,
+              ),
+            )
+          : Icon(
+              Icons.notifications_none_rounded,
+              color: idleTextColor,
+              size: 22,
+            ),
+      onSelected: (value) {
+        switch (value) {
+          case 'leave':
+          case 'all_leave':
+            _open(const TeacherLeaveApprovalScreen());
+            break;
+          case 'grade':
+            _open(const TeacherHomeworkListScreen());
+            break;
+          case 'schedule':
+            _openTimetable();
+            break;
+        }
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 18,
+                color: activeColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Thông báo & Nhắc việc',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: textMain,
+                  ),
+                ),
+              ),
+              if (totalBadge > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: activeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$totalBadge mới',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: activeColor,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(height: 1),
+        PopupMenuItem<String>(
+          value: 'leave',
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: _buildPopoverRow(
+            icon: Icons.event_note_rounded,
+            accent: const Color(0xFFDC2626),
+            title: 'Đơn xin nghỉ phép',
+            subtitle: widget.pendingLeaveCount > 0
+                ? 'Có ${widget.pendingLeaveCount} đơn đang chờ giáo viên duyệt'
+                : 'Không có đơn xin nghỉ mới',
+            textMain: textMain,
+            textSub: textSub,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'grade',
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: _buildPopoverRow(
+            icon: Icons.assignment_turned_in_outlined,
+            accent: const Color(0xFFEA580C),
+            title: 'Bài tập & Chấm điểm',
+            subtitle: widget.pendingGradeCount > 0
+                ? 'Có ${widget.pendingGradeCount} bài nộp đang chờ chấm'
+                : 'Tất cả bài nộp đã được xử lý',
+            textMain: textMain,
+            textSub: textSub,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'schedule',
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: _buildPopoverRow(
+            icon: Icons.schedule_rounded,
+            accent: const Color(0xFF2563EB),
+            title: 'Lịch dạy hôm nay',
+            subtitle: widget.todayLessons.isNotEmpty
+                ? 'Hôm nay có ${widget.todayLessons.length} tiết giảng dạy'
+                : 'Hôm nay không có tiết dạy',
+            textMain: textMain,
+            textSub: textSub,
+          ),
+        ),
+        const PopupMenuDivider(height: 1),
+        PopupMenuItem<String>(
+          value: 'all_leave',
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Center(
+            child: Text(
+              'Xem tất cả đơn nghỉ phép →',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: activeColor,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPopoverRow({
+    required IconData icon,
+    required Color accent,
+    required String title,
+    required String subtitle,
+    required Color textMain,
+    required Color textSub,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 18, color: accent),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: textMain,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: textSub),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTabBody() {
-    switch (_currentIndex) {
+    switch (_activeTabIndex) {
       case 1:
         return _buildClassTab();
       case 2:
@@ -217,6 +594,8 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         return _buildHomeworkTab();
       case 4:
         return _buildMoreTab();
+      case 5:
+        return const ProfileScreen(embedded: true);
       default:
         return _buildHomeTab();
     }
@@ -237,11 +616,15 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
   Widget _buildHomeTab() {
     final assignedClass = widget.assignedClass;
     final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
+    final primary = TeacherUiStyle.primary(context);
+    final isWideWeb = ResponsiveWebFrame.isDesktop(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = _gridCrossAxisCount(constraints.maxWidth);
-        final ratio = _gridAspectRatio(constraints.maxWidth);
+        final w = constraints.maxWidth;
+        final cols = _gridCrossAxisCount(w);
+        final ratio = _gridAspectRatio(w);
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -274,46 +657,111 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Lịch dạy hôm nay',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: textMain,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: TeacherUiStyle.cardBg(context),
-                          border: Border.all(
-                            color: TeacherUiStyle.cardBorder(context),
-                            width: AppColors.cardBorderWidth,
+                      if (isWideWeb)
+                        Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF2563EB),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.schedule,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Lịch dạy hôm nay',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: textMain,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: _openTimetable,
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Xem tất cả',
+                                    style: TextStyle(
+                                      color: Color(0xFF2563EB),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_forward,
+                                    size: 16,
+                                    color: Color(0xFF2563EB),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Text(
+                          'Lịch dạy hôm nay',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: textMain,
                           ),
-                          borderRadius: AppColors.cardBorderRadius,
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
+                      const SizedBox(height: 10),
+                      if (isWideWeb)
+                        Column(
                           children: [
                             for (int i = 0; i < widget.todayLessons.length; i++)
-                              LessonRow(
-                                lessonIndex:
-                                    int.tryParse(
-                                      widget.todayLessons[i]['period'] ?? '',
-                                    ) ??
-                                    (i + 1),
-                                subject:
-                                    widget.todayLessons[i]['subject'] ?? '',
-                                time: widget.todayLessons[i]['time'] ?? '',
-                                teacher:
-                                    widget.todayLessons[i]['className'] ?? '',
-                                room: widget.todayLessons[i]['room'] ?? '',
-                                isCompact: true,
-                                hasDivider: i < widget.todayLessons.length - 1,
+                              _buildWebLessonCard(
+                                context,
+                                widget.todayLessons[i],
+                                i,
+                                primary: primary,
+                                textMain: textMain,
+                                textSub: textSub,
                               ),
                           ],
+                        )
+                      else
+                        Container(
+                          decoration: BoxDecoration(
+                            color: TeacherUiStyle.cardBg(context),
+                            border: Border.all(
+                              color: TeacherUiStyle.cardBorder(context),
+                              width: AppColors.cardBorderWidth,
+                            ),
+                            borderRadius: AppColors.cardBorderRadius,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              for (int i = 0; i < widget.todayLessons.length; i++)
+                                LessonRow(
+                                  lessonIndex:
+                                      int.tryParse(
+                                        widget.todayLessons[i]['period'] ?? '',
+                                      ) ??
+                                      (i + 1),
+                                  subject:
+                                      widget.todayLessons[i]['subject'] ?? '',
+                                  time: widget.todayLessons[i]['time'] ?? '',
+                                  teacher:
+                                      widget.todayLessons[i]['className'] ?? '',
+                                  room: widget.todayLessons[i]['room'] ?? '',
+                                  isCompact: true,
+                                  hasDivider: i < widget.todayLessons.length - 1,
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -327,56 +775,127 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Thao tác nhanh',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: textMain,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: cols,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: ratio,
+                    Row(
                       children: [
-                        _actionTile(
-                          'Điểm danh',
-                          Icons.how_to_reg,
-                          () => _openAttendanceFor(assignedClass),
-                        ),
-                        _actionTile(
-                          'Nhập điểm',
-                          Icons.edit_outlined,
-                          _openUploadMarks,
-                        ),
-                        _actionTile(
-                          'Thời khóa biểu',
-                          Icons.schedule,
-                          _openTimetable,
-                        ),
-                        _actionTile(
-                          'Bài tập & LMS',
-                          Icons.menu_book_outlined,
-                          () => _open(const TeacherHomeworkListScreen()),
-                        ),
-                        _actionTile(
-                          'Duyệt đơn nghỉ',
-                          Icons.assignment_late_rounded,
-                          () => _open(const TeacherLeaveApprovalScreen()),
-                          badgeCount: widget.pendingLeaveCount,
-                        ),
-                        _actionTile(
-                          'Hồ sơ cá nhân',
-                          Icons.person_outline,
-                          () => _open(const ProfileScreen()),
+                        if (isWideWeb) ...[
+                          Icon(Icons.bolt_rounded, size: 20, color: primary),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          'Thao tác nhanh',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: textMain,
+                          ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    if (isWideWeb)
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: w >= 960 ? 3 : 2,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: 3.1,
+                        children: [
+                          _webActionCard(
+                            'Điểm danh',
+                            'Quản lý điểm danh học sinh',
+                            Icons.how_to_reg_rounded,
+                            () => _openAttendanceFor(assignedClass),
+                            accent: const Color(0xFF2563EB),
+                            iconBg: const Color(0xFFEFF6FF),
+                          ),
+                          _webActionCard(
+                            'Nhập điểm',
+                            'Nhập và quản lý điểm',
+                            Icons.edit_rounded,
+                            _openUploadMarks,
+                            accent: const Color(0xFF7C3AED),
+                            iconBg: const Color(0xFFF5F3FF),
+                          ),
+                          _webActionCard(
+                            'Thời khóa biểu',
+                            'Xem thời khóa biểu lớp',
+                            Icons.schedule_rounded,
+                            _openTimetable,
+                            accent: const Color(0xFF16A34A),
+                            iconBg: const Color(0xFFECFDF5),
+                          ),
+                          _webActionCard(
+                            'Bài tập & LMS',
+                            'Giao bài và quản lý bài tập',
+                            Icons.laptop_chromebook_rounded,
+                            () => _open(const TeacherHomeworkListScreen()),
+                            accent: const Color(0xFFEA580C),
+                            iconBg: const Color(0xFFFFF7ED),
+                          ),
+                          _webActionCard(
+                            'Duyệt đơn nghỉ',
+                            'Xử lý đơn xin nghỉ',
+                            Icons.event_note_rounded,
+                            () => _open(const TeacherLeaveApprovalScreen()),
+                            accent: const Color(0xFFDC2626),
+                            iconBg: const Color(0xFFFEF2F2),
+                            badgeCount: widget.pendingLeaveCount,
+                          ),
+                          _webActionCard(
+                            'Hồ sơ cá nhân',
+                            'Xem và chỉnh sửa thông tin',
+                            Icons.people_alt_rounded,
+                            () => widget.onTabChanged != null
+                                ? _selectTab(5)
+                                : _open(const ProfileScreen()),
+                            accent: const Color(0xFF0D9488),
+                            iconBg: const Color(0xFFF0FDFA),
+                          ),
+                        ],
+                      )
+                    else
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: ratio,
+                        children: [
+                          _actionTile(
+                            'Điểm danh',
+                            Icons.how_to_reg,
+                            () => _openAttendanceFor(assignedClass),
+                          ),
+                          _actionTile(
+                            'Nhập điểm',
+                            Icons.edit_outlined,
+                            _openUploadMarks,
+                          ),
+                          _actionTile(
+                            'Thời khóa biểu',
+                            Icons.schedule,
+                            _openTimetable,
+                          ),
+                          _actionTile(
+                            'Bài tập & LMS',
+                            Icons.menu_book_outlined,
+                            () => _open(const TeacherHomeworkListScreen()),
+                          ),
+                          _actionTile(
+                            'Duyệt đơn nghỉ',
+                            Icons.assignment_late_rounded,
+                            () => _open(const TeacherLeaveApprovalScreen()),
+                            badgeCount: widget.pendingLeaveCount,
+                          ),
+                          _actionTile(
+                            'Hồ sơ cá nhân',
+                            Icons.person_outline,
+                            () => _open(const ProfileScreen()),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -657,6 +1176,191 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                     color: TeacherUiStyle.textMain(context),
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWebLessonCard(
+    BuildContext context,
+    Map<String, String> lesson,
+    int index, {
+    required Color primary,
+    required Color textMain,
+    required Color textSub,
+  }) {
+    final period = lesson['period'] ?? '${index + 1}';
+    final time = lesson['time'] ?? '';
+    final subject = lesson['subject'] ?? '';
+    final className = lesson['className'] ?? '';
+    final room = lesson['room'] ?? '';
+    final subtitle = [
+      if (className.isNotEmpty) className,
+      if (room.isNotEmpty) room,
+    ].join(' • ');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: TeacherUiStyle.cardBg(context),
+        border: Border.all(color: primary.withValues(alpha: 0.14)),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              time.isNotEmpty ? time : 'Tiết $period',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  subject,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: textMain,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12.5, color: textSub),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              'Tiết $period',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _webActionCard(
+    String title,
+    String subtitle,
+    IconData icon,
+    VoidCallback onTap, {
+    required Color accent,
+    required Color iconBg,
+    int badgeCount = 0,
+  }) {
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final isDark = TeacherUiStyle.isDark(context);
+    final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
+
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isDark
+                  ? Colors.white12
+                  : const Color(0xFFE2E8F0),
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isDark ? accent.withValues(alpha: 0.18) : iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: badgeCount > 0
+                    ? Badge.count(
+                        count: badgeCount,
+                        backgroundColor: accent,
+                        child: Icon(icon, size: 22, color: accent),
+                      )
+                    : Icon(icon, size: 22, color: accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: textSub),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: isDark ? textSub : const Color(0xFF94A3B8),
+                size: 22,
               ),
             ],
           ),

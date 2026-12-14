@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/services/timetable_service.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 
 class ParentTimetableScreen extends StatefulWidget {
-  const ParentTimetableScreen({super.key});
+  final String? studentId;
+  final TimetableService? timetableService;
+
+  const ParentTimetableScreen({
+    super.key,
+    this.studentId,
+    this.timetableService,
+  });
 
   @override
   State<ParentTimetableScreen> createState() => _ParentTimetableScreenState();
@@ -11,7 +19,11 @@ class ParentTimetableScreen extends StatefulWidget {
 
 class _ParentTimetableScreenState extends State<ParentTimetableScreen>
     with SingleTickerProviderStateMixin {
+  late final TimetableService _service;
   String _selectedDay = "Monday";
+  bool _isLoading = true;
+  String? _error;
+
   final List<String> _days = [
     "Monday",
     "Tuesday",
@@ -21,8 +33,59 @@ class _ParentTimetableScreenState extends State<ParentTimetableScreen>
     "Saturday",
   ];
 
-  // Mock Data: Timetable for the whole week
   final Map<String, List<Map<String, String>>> _weeklyTimetable = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.timetableService ?? TimetableService();
+    _loadTimetable();
+  }
+
+  Future<void> _loadTimetable() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final slots = (widget.studentId != null && widget.studentId!.isNotEmpty)
+          ? await _service.getStudentTimetable(widget.studentId!)
+          : await _service.getClassTimetable('10');
+
+      final grouped = <String, List<Map<String, String>>>{};
+      for (final day in _days) {
+        grouped[day] = [];
+      }
+      for (final slot in slots) {
+        final rawDay = slot['dayOfWeek']?.toString().toUpperCase() ?? '';
+        final dayName = _days.firstWhere(
+          (d) => d.toUpperCase() == rawDay,
+          orElse: () => '',
+        );
+        if (dayName.isEmpty) continue;
+        final period = slot['periodNumber']?.toString() ?? '';
+        grouped[dayName]!.add({
+          'subject': slot['subjectName']?.toString() ?? 'Tiết học',
+          'teacher': slot['teacherName']?.toString() ?? '',
+          'room': slot['room']?.toString() ?? '',
+          'time': 'Tiết $period',
+        });
+      }
+      if (!mounted) return;
+      setState(() {
+        _weeklyTimetable
+          ..clear()
+          ..addAll(grouped);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,10 +148,19 @@ class _ParentTimetableScreenState extends State<ParentTimetableScreen>
           ),
 
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: _buildTimetableList(_selectedDay),
-            ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: _buildTimetableList(_selectedDay),
+                      ),
           ),
         ],
       ),
@@ -172,11 +244,14 @@ class _ParentTimetableScreenState extends State<ParentTimetableScreen>
                             color: AppColors.textTertiaryOf(context),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            slot['teacher']!,
-                            style: TextStyle(
-                              color: AppColors.textSecondaryOf(context),
-                              fontSize: 13,
+                          Expanded(
+                            child: Text(
+                              slot['teacher']!,
+                              style: TextStyle(
+                                color: AppColors.textSecondaryOf(context),
+                                fontSize: 13,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],

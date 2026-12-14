@@ -1,6 +1,7 @@
 package com.school.backend.controller;
 
 import com.school.backend.entity.FeePayment;
+import com.school.backend.service.AuditLogService;
 import com.school.backend.service.FeeService;
 import com.razorpay.RazorpayException;
 import com.school.backend.payload.FeeStatement;
@@ -28,6 +29,9 @@ public class FeeController {
 
     @Autowired
     private SchoolAccessPolicy accessPolicy;
+
+    @Autowired(required = false)
+    private AuditLogService auditLogService;
 
     @GetMapping("/statement/{studentId}")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('PARENT')")
@@ -62,6 +66,11 @@ public class FeeController {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             FeePayment payment = feeService.verifyRazorpayPayment(request, auth);
+            if (auditLogService != null) {
+                auditLogService.record("FEE_PAYMENT_VERIFIED", "FeePayment",
+                        String.valueOf(payment.getId()),
+                        "Xác nhận thanh toán học phí trực tuyến.");
+            }
             return ResponseEntity.ok(payment);
         } catch (AccessDeniedException e) {
             throw e;
@@ -81,6 +90,12 @@ public class FeeController {
     @PostMapping("/pay")
     @PreAuthorize("hasAuthority('ADMIN')")
     public FeePayment payFee(@RequestBody FeePayment feePayment) {
-        return feeService.saveFeePayment(feePayment);
+        FeePayment saved = feeService.saveFeePayment(feePayment);
+        if (auditLogService != null) {
+            auditLogService.record("FEE_PAYMENT_ADMIN", "FeePayment",
+                    String.valueOf(saved.getId()),
+                    "Admin ghi nhận thanh toán học phí.");
+        }
+        return saved;
     }
 }

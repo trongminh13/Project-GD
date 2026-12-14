@@ -29,4 +29,8 @@ public class SendNotificationRequest {
     private NotificationType notificationType = NotificationType.ANNOUNCEMENT;
 
     private String dataPayload;
+
+    private String eventDate;
+
+    private String location;
 }

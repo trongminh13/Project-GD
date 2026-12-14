@@ -4,6 +4,7 @@ import 'package:ashadeep/core/services/school_class_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_create_homework_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_grade_submission_screen.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
@@ -231,23 +232,19 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
     final hw = asg['homework'] as Map<String, dynamic>? ?? {};
     final sc = asg['schoolClass'] as Map<String, dynamic>? ?? {};
     final className = _formatClassName(sc);
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return FutureBuilder<List<dynamic>>(
-          future: _service.getAssignmentSubmissions(assignmentId),
-          builder: (ctx, snapshot) {
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    Widget buildBody(BuildContext ctx) {
+      return FutureBuilder<List<dynamic>>(
+        future: _service.getAssignmentSubmissions(assignmentId),
+        builder: (ctx, snapshot) {
+          return Container(
+            height: isDesktop ? 520 : MediaQuery.of(context).size.height * 0.75,
+            padding: EdgeInsets.all(isDesktop ? 22 : 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDesktop) ...[
                   Center(
                     child: Container(
                       width: 40,
@@ -259,111 +256,149 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    'Bài làm Lớp $className: ${hw['title']}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Bài làm Lớp $className: ${hw['title']}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    if (isDesktop)
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Đóng',
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Expanded(
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (!snapshot.hasData || snapshot.data!.isEmpty)
+                  const Expanded(
+                    child: Center(
+                      child: Text('Chưa có học sinh nào nộp bài.'),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: snapshot.data!.length,
+                      separatorBuilder: (_, _) => const Divider(),
+                      itemBuilder: (ctx, idx) {
+                        final sub =
+                            snapshot.data![idx] as Map<String, dynamic>;
+                        final subId = sub['id'] as int;
+                        final student =
+                            sub['student'] as Map<String, dynamic>? ?? {};
+                        final studentName = student['name'] ?? 'Học sinh';
+                        final status = sub['status'] ?? 'IN_PROGRESS';
+                        final autoScore = sub['autoScore'] ?? 0.0;
+                        final finalScore = sub['finalScore'];
+
+                        Color sColor = Colors.orange;
+                        String sText = 'Đang làm bài';
+                        if (status == 'SUBMITTED') {
+                          sColor = Colors.purple;
+                          sText = 'Đã nộp (Chờ chấm)';
+                        } else if (status == 'GRADED') {
+                          sColor = AppColors.success;
+                          sText = 'Đã chấm: $finalScore đ';
+                        }
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: sColor.withValues(alpha: 0.15),
+                            child: Icon(Icons.person, color: sColor),
+                          ),
+                          title: Text(
+                            studentName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Tự động: $autoScore đ • Trạng thái: $sText',
+                          ),
+                          trailing: status == 'SUBMITTED'
+                              ? ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                  ),
+                                  child: const Text(
+                                    'Chấm bài',
+                                    style: TextStyle(color: Colors.white),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            TeacherGradeSubmissionScreen(
+                                              submissionId: subId,
+                                            ),
+                                      ),
+                                    ).then((_) => _loadData());
+                                  },
+                                )
+                              : const Icon(
+                                  Icons.chevron_right,
+                                  color: Colors.grey,
+                                ),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => TeacherGradeSubmissionScreen(
+                                  submissionId: subId,
+                                ),
+                              ),
+                            ).then((_) => _loadData());
+                          },
+                        );
+                      },
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  if (snapshot.connectionState == ConnectionState.waiting)
-                    const Expanded(
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (!snapshot.hasData || snapshot.data!.isEmpty)
-                    const Expanded(
-                      child: Center(
-                        child: Text('Chưa có học sinh nào nộp bài.'),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: snapshot.data!.length,
-                        separatorBuilder: (_, _) => const Divider(),
-                        itemBuilder: (ctx, idx) {
-                          final sub =
-                              snapshot.data![idx] as Map<String, dynamic>;
-                          final subId = sub['id'] as int;
-                          final student =
-                              sub['student'] as Map<String, dynamic>? ?? {};
-                          final studentName = student['name'] ?? 'Học sinh';
-                          final status = sub['status'] ?? 'IN_PROGRESS';
-                          final autoScore = sub['autoScore'] ?? 0.0;
-                          final finalScore = sub['finalScore'];
+              ],
+            ),
+          );
+        },
+      );
+    }
 
-                          Color sColor = Colors.orange;
-                          String sText = 'Đang làm bài';
-                          if (status == 'SUBMITTED') {
-                            sColor = Colors.purple;
-                            sText = 'Đã nộp (Chờ chấm)';
-                          } else if (status == 'GRADED') {
-                            sColor = AppColors.success;
-                            sText = 'Đã chấm: $finalScore đ';
-                          }
+    if (isDesktop) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: buildBody(ctx),
+          ),
+        ),
+      );
+      return;
+    }
 
-                          return ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: sColor.withValues(alpha: 0.15),
-                              child: Icon(Icons.person, color: sColor),
-                            ),
-                            title: Text(
-                              studentName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Tự động: $autoScore đ • Trạng thái: $sText',
-                            ),
-                            trailing: status == 'SUBMITTED'
-                                ? ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.primary,
-                                    ),
-                                    child: const Text(
-                                      'Chấm bài',
-                                      style: TextStyle(color: Colors.white),
-                                    ),
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              TeacherGradeSubmissionScreen(
-                                                submissionId: subId,
-                                              ),
-                                        ),
-                                      ).then((_) => _loadData());
-                                    },
-                                  )
-                                : const Icon(
-                                    Icons.chevron_right,
-                                    color: Colors.grey,
-                                  ),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => TeacherGradeSubmissionScreen(
-                                    submissionId: subId,
-                                  ),
-                                ),
-                              ).then((_) => _loadData());
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: buildBody,
     );
   }
 

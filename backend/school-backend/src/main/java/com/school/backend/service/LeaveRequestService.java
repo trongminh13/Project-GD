@@ -272,4 +272,32 @@ public class LeaveRequestService {
 
         throw new AccessDeniedException("Quyền truy cập không hợp lệ.");
     }
+
+    @Transactional
+    public LeaveRequest cancelLeaveRequest(Long leaveRequestId, String guardianPhone) {
+        Parent guardian = parentRepository.findByPhoneHash(blindIndexHelper.hashPhone(guardianPhone))
+                .orElseThrow(() -> new AccessDeniedException("Hồ sơ phụ huynh không tồn tại."));
+
+        LeaveRequest lr = leaveRequestRepository.findById(leaveRequestId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Đơn xin nghỉ phép không tồn tại."));
+
+        boolean isSubmitter = lr.getSubmittedByGuardian() != null
+                && lr.getSubmittedByGuardian().getId().equals(guardian.getId());
+        boolean isLinkedGuardian = lr.getStudent() != null
+                && guardianStudentRepository.findByGuardianIdAndStudentId(guardian.getId(), lr.getStudent().getId()).isPresent();
+
+        if (!isSubmitter && !isLinkedGuardian) {
+            throw new AccessDeniedException("Bạn không có quyền hủy đơn xin nghỉ phép này.");
+        }
+
+        if (!"PENDING".equals(lr.getStatus())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Chỉ có thể hủy đơn đang ở trạng thái chờ duyệt.");
+        }
+
+        lr.setStatus("CANCELLED");
+        return leaveRequestRepository.save(lr);
+    }
 }

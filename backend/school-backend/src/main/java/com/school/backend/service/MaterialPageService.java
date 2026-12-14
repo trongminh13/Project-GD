@@ -2,6 +2,7 @@ package com.school.backend.service;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.school.backend.entity.MaterialFile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
@@ -9,6 +10,7 @@ import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,8 +22,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Semaphore;
 
 @Slf4j
@@ -31,10 +36,16 @@ public class MaterialPageService {
 
     private static final int MAX_DPI = 150;
     private static final int DEFAULT_DPI = 110;
-    private static final Path PAGES_BASE = Paths.get("uploads/materials/pages").toAbsolutePath().normalize();
 
     @Qualifier("pdfRenderSemaphore")
     private final Semaphore pdfRenderSemaphore;
+
+    @Autowired(required = false)
+    private MaterialBlobStore materialBlobStore;
+
+    private MaterialBlobStore blobStore() {
+        return materialBlobStore != null ? materialBlobStore : new LocalMaterialBlobStore();
+    }
 
     /**
      * Caffeine In-Memory Cache (L1 Cache):
@@ -88,18 +99,78 @@ public class MaterialPageService {
             return cached;
         }
 
-        // [Lớp 2] Disk cache (ảnh pre-rendered)
+        // [Lớp 2] Disk / Cloud Blob Store (ảnh pre-rendered)
         if (fileId != null) {
-            Path diskImg = PAGES_BASE.resolve(fileId + "/p" + pageNumber + ".jpg");
-            if (Files.exists(diskImg)) {
-                byte[] bytes = Files.readAllBytes(diskImg);
+            Optional<byte[]> stored = blobStore().loadRenderedPage(fileId, pageNumber);
+            if (stored.isPresent()) {
+                byte[] bytes = stored.get();
                 pageCache.put(cacheKey, bytes); // Warm-up RAM L1
-                log.debug("[Cache L2 Disk Hit] key: {}", cacheKey);
+                log.debug("[Cache L2 Blob Hit] key: {}", cacheKey);
                 return bytes;
             }
         }
 
         // [Lớp 3] On-the-fly fallback render (bảo vệ bởi Semaphore chung)
+        return renderAndCacheFromPdfBytes(null, pdf, pageNumber, clampedDpi, cacheKey, fileId);
+    }
+
+    public int pageCount(MaterialFile mf) throws IOException {
+        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getFileName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tệp PDF không tồn tại trên hệ thống"));
+        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            return doc.getNumberOfPages();
+        }
+    }
+
+    public byte[] renderPage(MaterialFile mf, int pageNumber, int dpi) throws IOException {
+        int clampedDpi = Math.min(Math.max(dpi, 72), MAX_DPI);
+        String cacheKey = mf.getId() + "_v" + mf.getVersion() + "_p" + pageNumber + "_dpi" + clampedDpi;
+
+        byte[] cached = pageCache.getIfPresent(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        Optional<byte[]> stored = blobStore().loadRenderedPage(mf.getId(), pageNumber);
+        if (stored.isPresent()) {
+            byte[] bytes = stored.get();
+            pageCache.put(cacheKey, bytes);
+            return bytes;
+        }
+
+        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getFileName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tệp PDF không tồn tại trên hệ thống"));
+        return renderAndCacheFromPdfBytes(pdfBytes, null, pageNumber, clampedDpi, cacheKey, mf.getId());
+    }
+
+    public Optional<String> getPageSignedUrl(MaterialFile mf, int pageNumber) {
+        if (mf == null || mf.getId() == null || pageNumber < 1) {
+            return Optional.empty();
+        }
+        return blobStore().generatePageSignedUrl(mf.getId(), pageNumber);
+    }
+
+    public Map<String, String> getBatchPageSignedUrls(MaterialFile mf, List<Integer> pages) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (mf == null || mf.getId() == null || pages == null || !blobStore().isCloudEnabled()) {
+            return result;
+        }
+        for (Integer page : pages) {
+            if (page != null && page >= 1) {
+                blobStore().generatePageSignedUrl(mf.getId(), page)
+                        .ifPresent(url -> result.put(String.valueOf(page), url));
+            }
+        }
+        return result;
+    }
+
+    private byte[] renderAndCacheFromPdfBytes(
+            byte[] pdfBytes,
+            Path pdfPath,
+            int pageNumber,
+            int clampedDpi,
+            String cacheKey,
+            Long fileId) throws IOException {
         try {
             pdfRenderSemaphore.acquire();
         } catch (InterruptedException e) {
@@ -107,8 +178,9 @@ public class MaterialPageService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bận render, vui lòng thử lại.");
         }
 
-        try (RandomAccessReadBufferedFile source = new RandomAccessReadBufferedFile(pdf.toFile());
-             PDDocument doc = Loader.loadPDF(source)) {
+        try (PDDocument doc = (pdfBytes != null)
+                ? Loader.loadPDF(pdfBytes)
+                : Loader.loadPDF(new RandomAccessReadBufferedFile(pdfPath.toFile()))) {
 
             int index = pageNumber - 1;
             if (index < 0 || index >= doc.getNumberOfPages()) {
@@ -123,6 +195,13 @@ public class MaterialPageService {
             byte[] bytes = out.toByteArray();
 
             pageCache.put(cacheKey, bytes);
+            if (fileId != null && !blobStore().renderedPageExists(fileId, pageNumber)) {
+                try {
+                    blobStore().saveRenderedPage(fileId, pageNumber, bytes);
+                } catch (Exception ex) {
+                    log.warn("[BlobStore] Không thể lưu cache trang p{} cho fileId={}: {}", pageNumber, fileId, ex.getMessage());
+                }
+            }
             log.debug("[Cache L3 Rendered Fallback] key: {} ({} bytes)", cacheKey, bytes.length);
             return bytes;
         } finally {

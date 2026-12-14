@@ -48,6 +48,9 @@ public class NotificationService {
     @Autowired
     private TeachingAssignmentRepository teachingAssignmentRepository;
 
+    @Autowired(required = false)
+    private FcmPushService fcmPushService;
+
     private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -156,6 +159,8 @@ public class NotificationService {
                 .sender(sender)
                 .senderName(senderName)
                 .dataPayload(request.getDataPayload())
+                .eventDate(request.getEventDate())
+                .location(request.getLocation())
                 .build();
 
         Notification saved = notificationRepository.save(notification);
@@ -178,11 +183,15 @@ public class NotificationService {
         List<UserDevice> devices = userDeviceRepository.findByUserIdInAndIsActiveTrue(targetUserIds);
 
         // Xây dựng và phát FCM Lock Screen Payload cho từng thiết bị
+        int dispatchedCount = 0;
         for (UserDevice dev : devices) {
-            buildLockScreenFcmPayload(saved, dev.getDeviceToken());
+            String payloadJson = buildLockScreenFcmPayload(saved, dev.getDeviceToken());
+            if (fcmPushService != null && fcmPushService.sendRawMessageJson(payloadJson)) {
+                dispatchedCount++;
+            }
         }
-        log.info("[FCM PUSH LOCK-SCREEN] Prepared {} device payload(s) for notificationId={}",
-                devices.size(), saved.getId());
+        log.info("[FCM PUSH LOCK-SCREEN] Prepared {} device payload(s), dispatched={} for notificationId={}",
+                devices.size(), dispatchedCount, saved.getId());
 
         return saved;
     }
@@ -397,6 +406,8 @@ public class NotificationService {
                 .isRead(Boolean.TRUE.equals(nr.getIsRead()))
                 .type(n.getNotificationType() != null ? n.getNotificationType().name() : "ANNOUNCEMENT")
                 .dataPayload(n.getDataPayload())
+                .eventDate(n.getEventDate())
+                .location(n.getLocation())
                 .build();
     }
 
