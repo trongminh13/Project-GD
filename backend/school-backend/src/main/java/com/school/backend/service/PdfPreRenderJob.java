@@ -100,9 +100,10 @@ public class PdfPreRenderJob {
         }
 
         MaterialBlobStore store = blobStore();
+        final String educationLevel = mf.getEducationLevel();
         byte[] pdfBytes;
         try {
-            pdfBytes = store.loadRawPdf(materialFileId, mf.getFileName()).orElse(null);
+            pdfBytes = store.loadRawPdf(materialFileId, educationLevel, mf.getFileName()).orElse(null);
         } catch (Exception ex) {
             log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
             markFailed(mf, "Đường dẫn tệp PDF không hợp lệ: " + ex.getMessage());
@@ -136,11 +137,11 @@ public class PdfPreRenderJob {
                 for (int i = 0; i < totalPages; i++) {
                     if (!materialFileRepository.existsById(materialFileId)) {
                         log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trong lúc render trang {}, dừng và dọn blob.", materialFileId, i + 1);
-                        safeCleanupOrphanedBlobs(store, materialFileId);
+                        safeCleanupOrphanedBlobs(store, materialFileId, educationLevel);
                         return;
                     }
                     int pageNum = i + 1;
-                    if (store.renderedPageExists(materialFileId, pageNum)) {
+                    if (store.renderedPageExists(materialFileId, educationLevel, pageNum)) {
                         renderedSuccessCount++;
                         continue; // Bỏ qua nếu đã render từ trước
                     }
@@ -151,7 +152,7 @@ public class PdfPreRenderJob {
                         try {
                             img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
                             byte[] jpegBytes = encodeJpegBytes(img, JPEG_QUALITY);
-                            store.saveRenderedPage(materialFileId, pageNum, jpegBytes);
+                            store.saveRenderedPage(materialFileId, educationLevel, pageNum, jpegBytes);
                             renderedSuccessCount++;
                         } finally {
                             if (img != null) {
@@ -166,7 +167,7 @@ public class PdfPreRenderJob {
 
                 if (!materialFileRepository.existsById(materialFileId)) {
                     log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trước khi lưu trạng thái READY, dừng và dọn blob.", materialFileId);
-                    safeCleanupOrphanedBlobs(store, materialFileId);
+                    safeCleanupOrphanedBlobs(store, materialFileId, educationLevel);
                     return;
                 }
 
@@ -189,9 +190,9 @@ public class PdfPreRenderJob {
         }
     }
 
-    private void safeCleanupOrphanedBlobs(MaterialBlobStore store, Long materialFileId) {
+    private void safeCleanupOrphanedBlobs(MaterialBlobStore store, Long materialFileId, String educationLevel) {
         try {
-            store.deleteFileBlobs(materialFileId);
+            store.deleteFileBlobs(materialFileId, educationLevel);
         } catch (Exception ex) {
             log.warn("[PreRender] Không thể dọn blob lọt khe cho materialFileId={}: {}", materialFileId, ex.getMessage());
         }

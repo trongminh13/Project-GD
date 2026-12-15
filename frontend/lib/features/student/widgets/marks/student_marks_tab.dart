@@ -38,8 +38,8 @@ class StudentMarksTab extends StatefulWidget {
 
 class _StudentMarksTabState extends State<StudentMarksTab> {
   int _selectedSemester = 1; // 1: Học kỳ 1, 2: Học kỳ 2, 3: Cả năm
-  bool _isMarkbookTableView = false;
-  final Set<int> _expandedSubjectIds = {};
+  bool _isMarkbookTableView = true;
+  final Set<int> _collapsedSubjectIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -237,13 +237,16 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
               markbook: markbook,
               level: level,
               selectedSemester: _selectedSemester,
-              expandedSubjectIds: _expandedSubjectIds,
+              expandedSubjectIds: markbook.subjects
+                  .map((s) => s.subjectId)
+                  .where((id) => !_collapsedSubjectIds.contains(id))
+                  .toSet(),
               onToggleExpand: (subId) {
                 setState(() {
-                  if (_expandedSubjectIds.contains(subId)) {
-                    _expandedSubjectIds.remove(subId);
+                  if (_collapsedSubjectIds.contains(subId)) {
+                    _collapsedSubjectIds.remove(subId);
                   } else {
-                    _expandedSubjectIds.add(subId);
+                    _collapsedSubjectIds.add(subId);
                   }
                 });
               },

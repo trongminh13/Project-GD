@@ -9,6 +9,7 @@ import com.google.cloud.storage.Bucket;
 import com.google.cloud.storage.HttpMethod;
 import com.google.cloud.storage.Storage;
 import com.google.cloud.storage.StorageOptions;
+import com.school.backend.enums.EducationLevel;
 import com.school.backend.util.MaterialPathUtils;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -64,8 +65,8 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public void saveRawPdf(Long fileId, String safeFileName, byte[] pdfBytes) {
-        String key = rawPdfObjectKey(fileId, safeFileName);
+    public void saveRawPdf(Long fileId, String educationLevel, String safeFileName, byte[] pdfBytes) {
+        String key = rawPdfObjectKey(fileId, educationLevel);
         BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, key))
                 .setContentType("application/pdf")
                 .build();
@@ -73,8 +74,8 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public Optional<byte[]> loadRawPdf(Long fileId, String safeFileName) {
-        Optional<String> existingKey = resolveExistingRawPdfKey(fileId, safeFileName);
+    public Optional<byte[]> loadRawPdf(Long fileId, String educationLevel, String safeFileName) {
+        Optional<String> existingKey = resolveExistingRawPdfKey(fileId, educationLevel, safeFileName);
         if (existingKey.isEmpty()) {
             return Optional.empty();
         }
@@ -86,13 +87,13 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public boolean rawPdfExists(Long fileId, String safeFileName) {
-        return resolveExistingRawPdfKey(fileId, safeFileName).isPresent();
+    public boolean rawPdfExists(Long fileId, String educationLevel, String safeFileName) {
+        return resolveExistingRawPdfKey(fileId, educationLevel, safeFileName).isPresent();
     }
 
     @Override
-    public void saveRenderedPage(Long fileId, int pageNumber, byte[] jpegBytes) {
-        String key = pageObjectKey(fileId, pageNumber);
+    public void saveRenderedPage(Long fileId, String educationLevel, int pageNumber, byte[] jpegBytes) {
+        String key = pageObjectKey(fileId, educationLevel, pageNumber);
         BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, key))
                 .setContentType("image/jpeg")
                 .setCacheControl("private, max-age=3600")
@@ -101,8 +102,8 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public Optional<byte[]> loadRenderedPage(Long fileId, int pageNumber) {
-        Optional<String> existingKey = resolveExistingPageKey(fileId, pageNumber);
+    public Optional<byte[]> loadRenderedPage(Long fileId, String educationLevel, int pageNumber) {
+        Optional<String> existingKey = resolveExistingPageKey(fileId, educationLevel, pageNumber);
         if (existingKey.isEmpty()) {
             return Optional.empty();
         }
@@ -114,22 +115,30 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public boolean renderedPageExists(Long fileId, int pageNumber) {
-        return resolveExistingPageKey(fileId, pageNumber).isPresent();
+    public boolean renderedPageExists(Long fileId, String educationLevel, int pageNumber) {
+        return resolveExistingPageKey(fileId, educationLevel, pageNumber).isPresent();
     }
 
     @Override
-    public Optional<String> generatePageSignedUrl(Long fileId, int pageNumber) {
-        return resolveExistingPageKey(fileId, pageNumber).map(this::signGetUrl);
+    public Optional<String> generatePageSignedUrl(Long fileId, String educationLevel, int pageNumber) {
+        return resolveExistingPageKey(fileId, educationLevel, pageNumber).map(this::signGetUrl);
     }
 
     @Override
-    public Optional<String> generateRawPdfSignedUrl(Long fileId, String safeFileName) {
-        return resolveExistingRawPdfKey(fileId, safeFileName).map(this::signGetUrl);
+    public Optional<String> generateRawPdfSignedUrl(Long fileId, String educationLevel, String safeFileName) {
+        return resolveExistingRawPdfKey(fileId, educationLevel, safeFileName).map(this::signGetUrl);
     }
 
-    private Optional<String> resolveExistingRawPdfKey(Long fileId, String safeFileName) {
-        String canonicalKey = rawPdfObjectKey(fileId, safeFileName);
+    private Optional<String> resolveExistingRawPdfKey(Long fileId, String educationLevel, String safeFileName) {
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null) {
+            String levelKey = rawPdfObjectKey(fileId, normalizedLevel);
+            Blob levelBlob = storage.get(BlobId.of(privateBucket, levelKey));
+            if (levelBlob != null && levelBlob.exists()) {
+                return Optional.of(levelKey);
+            }
+        }
+        String canonicalKey = rawPdfObjectKey(fileId, (String) null);
         Blob canonicalBlob = storage.get(BlobId.of(privateBucket, canonicalKey));
         if (canonicalBlob != null && canonicalBlob.exists()) {
             return Optional.of(canonicalKey);
@@ -146,8 +155,16 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
         return Optional.empty();
     }
 
-    private Optional<String> resolveExistingPageKey(Long fileId, int pageNumber) {
-        String paddedKey = pageObjectKey(fileId, pageNumber);
+    private Optional<String> resolveExistingPageKey(Long fileId, String educationLevel, int pageNumber) {
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null) {
+            String levelKey = pageObjectKey(fileId, normalizedLevel, pageNumber);
+            Blob levelBlob = storage.get(BlobId.of(privateBucket, levelKey));
+            if (levelBlob != null && levelBlob.exists()) {
+                return Optional.of(levelKey);
+            }
+        }
+        String paddedKey = pageObjectKey(fileId, null, pageNumber);
         Blob paddedBlob = storage.get(BlobId.of(privateBucket, paddedKey));
         if (paddedBlob != null && paddedBlob.exists()) {
             return Optional.of(paddedKey);
@@ -163,8 +180,13 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     @Override
-    public void deleteFileBlobs(Long fileId) {
+    public void deleteFileBlobs(Long fileId, String educationLevel) {
         if (fileId == null) return;
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null) {
+            deleteByPrefix("materials/raw/" + normalizedLevel + "/" + fileId + "/");
+            deleteByPrefix("materials/pages/" + normalizedLevel + "/" + fileId + "/");
+        }
         deleteByPrefix("materials/raw/" + fileId + "/");
         deleteByPrefix("materials/pages/" + fileId + "/");
     }
@@ -229,7 +251,11 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
         }
     }
 
-    String rawPdfObjectKey(Long fileId, String safeFileName) {
+    String rawPdfObjectKey(Long fileId, String educationLevel) {
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null) {
+            return "materials/raw/" + normalizedLevel + "/" + fileId + "/source.pdf";
+        }
         return "materials/raw/" + fileId + "/source.pdf";
     }
 
@@ -238,7 +264,11 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
         return "materials/raw/" + fileId + "/" + sanitized;
     }
 
-    String pageObjectKey(Long fileId, int pageNumber) {
+    String pageObjectKey(Long fileId, String educationLevel, int pageNumber) {
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null) {
+            return String.format("materials/pages/%s/%d/p%04d.jpg", normalizedLevel, fileId, pageNumber);
+        }
         return String.format("materials/pages/%d/p%04d.jpg", fileId, pageNumber);
     }
 

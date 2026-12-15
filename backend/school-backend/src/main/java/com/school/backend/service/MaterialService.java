@@ -112,6 +112,18 @@ public class MaterialService {
             Long subjectId,
             List<Long> classIds,
             MultipartFile file) throws IOException {
+        return uploadMaterialPdf(teacherUsername, title, description, subjectId, classIds, null, file);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Material uploadMaterialPdf(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String requestedEducationLevel,
+            MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn tệp PDF để tải lên.");
         }
@@ -149,6 +161,17 @@ public class MaterialService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
 
         List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds);
+        if (authorizedClasses.size() > 1) {
+            long distinctLevelCount = authorizedClasses.stream()
+                    .map(sc -> com.school.backend.enums.EducationLevel.fromGrade(sc.getGrade()).toStorageFolder())
+                    .distinct()
+                    .count();
+            if (distinctLevelCount > 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Không thể gán cùng một tài liệu cho các lớp thuộc nhiều cấp học khác nhau.");
+            }
+        }
 
         Material m = new Material();
         m.setSubject(subject);
@@ -158,11 +181,13 @@ public class MaterialService {
         m.setStatus("PUBLISHED");
         Material saved = materialRepository.save(m);
 
+        String levelFolder = resolveStorageLevelFolder(authorizedClasses, requestedEducationLevel);
         String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(originalName);
         MaterialFile mf = new MaterialFile();
         mf.setMaterial(saved);
         mf.setFileName(safeFileName);
-        mf.setFileUrl("blob://materials/raw/" + safeFileName);
+        mf.setEducationLevel(levelFolder);
+        mf.setFileUrl("blob://materials/raw/" + levelFolder + "/" + safeFileName);
         mf.setPageCount(totalPages);
         mf.setRenderStatus("PROCESSING");
         mf.setVersion(1);
@@ -173,14 +198,14 @@ public class MaterialService {
 
         final Long uploadedFileId = mf.getId();
         try {
-            blobStore().saveRawPdf(uploadedFileId, safeFileName, pdfBytes);
+            blobStore().saveRawPdf(uploadedFileId, levelFolder, safeFileName, pdfBytes);
         } catch (StorageException ex) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Không thể lưu tệp PDF lên Google Cloud Storage. Vui lòng kiểm tra cấu hình quyền bucket.");
         }
 
-        registerRollbackBlobCleanup(uploadedFileId);
+        registerRollbackBlobCleanup(uploadedFileId, levelFolder);
         for (SchoolClass sc : authorizedClasses) {
             MaterialClass mc = new MaterialClass();
             mc.setMaterial(saved);
@@ -213,9 +238,9 @@ public class MaterialService {
         }
 
         List<MaterialFile> files = materialFileRepository.findByMaterialId(materialId);
-        List<Long> fileIdsToCleanup = files.stream()
-                .map(MaterialFile::getId)
-                .filter(Objects::nonNull)
+        List<MaterialBlobsCleanupEvent.FileCleanupTarget> cleanupTargets = files.stream()
+                .filter(f -> f.getId() != null)
+                .map(f -> new MaterialBlobsCleanupEvent.FileCleanupTarget(f.getId(), f.getEducationLevel()))
                 .toList();
         materialFileRepository.deleteAll(files);
 
@@ -223,19 +248,29 @@ public class MaterialService {
         materialClassRepository.deleteAll(classLinks);
         materialRepository.delete(material);
 
-        if (!fileIdsToCleanup.isEmpty()) {
+        if (!cleanupTargets.isEmpty()) {
             if (applicationEventPublisher != null) {
-                applicationEventPublisher.publishEvent(new MaterialBlobsCleanupEvent(materialId, fileIdsToCleanup));
+                applicationEventPublisher.publishEvent(new MaterialBlobsCleanupEvent(materialId, cleanupTargets));
             } else {
-                for (Long fid : fileIdsToCleanup) {
+                for (MaterialBlobsCleanupEvent.FileCleanupTarget target : cleanupTargets) {
                     try {
-                        deleteMaterialFileBlobs(fid);
+                        deleteMaterialFileBlobs(target.fileId(), target.educationLevel());
                     } catch (Exception ex) {
-                        log.warn("[MaterialDelete] Không thể dọn blob trên kho lưu trữ cho fileId={}: {}", fid, ex.getMessage());
+                        log.warn("[MaterialDelete] Không thể dọn blob trên kho lưu trữ cho fileId={}: {}", target.fileId(), ex.getMessage());
                     }
                 }
             }
         }
+    }
+
+    private String resolveStorageLevelFolder(List<SchoolClass> authorizedClasses, String requestedEducationLevel) {
+        if (authorizedClasses != null && !authorizedClasses.isEmpty()) {
+            return com.school.backend.enums.EducationLevel
+                    .fromGrade(authorizedClasses.get(0).getGrade())
+                    .toStorageFolder();
+        }
+        String normalized = com.school.backend.enums.EducationLevel.normalizeStorageFolder(requestedEducationLevel);
+        return normalized != null ? normalized : "shared";
     }
 
     private List<SchoolClass> resolveAndValidateTargetClasses(Teacher teacher, List<Long> classIds) {
@@ -271,14 +306,14 @@ public class MaterialService {
         return false;
     }
 
-    private void registerRollbackBlobCleanup(Long fileId) {
+    private void registerRollbackBlobCleanup(Long fileId, String educationLevel) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
                     if (status != STATUS_COMMITTED) {
                         try {
-                            deleteMaterialFileBlobs(fileId);
+                            deleteMaterialFileBlobs(fileId, educationLevel);
                         } catch (Exception ignored) {
                         }
                     }
@@ -296,12 +331,9 @@ public class MaterialService {
 
     public List<Map<String, Object>> getAuthorizedClassesForTeacher(Authentication auth) {
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()))) {
-            return schoolClassRepository.findAll().stream().map(sc -> {
-                Map<String, Object> dto = new LinkedHashMap<>();
-                dto.put("id", sc.getId());
-                dto.put("name", "Lớp " + sc.getName());
-                return dto;
-            }).toList();
+            return schoolClassRepository.findAll().stream()
+                    .map(this::toAuthorizedClassDto)
+                    .toList();
         }
         return getAuthorizedClassesForTeacher(auth != null ? auth.getName() : null);
     }
@@ -329,12 +361,20 @@ public class MaterialService {
                 }
             }
         }
-        return uniqueClasses.values().stream().map(sc -> {
-            Map<String, Object> dto = new LinkedHashMap<>();
-            dto.put("id", sc.getId());
-            dto.put("name", "Lớp " + sc.getName());
-            return dto;
-        }).toList();
+        return uniqueClasses.values().stream()
+                .map(this::toAuthorizedClassDto)
+                .toList();
+    }
+
+    private Map<String, Object> toAuthorizedClassDto(SchoolClass sc) {
+        Map<String, Object> dto = new LinkedHashMap<>();
+        dto.put("id", sc.getId());
+        dto.put("name", "Lớp " + sc.getName());
+        dto.put("grade", sc.getGrade());
+        dto.put("educationLevel", com.school.backend.enums.EducationLevel
+                .fromGrade(sc.getGrade())
+                .toStorageFolder());
+        return dto;
     }
 
     private void saveTargetClasses(Material saved, List<Long> classIds) {
@@ -441,6 +481,10 @@ public class MaterialService {
         blobStore().deleteFileBlobs(fileId);
     }
 
+    public void deleteMaterialFileBlobs(Long fileId, String educationLevel) {
+        blobStore().deleteFileBlobs(fileId, educationLevel);
+    }
+
     public org.springframework.http.ResponseEntity<?> downloadFile(Long fileId, org.springframework.security.core.Authentication auth) {
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
         String fileUrl = mf.getFileUrl();
@@ -451,7 +495,8 @@ public class MaterialService {
         }
 
         // Nếu đang bật GCS và file PDF gốc có trên GCS, chuyển hướng sang V4 Signed URL
-        java.util.Optional<String> signedPdfUrl = blobStore().generateRawPdfSignedUrl(mf.getId(), mf.getFileName());
+        java.util.Optional<String> signedPdfUrl = blobStore().generateRawPdfSignedUrl(
+                mf.getId(), mf.getEducationLevel(), mf.getFileName());
         if (signedPdfUrl.isPresent()) {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
                     .location(java.net.URI.create(signedPdfUrl.get()))
@@ -459,18 +504,16 @@ public class MaterialService {
         }
 
         try {
-            java.nio.file.Path baseDir = com.school.backend.util.MaterialPathUtils.getMaterialsBaseDir();
-            java.nio.file.Files.createDirectories(baseDir);
-            java.nio.file.Path resolvedPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
-
-            if (!java.nio.file.Files.exists(resolvedPath) || !java.nio.file.Files.isReadable(resolvedPath)) {
+            java.util.Optional<byte[]> rawPdfOpt = blobStore().loadRawPdf(
+                    mf.getId(), mf.getEducationLevel(), mf.getFileName());
+            if (rawPdfOpt.isEmpty()) {
                 return org.springframework.http.ResponseEntity.notFound().build();
             }
 
-            String safeDownloadName = resolvedPath.getFileName().toString();
-            org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(resolvedPath.toUri());
+            String safeDownloadName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(mf.getFileName());
+            org.springframework.core.io.Resource resource = new org.springframework.core.io.ByteArrayResource(rawPdfOpt.get());
             return org.springframework.http.ResponseEntity.ok()
-                    .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
                     .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeDownloadName + "\"")
                     .body(resource);
         } catch (java.io.IOException e) {

@@ -140,7 +140,7 @@ class GcsMaterialBlobStoreTest {
     }
 
     @Test
-    void gcsMaterialBlobStore_saveRawPdfAndRenderedPage_usesStandardSourcePdfAndZeroPaddedPage() {
+    void gcsMaterialBlobStore_saveRawPdfAndRenderedPage_usesStandardSourcePdfAndZeroPaddedPage() throws Exception {
         GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
         ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
 
@@ -160,7 +160,7 @@ class GcsMaterialBlobStoreTest {
     }
 
     @Test
-    void gcsMaterialBlobStore_loadRawPdfAndPage_fallsBackToLegacyKeysWhenStandardMissing() {
+    void gcsMaterialBlobStore_loadRawPdfAndPage_fallsBackToLegacyKeysWhenStandardMissing() throws Exception {
         GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
         ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
 
@@ -217,5 +217,35 @@ class GcsMaterialBlobStoreTest {
         List<List<BlobId>> batches = batchCaptor.getAllValues();
         assertEquals(100, batches.get(0).size());
         assertEquals(50, batches.get(1).size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void gcsMaterialBlobStore_splitsPathsByEducationLevelAndDeletesBothLevelAndLegacyPrefixes() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        store.saveRawPdf(42L, "secondary", "toan_6.pdf", new byte[]{1, 2});
+        store.saveRenderedPage(42L, "high_school", 1, new byte[]{3, 4});
+
+        ArgumentCaptor<BlobInfo> infoCaptor = ArgumentCaptor.forClass(BlobInfo.class);
+        verify(storage, times(2)).create(infoCaptor.capture(), any(byte[].class));
+        assertEquals(
+                BlobId.of("astra-private-materials", "materials/raw/secondary/42/source.pdf"),
+                infoCaptor.getAllValues().get(0).getBlobId());
+        assertEquals(
+                BlobId.of("astra-private-materials", "materials/pages/high_school/42/p0001.jpg"),
+                infoCaptor.getAllValues().get(1).getBlobId());
+
+        Page<Blob> emptyPage = mock(Page.class);
+        when(emptyPage.iterateAll()).thenReturn(List.of());
+        when(storage.list(eq("astra-private-materials"), any(Storage.BlobListOption.class))).thenReturn(emptyPage);
+
+        store.deleteFileBlobs(42L, "primary");
+
+        verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/raw/primary/42/"));
+        verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/pages/primary/42/"));
+        verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/raw/42/"));
+        verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/pages/42/"));
     }
 }

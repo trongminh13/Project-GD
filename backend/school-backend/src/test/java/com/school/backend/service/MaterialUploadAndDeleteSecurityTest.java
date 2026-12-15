@@ -127,7 +127,8 @@ class MaterialUploadAndDeleteSecurityTest {
         ArgumentCaptor<MaterialFile> mfCaptor = ArgumentCaptor.forClass(MaterialFile.class);
         verify(materialFileRepository).save(mfCaptor.capture());
         assertEquals(1, mfCaptor.getValue().getPageCount());
-        verify(materialBlobStore, times(1)).saveRawPdf(eq(200L), eq("toan_5.pdf"), eq(validPdf));
+        assertEquals("primary", mfCaptor.getValue().getEducationLevel());
+        verify(materialBlobStore, times(1)).saveRawPdf(eq(200L), eq("primary"), eq("toan_5.pdf"), eq(validPdf));
         verify(pdfPreRenderJob, times(1)).preRenderAllPages(200L);
     }
 
@@ -199,6 +200,7 @@ class MaterialUploadAndDeleteSecurityTest {
 
         MaterialFile mf = new MaterialFile();
         mf.setId(550L);
+        mf.setEducationLevel("secondary");
         when(materialFileRepository.findByMaterialId(55L)).thenReturn(List.of(mf));
         when(materialClassRepository.findByMaterialId(55L)).thenReturn(List.of());
 
@@ -210,7 +212,8 @@ class MaterialUploadAndDeleteSecurityTest {
         InOrder inOrder = inOrder(materialRepository, applicationEventPublisher);
         inOrder.verify(materialRepository, times(1)).delete(material);
         inOrder.verify(applicationEventPublisher, times(1))
-                .publishEvent(new MaterialBlobsCleanupEvent(55L, List.of(550L)));
+                .publishEvent(new MaterialBlobsCleanupEvent(
+                        55L, List.of(new MaterialBlobsCleanupEvent.FileCleanupTarget(550L, "secondary"))));
         verifyNoInteractions(materialBlobStore);
     }
 
@@ -231,5 +234,133 @@ class MaterialUploadAndDeleteSecurityTest {
                 new MaxUploadSizeExceededException(150L * 1024 * 1024));
         assertEquals(HttpStatus.PAYLOAD_TOO_LARGE, tooLargeRes.getStatusCode());
         assertTrue(String.valueOf(tooLargeRes.getBody().get("message")).contains("150MB"));
+    }
+
+    @Test
+    void downloadFile_usesBlobStoreLoadRawPdfForLocalStorage() throws Exception {
+        Authentication studentAuth = mock(Authentication.class);
+        MaterialFile mf = new MaterialFile();
+        mf.setId(777L);
+        mf.setEducationLevel("high_school");
+        mf.setFileName("vat_ly_10.pdf");
+        mf.setFileUrl("blob://materials/raw/high_school/vat_ly_10.pdf");
+
+        when(accessPolicy.verifyCanDownloadMaterialFile(studentAuth, 777L)).thenReturn(mf);
+        when(materialBlobStore.generateRawPdfSignedUrl(777L, "high_school", "vat_ly_10.pdf"))
+                .thenReturn(Optional.empty());
+        byte[] pdfBytes = createMinimalValidPdfBytes();
+        when(materialBlobStore.loadRawPdf(777L, "high_school", "vat_ly_10.pdf"))
+                .thenReturn(Optional.of(pdfBytes));
+
+        ResponseEntity<?> res = materialService.downloadFile(777L, studentAuth);
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertTrue(String.valueOf(res.getHeaders().getFirst("Content-Disposition")).contains("vat_ly_10.pdf"));
+
+        when(materialBlobStore.loadRawPdf(777L, "high_school", "vat_ly_10.pdf"))
+                .thenReturn(Optional.empty());
+        ResponseEntity<?> notFoundRes = materialService.downloadFile(777L, studentAuth);
+        assertEquals(HttpStatus.NOT_FOUND, notFoundRes.getStatusCode());
+    }
+
+    @Test
+    void getAuthorizedClassesForTeacher_includesGradeAndEducationLevel() {
+        User u = new User();
+        u.setUsername("gv_lan");
+        Teacher t = new Teacher();
+        t.setId(1L);
+        t.setUser(u);
+
+        SchoolClass sc10 = new SchoolClass();
+        sc10.setId(30L);
+        sc10.setGrade("10");
+        sc10.setSection("A");
+
+        when(teacherRepository.findByUserUsername("gv_lan")).thenReturn(Optional.of(t));
+        when(schoolClassRepository.findByClassTeacherId(1L)).thenReturn(List.of(sc10));
+        when(schoolClassRepository.findAll()).thenReturn(List.of(sc10));
+        when(teachingAssignmentRepository.findByTeacherIdAndAcademicYearIsCurrentTrue(1L))
+                .thenReturn(List.of());
+
+        List<Map<String, Object>> classes = materialService.getAuthorizedClassesForTeacher("gv_lan");
+        assertEquals(1, classes.size());
+        assertEquals("10", classes.get(0).get("grade"));
+        assertEquals("high_school", classes.get(0).get("educationLevel"));
+    }
+
+    @Test
+    void uploadMaterialPdf_usesRequestedEducationLevelWhenNoClassSelected() throws Exception {
+        byte[] validPdf = createMinimalValidPdfBytes();
+        MockMultipartFile pdfFile = new MockMultipartFile(
+                "file", "chung.pdf", "application/pdf", validPdf);
+
+        User u = new User();
+        u.setUsername("admin");
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setUser(u);
+        Subject subject = new Subject();
+        subject.setId(2L);
+        subject.setName("Toán");
+
+        when(teacherRepository.findByUserUsername("admin")).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> {
+            Material m = inv.getArgument(0);
+            m.setId(101L);
+            return m;
+        });
+        when(materialFileRepository.save(any(MaterialFile.class))).thenAnswer(inv -> {
+            MaterialFile mf = inv.getArgument(0);
+            mf.setId(201L);
+            return mf;
+        });
+        when(materialRepository.findById(101L)).thenAnswer(inv -> {
+            Material m = new Material();
+            m.setId(101L);
+            return Optional.of(m);
+        });
+
+        materialService.uploadMaterialPdf("admin", "Tài liệu THPT", null, 2L, List.of(), "high_school", pdfFile);
+
+        verify(materialBlobStore, times(1)).saveRawPdf(eq(201L), eq("high_school"), eq("chung.pdf"), eq(validPdf));
+    }
+
+    @Test
+    void uploadMaterialPdf_rejectsMixedEducationLevelClasses() throws Exception {
+        byte[] validPdf = createMinimalValidPdfBytes();
+        MockMultipartFile pdfFile = new MockMultipartFile(
+                "file", "mixed.pdf", "application/pdf", validPdf);
+
+        User u = new User();
+        u.setUsername("gv_lan");
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setUser(u);
+        Subject subject = new Subject();
+        subject.setId(2L);
+        subject.setName("Toán");
+
+        SchoolClass class1A = new SchoolClass();
+        class1A.setId(10L);
+        class1A.setGrade("1");
+        class1A.setSection("A");
+        class1A.setClassTeacher(teacher);
+
+        SchoolClass class10A = new SchoolClass();
+        class10A.setId(20L);
+        class10A.setGrade("10");
+        class10A.setSection("A");
+        class10A.setClassTeacher(teacher);
+
+        when(teacherRepository.findByUserUsername("gv_lan")).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(10L)).thenReturn(Optional.of(class1A));
+        when(schoolClassRepository.findById(20L)).thenReturn(Optional.of(class10A));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                materialService.uploadMaterialPdf("gv_lan", "Trộn cấp", null, 2L, List.of(10L, 20L), pdfFile));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(materialBlobStore);
     }
 }

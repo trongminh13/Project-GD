@@ -24,11 +24,12 @@ class MaterialBlobCleanupListenerTest {
         doThrow(new RuntimeException("transient gcs error 1"))
                 .doThrow(new RuntimeException("transient gcs error 2"))
                 .doNothing()
-                .when(materialBlobStore).deleteFileBlobs(101L);
+                .when(materialBlobStore).deleteFileBlobs(101L, "primary");
 
-        listener.handleMaterialBlobsCleanup(new MaterialBlobsCleanupEvent(10L, List.of(101L)));
+        listener.handleMaterialBlobsCleanup(new MaterialBlobsCleanupEvent(
+                10L, List.of(new MaterialBlobsCleanupEvent.FileCleanupTarget(101L, "primary"))));
 
-        verify(materialBlobStore, times(3)).deleteFileBlobs(101L);
+        verify(materialBlobStore, times(3)).deleteFileBlobs(101L, "primary");
     }
 
     @Test
@@ -37,11 +38,12 @@ class MaterialBlobCleanupListenerTest {
         listener.retryDelayMs = 0L;
 
         doThrow(new RuntimeException("persistent gcs error"))
-                .when(materialBlobStore).deleteFileBlobs(202L);
+                .when(materialBlobStore).deleteFileBlobs(202L, "secondary");
 
         assertDoesNotThrow(() ->
-                listener.handleMaterialBlobsCleanup(new MaterialBlobsCleanupEvent(20L, List.of(202L))));
+                listener.handleMaterialBlobsCleanup(new MaterialBlobsCleanupEvent(
+                        20L, List.of(new MaterialBlobsCleanupEvent.FileCleanupTarget(202L, "secondary")))));
 
-        verify(materialBlobStore, times(3)).deleteFileBlobs(202L);
+        verify(materialBlobStore, times(3)).deleteFileBlobs(202L, "secondary");
     }
 }

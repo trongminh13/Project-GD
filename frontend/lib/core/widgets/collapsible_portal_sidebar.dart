@@ -41,6 +41,8 @@ class CollapsiblePortalSidebar extends StatefulWidget {
   final Key? sidebarKey;
   final Key? toggleButtonKey;
   final String activeCutoutKeyPrefix;
+  final Color? activeBgColor;
+  final Color? activeFgColor;
 
   const CollapsiblePortalSidebar({
     super.key,
@@ -60,6 +62,8 @@ class CollapsiblePortalSidebar extends StatefulWidget {
     this.sidebarKey,
     this.toggleButtonKey,
     this.activeCutoutKeyPrefix = 'portal_sidebar_active_cutout_',
+    this.activeBgColor,
+    this.activeFgColor,
   });
 
   @override
@@ -103,12 +107,14 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeBgColor = isDark
-        ? Theme.of(context).colorScheme.surface
-        : Colors.white.withValues(alpha: 0.94);
-    final activeFgColor = isDark
-        ? Theme.of(context).colorScheme.primary
-        : const Color(0xFF24235E);
+    final activeBgColor = widget.activeBgColor ??
+        (isDark
+            ? Theme.of(context).colorScheme.surface
+            : Colors.white.withValues(alpha: 0.94));
+    final activeFgColor = widget.activeFgColor ??
+        (isDark
+            ? Theme.of(context).colorScheme.primary
+            : const Color(0xFF24235E));
     final colors = widget.gradientColors ??
         (isDark
             ? const [

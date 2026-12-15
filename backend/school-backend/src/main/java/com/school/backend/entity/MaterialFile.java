@@ -48,4 +48,7 @@ public class MaterialFile {
 
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
+
+    @Column(name = "education_level", length = 20)
+    private String educationLevel;
 }

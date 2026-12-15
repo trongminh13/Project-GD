@@ -33,6 +33,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
   String? _errorMessage;
   String _storageMode = 'DEMO';
   int _maxUploadMb = 150;
+  String _selectedLevelFilter = 'all';
 
   List<Map<String, dynamic>> _materials = [];
   List<Map<String, dynamic>> _subjects = [
@@ -40,8 +41,49 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     {'id': 2, 'name': 'Tiếng Việt'},
   ];
   List<Map<String, dynamic>> _classes = [
-    {'id': 1, 'name': 'Lớp 3A'},
+    {'id': 1, 'name': 'Lớp 3A', 'educationLevel': 'primary'},
   ];
+
+  static String _inferEducationLevelFromText(String? raw) {
+    final digits = RegExp(r'\d+').firstMatch(raw ?? '')?.group(0);
+    final grade = digits != null ? int.tryParse(digits) : null;
+    if (grade == null || grade <= 5) return 'primary';
+    if (grade <= 9) return 'secondary';
+    return 'high_school';
+  }
+
+  static String _levelLabelVi(String? level) {
+    switch (level) {
+      case 'primary':
+        return 'Tiểu học';
+      case 'secondary':
+        return 'THCS';
+      case 'high_school':
+        return 'THPT';
+      case 'shared':
+        return 'Dùng chung';
+      default:
+        return '';
+    }
+  }
+
+  static String? _resolveMaterialLevel(Map<String, dynamic> item) {
+    final files = item['files'];
+    if (files is List && files.isNotEmpty && files.first is Map) {
+      final lvl = (files.first as Map)['educationLevel']?.toString().trim();
+      if (lvl != null && lvl.isNotEmpty) return lvl;
+    }
+    final targets = item['targetClasses'];
+    if (targets is List && targets.isNotEmpty && targets.first is Map) {
+      final sc = (targets.first as Map)['schoolClass'];
+      if (sc is Map) {
+        return _inferEducationLevelFromText(
+          sc['grade']?.toString() ?? sc['name']?.toString(),
+        );
+      }
+    }
+    return null;
+  }
 
   Future<bool> _isEffectiveDemoSession() async {
     if (widget.demoModeOverride != null) {
@@ -75,6 +117,9 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'description': 'Tài liệu ôn tập chương 1',
             'subject': {'id': 1, 'name': 'Toán'},
             'createdAt': '2026-12-14',
+            'files': [
+              {'educationLevel': 'primary', 'pageCount': 118, 'renderStatus': 'READY'},
+            ],
           },
           {
             'id': 102,
@@ -82,6 +127,9 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'description': 'Bài đọc tuần 12',
             'subject': {'id': 2, 'name': 'Tiếng Việt'},
             'createdAt': '2026-12-12',
+            'files': [
+              {'educationLevel': 'secondary', 'pageCount': 40, 'renderStatus': 'READY'},
+            ],
           },
         ];
         _isLoading = false;
@@ -118,7 +166,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         }
       } catch (_) {}
 
-      final classMap = <int, String>{};
+      final classList = <Map<String, dynamic>>[];
+      final seenClassIds = <int>{};
       try {
         final authClassesRes = await ApiClient.instance.get(
           '/teacher/materials/classes',
@@ -128,8 +177,17 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           for (final item in authClassesRes.whereType<Map>()) {
             final id = int.tryParse(item['id']?.toString() ?? '');
             final name = item['name']?.toString().trim() ?? '';
-            if (id != null && name.isNotEmpty) {
-              classMap[id] = name;
+            if (id != null && name.isNotEmpty && seenClassIds.add(id)) {
+              final level = item['educationLevel']?.toString().trim();
+              classList.add({
+                'id': id,
+                'name': name,
+                'educationLevel': (level != null && level.isNotEmpty)
+                    ? level
+                    : _inferEducationLevelFromText(
+                        item['grade']?.toString() ?? name,
+                      ),
+              });
             }
           }
         }
@@ -146,10 +204,15 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             final sc = item['schoolClass'];
             if (sc is Map && sc['id'] != null) {
               final id = int.tryParse(sc['id'].toString());
-              if (id != null) {
+              if (id != null && seenClassIds.add(id)) {
                 final grade = sc['grade']?.toString() ?? '';
                 final sec = sc['section']?.toString() ?? '';
-                classMap[id] = 'Lớp $grade$sec'.trim();
+                final name = 'Lớp $grade$sec'.trim();
+                classList.add({
+                  'id': id,
+                  'name': name,
+                  'educationLevel': _inferEducationLevelFromText(grade.isNotEmpty ? grade : name),
+                });
               }
             }
           }
@@ -176,9 +239,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         _maxUploadMb = detectedMaxUploadMb;
         _materials = loadedMaterials;
         if (loadedSubjects.isNotEmpty) _subjects = loadedSubjects;
-        _classes = classMap.entries
-            .map((e) => {'id': e.key, 'name': e.value})
-            .toList();
+        _classes = classList;
         _isLoading = false;
       });
     } catch (e) {
@@ -200,136 +261,194 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     int? selectedSubjectId = _subjects.isNotEmpty
         ? int.tryParse(_subjects.first['id'].toString())
         : null;
-    int? selectedClassId = _classes.isNotEmpty
-        ? int.tryParse(_classes.first['id'].toString())
+    const availableLevels = <String>['primary', 'secondary', 'high_school'];
+    String selectedLevel = _classes.isNotEmpty
+        ? (_classes.first['educationLevel']?.toString() ?? 'primary')
+        : 'primary';
+    if (!availableLevels.contains(selectedLevel)) {
+      selectedLevel = 'primary';
+    }
+    final initialFilteredClasses = _classes
+        .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
+        .toList();
+    int? selectedClassId = initialFilteredClasses.isNotEmpty
+        ? int.tryParse(initialFilteredClasses.first['id'].toString())
         : null;
     PlatformFile? pickedPdf;
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Tải lên tài liệu PDF'),
-          content: SingleChildScrollView(
-            child: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Tiêu đề tài liệu',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: descController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Mô tả ngắn (không bắt buộc)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: selectedSubjectId,
-                    decoration: const InputDecoration(
-                      labelText: 'Môn học',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _subjects
-                        .map(
-                          (s) => DropdownMenuItem<int>(
-                            value: int.tryParse(s['id'].toString()),
-                            child: Text(s['name']?.toString() ?? ''),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setDialogState(() => selectedSubjectId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_classes.isNotEmpty)
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedClassId,
+        builder: (ctx, setDialogState) {
+          final filteredClasses = _classes
+              .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
+              .toList();
+          final targetFolderPreview = _storageMode == 'GCS'
+              ? 'materials/raw/$selectedLevel/...'
+              : 'uploads/materials/raw/$selectedLevel/...';
+          return AlertDialog(
+            title: const Text('Tải lên tài liệu PDF'),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 420,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: titleController,
                       decoration: const InputDecoration(
-                        labelText: 'Lớp áp dụng',
+                        labelText: 'Tiêu đề tài liệu',
                         border: OutlineInputBorder(),
                       ),
-                      items: _classes
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Mô tả ngắn (không bắt buộc)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedSubjectId,
+                      decoration: const InputDecoration(
+                        labelText: 'Môn học',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _subjects
                           .map(
-                            (c) => DropdownMenuItem<int>(
-                              value: int.tryParse(c['id'].toString()),
-                              child: Text(c['name']?.toString() ?? ''),
+                            (s) => DropdownMenuItem<int>(
+                              value: int.tryParse(s['id'].toString()),
+                              child: Text(s['name']?.toString() ?? ''),
                             ),
                           )
                           .toList(),
-                      onChanged: (v) =>
-                          setDialogState(() => selectedClassId = v),
-                    )
-                  else
-                    const Text(
-                      'Chưa có lớp được phân công — tài liệu sẽ lưu ở kho cá nhân.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      onChanged: (v) => setDialogState(() => selectedSubjectId = v),
                     ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final result = await FilePicker.platform.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: ['pdf'],
-                        withData: true,
-                      );
-                      if (result != null && result.files.isNotEmpty) {
-                        setDialogState(() => pickedPdf = result.files.single);
-                      }
-                    },
-                    icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: Text(
-                      pickedPdf != null
-                          ? pickedPdf!.name
-                          : 'Chọn tệp PDF (tối đa ${_maxUploadMb}MB)',
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('upload_education_level_dropdown'),
+                      initialValue: selectedLevel,
+                      decoration: const InputDecoration(
+                        labelText: 'Cấp học',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: availableLevels
+                          .map(
+                            (lvl) => DropdownMenuItem<String>(
+                              value: lvl,
+                              child: Text('${_levelLabelVi(lvl)} ($lvl)'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (lvl) {
+                        if (lvl == null) return;
+                        setDialogState(() {
+                          selectedLevel = lvl;
+                          final nextClasses = _classes
+                              .where((c) => (c['educationLevel']?.toString() ?? 'primary') == lvl)
+                              .toList();
+                          selectedClassId = nextClasses.isNotEmpty
+                              ? int.tryParse(nextClasses.first['id'].toString())
+                              : null;
+                        });
+                      },
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    if (filteredClasses.isNotEmpty)
+                      DropdownButtonFormField<int>(
+                        key: ValueKey('upload_class_dropdown_$selectedLevel'),
+                        initialValue: selectedClassId,
+                        decoration: const InputDecoration(
+                          labelText: 'Lớp áp dụng',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: filteredClasses
+                            .map(
+                              (c) => DropdownMenuItem<int>(
+                                value: int.tryParse(c['id'].toString()),
+                                child: Text(c['name']?.toString() ?? ''),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => setDialogState(() => selectedClassId = v),
+                      )
+                    else
+                      Text(
+                        'Chưa có lớp cấp ${_levelLabelVi(selectedLevel)} được phân công — tài liệu sẽ lưu vào thư mục $selectedLevel.',
+                        style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Thư mục lưu trữ: $targetFolderPreview',
+                      key: const ValueKey('upload_target_folder_preview'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: ['pdf'],
+                          withData: true,
+                        );
+                        if (result != null && result.files.isNotEmpty) {
+                          setDialogState(() => pickedPdf = result.files.single);
+                        }
+                      },
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: Text(
+                        pickedPdf != null
+                            ? pickedPdf!.name
+                            : 'Chọn tệp PDF (tối đa ${_maxUploadMb}MB)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final title = titleController.text.trim();
-                if (title.isEmpty ||
-                    selectedSubjectId == null ||
-                    pickedPdf == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Vui lòng nhập tiêu đề, chọn môn và tệp PDF.'),
-                      backgroundColor: AppColors.error,
-                    ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Hủy'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final title = titleController.text.trim();
+                  if (title.isEmpty ||
+                      selectedSubjectId == null ||
+                      pickedPdf == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Vui lòng nhập tiêu đề, chọn môn và tệp PDF.'),
+                        backgroundColor: AppColors.error,
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.of(ctx).pop();
+                  await _uploadPdf(
+                    title: title,
+                    description: descController.text.trim(),
+                    subjectId: selectedSubjectId!,
+                    classId: selectedClassId,
+                    educationLevel: selectedLevel,
+                    pickedPdf: pickedPdf!,
                   );
-                  return;
-                }
-                Navigator.of(ctx).pop();
-                await _uploadPdf(
-                  title: title,
-                  description: descController.text.trim(),
-                  subjectId: selectedSubjectId!,
-                  classId: selectedClassId,
-                  pickedPdf: pickedPdf!,
-                );
-              },
-              child: const Text('Tải lên'),
-            ),
-          ],
-        ),
+                },
+                child: const Text('Tải lên'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -339,6 +458,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     required String description,
     required int subjectId,
     required int? classId,
+    required String educationLevel,
     required PlatformFile pickedPdf,
   }) async {
     setState(() => _isUploading = true);
@@ -388,6 +508,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       if (classId != null) {
         request.fields['classIds'] = classId.toString();
       }
+      request.fields['educationLevel'] = educationLevel;
 
       final maxBytes = _maxUploadMb * 1024 * 1024;
       if (pickedPdf.size > maxBytes) {
@@ -607,40 +728,55 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       );
     }
 
-    final storageLabel = _storageMode == 'GCS'
-        ? 'Google Cloud Storage · Tối đa ${_maxUploadMb}MB'
-        : _storageMode == 'LOCAL'
-            ? 'Lưu trữ cục bộ (Chưa bật GCS) · Tối đa ${_maxUploadMb}MB'
-            : 'Chế độ Demo · Dữ liệu minh họa cục bộ';
-    final storageIcon = _storageMode == 'GCS'
-        ? Icons.cloud_done_outlined
-        : _storageMode == 'LOCAL'
-            ? Icons.storage_outlined
-            : Icons.science_outlined;
+    final visibleMaterials = _selectedLevelFilter == 'all'
+        ? _materials
+        : _materials
+            .where((m) => _resolveMaterialLevel(m) == _selectedLevelFilter)
+            .toList();
 
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, isEmbedded ? 8 : 16, 16, isEmbedded ? 24 : 88),
-      itemCount: _materials.length + 1,
+      itemCount: visibleMaterials.isEmpty ? 2 : visibleMaterials.length + 1,
       itemBuilder: (context, rawIndex) {
         if (rawIndex == 0) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Chip(
-                key: const ValueKey('teacher_materials_storage_chip'),
-                avatar: Icon(storageIcon, size: 16),
-                label: Text(storageLabel, style: const TextStyle(fontSize: 12)),
-              ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final entry in const [
+                  ('all', 'Tất cả'),
+                  ('primary', 'Tiểu học'),
+                  ('secondary', 'THCS'),
+                  ('high_school', 'THPT'),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('teacher_level_filter_${entry.$1}'),
+                    label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
+                    selected: _selectedLevelFilter == entry.$1,
+                    onSelected: (_) => setState(() => _selectedLevelFilter = entry.$1),
+                  ),
+              ],
+            ),
+          );
+        }
+        if (visibleMaterials.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: Text('Không có tài liệu PDF nào thuộc cấp học này.'),
             ),
           );
         }
         final index = rawIndex - 1;
-        final item = _materials[index];
+        final item = visibleMaterials[index];
         final subj = item['subject'];
         final subjName = subj is Map
             ? (subj['name']?.toString() ?? 'Môn học')
             : 'Môn học';
+        final itemLevel = _resolveMaterialLevel(item);
+        final levelBadge = _levelLabelVi(itemLevel);
         final files = item['files'];
         final firstFile =
             files is List && files.isNotEmpty && files.first is Map
@@ -679,7 +815,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
+                '$subjName${levelBadge.isNotEmpty ? ' · $levelBadge' : ''}${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

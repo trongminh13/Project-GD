@@ -7,6 +7,7 @@ import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 
 void main() {
   setUp(() {
@@ -742,6 +743,40 @@ void main() {
           findsOneWidget,
         );
         expect(find.byType(BottomSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-STUDENT-WEB-20: Desktop 1440px right sidebar attaches flush to right edge with sparkle sections',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        ResponsiveWebFrame.debugOverrideWebRightBanner = true;
+        addTearDown(() {
+          ResponsiveWebFrame.debugOverrideWebRightBanner = null;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rightCardFinder = find.byKey(
+          const Key('student_web_right_ad_card'),
+        );
+        expect(rightCardFinder, findsOneWidget);
+        expect(tester.getTopRight(rightCardFinder).dx, equals(1440.0));
+        expect(find.text('ĐIỂM NHẤN TUẦN HỌC'), findsOneWidget);
+        expect(
+          find.byKey(const Key('student_web_right_sparkle_footer')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );

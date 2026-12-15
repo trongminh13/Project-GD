@@ -10,24 +10,60 @@ public interface MaterialBlobStore {
 
     boolean isCloudEnabled();
 
-    void saveRawPdf(Long fileId, String safeFileName, byte[] pdfBytes) throws IOException;
+    void saveRawPdf(Long fileId, String educationLevel, String safeFileName, byte[] pdfBytes) throws IOException;
 
-    Optional<byte[]> loadRawPdf(Long fileId, String safeFileName) throws IOException;
+    default void saveRawPdf(Long fileId, String safeFileName, byte[] pdfBytes) throws IOException {
+        saveRawPdf(fileId, null, safeFileName, pdfBytes);
+    }
 
-    boolean rawPdfExists(Long fileId, String safeFileName);
+    Optional<byte[]> loadRawPdf(Long fileId, String educationLevel, String safeFileName) throws IOException;
 
-    void saveRenderedPage(Long fileId, int pageNumber, byte[] jpegBytes) throws IOException;
+    default Optional<byte[]> loadRawPdf(Long fileId, String safeFileName) throws IOException {
+        return loadRawPdf(fileId, null, safeFileName);
+    }
 
-    Optional<byte[]> loadRenderedPage(Long fileId, int pageNumber) throws IOException;
+    boolean rawPdfExists(Long fileId, String educationLevel, String safeFileName);
 
-    boolean renderedPageExists(Long fileId, int pageNumber);
+    default boolean rawPdfExists(Long fileId, String safeFileName) {
+        return rawPdfExists(fileId, null, safeFileName);
+    }
 
-    Optional<String> generatePageSignedUrl(Long fileId, int pageNumber);
+    void saveRenderedPage(Long fileId, String educationLevel, int pageNumber, byte[] jpegBytes) throws IOException;
 
-    Optional<String> generateRawPdfSignedUrl(Long fileId, String safeFileName);
+    default void saveRenderedPage(Long fileId, int pageNumber, byte[] jpegBytes) throws IOException {
+        saveRenderedPage(fileId, null, pageNumber, jpegBytes);
+    }
+
+    Optional<byte[]> loadRenderedPage(Long fileId, String educationLevel, int pageNumber) throws IOException;
+
+    default Optional<byte[]> loadRenderedPage(Long fileId, int pageNumber) throws IOException {
+        return loadRenderedPage(fileId, null, pageNumber);
+    }
+
+    boolean renderedPageExists(Long fileId, String educationLevel, int pageNumber);
+
+    default boolean renderedPageExists(Long fileId, int pageNumber) {
+        return renderedPageExists(fileId, null, pageNumber);
+    }
+
+    Optional<String> generatePageSignedUrl(Long fileId, String educationLevel, int pageNumber);
+
+    default Optional<String> generatePageSignedUrl(Long fileId, int pageNumber) {
+        return generatePageSignedUrl(fileId, null, pageNumber);
+    }
+
+    Optional<String> generateRawPdfSignedUrl(Long fileId, String educationLevel, String safeFileName);
+
+    default Optional<String> generateRawPdfSignedUrl(Long fileId, String safeFileName) {
+        return generateRawPdfSignedUrl(fileId, null, safeFileName);
+    }
 
     /**
-     * Xóa toàn bộ blob liên quan tới một MaterialFile (raw/{fileId}/ và pages/{fileId}/) để tránh rác dung lượng.
+     * Xóa toàn bộ blob liên quan tới một MaterialFile (raw/{level}/{fileId}/ và pages/{level}/{fileId}/).
      */
-    void deleteFileBlobs(Long fileId);
+    void deleteFileBlobs(Long fileId, String educationLevel);
+
+    default void deleteFileBlobs(Long fileId) {
+        deleteFileBlobs(fileId, null);
+    }
 }

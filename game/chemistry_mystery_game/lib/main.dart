@@ -150,7 +150,7 @@ class _GameScreenState extends State<GameScreen> {
   Widget _speech(String text) => Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xffe8f4f1), borderRadius: BorderRadius.circular(17), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 5))]), child: Text(text, style: const TextStyle(color: Color(0xff17333c), fontSize: 12, height: 1.4, fontWeight: FontWeight.w600)));
 
   Widget _bottlePanel() => Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14), decoration: BoxDecoration(color: const Color(0xff173746).withOpacity(.9), borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xff3a6872).withOpacity(.7))), child: Column(children: [
-    const Text('MẪU VẬT SỐ 0${round}', style: TextStyle(fontSize: 11, color: Color(0xff91b6c0), fontWeight: FontWeight.w800, letterSpacing: 2)),
+    Text('MẪU VẬT SỐ 0$round', style: const TextStyle(fontSize: 11, color: Color(0xff91b6c0), fontWeight: FontWeight.w800, letterSpacing: 2)),
     const SizedBox(height: 6),
     SizedBox(height: 145, child: CustomPaint(size: const Size(130, 145), painter: BottlePainter(liquid: current.color))),
     const Text('⚠  KHÔNG NHÃN • CHƯA XÁC ĐỊNH', style: TextStyle(fontSize: 10, color: Color(0xffffc857), fontWeight: FontWeight.w900, letterSpacing: 1)),

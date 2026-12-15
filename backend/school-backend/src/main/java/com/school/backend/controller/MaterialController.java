@@ -78,10 +78,11 @@ public class MaterialController {
             @RequestParam(value = "description", required = false) String description,
             @RequestParam("subjectId") Long subjectId,
             @RequestParam(value = "classIds", required = false) List<Long> classIds,
+            @RequestParam(value = "educationLevel", required = false) String educationLevel,
             @RequestParam("file") MultipartFile file) throws IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return ResponseEntity.status(HttpStatus.CREATED).body(materialService.uploadMaterialPdf(
-                auth.getName(), title, description, subjectId, classIds, file));
+                auth.getName(), title, description, subjectId, classIds, educationLevel, file));
     }
 
     @DeleteMapping("/teacher/materials/{id}")

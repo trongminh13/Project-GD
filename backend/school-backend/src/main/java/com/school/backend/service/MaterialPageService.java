@@ -111,14 +111,14 @@ public class MaterialPageService {
         }
 
         // [Lớp 3] On-the-fly fallback render (bảo vệ bởi Semaphore chung)
-        return renderAndCacheFromPdfBytes(null, pdf, pageNumber, clampedDpi, cacheKey, fileId);
+        return renderAndCacheFromPdfBytes(null, pdf, pageNumber, clampedDpi, cacheKey, fileId, null);
     }
 
     public int pageCount(MaterialFile mf) throws IOException {
         if (mf != null && mf.getPageCount() != null && mf.getPageCount() > 0) {
             return mf.getPageCount();
         }
-        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getFileName())
+        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getEducationLevel(), mf.getFileName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tệp PDF không tồn tại trên hệ thống"));
         try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
             return doc.getNumberOfPages();
@@ -134,23 +134,23 @@ public class MaterialPageService {
             return cached;
         }
 
-        Optional<byte[]> stored = blobStore().loadRenderedPage(mf.getId(), pageNumber);
+        Optional<byte[]> stored = blobStore().loadRenderedPage(mf.getId(), mf.getEducationLevel(), pageNumber);
         if (stored.isPresent()) {
             byte[] bytes = stored.get();
             pageCache.put(cacheKey, bytes);
             return bytes;
         }
 
-        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getFileName())
+        byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getEducationLevel(), mf.getFileName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tệp PDF không tồn tại trên hệ thống"));
-        return renderAndCacheFromPdfBytes(pdfBytes, null, pageNumber, clampedDpi, cacheKey, mf.getId());
+        return renderAndCacheFromPdfBytes(pdfBytes, null, pageNumber, clampedDpi, cacheKey, mf.getId(), mf.getEducationLevel());
     }
 
     public Optional<String> getPageSignedUrl(MaterialFile mf, int pageNumber) {
         if (mf == null || mf.getId() == null || pageNumber < 1) {
             return Optional.empty();
         }
-        return blobStore().generatePageSignedUrl(mf.getId(), pageNumber);
+        return blobStore().generatePageSignedUrl(mf.getId(), mf.getEducationLevel(), pageNumber);
     }
 
     public Map<String, String> getBatchPageSignedUrls(MaterialFile mf, List<Integer> pages) {
@@ -160,7 +160,7 @@ public class MaterialPageService {
         }
         for (Integer page : pages) {
             if (page != null && page >= 1) {
-                blobStore().generatePageSignedUrl(mf.getId(), page)
+                blobStore().generatePageSignedUrl(mf.getId(), mf.getEducationLevel(), page)
                         .ifPresent(url -> result.put(String.valueOf(page), url));
             }
         }
@@ -173,7 +173,8 @@ public class MaterialPageService {
             int pageNumber,
             int clampedDpi,
             String cacheKey,
-            Long fileId) throws IOException {
+            Long fileId,
+            String educationLevel) throws IOException {
         try {
             pdfRenderSemaphore.acquire();
         } catch (InterruptedException e) {
@@ -198,9 +199,9 @@ public class MaterialPageService {
             byte[] bytes = out.toByteArray();
 
             pageCache.put(cacheKey, bytes);
-            if (fileId != null && !blobStore().renderedPageExists(fileId, pageNumber)) {
+            if (fileId != null && !blobStore().renderedPageExists(fileId, educationLevel, pageNumber)) {
                 try {
-                    blobStore().saveRenderedPage(fileId, pageNumber, bytes);
+                    blobStore().saveRenderedPage(fileId, educationLevel, pageNumber, bytes);
                 } catch (Exception ex) {
                     log.warn("[BlobStore] Không thể lưu cache trang p{} cho fileId={}: {}", pageNumber, fileId, ex.getMessage());
                 }
