@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart';
 
 /// Khung trang dùng chung cho các tab Student trên web/desktop.
 ///
@@ -33,6 +34,18 @@ class StudentPageFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final inSidebarShell = AppShellSidebarScope.of(context);
+
+    if (inSidebarShell) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+        child: DecoratedBox(
+          key: frameKey,
+          decoration: const BoxDecoration(color: Colors.transparent),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
+      );
+    }
 
     return Center(
       child: Padding(

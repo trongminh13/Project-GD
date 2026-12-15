@@ -37,7 +37,7 @@ class MarksHeroKpiCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: theme.dividerColor, width: 1.0),
         boxShadow: [
           BoxShadow(
@@ -111,7 +111,7 @@ class MarksHeroKpiCard extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 84),
                     decoration: BoxDecoration(
                       color: rankBg,
-                      borderRadius: AppColors.cardBorderRadius,
+                      borderRadius: BorderRadius.zero,
                       border: Border.all(color: theme.dividerColor, width: 1.0),
                     ),
                     child: Column(

@@ -7,6 +7,30 @@ import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+/// Báo hiệu cho các widget con (như [StudentPageFrame]) biết đang nằm trong
+/// bố cục 2 sidebar có [AppShell.desktopSidebar] để tự động bỏ vỏ hộp trắng ngoài.
+class AppShellSidebarScope extends InheritedWidget {
+  final bool hasDesktopSidebar;
+
+  const AppShellSidebarScope({
+    super.key,
+    required this.hasDesktopSidebar,
+    required super.child,
+  });
+
+  static bool of(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<AppShellSidebarScope>()
+            ?.hasDesktopSidebar ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(covariant AppShellSidebarScope oldWidget) {
+    return oldWidget.hasDesktopSidebar != hasDesktopSidebar;
+  }
+}
+
 /// Một đích đến chính của shell (sidebar desktop / bottom navigation mobile).
 class AppShellDestination {
   const AppShellDestination({
@@ -60,6 +84,7 @@ class AppShell extends StatelessWidget {
     this.unreadNotificationCount,
     this.desktopBackdrop,
     this.floatingOverlay,
+    this.desktopSidebar,
   });
 
   final String title;
@@ -94,6 +119,7 @@ class AppShell extends StatelessWidget {
   final int? unreadNotificationCount;
   final Widget? desktopBackdrop;
   final Widget? floatingOverlay;
+  final Widget? desktopSidebar;
 
   static const double desktopTopBarHeight = 56;
   static const double desktopContentMaxWidth = 1440;
@@ -121,6 +147,138 @@ class AppShell extends StatelessWidget {
       );
     }
     return icon;
+  }
+
+  Widget _buildSidebarDesktopHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = AppColors.primaryOf(context);
+    final headerBg = isDark
+        ? theme.colorScheme.surface
+        : Colors.white.withValues(alpha: 0.92);
+    final borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+    final activeDest = (selectedIndex >= 0 && selectedIndex < destinations.length)
+        ? destinations[selectedIndex]
+        : null;
+    final currentLabel = activeDest?.label ?? title;
+    final unread = _resolvedUnreadCount;
+    final hasSearch = onSearchChanged != null || onSearchSubmitted != null;
+
+    return Material(
+      key: const Key('app_shell_desktop_header_inner'),
+      color: headerBg,
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                activeDest?.selectedIcon ?? activeDest?.icon ?? Icons.home_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              currentLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 20),
+            if (hasSearch)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: SizedBox(
+                      height: 38,
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: onSearchChanged,
+                        onSubmitted: onSearchSubmitted,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: searchHint ?? 'Tìm kiếm...',
+                          hintStyle: TextStyle(
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          suffixIcon: (searchController?.text.isNotEmpty ?? false)
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  onPressed: onClearSearch,
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFF1F5F9),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              const Spacer(),
+            if (navContextLabel != null && navContextLabel!.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  navContextLabel!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                  ),
+                ),
+              ),
+            ],
+            if (onNotificationTap != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Thông báo',
+                onPressed: onNotificationTap,
+                icon: unread > 0
+                    ? Badge.count(
+                        count: unread,
+                        backgroundColor: AppColors.error,
+                        child: const Icon(Icons.notifications_none_rounded),
+                      )
+                    : const Icon(Icons.notifications_none_rounded),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   AppPortalDrawer _buildDrawer({bool docked = false}) {
@@ -1105,41 +1263,69 @@ class AppShell extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: Column(
-          children: [
-            if (webDesktop) _buildWebUtilityBar(context),
-            if (!pinnedSidebar && showRightBanner)
-              Row(
+        child: desktopSidebar != null
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: headerWidget),
-                  SizedBox(
-                    width: ResponsiveWebFrame.webRightBannerWidth(context),
+                  desktopSidebar!,
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _buildSidebarDesktopHeader(context),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: AppShellSidebarScope(
+                                  hasDesktopSidebar: true,
+                                  child: body,
+                                ),
+                              ),
+                              if (showRightBanner) rightWebBanner!,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               )
-            else
-              headerWidget,
-            Expanded(
-              child: (pinnedSidebar || showRightBanner)
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+            : Column(
+                children: [
+                  if (webDesktop) _buildWebUtilityBar(context),
+                  if (!pinnedSidebar && showRightBanner)
+                    Row(
                       children: [
-                        if (pinnedSidebar) _buildDrawer(docked: true),
-                        Expanded(
-                          child: pinnedSidebar
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: centerColumn,
-                                )
-                              : centerColumn,
+                        Expanded(child: headerWidget),
+                        SizedBox(
+                          width: ResponsiveWebFrame.webRightBannerWidth(context),
                         ),
-                        if (showRightBanner) rightWebBanner!,
                       ],
                     )
-                  : centerColumn,
-            ),
-          ],
-        ),
+                  else
+                    headerWidget,
+                  Expanded(
+                    child: (pinnedSidebar || showRightBanner)
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (pinnedSidebar) _buildDrawer(docked: true),
+                              Expanded(
+                                child: pinnedSidebar
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 12),
+                                        child: centerColumn,
+                                      )
+                                    : centerColumn,
+                              ),
+                              if (showRightBanner) rightWebBanner!,
+                            ],
+                          )
+                        : centerColumn,
+                  ),
+                ],
+              ),
       );
 
       return Scaffold(

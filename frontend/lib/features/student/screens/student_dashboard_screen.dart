@@ -10,6 +10,8 @@ import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/collapsible_portal_sidebar.dart';
+import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
@@ -51,7 +53,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   int _currentIndex =
       0; // 0: Trang chủ, 1: Lịch học, 2: Học liệu, 3: Bài tập, 4: Thêm
-  bool _hasAnimatedHomeTab = false;
   bool _isLoading = true;
   bool _hasHomeworkError = false;
   bool _hasMaterialsError = false;
@@ -612,7 +613,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     color: AppColors.primaryOf(context),
                   ),
                 )
-              : _buildCurrentTab(),
+              : FadeInListItem.portal(
+                  key: ValueKey('student_tab_$_currentIndex'),
+                  index: 0,
+                  child: _buildCurrentTab(),
+                ),
         ),
       ],
     );
@@ -691,6 +696,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         accountSubtitle: 'Mã HS: $studentCode · $className',
         avatarIcon: Icons.face,
         drawerItems: _buildStudentDrawerItems(),
+        desktopSidebar: _buildStudentDesktopSidebar(
+          themeManager,
+          studentName: studentName,
+          studentCode: studentCode,
+          className: className,
+        ),
         logoutLabel: 'Đăng xuất tài khoản',
         footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
         onLogout: _logout,
@@ -1089,9 +1100,99 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     ];
   }
 
+  Widget _buildStudentDesktopSidebar(
+    ThemeManager? themeManager, {
+    required String studentName,
+    required String studentCode,
+    required String className,
+  }) {
+    return CollapsiblePortalSidebar(
+      sidebarKey: const Key('student_pinned_sidebar'),
+      toggleButtonKey: const Key('student_sidebar_toggle_btn'),
+      activeCutoutKeyPrefix: 'student_sidebar_active_cutout_',
+      accountName: studentName,
+      accountSubtitle: 'Mã HS: $studentCode · $className',
+      avatarIcon: Icons.face_rounded,
+      selectedItemId: 'tab_$_currentIndex',
+      themeManager: themeManager,
+      onLogout: _logout,
+      primaryItems: [
+        PortalSidebarItem(
+          id: 'tab_0',
+          icon: Icons.home_outlined,
+          activeIcon: Icons.home_rounded,
+          label: 'Trang chủ',
+          onTap: () => _selectTab(0),
+        ),
+        PortalSidebarItem(
+          id: 'tab_1',
+          icon: Icons.calendar_today_outlined,
+          activeIcon: Icons.calendar_today_rounded,
+          label: 'Lịch học',
+          onTap: () => _selectTab(1),
+        ),
+        PortalSidebarItem(
+          id: 'tab_2',
+          icon: Icons.menu_book_outlined,
+          activeIcon: Icons.menu_book_rounded,
+          label: 'Sách học',
+          onTap: () => _selectTab(2),
+        ),
+        PortalSidebarItem(
+          id: 'tab_3',
+          icon: Icons.assignment_outlined,
+          activeIcon: Icons.assignment_rounded,
+          label: 'Bài tập',
+          onTap: () => _selectTab(3),
+        ),
+        PortalSidebarItem(
+          id: 'tab_4',
+          icon: Icons.analytics_outlined,
+          activeIcon: Icons.analytics_rounded,
+          label: 'Bảng điểm',
+          onTap: () => _selectTab(4),
+        ),
+        PortalSidebarItem(
+          id: 'tab_5',
+          icon: Icons.notifications_outlined,
+          activeIcon: Icons.notifications_rounded,
+          label: 'Thông báo',
+          badgeCount: _unreadNoticesCount,
+          onTap: () => _selectTab(5),
+        ),
+      ],
+      utilityItems: [
+        PortalSidebarItem(
+          id: 'appearance',
+          icon: Icons.palette_outlined,
+          activeIcon: Icons.palette_rounded,
+          label: 'Giao diện & Màu sắc',
+          onTap: () => showStudentThemeCustomizationSheet(context),
+        ),
+        PortalSidebarItem(
+          id: 'password',
+          icon: Icons.lock_reset_outlined,
+          label: 'Đổi mật khẩu',
+          onTap: _showChangePasswordDialog,
+        ),
+        PortalSidebarItem(
+          id: 'support',
+          icon: Icons.support_agent_outlined,
+          label: 'Trợ giúp & Liên hệ',
+          onTap: _showSupportDialog,
+        ),
+        PortalSidebarItem(
+          id: 'sync',
+          icon: Icons.sync_rounded,
+          label: 'Đồng bộ dữ liệu',
+          onTap: _loadAllData,
+        ),
+      ],
+    );
+  }
+
   void _selectTab(int index) {
     setState(() {
-      if (index != 0) _hasAnimatedHomeTab = true;
       _currentIndex = index;
     });
   }
@@ -1116,7 +1217,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onOpenTakeHomework: _onOpenTakeHomework,
           onOpenLessonDetail: _showLessonDetailModal,
           lessonsForDay: _getLessonsForDay,
-          animateSections: !_hasAnimatedHomeTab,
+          animateSections: true,
           searchQuery: _searchQuery,
           onClearSearch: _clearSearch,
         );
@@ -1189,7 +1290,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onOpenTakeHomework: _onOpenTakeHomework,
           onOpenLessonDetail: _showLessonDetailModal,
           lessonsForDay: _getLessonsForDay,
-          animateSections: !_hasAnimatedHomeTab,
+          animateSections: true,
           searchQuery: _searchQuery,
           onClearSearch: _clearSearch,
         );

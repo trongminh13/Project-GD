@@ -1118,6 +1118,10 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.byKey(const Key('shortcut_marks_illustration')),
+          findsOneWidget,
+        );
+        expect(
           find.byKey(const Key('portal_bronze_drum_watermark')),
           findsOneWidget,
         );

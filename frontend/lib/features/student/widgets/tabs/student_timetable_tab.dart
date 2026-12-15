@@ -5,7 +5,6 @@ import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
 import 'package:ashadeep/core/widgets/student_page_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_header.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
 import 'package:ashadeep/utils/format_utils.dart';
@@ -84,20 +83,6 @@ class StudentTimetableTab extends StatelessWidget {
     final bodyContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Desktop: page frame dùng chung; mobile: title nằm trong toolbar như cũ.
-        if (isDesktop)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
-            child: StudentPageHeader(
-              icon: Icons.calendar_month_outlined,
-              title: 'Lịch học của em',
-              description:
-                  'Thời khóa biểu của lớp $className, tự nhận diện tiết đang diễn ra.',
-              tone: StudentPageTone.primary,
-              metric: semesterBadge,
-              metricLabel: 'Tuần học',
-            ),
-          ),
         _buildTopToolbar(
           context,
           theme: theme,

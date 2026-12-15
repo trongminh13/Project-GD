@@ -150,7 +150,7 @@ class _StudentMarksTabState extends State<StudentMarksTab> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: AppColors.cardBorderRadius,
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.warning, width: 1.0),
               ),
               child: const Row(

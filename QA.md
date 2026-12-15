@@ -1,3 +1,47 @@
+## [2026-12-15 10:29] Tinh gọn header Lịch học & Thông báo Web và vuông hóa thiết kế Bảng điểm Học sinh
+- Phạm vi:
+  - `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart` (Sửa — bỏ `StudentPageHeader` "Lịch học của em" trên Desktop)
+  - `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart` (Sửa — bỏ `StudentPageHeader` "Bảng tin & Thông báo nhà trường" trên Desktop, giữ banner Mobile)
+  - `frontend/lib/features/student/widgets/marks/student_marks_tab.dart`, `marks_national_header.dart`, `marks_hero_kpi_card.dart`, `marks_honor_banner.dart`, `marks_criteria_card.dart`, `marks_endorsement_card.dart`, `marks_accordion_list.dart` (Sửa — chuyển `AppColors.cardBorderRadius` 16px sang `BorderRadius.zero` đồng bộ phong cách vuông phẳng của Trang chủ)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — bổ sung assertion kiểm chứng không còn "Lịch học của em" và "Bảng tin & Thông báo nhà trường" trên Desktop trong `TC-STUDENT-WEB-19`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/student/ Project-GD/frontend/test/widgets/student_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 12.1s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test --plain-name "TC-STUDENT-WEB-19" test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:07 +1: All tests passed!`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/student_marks_truth_test.dart test/widgets/student_marks_honor_test.dart` — Đạt — `00:02 +14: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ header thừa trên Lịch học & Thông báo Desktop và vuông hóa Bảng điểm → `TC-STUDENT-WEB-19` + `student_marks_truth_test.dart` + `student_marks_honor_test.dart` (`15/15 PASS`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome để xem bằng mắt sau đợt sửa này (bấm `R` Hot Restart để kiểm tra ngay).
+- Kết luận: Đạt
+
+## [2026-12-15 10:17] Bỏ nền trắng bao ngoài phần Main Học sinh & giãn sát khung nội dung vào 2 Sidebar
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `AppShellSidebarScope` và bỏ `ConstrainedBox(maxWidth: 1440)` quanh `body` khi dùng `desktopSidebar`)
+  - `frontend/lib/core/widgets/student_page_frame.dart` (Sửa — bỏ nền trắng/viền/`maxWidth: 1240` khi nằm trong `AppShellSidebarScope`, dùng `padding: EdgeInsets.fromLTRB(8, 8, 8, 20)` để các tab Học sinh giãn sát 2 bên)
+  - `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart` (Sửa — đổi `student_desktop_portal_card` sang `Colors.transparent`, `maxWidth: double.infinity`, `padding: fromLTRB(8, 8, 8, 24)` và thêm `_sectionSurface` riêng cho từng section con)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — bổ sung assertion trong `TC-STUDENT-WEB-19` kiểm tra `student_desktop_portal_card` trong suốt và giãn rộng > `1000px` ở `1280px`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/core/widgets/app_shell.dart Project-GD/frontend/lib/core/widgets/student_page_frame.dart Project-GD/frontend/lib/features/student/ Project-GD/frontend/test/widgets/student_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 11.7s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test --name "TC-STUDENT-WEB-19|StudentPageFrame" test/widgets/student_dashboard_nav_test.dart test/widgets/student_page_frame_test.dart` — Đạt — `00:04 +3: All tests passed!`.
+- Yêu cầu → test:
+  - Phần Main Học sinh bỏ nền trắng bao ngoài và giãn sát 2 sidebar mà không vỡ `StudentPageFrame` độc lập → `TC-STUDENT-WEB-19` + `StudentPageFrame` (`3/3 PASS`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên Chrome để xem bằng mắt sau đợt sửa này (bấm `R` Hot Restart để kiểm tra ngay).
+- Kết luận: Đạt
+
+## [2026-12-15 10:36] Bổ sung hình minh họa thu nhỏ `_MiniMarksIllustration` cho thẻ `Bảng điểm TT22 & TT27`
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `frontend/test/widgets/responsive_layout_test.dart`
+- Môi trường: Linux desktop (sandbox không gắn Flutter SDK)
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` — Chưa kiểm chứng — `flutter: command not found` trong môi trường sandbox.
+- Yêu cầu → test:
+  - Thêm `_MiniMarksIllustration` (`Key('shortcut_marks_illustration')`, `96×52`, hỗ trợ Light/Dark mode) cho `shortcut_card_marks` → bổ sung assertion trong `test/widgets/responsive_layout_test.dart` (chưa chạy được do thiếu `flutter` trong sandbox).
+- Lỗi hoặc cảnh báo mới: Chưa phát hiện khi đọc mã nguồn.
+- Chưa kiểm chứng: `flutter analyze` và `flutter test test/widgets/responsive_layout_test.dart` (do môi trường sandbox không có Flutter SDK).
+- Kết luận: Chưa kiểm chứng đầy đủ (cần chạy `flutter analyze` và `flutter test` trên máy có Flutter SDK).
+
 ## [2026-12-15 09:28] Kiểm tra `existsById` trước mỗi trang trong `PdfPreRenderJob` & xác nhận `@Transactional`
 - Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`
 - Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), Unit Test (Mockito)
@@ -72,6 +116,24 @@
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Bấm nút upload trực tiếp trên giao diện Chrome Web (đã xác nhận API upload + pre-render + GCS + xóa chạy thật qua `curl`, và widget UI qua `flutter test`).
 - Kết luận: Đạt.
+
+## [2026-12-15 09:54] Nhân rộng Core Sidebar << / >> nối màu, Header gọn, 400ms tab transition & Adaptive/Appearance Modals sang Học sinh
+- Phạm vi:
+  - `frontend/lib/core/widgets/app_shell.dart` (Sửa — thêm `Widget? desktopSidebar` và `_buildSidebarDesktopHeader` gọn kiểu Web Giáo viên không lặp tab trên Topbar)
+  - `frontend/lib/features/student/screens/student_dashboard_screen.dart` (Sửa — truyền `CollapsiblePortalSidebar` Deep Indigo với 6 tab + tiện ích, bọc `_buildCurrentTab()` bằng `FadeInListItem.portal` chạy lại `400ms` mỗi lần chuyển tab)
+  - `frontend/lib/features/student/widgets/sheets/student_theme_sheet.dart` (Sửa — dùng `AppearanceSettingsModal.show`, bỏ ~360 dòng picker trùng lặp)
+  - `frontend/lib/features/student/widgets/sheets/student_attendance_sheet.dart`, `student_lesson_detail_modal.dart`, `student_more_sheet.dart`, `marks_a4_print_preview.dart` (Sửa — dùng `AdaptivePortalModal.show` hiển thị `Dialog` trên Web và `BottomSheet` trên Mobile)
+  - `frontend/test/widgets/student_dashboard_nav_test.dart` (Sửa — thêm `TC-STUDENT-WEB-19`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/core/widgets/app_shell.dart Project-GD/frontend/lib/features/student/ Project-GD/frontend/test/widgets/student_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 11.4s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test --plain-name "TC-STUDENT-WEB-19" test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:05 +1: All tests passed!`.
+  - Lưu ý khi chạy toàn bộ `student_dashboard_nav_test.dart` + `student_adaptive_dashboard_test.dart` trước đó: có 4 test cũ (`TC-ADAPTIVE-02`, `TC-NAV-06`, `TC-NAV-08`, `TC-NAV-14`) đã fail sẵn do lệch selector từ các đợt trước (`ChoiceChip`, `GVCN` xuất hiện 2 lần trong Drawer), không liên quan tới thay đổi đợt này.
+- Yêu cầu → test:
+  - Desktop Học sinh có `CollapsiblePortalSidebar` (`220px <-> 68px` nút `<< / >>`), active tab nối màu, Topbar gọn và `AppearanceSettingsModal` mở `Dialog` căn giữa → `TC-STUDENT-WEB-19`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome bằng tài khoản Học sinh sau đợt sửa này (bấm `R` Hot Restart để xem ngay).
+- Kết luận: Đạt (trong phạm vi `flutter analyze` và `TC-STUDENT-WEB-19`)
 
 ## [2026-12-15 08:21] Khắc phục edge-case ADMIN & upload guard/413/Timeout cho luồng Tài liệu PDF/GCS
 - Phạm vi: `MaterialService.java`, `MaterialController.java`, `MaterialUploadAndDeleteSecurityTest.java`, `teacher_materials_screen.dart`

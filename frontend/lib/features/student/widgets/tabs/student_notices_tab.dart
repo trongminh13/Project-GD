@@ -4,7 +4,6 @@ import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
 import 'package:ashadeep/core/widgets/student_page_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_header.dart';
 import 'package:flutter/material.dart';
 
 class StudentNoticesTab extends StatelessWidget {
@@ -63,17 +62,7 @@ class StudentNoticesTab extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.all(isDesktop ? 22 : 16),
         children: [
-          // Desktop: page frame dùng chung; mobile: banner gọn cũ.
-          if (isDesktop)
-            StudentPageHeader(
-              icon: Icons.campaign_outlined,
-              title: 'Bảng tin & Thông báo nhà trường',
-              description: unreadCount > 0
-                  ? 'Em có $unreadCount thông báo mới chưa đọc.'
-                  : 'Đã cập nhật đầy đủ mọi thông báo.',
-              tone: StudentPageTone.primary,
-            )
-          else
+          if (!isDesktop) ...[
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -135,7 +124,8 @@ class StudentNoticesTab extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
 
           // Bộ lọc phạm vi thông báo
           StudentSegmentedTabBar(

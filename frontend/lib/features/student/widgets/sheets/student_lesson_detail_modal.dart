@@ -1,4 +1,5 @@
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:flutter/material.dart';
 
 void showStudentLessonDetailModal({
@@ -9,21 +10,28 @@ void showStudentLessonDetailModal({
   required String teacher,
   required String room,
 }) {
-  showModalBottomSheet(
+  AdaptivePortalModal.show<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Center(
+    maxWidth: 480,
+    builder: (ctx, isDesktop) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              top: BorderSide(color: AppColors.border, width: 1.0),
-            ),
-          ),
-          child: SafeArea(
+        child: Material(
+          color: Colors.white,
+          borderRadius: isDesktop
+              ? BorderRadius.circular(20)
+              : const BorderRadius.vertical(top: Radius.circular(16)),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            decoration: isDesktop
+                ? null
+                : const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: AppColors.border, width: 1.0),
+                    ),
+                  ),
+            child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -240,6 +248,7 @@ void showStudentLessonDetailModal({
               ),
             ),
           ),
+        ),
         ),
       ),
     ),
