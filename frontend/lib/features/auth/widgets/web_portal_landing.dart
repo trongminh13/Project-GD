@@ -1,4 +1,5 @@
 import 'package:ashadeep/core/models/user.dart';
+import 'package:ashadeep/core/services/support_lead_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -134,6 +135,13 @@ class _WebPortalLandingState extends State<WebPortalLanding>
 
   void _submitConsultForm() {
     if (!(_consultFormKey.currentState?.validate() ?? false)) return;
+    SupportLeadService().submitConsultation(
+      fullName: _consultNameCtrl.text,
+      phone: _consultPhoneCtrl.text,
+      email: _consultEmailCtrl.text,
+      educationLevel: _selectedConsultLevel,
+      source: 'LANDING_CONSULT_FORM',
+    );
     setState(() {
       _consultFeedback =
           'Đã tiếp nhận thông tin tư vấn cấp $_selectedConsultLevel. Văn phòng nhà trường sẽ liên hệ sớm.';
@@ -151,6 +159,10 @@ class _WebPortalLandingState extends State<WebPortalLanding>
       });
       return;
     }
+    SupportLeadService().subscribeNewsletter(
+      email: email,
+      source: 'LANDING_FOOTER',
+    );
     setState(() {
       _newsletterFeedback = 'Đã đăng ký nhận thông báo tới $email.';
       _newsletterEmailCtrl.clear();

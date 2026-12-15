@@ -1,6 +1,7 @@
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:ashadeep/utils/format_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -33,14 +34,15 @@ void showStudentMoreBottomSheet({
       profile?['schoolName']?.toString() ??
       EducationLevelHelper.getSchoolName(educationLevel);
 
-  showModalBottomSheet(
+  AdaptivePortalModal.show<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => StatefulBuilder(
+    maxWidth: 520,
+    builder: (ctx, isDesktop) => StatefulBuilder(
       builder: (context, setSheetState) => Material(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: isDesktop
+            ? BorderRadius.circular(20)
+            : const BorderRadius.vertical(top: Radius.circular(16)),
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,

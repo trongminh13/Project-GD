@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,31 @@ import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+/// Báo hiệu cho các widget con (như [StudentPageFrame]) biết đang nằm trong
+/// bố cục 2 sidebar có [AppShell.desktopSidebar] để tự động bỏ vỏ hộp trắng ngoài.
+class AppShellSidebarScope extends InheritedWidget {
+  final bool hasDesktopSidebar;
+
+  const AppShellSidebarScope({
+    super.key,
+    required this.hasDesktopSidebar,
+    required super.child,
+  });
+
+  static bool of(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<AppShellSidebarScope>()
+            ?.hasDesktopSidebar ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(covariant AppShellSidebarScope oldWidget) {
+    return oldWidget.hasDesktopSidebar != hasDesktopSidebar;
+  }
+}
 
 /// Một đích đến chính của shell (sidebar desktop / bottom navigation mobile).
 class AppShellDestination {
@@ -59,6 +85,7 @@ class AppShell extends StatelessWidget {
     this.unreadNotificationCount,
     this.desktopBackdrop,
     this.floatingOverlay,
+    this.desktopSidebar,
   });
 
   final String title;
@@ -93,6 +120,7 @@ class AppShell extends StatelessWidget {
   final int? unreadNotificationCount;
   final Widget? desktopBackdrop;
   final Widget? floatingOverlay;
+  final Widget? desktopSidebar;
 
   static const double desktopTopBarHeight = 56;
   static const double desktopContentMaxWidth = 1440;
@@ -120,6 +148,138 @@ class AppShell extends StatelessWidget {
       );
     }
     return icon;
+  }
+
+  Widget _buildSidebarDesktopHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = AppColors.primaryOf(context);
+    final headerBg = isDark
+        ? theme.colorScheme.surface
+        : Colors.white.withValues(alpha: 0.92);
+    final borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+    final activeDest = (selectedIndex >= 0 && selectedIndex < destinations.length)
+        ? destinations[selectedIndex]
+        : null;
+    final currentLabel = activeDest?.label ?? title;
+    final unread = _resolvedUnreadCount;
+    final hasSearch = onSearchChanged != null || onSearchSubmitted != null;
+
+    return Material(
+      key: const Key('app_shell_desktop_header_inner'),
+      color: headerBg,
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                activeDest?.selectedIcon ?? activeDest?.icon ?? Icons.home_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              currentLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 20),
+            if (hasSearch)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: SizedBox(
+                      height: 38,
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: onSearchChanged,
+                        onSubmitted: onSearchSubmitted,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: searchHint ?? 'Tìm kiếm...',
+                          hintStyle: TextStyle(
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          suffixIcon: (searchController?.text.isNotEmpty ?? false)
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  onPressed: onClearSearch,
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFF1F5F9),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              const Spacer(),
+            if (navContextLabel != null && navContextLabel!.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  navContextLabel!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                  ),
+                ),
+              ),
+            ],
+            if (onNotificationTap != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Thông báo',
+                onPressed: onNotificationTap,
+                icon: unread > 0
+                    ? Badge.count(
+                        count: unread,
+                        backgroundColor: AppColors.error,
+                        child: const Icon(Icons.notifications_none_rounded),
+                      )
+                    : const Icon(Icons.notifications_none_rounded),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   AppPortalDrawer _buildDrawer({bool docked = false}) {
@@ -1104,41 +1264,69 @@ class AppShell extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: Column(
-          children: [
-            if (webDesktop) _buildWebUtilityBar(context),
-            if (!pinnedSidebar && showRightBanner)
-              Row(
+        child: desktopSidebar != null
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: headerWidget),
-                  SizedBox(
-                    width: ResponsiveWebFrame.webRightBannerWidth(context),
+                  desktopSidebar!,
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _buildSidebarDesktopHeader(context),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: AppShellSidebarScope(
+                                  hasDesktopSidebar: true,
+                                  child: body,
+                                ),
+                              ),
+                              if (showRightBanner) rightWebBanner!,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               )
-            else
-              headerWidget,
-            Expanded(
-              child: (pinnedSidebar || showRightBanner)
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+            : Column(
+                children: [
+                  if (webDesktop) _buildWebUtilityBar(context),
+                  if (!pinnedSidebar && showRightBanner)
+                    Row(
                       children: [
-                        if (pinnedSidebar) _buildDrawer(docked: true),
-                        Expanded(
-                          child: pinnedSidebar
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: centerColumn,
-                                )
-                              : centerColumn,
+                        Expanded(child: headerWidget),
+                        SizedBox(
+                          width: ResponsiveWebFrame.webRightBannerWidth(context),
                         ),
-                        if (showRightBanner) rightWebBanner!,
                       ],
                     )
-                  : centerColumn,
-            ),
-          ],
-        ),
+                  else
+                    headerWidget,
+                  Expanded(
+                    child: (pinnedSidebar || showRightBanner)
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (pinnedSidebar) _buildDrawer(docked: true),
+                              Expanded(
+                                child: pinnedSidebar
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 12),
+                                        child: centerColumn,
+                                      )
+                                    : centerColumn,
+                              ),
+                              if (showRightBanner) rightWebBanner!,
+                            ],
+                          )
+                        : centerColumn,
+                  ),
+                ],
+              ),
       );
 
       return Scaffold(
@@ -1269,20 +1457,20 @@ class PortalPaperBackdrop extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark
         ? const <Color>[
-            Color(0xFF1B1C22),
-            Color(0xFF1B1C22),
-            Color(0xFF121318),
-            Color(0xFF121318),
-            Color(0xFF16171D),
-            Color(0xFF16171D),
+            Color(0xFF0B2E33),
+            Color(0xFF0B2E33),
+            Color(0xFF103D44),
+            Color(0xFF103D44),
+            Color(0xFF0D353B),
+            Color(0xFF0D353B),
           ]
         : const <Color>[
-            Color(0xFFEBDDBA),
-            Color(0xFFEBDDBA),
-            Color(0xFFD8CFB2),
-            Color(0xFFD8CFB2),
-            Color(0xFFECE2C9),
-            Color(0xFFECE2C9),
+            Color(0xFFCCFFFF),
+            Color(0xFFCCFFFF),
+            Color(0xFFB3F0F0),
+            Color(0xFFB3F0F0),
+            Color(0xFFCCFFFF),
+            Color(0xFFCCFFFF),
           ];
 
     return IgnorePointer(
@@ -1341,8 +1529,15 @@ class AppThemedBackdrop extends StatelessWidget {
       return const PortalPaperBackdrop();
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final image = Image.asset(
-      bgImagePath,
+    final resolvedPath = ApiConstants.buildPublicAssetUrl(bgImagePath);
+    final isNetworkUrl =
+        resolvedPath.startsWith('https://') || resolvedPath.startsWith('http://');
+    final ImageProvider provider = isNetworkUrl
+        ? CachedNetworkImageProvider(resolvedPath)
+        : AssetImage(resolvedPath) as ImageProvider;
+
+    final image = Image(
+      image: provider,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => const PortalPaperBackdrop(),
     );
@@ -1381,42 +1576,181 @@ class _PaperGrainPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lightTone = Paint()
-      ..color = (isDark ? Colors.white : const Color(0xFFFFFFFF)).withValues(
-        alpha: isDark ? 0.025 : 0.14,
-      )
-      ..strokeWidth = 1.0;
-    final warmShadowTone = Paint()
-      ..color = (isDark ? Colors.black : const Color(0xFFB3A27B)).withValues(
-        alpha: isDark ? 0.16 : 0.08,
-      )
-      ..strokeWidth = 1.0;
+    final cloudStroke = Paint()
+      ..color = (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0F766E))
+          .withValues(alpha: isDark ? 0.16 : 0.20)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    // Sparse repeating micro-fibers to give the beige backdrop a tactile paper feel.
-    const stepX = 24.0;
-    const stepY = 18.0;
-    var row = 0;
-    for (double y = 6.0; y < size.height; y += stepY) {
-      final offset = (row % 2) * 12.0;
-      for (double x = offset; x < size.width; x += stepX) {
-        final seed = ((x * 7 + y * 13).toInt()) % 5;
-        if (seed == 0) {
-          canvas.drawLine(Offset(x, y), Offset(x + 4.0, y), warmShadowTone);
-        } else if (seed == 2) {
-          canvas.drawLine(
-            Offset(x + 2.0, y + 3.0),
-            Offset(x + 5.0, y + 3.0),
-            lightTone,
+    final cloudSketchEcho = Paint()
+      ..color = (isDark ? const Color(0xFFA7F3D0) : const Color(0xFF0284C7))
+          .withValues(alpha: isDark ? 0.10 : 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final starStrokeGold = Paint()
+      ..color = (isDark ? const Color(0xFFFDE68A) : const Color(0xFFD97706))
+          .withValues(alpha: isDark ? 0.28 : 0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final starFillGold = Paint()
+      ..color = (isDark ? const Color(0xFFFDE68A) : const Color(0xFFF59E0B))
+          .withValues(alpha: isDark ? 0.08 : 0.09)
+      ..style = PaintingStyle.fill;
+
+    final starStrokeTeal = Paint()
+      ..color = (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF0D9488))
+          .withValues(alpha: isDark ? 0.24 : 0.24)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final dotPaint = Paint()
+      ..color = (isDark ? const Color(0xFFA7F3D0) : const Color(0xFF0F766E))
+          .withValues(alpha: isDark ? 0.20 : 0.18)
+      ..style = PaintingStyle.fill;
+
+    // 1. Vẽ nhiều cụm mây nét tay phác thảo trải khắp nền.
+    const cloudStepX = 168.0;
+    const cloudStepY = 132.0;
+    var cloudRow = 0;
+    for (double y = 38.0; y < size.height + 40; y += cloudStepY) {
+      final offset = (cloudRow % 2) * 84.0;
+      for (double x = 28.0 + offset; x < size.width + 40; x += cloudStepX) {
+        final variant = ((x * 5 + y * 9).toInt()) % 3;
+        final scale = variant == 0 ? 1.12 : (variant == 1 ? 0.92 : 0.78);
+        _drawSketchyCloud(
+          canvas,
+          Offset(x, y + (variant - 1) * 10.0),
+          scale,
+          cloudStroke,
+          cloudSketchEcho,
+        );
+      }
+      cloudRow++;
+    }
+
+    // 2. Vẽ nhiều ngôi sao to 5 cánh nét vẽ tay + chấm sao lấp lánh xen kẽ.
+    const starStepX = 94.0;
+    const starStepY = 78.0;
+    var starRow = 0;
+    for (double y = 24.0; y < size.height; y += starStepY) {
+      final offset = (starRow % 2) * 47.0;
+      for (double x = 24.0 + offset; x < size.width; x += starStepX) {
+        final seed = ((x * 13 + y * 19).toInt()) % 5;
+        final angle = ((seed - 2) * 0.16);
+        if (seed == 0 || seed == 2) {
+          // Ngôi sao to 5 cánh vẽ tay (radius 13-16px)
+          _drawSketchyFivePointStar(
+            canvas,
+            Offset(x, y),
+            seed == 0 ? 15.5 : 12.5,
+            angle,
+            starStrokeGold,
+            starFillGold,
           );
-        } else if (seed == 4) {
-          canvas.drawRect(
-            Rect.fromLTWH(x + 6.0, y + 5.0, 1.2, 1.2),
-            warmShadowTone,
+        } else if (seed == 1 || seed == 3) {
+          // Ngôi sao 5 cánh cỡ vừa (radius 8-10px)
+          _drawSketchyFivePointStar(
+            canvas,
+            Offset(x + 8.0, y + 6.0),
+            seed == 1 ? 9.5 : 7.5,
+            -angle,
+            starStrokeTeal,
+            null,
           );
+        } else {
+          // Cụm chấm sao nhỏ
+          canvas.drawCircle(Offset(x, y), 2.0, dotPaint);
+          canvas.drawCircle(Offset(x + 12.0, y - 7.0), 1.4, starFillGold..style = PaintingStyle.fill);
         }
       }
-      row++;
+      starRow++;
     }
+  }
+
+  void _drawSketchyCloud(
+    Canvas canvas,
+    Offset origin,
+    double scale,
+    Paint primaryStroke,
+    Paint echoStroke,
+  ) {
+    Path buildCloudPath(double dx, double dy) {
+      final ox = origin.dx + dx;
+      final oy = origin.dy + dy;
+      final s = scale;
+      return Path()
+        ..moveTo(ox, oy)
+        ..quadraticBezierTo(ox - 10 * s, oy - 12 * s, ox + 4 * s, oy - 17 * s)
+        ..quadraticBezierTo(
+          ox + 15 * s,
+          oy - 29 * s,
+          ox + 32 * s,
+          oy - 19 * s,
+        )
+        ..quadraticBezierTo(
+          ox + 48 * s,
+          oy - 27 * s,
+          ox + 58 * s,
+          oy - 13 * s,
+        )
+        ..quadraticBezierTo(ox + 72 * s, oy - 9 * s, ox + 64 * s, oy + 2 * s)
+        ..quadraticBezierTo(ox + 32 * s, oy + 6 * s, ox, oy);
+    }
+
+    canvas.drawPath(buildCloudPath(0, 0), primaryStroke);
+    canvas.drawPath(buildCloudPath(1.6, 1.4), echoStroke);
+    // Nét gạch chân mây mềm mại kiểu phác thảo
+    canvas.drawLine(
+      Offset(origin.dx + 8 * scale, origin.dy + 7 * scale),
+      Offset(origin.dx + 52 * scale, origin.dy + 7 * scale),
+      echoStroke,
+    );
+  }
+
+  void _drawSketchyFivePointStar(
+    Canvas canvas,
+    Offset center,
+    double outerRadius,
+    double rotation,
+    Paint strokePaint,
+    Paint? fillPaint,
+  ) {
+    Path buildStarPath(double dx, double dy, double rScale) {
+      final path = Path();
+      final outer = outerRadius * rScale;
+      final inner = outer * 0.42;
+      for (int i = 0; i < 10; i++) {
+        final r = i.isEven ? outer : inner;
+        final theta = -math.pi / 2 + rotation + i * (math.pi / 5);
+        final px = center.dx + dx + r * math.cos(theta);
+        final py = center.dy + dy + r * math.sin(theta);
+        if (i == 0) {
+          path.moveTo(px, py);
+        } else {
+          path.lineTo(px, py);
+        }
+      }
+      path.close();
+      return path;
+    }
+
+    final mainPath = buildStarPath(0, 0, 1.0);
+    if (fillPaint != null) {
+      canvas.drawPath(mainPath, fillPaint);
+    }
+    canvas.drawPath(mainPath, strokePaint);
+    // Nét vẽ phác thảo lệch nhẹ tạo cảm giác vẽ tay
+    canvas.drawPath(buildStarPath(1.2, 0.9, 0.96), strokePaint);
   }
 
   @override

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/features/student/screens/student_dashboard_screen.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 
 void main() {
   setUp(() {
@@ -646,6 +649,135 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'TC-STUDENT-WEB-19: Desktop Web uses CollapsiblePortalSidebar (220px <-> 68px), connected active cutout, clean Topbar, and Appearance Dialog',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('student_pinned_sidebar'));
+        expect(sidebarFinder, findsOneWidget);
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
+        expect(
+          find.byKey(const Key('student_sidebar_active_cutout_Trang chủ')),
+          findsOneWidget,
+        );
+
+        // Main Home portal card bỏ nền trắng ngoài & giãn sát 2 sidebar (width > 1000 khi sidebar 220px ở 1280px)
+        final portalCardFinder = find.byKey(
+          const Key('student_desktop_portal_card'),
+        );
+        expect(portalCardFinder, findsOneWidget);
+        expect(tester.getSize(portalCardFinder).width, greaterThan(1000.0));
+        final portalDecorated = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: portalCardFinder,
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final portalDeco = portalDecorated.decoration as BoxDecoration;
+        expect(portalDeco.color, equals(Colors.transparent));
+
+        // Nút ô vuông << thu gọn về 68px và >> mở lại 220px
+        await tester.tap(find.byKey(const Key('student_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+
+        await tester.tap(find.byKey(const Key('student_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
+
+        // Bấm Lịch học -> đổi tab nối màu + không còn header 'Lịch học của em'
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Lịch học'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('student_sidebar_active_cutout_Lịch học')),
+          findsOneWidget,
+        );
+        expect(find.text('Lịch học của em'), findsNothing);
+
+        // Bấm Thông báo -> đổi tab nối màu + không còn header 'Bảng tin & Thông báo nhà trường'
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Thông báo'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('student_sidebar_active_cutout_Thông báo')),
+          findsOneWidget,
+        );
+        expect(find.text('Bảng tin & Thông báo nhà trường'), findsNothing);
+
+        // Bấm Giao diện & Màu sắc -> mở Dialog căn giữa (NOT BottomSheet)
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Giao diện & Màu sắc'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('student_web_appearance_dialog')),
+          findsOneWidget,
+        );
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-STUDENT-WEB-20: Desktop 1440px right sidebar attaches flush to right edge with sparkle sections',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        ResponsiveWebFrame.debugOverrideWebRightBanner = true;
+        addTearDown(() {
+          ResponsiveWebFrame.debugOverrideWebRightBanner = null;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rightCardFinder = find.byKey(
+          const Key('student_web_right_ad_card'),
+        );
+        expect(rightCardFinder, findsOneWidget);
+        expect(tester.getTopRight(rightCardFinder).dx, equals(1440.0));
+        expect(find.text('ĐIỂM NHẤN TUẦN HỌC'), findsOneWidget);
+        expect(
+          find.byKey(const Key('student_web_right_sparkle_footer')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

@@ -6,5 +6,6 @@ public enum NotificationType {
     HOMEWORK_DUE,
     ATTENDANCE,
     MARKS,
+    EVENT,
     SYSTEM
 }

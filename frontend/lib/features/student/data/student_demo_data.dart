@@ -306,13 +306,16 @@ class StudentDemoData {
   }
 
   static StudentMarkbook buildAdaptiveMarkbook(Map<String, dynamic>? profile) {
-    final level = profile?['educationLevel']?.toString() ?? 'HIGH_SCHOOL';
+    final eduLevel = EducationLevelHelper.fromGrade(
+      profile?['grade'],
+      profile?['educationLevel'],
+    );
     final name = profile?['name']?.toString() ?? 'Nguyễn Minh Anh';
     final className = profile?['className']?.toString() ?? '10A';
     final school = profile?['schoolName']?.toString() ?? 'Trường THPT Đại Việt';
     final admission = profile?['admissionNumber']?.toString() ?? 'HS-2026-001';
 
-    if (level == 'PRIMARY') {
+    if (eduLevel == EducationLevel.primary) {
       return StudentMarkbook(
         studentId: 101,
         studentName: name,
@@ -341,6 +344,18 @@ class StudentDemoData {
               ckScore: 9.5,
               avg: 9.3,
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: [
+                'Đọc hiểu văn bản tốt, chữ viết sạch đẹp',
+                'Hoàn thành đầy đủ bài tập luyện từ và câu',
+              ],
+              txScores: [9.0, 9.5],
+              gkScore: 9.5,
+              ckScore: 9.5,
+              avg: 9.4,
+            ),
+            yearAvg: 9.4,
           ),
           SubjectMarkbook(
             subjectId: 2,
@@ -357,6 +372,17 @@ class StudentDemoData {
               ckScore: 9.5,
               avg: 9.8,
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: [
+                'Giải toán có lời văn mạch lạc, chính xác',
+              ],
+              txScores: [9.5, 9.5],
+              gkScore: 9.5,
+              ckScore: 10.0,
+              avg: 9.7,
+            ),
+            yearAvg: 9.7,
           ),
           SubjectMarkbook(
             subjectId: 3,
@@ -373,6 +399,17 @@ class StudentDemoData {
               ckScore: 9.5,
               avg: 9.5,
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: [
+                'Nghe nói tự nhiên, phản xạ câu ngắn tốt',
+              ],
+              txScores: [9.0, 9.5],
+              gkScore: 9.5,
+              ckScore: 9.5,
+              avg: 9.4,
+            ),
+            yearAvg: 9.4,
           ),
           SubjectMarkbook(
             subjectId: 4,
@@ -382,6 +419,10 @@ class StudentDemoData {
               semester: 1,
               comments: ['Tích cực khám phá môi trường xung quanh'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Hiểu và thực hành tốt kĩ năng giữ gìn vệ sinh, an toàn'],
+            ),
           ),
           SubjectMarkbook(
             subjectId: 5,
@@ -390,6 +431,10 @@ class StudentDemoData {
             semester1: SemesterMark(
               semester: 1,
               comments: ['Biết yêu thương, chia sẻ cùng bạn bè'],
+            ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Lễ phép với thầy cô, giúp đỡ bạn trong lớp'],
             ),
           ),
           SubjectMarkbook(
@@ -402,6 +447,10 @@ class StudentDemoData {
                 'Hát đúng nhịp phách, hào hứng tham gia hoạt động nhóm',
               ],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Thể hiện tự tin các bài hát thiếu nhi'],
+            ),
           ),
           SubjectMarkbook(
             subjectId: 7,
@@ -410,6 +459,10 @@ class StudentDemoData {
             semester1: SemesterMark(
               semester: 1,
               comments: ['Tranh vẽ sáng tạo, phối màu tươi sáng'],
+            ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Khéo tay, hoàn thành tốt sản phẩm thủ công'],
             ),
           ),
           SubjectMarkbook(
@@ -420,6 +473,10 @@ class StudentDemoData {
               semester: 1,
               comments: ['Nhanh nhẹn, thực hiện đúng các động tác thể dục'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Tích cực vận động, phối hợp đồng đội tốt'],
+            ),
           ),
           SubjectMarkbook(
             subjectId: 9,
@@ -429,10 +486,14 @@ class StudentDemoData {
               semester: 1,
               comments: ['Tự tin, chủ động trong các hoạt động tập thể'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Chủ động giữ gìn góc học tập và tham gia phong trào lớp'],
+            ),
           ),
         ],
       );
-    } else if (level == 'SECONDARY') {
+    } else if (eduLevel == EducationLevel.secondary) {
       return StudentMarkbook(
         studentId: 202,
         studentName: name,
@@ -458,6 +519,15 @@ class StudentDemoData {
               avg: 8.4,
               comments: ['Làm bài cẩn thận, nắm chắc kiến thức số học'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [8.5, 9.0],
+              gkScore: 8.5,
+              ckScore: 9.0,
+              avg: 8.8,
+              comments: ['Tư duy hình học phẳng tiến bộ rõ rệt'],
+            ),
+            yearAvg: 8.7,
           ),
           SubjectMarkbook(
             subjectId: 11,
@@ -471,6 +541,15 @@ class StudentDemoData {
               avg: 8.4,
               comments: ['Cảm thụ văn học tốt, diễn đạt mạch lạc'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [8.5, 8.5],
+              gkScore: 8.5,
+              ckScore: 9.0,
+              avg: 8.7,
+              comments: ['Viết bài nghị luận chặt chẽ, giàu cảm xúc'],
+            ),
+            yearAvg: 8.6,
           ),
           SubjectMarkbook(
             subjectId: 12,
@@ -484,6 +563,15 @@ class StudentDemoData {
               avg: 8.9,
               comments: ['Ngữ pháp vững, kĩ năng nghe đọc rất tốt'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [9.0, 9.5],
+              gkScore: 9.0,
+              ckScore: 9.5,
+              avg: 9.3,
+              comments: ['Giao tiếp tự tin, vốn từ vựng học thuật tốt'],
+            ),
+            yearAvg: 9.2,
           ),
           SubjectMarkbook(
             subjectId: 13,
@@ -495,7 +583,17 @@ class StudentDemoData {
               gkScore: 8.0,
               ckScore: 8.5,
               avg: 8.3,
+              comments: ['Thực hành thí nghiệm cẩn thận, hiểu bản chất'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [8.5, 8.5],
+              gkScore: 8.5,
+              ckScore: 8.5,
+              avg: 8.5,
+              comments: ['Vận dụng tốt kiến thức Lý - Hóa - Sinh'],
+            ),
+            yearAvg: 8.4,
           ),
           SubjectMarkbook(
             subjectId: 14,
@@ -507,7 +605,17 @@ class StudentDemoData {
               gkScore: 8.0,
               ckScore: 8.5,
               avg: 8.3,
+              comments: ['Nắm chắc các mốc lịch sử và kĩ năng đọc bản đồ'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [8.5, 9.0],
+              gkScore: 8.5,
+              ckScore: 8.5,
+              avg: 8.6,
+              comments: ['Phân tích sự kiện và biểu đồ địa lí tốt'],
+            ),
+            yearAvg: 8.5,
           ),
           SubjectMarkbook(
             subjectId: 15,
@@ -519,7 +627,17 @@ class StudentDemoData {
               gkScore: 9.0,
               ckScore: 9.5,
               avg: 9.3,
+              comments: ['Thao tác thực hành nhanh, tư duy thuật toán tốt'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [9.0, 9.5],
+              gkScore: 9.5,
+              ckScore: 9.5,
+              avg: 9.4,
+              comments: ['Hoàn thành xuất sắc bài thực hành lập trình'],
+            ),
+            yearAvg: 9.4,
           ),
           SubjectMarkbook(
             subjectId: 16,
@@ -531,7 +649,17 @@ class StudentDemoData {
               gkScore: 8.5,
               ckScore: 8.5,
               avg: 8.6,
+              comments: ['Nhận thức đúng đắn, ứng xử chuẩn mực'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [9.0, 9.0],
+              gkScore: 8.5,
+              ckScore: 9.0,
+              avg: 8.8,
+              comments: ['Tích cực thảo luận tình huống thực tế'],
+            ),
+            yearAvg: 8.7,
           ),
           SubjectMarkbook(
             subjectId: 17,
@@ -543,7 +671,17 @@ class StudentDemoData {
               gkScore: 8.5,
               ckScore: 8.5,
               avg: 8.4,
+              comments: ['Sản phẩm thực hành gọn gàng, đúng yêu cầu'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              txScores: [8.5, 8.5],
+              gkScore: 8.5,
+              ckScore: 9.0,
+              avg: 8.7,
+              comments: ['Sáng tạo trong thiết kế mô hình kĩ thuật'],
+            ),
+            yearAvg: 8.6,
           ),
           SubjectMarkbook(
             subjectId: 18,
@@ -552,6 +690,10 @@ class StudentDemoData {
             semester1: SemesterMark(
               semester: 1,
               comments: ['Thể lực tốt, tích cực rèn luyện thân thể'],
+            ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Đạt chuẩn các nội dung kiểm tra thể lực'],
             ),
           ),
           SubjectMarkbook(
@@ -562,6 +704,10 @@ class StudentDemoData {
               semester: 1,
               comments: ['Tham gia sôi nổi các tiết học thực hành'],
             ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Có năng khiếu thẩm mĩ, hoàn thành tốt bài thực hành'],
+            ),
           ),
           SubjectMarkbook(
             subjectId: 20,
@@ -570,6 +716,10 @@ class StudentDemoData {
             semester1: SemesterMark(
               semester: 1,
               comments: ['Ý thức trách nhiệm cao với tập thể'],
+            ),
+            semester2: SemesterMark(
+              semester: 2,
+              comments: ['Tích cực tham gia hoạt động hướng nghiệp và câu lạc bộ'],
             ),
           ),
         ],

@@ -35,7 +35,7 @@ class MarksNationalHeader extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(
           color: AppColors.cardBorder,
           width: AppColors.cardBorderWidth,
@@ -58,7 +58,7 @@ class MarksNationalHeader extends StatelessWidget {
                 height: 38,
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.10),
-                  borderRadius: AppColors.cardBorderRadius,
+                  borderRadius: BorderRadius.zero,
                 ),
                 child: const Icon(
                   Icons.school,
@@ -98,7 +98,7 @@ class MarksNationalHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: AppColors.cardBorderRadius,
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
                 ),
                 child: Text(
@@ -166,7 +166,7 @@ class MarksNationalHeader extends StatelessWidget {
                     width: 1.0,
                   ),
                   shape: const RoundedRectangleBorder(
-                    borderRadius: AppColors.cardBorderRadius,
+                    borderRadius: BorderRadius.zero,
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,

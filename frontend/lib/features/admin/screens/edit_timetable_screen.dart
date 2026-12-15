@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:ashadeep/core/services/academic_service.dart';
+import 'package:ashadeep/core/services/timetable_service.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 
 class EditTimetableScreen extends StatefulWidget {
-  const EditTimetableScreen({super.key});
+  final TimetableService? timetableService;
+  final AcademicService? academicService;
+
+  const EditTimetableScreen({
+    super.key,
+    this.timetableService,
+    this.academicService,
+  });
 
   @override
   State<EditTimetableScreen> createState() => _EditTimetableScreenState();
@@ -13,9 +22,16 @@ class EditTimetableScreen extends StatefulWidget {
 
 class _EditTimetableScreenState extends State<EditTimetableScreen> {
   final _classService = ClassService();
+  late final TimetableService _timetableService;
+  late final AcademicService _academicService;
+
   List<SchoolClass> _classes = [];
+  List<String> _availableSubjects = [];
   SchoolClass? _selectedClass;
   String _selectedDay = 'Monday';
+  bool _isLoading = true;
+  bool _isSaving = false;
+
   final List<String> _days = [
     'Monday',
     'Tuesday',
@@ -31,53 +47,122 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
   @override
   void initState() {
     super.initState();
-    _loadClasses();
+    _timetableService = widget.timetableService ?? TimetableService();
+    _academicService = widget.academicService ?? AcademicService();
+    _loadInitialData();
   }
 
-  void _loadClasses() {
+  Future<void> _loadInitialData() async {
+    setState(() => _isLoading = true);
+    var classes = _classService.getAllClasses();
+    if (classes.isEmpty) {
+      try {
+        final remoteClasses = await _academicService.getClassesOptions();
+        classes = remoteClasses.map((c) {
+          final rawName = (c['name'] ?? c['className'] ?? 'Lớp ${c['id']}').toString();
+          return SchoolClass(
+            id: '${c['id']}',
+            grade: rawName,
+            section: '',
+            subjects: const ['Toán học', 'Ngữ văn', 'Tiếng Anh'],
+          );
+        }).toList();
+      } catch (_) {}
+    }
+
+    try {
+      final subjects = await _academicService.getSubjects();
+      _availableSubjects = subjects
+          .map((s) => s['name']?.toString() ?? '')
+          .where((n) => n.isNotEmpty)
+          .toList();
+    } catch (_) {}
+
+    if (!mounted) return;
     setState(() {
-      _classes = _classService.getAllClasses();
+      _classes = classes;
       if (_classes.isNotEmpty) {
         _selectedClass = _classes.first;
-        _loadTimetable();
       }
+      _isLoading = false;
     });
+    await _loadTimetable();
   }
 
-  void _loadTimetable() {
-    if (_selectedClass != null) {
+  Future<void> _loadTimetable() async {
+    if (_selectedClass == null) return;
+    final nextPeriods = List.generate(8, (_) => 'Free Period');
+    try {
+      final slots = await _timetableService.getClassTimetable(_selectedClass!.id);
+      final dayKey = _selectedDay.toUpperCase();
+      for (final slot in slots) {
+        if (slot['dayOfWeek']?.toString().toUpperCase() == dayKey) {
+          final p = slot['periodNumber'];
+          final periodIdx = (p is int ? p : int.tryParse('$p') ?? 0) - 1;
+          if (periodIdx >= 0 && periodIdx < 8) {
+            nextPeriods[periodIdx] =
+                slot['subjectName']?.toString() ?? 'Free Period';
+          }
+        }
+      }
+    } catch (_) {
       final savedTimetable = _selectedClass!.timetable[_selectedDay];
       if (savedTimetable != null && savedTimetable.length == 8) {
-        _currentTimetable = List.from(savedTimetable);
-      } else {
-        _currentTimetable = List.generate(8, (index) => 'Free Period');
+        for (int i = 0; i < 8; i++) {
+          nextPeriods[i] = savedTimetable[i];
+        }
       }
-      setState(() {});
     }
+    if (!mounted) return;
+    setState(() => _currentTimetable = nextPeriods);
   }
 
-  void _saveTimetable() {
-    if (_selectedClass != null) {
+  Future<void> _saveTimetable() async {
+    if (_selectedClass == null || _isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      final slotsPayload = <Map<String, dynamic>>[];
+      for (int i = 0; i < _currentTimetable.length; i++) {
+        final subj = _currentTimetable[i];
+        if (subj != 'Free Period' && subj != 'Tiết trống') {
+          slotsPayload.add({'periodNumber': i + 1, 'subjectName': subj});
+        }
+      }
+      await _timetableService.saveClassDayTimetable(
+        classId: _selectedClass!.id,
+        dayOfWeek: _selectedDay,
+        slots: slotsPayload,
+      );
       _classService.updateTimetable(
         _selectedClass!.id,
         _selectedDay,
         _currentTimetable,
       );
-      // Refresh local class object
-      _selectedClass = _classService.getAllClasses().firstWhere(
-        (c) => c.id == _selectedClass!.id,
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã lưu thời khóa biểu!')),
       );
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã lưu thời khóa biểu!')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi lưu thời khóa biểu: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
   void _showSubjectPicker(int periodIndex) {
     if (_selectedClass == null) return;
 
-    // Available subjects + Free Period
-    final options = ['Tiết trống', ..._selectedClass!.subjects];
+    final subjectSet = <String>{
+      ..._availableSubjects,
+      ..._selectedClass!.subjects,
+    };
+    final options = ['Tiết trống', ...subjectSet];
 
     showDialog(
       context: context,
@@ -125,6 +210,7 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
               children: [
                 DropdownButtonFormField<SchoolClass>(
                   initialValue: _selectedClass,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Chọn lớp học',
                     border: OutlineInputBorder(),
@@ -236,12 +322,13 @@ class _EditTimetableScreenState extends State<EditTimetableScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _saveTimetable,
+        key: const ValueKey('btn_save_timetable'),
+        onPressed: _isLoading || _isSaving ? null : _saveTimetable,
         backgroundColor: AppColors.primaryOf(context),
         icon: const Icon(Icons.save, color: Colors.white),
-        label: const Text(
-          'Lưu thời khóa biểu',
-          style: TextStyle(color: Colors.white),
+        label: Text(
+          _isSaving ? 'Đang lưu...' : 'Lưu thời khóa biểu',
+          style: const TextStyle(color: Colors.white),
         ),
       ),
     );

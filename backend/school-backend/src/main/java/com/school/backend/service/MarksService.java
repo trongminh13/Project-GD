@@ -14,11 +14,13 @@ import com.school.backend.util.MarksCalculationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -65,6 +67,38 @@ public class MarksService {
 
     @Autowired
     private SchoolAccessPolicy schoolAccessPolicy;
+
+    @Autowired(required = false)
+    private SemesterRepository semesterRepository;
+
+    @Autowired(required = false)
+    private AuditLogService auditLogService;
+
+    private void enforceGradebookNotLocked(
+            AcademicYear academicYear,
+            Integer semesterNumber,
+            Authentication auth,
+            String operationDetails) {
+        if (semesterRepository == null || academicYear == null || semesterNumber == null) {
+            return;
+        }
+        Semester semester = semesterRepository
+                .findByAcademicYearIdAndTermNumber(academicYear.getId(), semesterNumber)
+                .orElse(null);
+        if (semester == null || !Boolean.TRUE.equals(semester.getIsGradebookLocked())) {
+            return;
+        }
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            throw new ResponseStatusException(HttpStatus.LOCKED,
+                    "Học kỳ đã khóa sổ điểm, không thể chỉnh sửa.");
+        }
+        if (auditLogService != null) {
+            auditLogService.record("GRADEBOOK_OVERRIDE", "Semester",
+                    String.valueOf(semester.getId()), operationDetails);
+        }
+    }
 
     public void verifyTeacherAuthorizedForStudent(Student student, String teacherUsername) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -149,6 +183,8 @@ public class MarksService {
         }
 
         Integer semester = request.getSemester() != null ? request.getSemester() : 1;
+        enforceGradebookNotLocked(academicYear, semester, auth,
+                "Bulk marks override for subject=" + subject.getId() + " semester=" + semester);
         ExamType examType = request.getExamType() != null ? request.getExamType() : ExamType.THUONG_XUYEN;
         Integer txIndex = request.getTxIndex();
         BigDecimal maxScore = request.getMaxMarks() != null ? request.getMaxMarks() : BigDecimal.valueOf(10.00);
@@ -591,6 +627,8 @@ public class MarksService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy con điểm với ID: " + markId));
 
         schoolAccessPolicy.verifyTeacherCanGradeSubject(auth, mark.getStudent(), mark.getSubject());
+        enforceGradebookNotLocked(mark.getAcademicYear(), mark.getSemester(), auth,
+                "Update single markId=" + markId);
 
         if (newScore != null) {
             BigDecimal max = mark.getMaxScore() != null ? mark.getMaxScore() : BigDecimal.valueOf(10.00);
@@ -614,6 +652,8 @@ public class MarksService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy con điểm với ID: " + markId));
 
         schoolAccessPolicy.verifyTeacherCanGradeSubject(auth, mark.getStudent(), mark.getSubject());
+        enforceGradebookNotLocked(mark.getAcademicYear(), mark.getSemester(), auth,
+                "Delete single markId=" + markId);
 
         marksRepository.delete(mark);
     }

@@ -1,0 +1,14 @@
+name: chemistry_mystery_game
+description: "Phòng thí nghiệm mất nhãn - Mini game Hóa học Flutter"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

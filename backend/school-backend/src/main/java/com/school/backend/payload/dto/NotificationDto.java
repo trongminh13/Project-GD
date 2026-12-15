@@ -20,6 +20,8 @@ public class NotificationDto {
     private Boolean isRead;
     private String type;
     private String dataPayload;
+    private String eventDate;
+    private String location;
 
     public String getBody() {
         return content;

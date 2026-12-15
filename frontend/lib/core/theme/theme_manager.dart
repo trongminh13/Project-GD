@@ -39,7 +39,7 @@ class ThemeManager extends ChangeNotifier {
       key: paperBackdropKey,
       assetPath: paperBackdropKey,
       nameVi: 'Giấy Đại Việt',
-      descriptionVi: 'Nền giấy kem cam cổ điển kèm đường kẻ ngang',
+      descriptionVi: 'Nền xanh ngọc nhạt #CCFFFF kèm họa tiết ngôi sao',
     ),
     AppBackgroundItem(
       key: 'school',

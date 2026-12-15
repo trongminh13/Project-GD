@@ -15,10 +15,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -30,25 +29,15 @@ public class MaterialPageController {
     private final MaterialPageService pageService;
 
     /**
-     * Xác thực an toàn thư mục lưu trữ và chống tấn công Path Traversal:
-     * - Tên tệp được lấy 100% từ CSDL (MaterialFile.fileName), tuyệt đối không nhận từ tham số client.
-     * - Chuẩn hóa và kiểm tra tiền tố thư mục gốc uploads/materials.
+     * Xác thực an toàn đường dẫn tên tệp, chống Path Traversal.
      */
-    private Path resolveSafePhysicalPath(MaterialFile mf) {
-        Path resolvedPath;
+    private void validateSafeFileName(MaterialFile mf) {
         try {
-            resolvedPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
+            com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
         } catch (IllegalArgumentException | SecurityException ex) {
             log.error("Cảnh báo bảo mật: Phát hiện Path Traversal cố gắng truy cập: {}", ex.getMessage());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Phát hiện hành vi Path Traversal bất hợp pháp.");
         }
-
-        if (!Files.exists(resolvedPath) || !Files.isReadable(resolvedPath)) {
-            log.warn("Tệp sách không tồn tại trên đĩa: {}", resolvedPath);
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tệp sách PDF trên máy chủ.");
-        }
-
-        return resolvedPath;
     }
 
     /**
@@ -58,17 +47,46 @@ public class MaterialPageController {
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('STUDENT') or hasAuthority('PARENT')")
     public PageInfo getPageInfo(@PathVariable Long fileId, Authentication auth) throws IOException {
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
-        Path pdfPath = resolveSafePhysicalPath(mf);
-        int total = pageService.pageCount(pdfPath);
+        validateSafeFileName(mf);
+        int total = pageService.pageCount(mf);
         return new PageInfo(total);
     }
 
     /**
+     * Trả về V4 Signed URL (nếu GCS bật và trang đã pre-render) hoặc null để client fallback về /pages/{page}
+     */
+    @GetMapping("/pages/{page}/access")
+    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('STUDENT') or hasAuthority('PARENT')")
+    public Map<String, Object> getPageAccess(
+            @PathVariable Long fileId,
+            @PathVariable int page,
+            Authentication auth) {
+        MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
+        validateSafeFileName(mf);
+        String signedUrl = pageService.getPageSignedUrl(mf, page).orElse(null);
+        return signedUrl != null
+                ? Map.of("signedUrl", signedUrl, "version", mf.getVersion())
+                : Map.of("version", mf.getVersion());
+    }
+
+    /**
+     * Cấp batch V4 Signed URLs cho danh sách trang lân cận trong 1 lần gọi (giảm độ trễ lật trang)
+     */
+    @PostMapping("/pages/signed-urls")
+    @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('STUDENT') or hasAuthority('PARENT')")
+    public Map<String, Object> getBatchPageSignedUrls(
+            @PathVariable Long fileId,
+            @RequestBody BatchPagesRequest request,
+            Authentication auth) {
+        MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
+        validateSafeFileName(mf);
+        Map<String, String> urls = pageService.getBatchPageSignedUrls(
+                mf, request != null ? request.pages() : List.of());
+        return Map.of("urls", urls, "version", mf.getVersion());
+    }
+
+    /**
      * Render và truyền tải ảnh của một trang cụ thể (JPEG Streaming)
-     *
-     * @param fileId ID của MaterialFile
-     * @param page   Số trang cần xem (1-indexed)
-     * @param dpi    Chỉ số DPI mong muốn (mặc định 110, tối đa 150)
      */
     @GetMapping("/pages/{page}")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('STUDENT') or hasAuthority('PARENT')")
@@ -79,8 +97,8 @@ public class MaterialPageController {
             Authentication auth) throws IOException {
 
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
-        Path pdfPath = resolveSafePhysicalPath(mf);
-        byte[] jpg = pageService.renderPage(pdfPath, page, dpi, mf.getId(), mf.getVersion());
+        validateSafeFileName(mf);
+        byte[] jpg = pageService.renderPage(mf, page, dpi);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
@@ -91,4 +109,6 @@ public class MaterialPageController {
     }
 
     public record PageInfo(int totalPages) {}
+
+    public record BatchPagesRequest(List<Integer> pages) {}
 }

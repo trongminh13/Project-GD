@@ -22,7 +22,7 @@ class MarksHonorBanner extends StatelessWidget {
         gradient: const LinearGradient(
           colors: [AppColors.honorGradientStart, AppColors.honorGradientEnd],
         ),
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.honorBorder),
       ),
       child: Row(

@@ -1,8 +1,12 @@
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/student_portal_games_section.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_webview_platform.dart';
 
 Widget _mobileHome() {
   return MaterialApp(
@@ -45,10 +49,17 @@ Widget _mobileHome() {
 }
 
 void main() {
-  Future<void> pumpAt(WidgetTester tester, Size size) async {
+  Future<void> pumpAt(
+    WidgetTester tester,
+    Size size, {
+    TargetPlatform platform = TargetPlatform.android,
+  }) async {
+    installFakeWebViewPlatform();
+    debugDefaultTargetPlatformOverride = platform;
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = size;
     addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
@@ -70,9 +81,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
+    expect(find.text('Thử thách Hóa học'), findsOneWidget);
     expect(find.text('Chơi ngay'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('student_portal_game_cover')));
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_physics_cover')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(StudentGameScreen), findsOneWidget);
@@ -85,6 +99,53 @@ void main() {
     expect(find.byType(StudentGameScreen), findsNothing);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
   });
+
+  testWidgets('mobile mở màn hình đúng tên game Hóa học', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('student_portal_game_chemistry_cover')),
+      300,
+    );
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_chemistry_cover')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StudentChemistryGameScreen), findsOneWidget);
+    expect(find.text('Phòng thí nghiệm 3D'), findsOneWidget);
+    expect(find.text('Cứu Bóng Đèn'), findsNothing);
+    expect(
+      find.byKey(const Key('student_chemistry_3d_webview')),
+      findsOneWidget,
+    );
+  });
+
+  for (final platform in <TargetPlatform>[
+    TargetPlatform.linux,
+    TargetPlatform.windows,
+  ]) {
+    testWidgets('$platform dùng fallback thay vì WebView không hỗ trợ', (
+      tester,
+    ) async {
+      await pumpAt(tester, const Size(390, 844), platform: platform);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('student_portal_game_chemistry_cover')),
+        300,
+      );
+      await tester.tap(
+        find.byKey(const Key('student_portal_game_chemistry_cover')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(StudentGameScreen), findsOneWidget);
+      expect(find.byType(StudentChemistryGameScreen), findsNothing);
+      expect(find.text('Trò chơi hiện có trên web'), findsOneWidget);
+    });
+  }
 
   testWidgets('khối trò chơi rộng 320 không overflow', (tester) async {
     tester.view.devicePixelRatio = 1.0;

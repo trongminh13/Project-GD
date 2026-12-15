@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'page_image_window.dart';
@@ -7,7 +11,9 @@ import 'page_image_window.dart';
 import 'book_mock_content_provider.dart';
 
 /// Nguồn ảnh Hybrid cho sách điện tử:
-/// - Khi có `fileId` và kết nối mạng: Tải ảnh trang PDF thật từ backend qua API Streaming (`?dpi=...`)
+/// - Khi có `fileId` và kết nối mạng: Ưu tiên xin batch V4 Signed URLs (cache RAM 55 phút,
+///   Mobile dùng `flutter_cache_manager` theo key tĩnh, Web dùng Browser HTTP Cache),
+///   hoặc fallback sang API Streaming (`/pages/{pageNum}?dpi=...`).
 /// - Khi offline hoặc chạy Demo: Tự động dùng `ui.PictureRecorder` vẽ trang bài học số hóa chuẩn đẹp.
 class MaterialPdfPageImageSource implements PageImageSource {
   final int? fileId;
@@ -15,6 +21,11 @@ class MaterialPdfPageImageSource implements PageImageSource {
   final String baseUrl;
   final Map<String, dynamic> bookData;
   final bool isDarkMode;
+
+  // Cache batch Signed URLs trong phiên đọc (TTL 55 phút) để tránh gọi lại khi lật tới lật lui
+  final Map<int, String> _signedUrlCache = {};
+  DateTime? _signedUrlCacheExpiry;
+  int _cachedVersion = 1;
 
   MaterialPdfPageImageSource({
     this.fileId,
@@ -24,38 +35,138 @@ class MaterialPdfPageImageSource implements PageImageSource {
     this.isDarkMode = false,
   }) : baseUrl = baseUrl ?? ApiConstants.baseUrl;
 
+  Map<String, String> _authHeaders({bool json = false}) {
+    final headers = <String, String>{};
+    if (json) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (jwtToken != null && jwtToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $jwtToken';
+    }
+    return headers;
+  }
+
+  Future<String?> _resolveSignedUrl(int pageNum) async {
+    if (fileId == null || baseUrl.isEmpty) return null;
+
+    final now = DateTime.now();
+    if (_signedUrlCacheExpiry != null && now.isAfter(_signedUrlCacheExpiry!)) {
+      _signedUrlCache.clear();
+      _signedUrlCacheExpiry = null;
+    }
+
+    final cached = _signedUrlCache[pageNum];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+
+    try {
+      final batchPages = <int>[
+        if (pageNum > 1) pageNum - 1,
+        pageNum,
+        pageNum + 1,
+        pageNum + 2,
+      ];
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/materials/files/$fileId/pages/signed-urls'),
+            headers: _authHeaders(json: true),
+            body: jsonEncode({'pages': batchPages}),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (res.statusCode == 200 && res.body.isNotEmpty) {
+        final parsed = jsonDecode(res.body);
+        if (parsed is Map<String, dynamic>) {
+          final ver = parsed['version'];
+          if (ver is int) {
+            _cachedVersion = ver;
+          }
+          final urls = parsed['urls'];
+          if (urls is Map) {
+            urls.forEach((k, v) {
+              final p = int.tryParse(k.toString());
+              if (p != null && v != null && v.toString().isNotEmpty) {
+                _signedUrlCache[p] = v.toString();
+              }
+            });
+            _signedUrlCacheExpiry ??= now.add(const Duration(minutes: 55));
+          }
+        }
+      }
+    } catch (_) {
+      // Bỏ qua lỗi batch để fallback sang stream trực tiếp từ backend
+    }
+
+    return _signedUrlCache[pageNum];
+  }
+
+  Future<Uint8List?> _fetchBytesFromSignedUrl(String signedUrl, int pageNum) async {
+    try {
+      if (kIsWeb) {
+        // Trên Web: không gửi Authorization header để tránh CORS preflight với GCS
+        final res = await http
+            .get(Uri.parse(signedUrl))
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          return res.bodyBytes;
+        }
+      } else {
+        final cacheKey = 'astra_mat_${fileId}_v${_cachedVersion}_p$pageNum';
+        final file = await DefaultCacheManager().getSingleFile(
+          signedUrl,
+          key: cacheKey,
+        );
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty) {
+          return bytes;
+        }
+      }
+    } catch (_) {
+      // Xóa URL lỗi khỏi cache phiên để fallback về backend stream
+      _signedUrlCache.remove(pageNum);
+    }
+    return null;
+  }
+
   @override
   Future<ui.Image> load(int index, {required int targetWidth, bool thumbnail = false}) async {
-    // 1. Thử tải trang PDF thật từ backend nếu có fileId
-    if (fileId != null) {
+    // 1. Thử tải trang PDF thật từ GCS Signed URL hoặc fallback Backend streaming
+    if (fileId != null && !ApiConstants.isDemoMode) {
       final pageNum = index + 1;
       final dpi = thumbnail
           ? 72
           : ((targetWidth * 72 / 595).clamp(72.0, 150.0)).round();
-      final url = '$baseUrl/materials/files/$fileId/pages/$pageNum?dpi=$dpi';
 
-      try {
-        final headers = <String, String>{};
-        if (jwtToken != null && jwtToken!.isNotEmpty) {
-          headers['Authorization'] = 'Bearer $jwtToken';
-        }
-        final res = await http.get(Uri.parse(url), headers: headers)
-            .timeout(const Duration(seconds: 4));
+      Uint8List? imageBytes;
+      final signedUrl = await _resolveSignedUrl(pageNum);
+      if (signedUrl != null) {
+        imageBytes = await _fetchBytesFromSignedUrl(signedUrl, pageNum);
+      }
 
-        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-          final codec = await ui.instantiateImageCodec(
-            res.bodyBytes,
-            targetWidth: targetWidth,
-          );
-          try {
-            final frame = await codec.getNextFrame();
-            return frame.image;
-          } finally {
-            codec.dispose();
+      if (imageBytes == null && baseUrl.isNotEmpty) {
+        final url = '$baseUrl/materials/files/$fileId/pages/$pageNum?dpi=$dpi';
+        try {
+          final res = await http
+              .get(Uri.parse(url), headers: _authHeaders())
+              .timeout(const Duration(seconds: 4));
+          if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+            imageBytes = res.bodyBytes;
           }
+        } catch (_) {}
+      }
+
+      if (imageBytes != null && imageBytes.isNotEmpty) {
+        final codec = await ui.instantiateImageCodec(
+          imageBytes,
+          targetWidth: targetWidth,
+        );
+        try {
+          final frame = await codec.getNextFrame();
+          return frame.image;
+        } finally {
+          codec.dispose();
         }
-      } catch (_) {
-        // Lỗi mạng hoặc server không có file -> chuyển sang fallback vẽ canvas
       }
     }
 

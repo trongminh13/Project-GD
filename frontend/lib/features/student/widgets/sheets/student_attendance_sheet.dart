@@ -1,4 +1,5 @@
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:ashadeep/utils/status_helper.dart';
 import 'package:flutter/material.dart';
 
@@ -6,16 +7,17 @@ void showStudentAttendanceBottomSheet({
   required BuildContext context,
   required List<Map<String, dynamic>> attendance,
 }) {
-  showModalBottomSheet(
+  AdaptivePortalModal.show<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(ctx).size.height * 0.75,
-      ),
-      child: Column(
+    maxWidth: 520,
+    mobileBackgroundColor: Colors.white,
+    mobileShape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+    builder: (ctx, isDesktop) {
+      final content = ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.75,
+        ),
+        child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -89,7 +91,16 @@ void showStudentAttendanceBottomSheet({
           ),
         ],
       ),
-    ),
+    );
+      return isDesktop
+          ? Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: content,
+            )
+          : content;
+    },
   );
 }
 

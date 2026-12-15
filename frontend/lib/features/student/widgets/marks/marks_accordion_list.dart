@@ -101,7 +101,7 @@ class MarksAccordionList extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius: AppColors.cardBorderRadius,
+            borderRadius: BorderRadius.zero,
             border: Border.all(
               color: AppColors.cardBorder,
               width: AppColors.cardBorderWidth,
@@ -120,7 +120,7 @@ class MarksAccordionList extends StatelessWidget {
                         height: 40,
                         decoration: BoxDecoration(
                           color: scoreColor.withValues(alpha: 0.10),
-                          borderRadius: AppColors.cardBorderRadius,
+                          borderRadius: BorderRadius.zero,
                         ),
                         child: Icon(
                           _getSubjectIcon(sub.subjectName),
@@ -187,7 +187,7 @@ class MarksAccordionList extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: scoreColor.withValues(alpha: 0.10),
-                                borderRadius: AppColors.cardBorderRadius,
+                                borderRadius: BorderRadius.zero,
                               ),
                               child: Text(
                                 classification,
@@ -220,7 +220,7 @@ class MarksAccordionList extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.surfaceAlt,
-                                borderRadius: AppColors.cardBorderRadius,
+                                borderRadius: BorderRadius.zero,
                                 border: Border.all(
                                   color: AppColors.cardBorder,
                                   width: 0.8,
@@ -245,7 +245,7 @@ class MarksAccordionList extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.successContainerOf(context),
-                            borderRadius: AppColors.cardBorderRadius,
+                            borderRadius: BorderRadius.zero,
                             border: Border.all(
                               color: AppColors.successOf(
                                 context,
@@ -459,7 +459,7 @@ class MarksAccordionList extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.cardBorder, width: 1.0),
       ),
       child: LayoutBuilder(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ashadeep/core/models/markbook.dart';
+import 'package:ashadeep/features/student/data/student_demo_data.dart';
 import 'package:ashadeep/core/theme/app_colors.dart' as core;
 import 'package:ashadeep/features/student/widgets/markbook_table_widget.dart';
 import 'package:ashadeep/features/student/widgets/marks/marks_criteria_card.dart';
@@ -362,6 +363,108 @@ void main() {
 
       expect(colors, contains(sentinel));
       expect(colors, isNot(contains(const Color(0xFF1E1E2E))));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Adaptive 3-level Markbook Demo Data', () {
+    test('buildAdaptiveMarkbook resolves PRIMARY, SECONDARY, HIGH_SCHOOL from grade even without educationLevel', () {
+      final primary = StudentDemoData.buildAdaptiveMarkbook({'grade': '1', 'name': 'An'});
+      expect(primary.educationLevel, equals('PRIMARY'));
+      expect(primary.subjects.length, equals(9));
+      expect(primary.subjects.first.semester1, isNotNull);
+      expect(primary.subjects.first.semester2, isNotNull);
+      expect(primary.subjects.first.yearAvg, isNotNull);
+
+      final secondary = StudentDemoData.buildAdaptiveMarkbook({'grade': '6', 'name': 'Bình'});
+      expect(secondary.educationLevel, equals('SECONDARY'));
+      expect(secondary.subjects.length, equals(11));
+      expect(secondary.subjects.first.semester1, isNotNull);
+      expect(secondary.subjects.first.semester2, isNotNull);
+      expect(secondary.subjects.first.yearAvg, isNotNull);
+
+      final high = StudentDemoData.buildAdaptiveMarkbook({'grade': '10', 'name': 'Chi'});
+      expect(high.educationLevel, equals('HIGH_SCHOOL'));
+      expect(high.subjects, isNotEmpty);
+      expect(high.subjects.first.semester1, isNotNull);
+      expect(high.subjects.first.semester2, isNotNull);
+      expect(high.subjects.first.yearAvg, isNotNull);
+    });
+
+    testWidgets('mặc định hiển thị bảng lưới ô vuông học bạ và chuyển sang thẻ mở rộng vẫn mở sẵn', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const gridMarkbook = StudentMarkbook(
+        studentId: 9,
+        studentName: 'Học sinh Grid',
+        educationLevel: 'HIGH_SCHOOL',
+        educationLevelDisplayName: 'THPT',
+        subjects: [
+          SubjectMarkbook(
+            subjectId: 1,
+            subjectName: 'Toán',
+            semester1: SemesterMark(
+              semester: 1,
+              txScores: [9.0, 10.0, 9.5],
+              gkScore: 9.0,
+              ckScore: 9.5,
+              avg: 9.4,
+            ),
+          ),
+          SubjectMarkbook(
+            subjectId: 2,
+            subjectName: 'Văn',
+            semester1: SemesterMark(semester: 1, avg: 8.5),
+          ),
+          SubjectMarkbook(
+            subjectId: 3,
+            subjectName: 'Anh',
+            semester1: SemesterMark(semester: 1, avg: 7.0),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.from(
+            colorScheme: const ColorScheme.light(primary: core.AppColors.primary),
+          ),
+          themeAnimationDuration: Duration.zero,
+          home: Scaffold(
+            body: StudentMarksTab(
+              markbook: gridMarkbook,
+              level: 'HIGH_SCHOOL',
+              classTeacher: 'Cô Hoa',
+              rawMarks: const [],
+              onRefresh: () async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Mặc định là bảng lưới Table với các ô TX tách rời (9, 10, 9.5)
+      expect(find.byType(Table), findsOneWidget);
+      expect(find.text('Điểm TX (HK1)'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+
+      // Chuyển sang chế độ thẻ mở rộng
+      await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsNWidgets(3));
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+
+      await tester.ensureVisible(find.text('Toán'));
+      await tester.tap(find.text('Toán'));
+      await tester.pump();
+
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
   });

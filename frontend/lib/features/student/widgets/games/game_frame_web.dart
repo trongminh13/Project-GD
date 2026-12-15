@@ -5,22 +5,39 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 const String kGameFrameViewType = 'student_game_frame';
+final Set<String> _registeredGameFrameTypes = <String>{};
 
-void ensureGameFrameRegistered() {
-  platformViewRegistry.registerViewFactory(kGameFrameViewType, (int viewId) {
-    final iframe = web.HTMLIFrameElement()
-      ..setAttribute('src', 'games/cuu-bong-den.html')
-      ..setAttribute('style', 'border: none;');
-    return iframe;
+String _gameFrameViewType(String gameFile) {
+  final slug = gameFile.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+  return '${kGameFrameViewType}_$slug';
+}
+
+void ensureGameFrameRegistered(String gameFile, String gameTitle) {
+  final viewType = _gameFrameViewType(gameFile);
+  if (!_registeredGameFrameTypes.add(viewType)) return;
+
+  platformViewRegistry.registerViewFactory(viewType, (int viewId) {
+    return web.HTMLIFrameElement()
+      ..setAttribute('src', 'games/$gameFile')
+      ..setAttribute('title', gameTitle)
+      ..setAttribute('style', 'border: none; width: 100%; height: 100%;');
   });
 }
 
 class GameFrame extends StatelessWidget {
-  const GameFrame({super.key});
+  final String gameTitle;
+  final String gameFile;
+
+  const GameFrame({
+    super.key,
+    this.gameTitle = 'Cứu Bóng Đèn',
+    this.gameFile = 'cuu-bong-den.html',
+  });
 
   @override
   Widget build(BuildContext context) {
-    ensureGameFrameRegistered();
-    return HtmlElementView(viewType: kGameFrameViewType);
+    final viewType = _gameFrameViewType(gameFile);
+    ensureGameFrameRegistered(gameFile, gameTitle);
+    return HtmlElementView(viewType: viewType);
   }
 }

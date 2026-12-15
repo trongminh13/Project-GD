@@ -1,17 +1,33 @@
 package com.school.backend.service;
 
+import com.google.cloud.storage.StorageException;
 import com.school.backend.entity.*;
 import com.school.backend.payload.request.MaterialCreateRequest;
 import com.school.backend.repository.*;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
+import java.io.IOException;
 import java.util.*;
 
 @Service
 public class MaterialService {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MaterialService.class);
+
+    @Autowired(required = false)
+    private ApplicationEventPublisher applicationEventPublisher;
 
     @Autowired
     private MaterialRepository materialRepository;
@@ -46,10 +62,15 @@ public class MaterialService {
     @Autowired
     private PdfPreRenderJob pdfPreRenderJob;
 
+    @Autowired(required = false)
+    private TeachingAssignmentRepository teachingAssignmentRepository;
+
     @Transactional
     public Material createMaterial(MaterialCreateRequest req, String teacherUsername) {
         Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
-                .orElseThrow(() -> new AccessDeniedException("Hồ sơ giáo viên không tồn tại."));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Tài khoản chưa có hồ sơ giáo viên để đứng tên tải tài liệu."));
 
         Subject subject = subjectRepository.findById(req.getSubjectId())
                 .orElseThrow(() -> new IllegalArgumentException("Môn học không tồn tại."));
@@ -74,28 +95,327 @@ public class MaterialService {
             file = materialFileRepository.save(file);
 
             if ("PUBLISHED".equals(saved.getStatus())) {
-                pdfPreRenderJob.preRenderAllPages(file.getId());
+                schedulePreRenderAfterCommit(file.getId());
             }
         }
 
-        if (req.getTargetClassIds() != null) {
-            for (Long classId : req.getTargetClassIds()) {
-                schoolClassRepository.findById(classId).ifPresent(sc -> {
-                    MaterialClass mc = new MaterialClass();
-                    mc.setMaterial(saved);
-                    mc.setSchoolClass(sc);
-                    materialClassRepository.save(mc);
-                });
-            }
-        }
+        saveTargetClasses(saved, req.getTargetClassIds());
 
         return materialRepository.findById(saved.getId()).orElse(saved);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public Material uploadMaterialPdf(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            MultipartFile file) throws IOException {
+        return uploadMaterialPdf(teacherUsername, title, description, subjectId, classIds, null, file);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Material uploadMaterialPdf(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String requestedEducationLevel,
+            MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn tệp PDF để tải lên.");
+        }
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
+        if (!originalName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ định dạng tệp PDF (.pdf).");
+        }
+        byte[] pdfBytes = file.getBytes();
+        if (pdfBytes.length < 5
+                || pdfBytes[0] != '%'
+                || pdfBytes[1] != 'P'
+                || pdfBytes[2] != 'D'
+                || pdfBytes[3] != 'F'
+                || pdfBytes[4] != '-') {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung tệp không phải định dạng PDF hợp lệ.");
+        }
+
+        int totalPages;
+        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            totalPages = doc.getNumberOfPages();
+            if (totalPages <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF không có trang hợp lệ.");
+            }
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF bị hỏng hoặc không thể đọc cấu trúc.");
+        }
+
+        Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Tài khoản chưa có hồ sơ giáo viên để đứng tên tải tài liệu."));
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
+
+        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds);
+        if (authorizedClasses.size() > 1) {
+            long distinctLevelCount = authorizedClasses.stream()
+                    .map(sc -> com.school.backend.enums.EducationLevel.fromGrade(sc.getGrade()).toStorageFolder())
+                    .distinct()
+                    .count();
+            if (distinctLevelCount > 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Không thể gán cùng một tài liệu cho các lớp thuộc nhiều cấp học khác nhau.");
+            }
+        }
+
+        Material m = new Material();
+        m.setSubject(subject);
+        m.setCreatedByTeacher(teacher);
+        m.setTitle(title != null ? title.trim() : originalName);
+        m.setDescription(description);
+        m.setStatus("PUBLISHED");
+        Material saved = materialRepository.save(m);
+
+        String levelFolder = resolveStorageLevelFolder(authorizedClasses, requestedEducationLevel);
+        String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(originalName);
+        MaterialFile mf = new MaterialFile();
+        mf.setMaterial(saved);
+        mf.setFileName(safeFileName);
+        mf.setEducationLevel(levelFolder);
+        mf.setFileUrl("blob://materials/raw/" + levelFolder + "/" + safeFileName);
+        mf.setPageCount(totalPages);
+        mf.setRenderStatus("PROCESSING");
+        mf.setVersion(1);
+        mf = materialFileRepository.save(mf);
+        if (saved.getFiles() != null) {
+            saved.getFiles().add(mf);
+        }
+
+        final Long uploadedFileId = mf.getId();
+        try {
+            blobStore().saveRawPdf(uploadedFileId, levelFolder, safeFileName, pdfBytes);
+        } catch (StorageException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Không thể lưu tệp PDF lên Google Cloud Storage. Vui lòng kiểm tra cấu hình quyền bucket.");
+        }
+
+        registerRollbackBlobCleanup(uploadedFileId, levelFolder);
+        for (SchoolClass sc : authorizedClasses) {
+            MaterialClass mc = new MaterialClass();
+            mc.setMaterial(saved);
+            mc.setSchoolClass(sc);
+            MaterialClass savedMc = materialClassRepository.save(mc);
+            if (saved.getTargetClasses() != null) {
+                saved.getTargetClasses().add(savedMc);
+            }
+        }
+        schedulePreRenderAfterCommit(uploadedFileId);
+
+        return materialRepository.findById(saved.getId()).orElse(saved);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteMaterial(Long materialId, Authentication auth) {
+        Material material = materialRepository.findById(materialId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tài liệu không tồn tại."));
+
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            String ownerUsername = material.getCreatedByTeacher() != null
+                    && material.getCreatedByTeacher().getUser() != null
+                    ? material.getCreatedByTeacher().getUser().getUsername()
+                    : null;
+            if (auth == null || ownerUsername == null || !ownerUsername.equals(auth.getName())) {
+                throw new AccessDeniedException("Bạn không có quyền xóa tài liệu của giáo viên khác.");
+            }
+        }
+
+        List<MaterialFile> files = materialFileRepository.findByMaterialId(materialId);
+        List<MaterialBlobsCleanupEvent.FileCleanupTarget> cleanupTargets = files.stream()
+                .filter(f -> f.getId() != null)
+                .map(f -> new MaterialBlobsCleanupEvent.FileCleanupTarget(f.getId(), f.getEducationLevel()))
+                .toList();
+        materialFileRepository.deleteAll(files);
+
+        List<MaterialClass> classLinks = materialClassRepository.findByMaterialId(materialId);
+        materialClassRepository.deleteAll(classLinks);
+        materialRepository.delete(material);
+
+        if (!cleanupTargets.isEmpty()) {
+            if (applicationEventPublisher != null) {
+                applicationEventPublisher.publishEvent(new MaterialBlobsCleanupEvent(materialId, cleanupTargets));
+            } else {
+                for (MaterialBlobsCleanupEvent.FileCleanupTarget target : cleanupTargets) {
+                    try {
+                        deleteMaterialFileBlobs(target.fileId(), target.educationLevel());
+                    } catch (Exception ex) {
+                        log.warn("[MaterialDelete] Không thể dọn blob trên kho lưu trữ cho fileId={}: {}", target.fileId(), ex.getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    private String resolveStorageLevelFolder(List<SchoolClass> authorizedClasses, String requestedEducationLevel) {
+        if (authorizedClasses != null && !authorizedClasses.isEmpty()) {
+            return com.school.backend.enums.EducationLevel
+                    .fromGrade(authorizedClasses.get(0).getGrade())
+                    .toStorageFolder();
+        }
+        String normalized = com.school.backend.enums.EducationLevel.normalizeStorageFolder(requestedEducationLevel);
+        return normalized != null ? normalized : "shared";
+    }
+
+    private List<SchoolClass> resolveAndValidateTargetClasses(Teacher teacher, List<Long> classIds) {
+        if (classIds == null || classIds.isEmpty()) {
+            return List.of();
+        }
+        List<SchoolClass> result = new ArrayList<>();
+        for (Long classId : classIds) {
+            if (classId == null) continue;
+            SchoolClass sc = schoolClassRepository.findById(classId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lớp học không tồn tại."));
+            if (!isTeacherAuthorizedForClass(teacher, sc)) {
+                throw new AccessDeniedException("Bạn không có quyền gắn tài liệu cho lớp này.");
+            }
+            result.add(sc);
+        }
+        return result;
+    }
+
+    private boolean isTeacherAuthorizedForClass(Teacher teacher, SchoolClass sc) {
+        if (teacher == null || teacher.getId() == null || sc == null) {
+            return false;
+        }
+        Teacher homeroom = sc.getEffectiveHomeroomTeacher();
+        if (homeroom != null && teacher.getId().equals(homeroom.getId())) {
+            return true;
+        }
+        if (teachingAssignmentRepository != null) {
+            return !teachingAssignmentRepository
+                    .findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(teacher.getId(), sc.getId())
+                    .isEmpty();
+        }
+        return false;
+    }
+
+    private void registerRollbackBlobCleanup(Long fileId, String educationLevel) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        try {
+                            deleteMaterialFileBlobs(fileId, educationLevel);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    public Map<String, Object> getStorageStatus() {
+        boolean cloudEnabled = blobStore().isCloudEnabled();
+        return Map.of(
+                "cloudEnabled", cloudEnabled,
+                "storageMode", cloudEnabled ? "GCS" : "LOCAL");
+    }
+
+    public List<Map<String, Object>> getAuthorizedClassesForTeacher(Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()))) {
+            return schoolClassRepository.findAll().stream()
+                    .map(this::toAuthorizedClassDto)
+                    .toList();
+        }
+        return getAuthorizedClassesForTeacher(auth != null ? auth.getName() : null);
+    }
+
+    public List<Map<String, Object>> getAuthorizedClassesForTeacher(String teacherUsername) {
+        Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Tài khoản chưa có hồ sơ giáo viên để đứng tên tải tài liệu."));
+        Map<Long, SchoolClass> uniqueClasses = new LinkedHashMap<>();
+        for (SchoolClass sc : schoolClassRepository.findByClassTeacherId(teacher.getId())) {
+            uniqueClasses.put(sc.getId(), sc);
+        }
+        for (SchoolClass sc : schoolClassRepository.findAll()) {
+            Teacher effective = sc.getEffectiveHomeroomTeacher();
+            if (effective != null && teacher.getId().equals(effective.getId())) {
+                uniqueClasses.put(sc.getId(), sc);
+            }
+        }
+        if (teachingAssignmentRepository != null) {
+            for (TeachingAssignment ta : teachingAssignmentRepository
+                    .findByTeacherIdAndAcademicYearIsCurrentTrue(teacher.getId())) {
+                if (ta.getSchoolClass() != null) {
+                    uniqueClasses.put(ta.getSchoolClass().getId(), ta.getSchoolClass());
+                }
+            }
+        }
+        return uniqueClasses.values().stream()
+                .map(this::toAuthorizedClassDto)
+                .toList();
+    }
+
+    private Map<String, Object> toAuthorizedClassDto(SchoolClass sc) {
+        Map<String, Object> dto = new LinkedHashMap<>();
+        dto.put("id", sc.getId());
+        dto.put("name", "Lớp " + sc.getName());
+        dto.put("grade", sc.getGrade());
+        dto.put("educationLevel", com.school.backend.enums.EducationLevel
+                .fromGrade(sc.getGrade())
+                .toStorageFolder());
+        return dto;
+    }
+
+    private void saveTargetClasses(Material saved, List<Long> classIds) {
+        if (classIds == null) return;
+        for (Long classId : classIds) {
+            if (classId == null) continue;
+            schoolClassRepository.findById(classId).ifPresent(sc -> {
+                MaterialClass mc = new MaterialClass();
+                mc.setMaterial(saved);
+                mc.setSchoolClass(sc);
+                materialClassRepository.save(mc);
+            });
+        }
+    }
+
+    private void schedulePreRenderAfterCommit(Long fileId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    pdfPreRenderJob.preRenderAllPages(fileId);
+                }
+            });
+        } else {
+            pdfPreRenderJob.preRenderAllPages(fileId);
+        }
+    }
+
     public List<Material> getMyMaterials(String teacherUsername) {
         Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
-                .orElseThrow(() -> new AccessDeniedException("Hồ sơ giáo viên không tồn tại."));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Tài khoản chưa có hồ sơ giáo viên để đứng tên tải tài liệu."));
         return materialRepository.findByCreatedByTeacherIdOrderByCreatedAtDesc(teacher.getId());
+    }
+
+    public List<Material> getMyMaterials(Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()))) {
+            return materialRepository.findAll();
+        }
+        return getMyMaterials(auth != null ? auth.getName() : null);
     }
 
     public List<Map<String, Object>> getMaterialsForStudent(String studentUsername) {
@@ -147,6 +467,24 @@ public class MaterialService {
         return result;
     }
 
+    @Autowired(required = false)
+    private MaterialBlobStore materialBlobStore;
+
+    private MaterialBlobStore blobStore() {
+        return materialBlobStore != null ? materialBlobStore : new LocalMaterialBlobStore();
+    }
+
+    /**
+     * Xóa toàn bộ blob (PDF gốc + trang pre-render) của một MaterialFile khi xóa hoặc cập nhật phiên bản.
+     */
+    public void deleteMaterialFileBlobs(Long fileId) {
+        blobStore().deleteFileBlobs(fileId);
+    }
+
+    public void deleteMaterialFileBlobs(Long fileId, String educationLevel) {
+        blobStore().deleteFileBlobs(fileId, educationLevel);
+    }
+
     public org.springframework.http.ResponseEntity<?> downloadFile(Long fileId, org.springframework.security.core.Authentication auth) {
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
         String fileUrl = mf.getFileUrl();
@@ -156,19 +494,26 @@ public class MaterialService {
                     .build();
         }
 
-        try {
-            java.nio.file.Path baseDir = com.school.backend.util.MaterialPathUtils.getMaterialsBaseDir();
-            java.nio.file.Files.createDirectories(baseDir);
-            java.nio.file.Path resolvedPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
+        // Nếu đang bật GCS và file PDF gốc có trên GCS, chuyển hướng sang V4 Signed URL
+        java.util.Optional<String> signedPdfUrl = blobStore().generateRawPdfSignedUrl(
+                mf.getId(), mf.getEducationLevel(), mf.getFileName());
+        if (signedPdfUrl.isPresent()) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
+                    .location(java.net.URI.create(signedPdfUrl.get()))
+                    .build();
+        }
 
-            if (!java.nio.file.Files.exists(resolvedPath) || !java.nio.file.Files.isReadable(resolvedPath)) {
+        try {
+            java.util.Optional<byte[]> rawPdfOpt = blobStore().loadRawPdf(
+                    mf.getId(), mf.getEducationLevel(), mf.getFileName());
+            if (rawPdfOpt.isEmpty()) {
                 return org.springframework.http.ResponseEntity.notFound().build();
             }
 
-            String safeDownloadName = resolvedPath.getFileName().toString();
-            org.springframework.core.io.Resource resource = new org.springframework.core.io.UrlResource(resolvedPath.toUri());
+            String safeDownloadName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(mf.getFileName());
+            org.springframework.core.io.Resource resource = new org.springframework.core.io.ByteArrayResource(rawPdfOpt.get());
             return org.springframework.http.ResponseEntity.ok()
-                    .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
                     .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeDownloadName + "\"")
                     .body(resource);
         } catch (java.io.IOException e) {

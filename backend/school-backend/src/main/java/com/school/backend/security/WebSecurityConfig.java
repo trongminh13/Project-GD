@@ -66,6 +66,7 @@ public class WebSecurityConfig {
                         .requestMatchers("/api/auth/admin/**").hasAuthority("ADMIN")
                         .requestMatchers("/api/auth/change-password").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/api/test/**").hasAuthority("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/attendance/mark")
                         .hasAnyAuthority("ADMIN", "TEACHER")

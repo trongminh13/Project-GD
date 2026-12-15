@@ -4,10 +4,10 @@ import com.school.backend.entity.MaterialFile;
 import com.school.backend.repository.MaterialFileRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -21,10 +21,7 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Iterator;
 import java.util.List;
@@ -36,10 +33,10 @@ import java.util.concurrent.Semaphore;
 @Service
 public class PdfPreRenderJob {
 
-    private static final int RENDER_DPI   = 120; // Độ phân giải tối ưu cho màn hình di động
+    private static final int RENDER_DPI   = 150; // Độ phân giải sắc nét khi zoom công thức Toán/Lý/Hóa
     private static final int MAX_FILE_MB  = 200; // Giới hạn kích thước file an toàn
     private static final int MAX_PAGES    = 400; // Giới hạn số trang xử lý
-    private static final int JPEG_QUALITY = 80;  // 80% chất lượng cân bằng dung lượng và độ sắc nét
+    private static final int JPEG_QUALITY = 85;  // 85% chất lượng cân bằng dung lượng và độ sắc nét
 
     private final MaterialFileRepository materialFileRepository;
     private final Semaphore pdfRenderSemaphore;
@@ -86,6 +83,13 @@ public class PdfPreRenderJob {
         return CompletableFuture.completedFuture(null);
     }
 
+    @Autowired(required = false)
+    private MaterialBlobStore materialBlobStore;
+
+    private MaterialBlobStore blobStore() {
+        return materialBlobStore != null ? materialBlobStore : new LocalMaterialBlobStore();
+    }
+
     /**
      * Thực thi render từng trang PDF sang JPEG; dùng chung cho cả backfill lẫn gọi @Async từ ngoài.
      */
@@ -95,75 +99,112 @@ public class PdfPreRenderJob {
             return;
         }
 
-        Path baseDir = com.school.backend.util.MaterialPathUtils.getMaterialsBaseDir();
-        Path pdfPath;
+        MaterialBlobStore store = blobStore();
+        final String educationLevel = mf.getEducationLevel();
+        byte[] pdfBytes;
         try {
-            pdfPath = com.school.backend.util.MaterialPathUtils.resolveSafeMaterialPath(mf.getFileName());
-        } catch (IllegalArgumentException | SecurityException ex) {
+            pdfBytes = store.loadRawPdf(materialFileId, educationLevel, mf.getFileName()).orElse(null);
+        } catch (Exception ex) {
             log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
+            markFailed(mf, "Đường dẫn tệp PDF không hợp lệ: " + ex.getMessage());
             return;
         }
-        Path outputDir = baseDir.resolve("pages/" + materialFileId);
 
-        if (!Files.exists(pdfPath)) {
-            log.warn("[PreRender] Tệp PDF không tồn tại trên đĩa: {}", pdfPath);
+        if (pdfBytes == null || pdfBytes.length == 0) {
+            log.warn("[PreRender] Tệp PDF không tồn tại cho materialFileId={}", materialFileId);
+            markFailed(mf, "Không tìm thấy tệp PDF gốc trên kho lưu trữ.");
             return;
         }
 
         try {
-            long fileMb = Files.size(pdfPath) / (1024 * 1024);
+            long fileMb = pdfBytes.length / (1024L * 1024L);
             if (fileMb > MAX_FILE_MB) {
                 log.warn("[PreRender] File {} dung lượng {}MB vượt ngưỡng cho phép {}MB", materialFileId, fileMb, MAX_FILE_MB);
+                markFailed(mf, "Dung lượng tệp vượt ngưỡng xử lý (" + MAX_FILE_MB + "MB).");
                 return;
             }
-            Files.createDirectories(outputDir);
 
-            // PDFBox 3.x: Sử dụng RandomAccessReadBufferedFile nạp buffer từ đĩa
-            try (RandomAccessReadBufferedFile source = new RandomAccessReadBufferedFile(pdfPath.toFile());
-                 PDDocument doc = Loader.loadPDF(source)) {
-
+            try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
                 int totalPages = doc.getNumberOfPages();
                 if (totalPages > MAX_PAGES) {
                     log.warn("[PreRender] File {} có {} trang vượt giới hạn {} trang", materialFileId, totalPages, MAX_PAGES);
+                    markFailed(mf, "Số trang PDF vượt giới hạn xử lý (" + MAX_PAGES + " trang).");
                     return;
                 }
 
                 PDFRenderer renderer = new PDFRenderer(doc);
                 int renderedSuccessCount = 0;
                 for (int i = 0; i < totalPages; i++) {
-                    Path imgPath = outputDir.resolve("p" + (i + 1) + ".jpg");
-                    if (Files.exists(imgPath)) {
+                    if (!materialFileRepository.existsById(materialFileId)) {
+                        log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trong lúc render trang {}, dừng và dọn blob.", materialFileId, i + 1);
+                        safeCleanupOrphanedBlobs(store, materialFileId, educationLevel);
+                        return;
+                    }
+                    int pageNum = i + 1;
+                    if (store.renderedPageExists(materialFileId, educationLevel, pageNum)) {
                         renderedSuccessCount++;
                         continue; // Bỏ qua nếu đã render từ trước
                     }
 
                     try {
                         pdfRenderSemaphore.acquire();
+                        BufferedImage img = null;
                         try {
-                            BufferedImage img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
-                            saveJpeg(img, imgPath.toFile(), JPEG_QUALITY);
+                            img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
+                            byte[] jpegBytes = encodeJpegBytes(img, JPEG_QUALITY);
+                            store.saveRenderedPage(materialFileId, educationLevel, pageNum, jpegBytes);
                             renderedSuccessCount++;
                         } finally {
+                            if (img != null) {
+                                img.flush();
+                            }
                             pdfRenderSemaphore.release();
                         }
                     } catch (Exception pageEx) {
-                        log.warn("[PreRender] Bỏ qua trang {} của fileId={} do lỗi render: {}", (i + 1), materialFileId, pageEx.getMessage());
+                        log.warn("[PreRender] Bỏ qua trang {} của fileId={} do lỗi render: {}", pageNum, materialFileId, pageEx.getMessage());
                     }
                 }
 
+                if (!materialFileRepository.existsById(materialFileId)) {
+                    log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trước khi lưu trạng thái READY, dừng và dọn blob.", materialFileId);
+                    safeCleanupOrphanedBlobs(store, materialFileId, educationLevel);
+                    return;
+                }
+
                 if (renderedSuccessCount > 0) {
+                    mf.setPageCount(totalPages);
+                    mf.setRenderStatus("READY");
+                    mf.setErrorMessage(null);
                     mf.setRenderedAt(LocalDateTime.now());
                     materialFileRepository.save(mf);
-                    log.info("[PreRender] Hoàn thành pre-render {}/{} trang cho fileId={}", renderedSuccessCount, totalPages, materialFileId);
+                    log.info("[PreRender] Hoàn thành pre-render {}/{} trang cho fileId={} (cloud={})",
+                            renderedSuccessCount, totalPages, materialFileId, store.isCloudEnabled());
+                } else {
+                    markFailed(mf, "Không thể render trang nào từ tệp PDF.");
                 }
             }
 
         } catch (Exception e) {
             log.error("[PreRender] Lỗi trong quá trình pre-render fileId={}: {}", materialFileId, e.getMessage(), e);
+            markFailed(mf, "Lỗi đọc/tách trang PDF: " + e.getMessage());
         }
     }
 
-    private void saveJpeg(BufferedImage img, File dest, int quality) throws IOException {
+    private void safeCleanupOrphanedBlobs(MaterialBlobStore store, Long materialFileId, String educationLevel) {
+        try {
+            store.deleteFileBlobs(materialFileId, educationLevel);
+        } catch (Exception ex) {
+            log.warn("[PreRender] Không thể dọn blob lọt khe cho materialFileId={}: {}", materialFileId, ex.getMessage());
+        }
+    }
+
+    private void markFailed(MaterialFile mf, String reason) {
+        mf.setRenderStatus("FAILED");
+        mf.setErrorMessage(reason);
+        materialFileRepository.save(mf);
+    }
+
+    private byte[] encodeJpegBytes(BufferedImage img, int quality) throws IOException {
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
         if (!writers.hasNext()) {
             throw new IllegalStateException("Không tìm thấy JPEG ImageWriter trong JVM");
@@ -173,11 +214,13 @@ public class PdfPreRenderJob {
         param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
         param.setCompressionQuality(quality / 100f);
 
-        try (ImageOutputStream ios = ImageIO.createImageOutputStream(dest)) {
+        try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+             ImageOutputStream ios = ImageIO.createImageOutputStream(baos)) {
             writer.setOutput(ios);
             writer.write(null, new IIOImage(img, null, null), param);
-        } finally {
             writer.dispose();
+            ios.flush();
+            return baos.toByteArray();
         }
     }
 }

@@ -43,23 +43,26 @@ public enum EducationLevel {
         return defaultSchoolName;
     }
 
+    private static final java.util.regex.Pattern FIRST_NUMBER_PATTERN =
+            java.util.regex.Pattern.compile("\\d+");
+
     /**
      * Suy diễn cấp bậc học dựa trên khối lớp (grade).
-     * Hỗ trợ các định dạng như: "1", "3", "10", "3A", "10-A1".
+     * Hỗ trợ các định dạng như: "1", "3", "10", "3A1", "6A1", "10-A1".
      */
     public static EducationLevel fromGrade(String gradeStr) {
         if (gradeStr == null || gradeStr.trim().isEmpty()) {
             return PRIMARY;
         }
 
-        // Tách phần số từ chuỗi grade (ví dụ "10A1" -> "10")
-        String numericOnly = gradeStr.replaceAll("[^0-9]", "");
-        if (numericOnly.isEmpty()) {
+        // Chỉ tách cụm chữ số đầu tiên (ví dụ "3A1" -> "3", "6A1" -> "6", "10-A1" -> "10")
+        java.util.regex.Matcher matcher = FIRST_NUMBER_PATTERN.matcher(gradeStr);
+        if (!matcher.find()) {
             return PRIMARY;
         }
 
         try {
-            int grade = Integer.parseInt(numericOnly);
+            int grade = Integer.parseInt(matcher.group());
             if (grade <= 5) {
                 return PRIMARY;
             } else if (grade <= 9) {
@@ -70,5 +73,30 @@ public enum EducationLevel {
         } catch (NumberFormatException e) {
             return PRIMARY;
         }
+    }
+
+    /**
+     * Tên thư mục lưu trữ chuẩn trên GCS / Local (không chứa khoảng trắng).
+     */
+    public String toStorageFolder() {
+        return switch (this) {
+            case PRIMARY -> "primary";
+            case SECONDARY -> "secondary";
+            case HIGH_SCHOOL -> "high_school";
+        };
+    }
+
+    /**
+     * Chuẩn hóa và kiểm tra tên thư mục cấp học hợp lệ (chống path traversal).
+     */
+    public static String normalizeStorageFolder(String rawLevel) {
+        if (rawLevel == null || rawLevel.isBlank()) {
+            return null;
+        }
+        String normalized = rawLevel.trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (normalized) {
+            case "primary", "secondary", "high_school", "shared" -> normalized;
+            default -> null;
+        };
     }
 }

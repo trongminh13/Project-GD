@@ -126,6 +126,30 @@ class LeaveRequestService {
     }
   }
 
+  /// Phụ huynh hủy đơn nghỉ phép đang chờ duyệt (PENDING -> CANCELLED)
+  Future<Map<String, dynamic>> cancelLeaveRequest(int requestId) async {
+    if (_isDemoMode) {
+      for (final item in _demoPendingRequests) {
+        if (item['id'] == requestId) {
+          item['status'] = 'CANCELLED';
+        }
+      }
+      return {
+        'success': true,
+        'data': {'id': requestId, 'status': 'CANCELLED'},
+      };
+    }
+    try {
+      final data = await _apiClient.put(
+        '/leave-requests/$requestId/cancel',
+        policy: ApiTimeoutPolicy.mutation,
+      );
+      return {'success': true, 'data': data};
+    } catch (e) {
+      return {'success': false, 'message': 'Không thể hủy đơn: $e'};
+    }
+  }
+
   /// Lấy lịch sử nghỉ phép của một học sinh cụ thể
   Future<List<dynamic>> getStudentLeaveHistory(int studentId) async {
     try {

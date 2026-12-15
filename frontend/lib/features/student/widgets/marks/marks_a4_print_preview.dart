@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 
 /// Trả về dữ liệu thật khi có, ngược lại là gạch ngang — không bịa dữ liệu.
 String _display(String? value) =>
@@ -12,25 +13,15 @@ void showReportCardPreviewModal(
   StudentMarkbook markbook,
   int selectedSemester,
 ) {
-  showModalBottomSheet(
+  AdaptivePortalModal.show<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
+    maxWidth: 720,
+    mobileBackgroundColor: Colors.white,
+    mobileShape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (ctx) {
-      return DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        maxChildSize: 0.95,
-        minChildSize: 0.5,
-        builder: (_, scrollController) {
-          return Container(
-            padding: const EdgeInsets.all(20),
-            child: ListView(
-              controller: scrollController,
-              children: [
+    builder: (ctx, isDesktop) {
+      List<Widget> buildChildren() => [
                 Center(
                   child: Container(
                     width: 40,
@@ -146,7 +137,34 @@ void showReportCardPreviewModal(
                     shape: const RoundedRectangleBorder(borderRadius: AppColors.cardBorderRadius),
                   ),
                 ),
-              ],
+              ];
+
+      if (isDesktop) {
+        return Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ListView(
+              shrinkWrap: true,
+              children: buildChildren(),
+            ),
+          ),
+        );
+      }
+
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        minChildSize: 0.5,
+        builder: (_, scrollController) {
+          return Container(
+            padding: const EdgeInsets.all(20),
+            child: ListView(
+              controller: scrollController,
+              children: buildChildren(),
             ),
           );
         },

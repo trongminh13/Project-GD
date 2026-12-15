@@ -18,7 +18,10 @@ class SendNoticesScreen extends StatefulWidget {
 class _SendNoticesScreenState extends State<SendNoticesScreen> {
   final _titleController = TextEditingController();
   final _messageController = TextEditingController();
+  final _eventDateController = TextEditingController();
+  final _locationController = TextEditingController();
   bool _isSending = false;
+  String _selectedType = 'ANNOUNCEMENT';
   String _selectedAudience = 'Toàn trường';
   final List<String> _audiences = [
     'Toàn trường',
@@ -33,6 +36,8 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
   void dispose() {
     _titleController.dispose();
     _messageController.dispose();
+    _eventDateController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
@@ -78,7 +83,13 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
           'body': body,
           'audienceType': audienceType,
           'targetId': ?targetId,
-          'notificationType': 'ANNOUNCEMENT',
+          'notificationType': _selectedType,
+          if (_selectedType == 'EVENT' &&
+              _eventDateController.text.trim().isNotEmpty)
+            'eventDate': _eventDateController.text.trim(),
+          if (_selectedType == 'EVENT' &&
+              _locationController.text.trim().isNotEmpty)
+            'location': _locationController.text.trim(),
         },
         policy: ApiTimeoutPolicy.mutation,
       );
@@ -138,6 +149,32 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
+                        'Loại thông báo',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            key: const ValueKey('chip_type_announcement'),
+                            label: const Text('Thông báo chung'),
+                            selected: _selectedType == 'ANNOUNCEMENT',
+                            onSelected: (_) =>
+                                setState(() => _selectedType = 'ANNOUNCEMENT'),
+                          ),
+                          ChoiceChip(
+                            key: const ValueKey('chip_type_event'),
+                            label: const Text('Sự kiện'),
+                            selected: _selectedType == 'EVENT',
+                            onSelected: (_) =>
+                                setState(() => _selectedType = 'EVENT'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
                         'Đối tượng nhận',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
@@ -166,6 +203,32 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
+                      if (_selectedType == 'EVENT') ...[
+                        TextField(
+                          key: const ValueKey('input_event_date'),
+                          controller: _eventDateController,
+                          decoration: InputDecoration(
+                            labelText: 'Ngày giờ sự kiện',
+                            hintText: 'VD: 20/12/2026 08:00',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey('input_event_location'),
+                          controller: _locationController,
+                          decoration: InputDecoration(
+                            labelText: 'Địa điểm',
+                            hintText: 'VD: Hội trường A',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       const Text(
                         'Tiêu đề',
                         style: TextStyle(fontWeight: FontWeight.bold),

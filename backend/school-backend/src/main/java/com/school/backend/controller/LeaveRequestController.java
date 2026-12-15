@@ -53,6 +53,14 @@ public class LeaveRequestController {
         return ResponseEntity.ok(reviewed);
     }
 
+    @PutMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('PARENT')")
+    public ResponseEntity<LeaveRequest> cancelLeaveRequest(@PathVariable Long id) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        LeaveRequest cancelled = leaveRequestService.cancelLeaveRequest(id, auth.getName());
+        return ResponseEntity.ok(cancelled);
+    }
+
     @GetMapping("/student/{studentId}")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('TEACHER') or hasAuthority('PARENT')")
     public ResponseEntity<List<LeaveRequest>> getStudentRequests(@PathVariable Long studentId) {

@@ -51,7 +51,7 @@ class MarksCriteriaCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(
           color: AppColors.cardBorder,
           width: AppColors.cardBorderWidth,
@@ -83,7 +83,7 @@ class MarksCriteriaCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.levelElementaryFill.withValues(alpha: 0.12),
-                  borderRadius: AppColors.cardBorderRadius,
+                  borderRadius: BorderRadius.zero,
                 ),
                 child: const Text(
                   'Tiểu học',
@@ -103,7 +103,7 @@ class MarksCriteriaCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             decoration: const BoxDecoration(
               color: AppColors.surfaceAlt,
-              borderRadius: AppColors.cardBorderRadius,
+              borderRadius: BorderRadius.zero,
             ),
             child: const Text(
               'Chưa có dữ liệu đánh giá',
@@ -155,7 +155,7 @@ class MarksCriteriaCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(
           color: AppColors.cardBorder,
           width: AppColors.cardBorderWidth,
@@ -181,7 +181,7 @@ class MarksCriteriaCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.levelHighSchoolFill.withValues(alpha: 0.12),
-                  borderRadius: AppColors.cardBorderRadius,
+                  borderRadius: BorderRadius.zero,
                 ),
                 child: const Text(
                   'THPT Cấp 3',
@@ -201,7 +201,7 @@ class MarksCriteriaCard extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
-              borderRadius: AppColors.cardBorderRadius,
+              borderRadius: BorderRadius.zero,
               border: Border.all(color: AppColors.cardBorder, width: 1.0),
             ),
             child: Column(

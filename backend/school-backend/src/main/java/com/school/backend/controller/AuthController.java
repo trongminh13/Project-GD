@@ -15,6 +15,7 @@ import com.school.backend.repository.TeacherRepository;
 import com.school.backend.repository.UserRepository;
 import com.school.backend.security.jwt.JwtUtils;
 import com.school.backend.security.services.UserDetailsImpl;
+import com.school.backend.service.AuditLogService;
 import com.school.backend.service.OtpService;
 import com.school.backend.repository.ParentRepository;
 import com.school.backend.payload.request.OtpRequest;
@@ -60,6 +61,9 @@ public class AuthController {
 
     @Autowired
     OtpService otpService;
+
+    @Autowired(required = false)
+    AuditLogService auditLogService;
 
     @Autowired
     ParentRepository parentRepository;
@@ -206,6 +210,10 @@ public class AuthController {
         user.setFailedAttempts(0);
         user.setLockTime(null);
         userRepository.save(user);
+        if (auditLogService != null) {
+            auditLogService.record("CHANGE_PASSWORD", "User", String.valueOf(user.getId()),
+                    "Người dùng " + username + " đã đổi mật khẩu.");
+        }
 
         return ResponseEntity.ok(new MessageResponse("Đổi mật khẩu thành công!"));
     }
@@ -334,6 +342,11 @@ public class AuthController {
         user.setFailedAttempts(0);
         user.setLockTime(null);
         userRepository.save(user);
+        if (auditLogService != null) {
+            auditLogService.record(user.getUsername(), user.getRole().name(),
+                    "RESET_PASSWORD_OTP", "User", String.valueOf(user.getId()),
+                    "Đặt lại mật khẩu qua OTP cho tài khoản " + user.getUsername());
+        }
 
         return ResponseEntity.ok(new MessageResponse(
                 "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới."));
@@ -353,6 +366,10 @@ public class AuthController {
         target.setFailedAttempts(0);
         target.setLockTime(null);
         userRepository.save(target);
+        if (auditLogService != null) {
+            auditLogService.record("ADMIN_RESET_PASSWORD", "User", String.valueOf(target.getId()),
+                    "Admin cấp lại mật khẩu tạm cho tài khoản " + target.getUsername());
+        }
 
         return ResponseEntity.ok(Map.of(
                 "message", "Đã cấp lại mật khẩu tạm thời và mở khóa tài khoản.",
@@ -373,6 +390,10 @@ public class AuthController {
         target.setFailedAttempts(0);
         target.setLockTime(null);
         userRepository.save(target);
+        if (auditLogService != null) {
+            auditLogService.record("ADMIN_RESET_PASSWORD", "User", String.valueOf(target.getId()),
+                    "Admin cấp lại mật khẩu tạm cho tài khoản " + target.getUsername());
+        }
 
         return ResponseEntity.ok(new MessageResponse("Đã mở khóa tài khoản " + target.getUsername() + "."));
     }

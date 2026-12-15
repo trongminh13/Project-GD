@@ -4,6 +4,7 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/models/student.dart';
 import 'package:ashadeep/core/models/fee.dart';
 import 'package:ashadeep/features/admin/widgets/admin_account_action_card.dart';
+import 'package:ashadeep/features/admin/widgets/student_guardian_card.dart';
 import 'package:intl/intl.dart';
 
 class StudentDetailScreen extends StatefulWidget {
@@ -43,6 +44,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               username: widget.student.username ?? widget.student.admissionNumber,
               initialIsLocked: widget.student.isLocked,
             ),
+            const SizedBox(height: 16),
+            StudentGuardianCard(studentId: widget.student.id),
             const SizedBox(height: 24),
             Text('Fee Management', style: AppTextStyles.heading2(context)),
             const SizedBox(height: 12),

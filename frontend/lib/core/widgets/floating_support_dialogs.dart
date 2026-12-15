@@ -1,3 +1,4 @@
+import 'package:ashadeep/core/services/support_lead_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/floating_support_dock.dart';
 import 'package:flutter/material.dart';
@@ -227,6 +228,13 @@ class _QuickConsultationDialogState extends State<_QuickConsultationDialog> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    SupportLeadService().submitConsultation(
+      fullName: _nameCtrl.text,
+      phone: _phoneCtrl.text,
+      educationLevel: _selectedLevel,
+      note: _noteCtrl.text,
+      source: 'PORTAL_DOCK',
+    );
     setState(() => _submitted = true);
   }
 
@@ -582,6 +590,8 @@ Future<void> showPlusPackageDialog(
   final primary = AppColors.primaryOf(context);
   final isDark = theme.brightness == Brightness.dark;
 
+  final plansFuture = SupportLeadService().getActivePlans();
+
   return showDialog<void>(
     context: context,
     builder: (ctx) => _SupportShowcaseModalShell(
@@ -591,8 +601,21 @@ Future<void> showPlusPackageDialog(
       badgeText: 'Đang triển khai thử nghiệm · Chưa thu phí trực tuyến',
       accentColor: const Color(0xFF7C3AED),
       onClose: () => Navigator.of(ctx).pop(),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: plansFuture,
+        initialData: const [],
+        builder: (context, snapshot) {
+          final plans = snapshot.data ?? const [];
+          final featuredPlan = plans.cast<Map<String, dynamic>?>().firstWhere(
+                (p) => p?['isFeatured'] == true || p?['code'] == 'PLUS_EXTENDED',
+                orElse: () => null,
+              );
+          final featuredTitle =
+              (featuredPlan?['name'] as String?)?.trim().isNotEmpty == true
+                  ? featuredPlan!['name'] as String
+                  : 'Đại Việt Plus Mở Rộng';
+          return LayoutBuilder(
+            builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 760;
           final basicCard = Container(
             padding: const EdgeInsets.all(22),
@@ -687,7 +710,7 @@ Future<void> showPlusPackageDialog(
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Đại Việt Plus Mở Rộng',
+                      featuredTitle,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -772,6 +795,8 @@ Future<void> showPlusPackageDialog(
               ],
             ),
           );
+        },
+      );
         },
       ),
     ),

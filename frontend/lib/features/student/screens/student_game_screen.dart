@@ -2,16 +2,22 @@ import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
 import 'package:flutter/material.dart';
 
 class StudentGameScreen extends StatelessWidget {
-  const StudentGameScreen({super.key});
+  final String title;
+  final String gameFile;
+
+  const StudentGameScreen({
+    super.key,
+    this.title = 'Cứu Bóng Đèn',
+    this.gameFile = 'cuu-bong-den.html',
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cứu Bóng Đèn'),
-        leading: const BackButton(),
+      appBar: AppBar(title: Text(title), leading: const BackButton()),
+      body: SizedBox.expand(
+        child: GameFrame(gameTitle: title, gameFile: gameFile),
       ),
-      body: SizedBox.expand(child: const GameFrame()),
     );
   }
 }

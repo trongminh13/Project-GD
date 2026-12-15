@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 import 'package:ashadeep/core/services/teacher_portal_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/student_attendance_screen.dart';
 import 'package:ashadeep/features/teacher/screens/upload_marks_screen.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
@@ -1508,19 +1510,22 @@ class _TimetableScreenState extends State<TimetableScreen> {
   }
 
   void _showSlotDetailsModal(BuildContext context, TimetableSlot slot) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
+
+    Widget buildBody(BuildContext ctx) {
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            isDesktop ? 20 : 16,
+            20,
+            20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!isDesktop) ...[
                 Center(
                   child: Container(
                     width: 36,
@@ -1532,125 +1537,152 @@ class _TimetableScreenState extends State<TimetableScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: slot.accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${slot.day} • Tiết ${slot.period}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: slot.accentColor,
-                        ),
-                      ),
+              ],
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                    const Spacer(),
-                    Text(
-                      slot.timeRange,
+                    decoration: BoxDecoration(
+                      color: slot.accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${slot.day} • Tiết ${slot.period}',
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: TeacherUiStyle.textSub(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: slot.accentColor,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  slot.subject,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
                   ),
-                ),
-                if (slot.topic.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const Spacer(),
                   Text(
-                    slot.topic,
+                    slot.timeRange,
                     style: TextStyle(
                       fontSize: 13,
-                      height: 1.4,
+                      fontWeight: FontWeight.w600,
                       color: TeacherUiStyle.textSub(context),
                     ),
                   ),
-                ],
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _buildInfoChip(
-                      context,
-                      icon: Icons.school_outlined,
-                      label: slot.isClassSpecific
-                          ? 'Lớp ${slot.className}'
-                          : slot.className,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildInfoChip(
-                      context,
-                      icon: Icons.meeting_room_outlined,
-                      label: slot.room,
-                      color: Colors.teal,
+                  if (isDesktop) ...[
+                    const SizedBox(width: 6),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Đóng',
+                      onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                slot.subject,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (slot.isClassSpecific) ...[
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
+              ),
+              if (slot.topic.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  slot.topic,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: TeacherUiStyle.textSub(context),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _buildInfoChip(
+                    context,
+                    icon: Icons.school_outlined,
+                    label: slot.isClassSpecific
+                        ? 'Lớp ${slot.className}'
+                        : slot.className,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildInfoChip(
+                    context,
+                    icon: Icons.meeting_room_outlined,
+                    label: slot.room,
+                    color: Colors.teal,
+                  ),
+                ],
+              ),
+              if (slot.isClassSpecific) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.fact_check_outlined, size: 18),
+                        label: const Text('Điểm danh'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openAttendance(slot);
+                        },
+                      ),
+                    ),
+                    if (slot.isGradableSubject) ...[
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          icon: const Icon(Icons.fact_check_outlined, size: 18),
-                          label: const Text('Điểm danh'),
+                          icon: const Icon(Icons.grade_outlined, size: 18),
+                          label: const Text('Sổ điểm'),
                           onPressed: () {
                             Navigator.pop(ctx);
-                            _openAttendance(slot);
+                            _openGradebook(slot);
                           },
                         ),
                       ),
-                      if (slot.isGradableSubject) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: const Icon(Icons.grade_outlined, size: 18),
-                            label: const Text('Sổ điểm'),
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              _openGradebook(slot);
-                            },
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ],
+                  ],
+                ),
               ],
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      );
+    }
+
+    AdaptivePortalModal.show<void>(
+      context: context,
+      maxWidth: 460,
+      isScrollControlled: false,
+      mobileBackgroundColor: Theme.of(context).colorScheme.surface,
+      mobileShape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx, isDesktopModal) => isDesktopModal
+          ? Material(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: buildBody(ctx),
+            )
+          : buildBody(ctx),
     );
   }
 }

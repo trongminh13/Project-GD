@@ -94,6 +94,35 @@ class ApiConstants {
   /// ví dụ: flutter build web --dart-define=API_BASE_URL=https://api.truongdaiviet.edu.vn/api
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
+  /// URL bucket GCS công khai (ví dụ: https://storage.googleapis.com/astra-public-assets)
+  /// Mặc định rỗng để dùng asset local trong dev/test/offline.
+  static const String gcsPublicBaseUrl = String.fromEnvironment(
+    'GCS_PUBLIC_BASE_URL',
+    defaultValue: '',
+  );
+
+  /// Chuyển đường dẫn tương đối (ví dụ 'images/bg_campus.jpg') sang URL GCS public
+  /// (`.../images/background/bg_campus.jpg`) nếu có cấu hình `GCS_PUBLIC_BASE_URL`.
+  static String buildPublicAssetUrl(String relativePath) {
+    if (relativePath.startsWith('http://') || relativePath.startsWith('https://')) {
+      return relativePath;
+    }
+    final base = gcsPublicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (base.isEmpty) {
+      return relativePath;
+    }
+    final gcsPath =
+        (relativePath.startsWith('images/') && !relativePath.startsWith('images/background/'))
+            ? relativePath.replaceFirst('images/', 'images/background/')
+            : relativePath;
+    final encodedPath = gcsPath
+        .split('/')
+        .where((s) => s.isNotEmpty)
+        .map(Uri.encodeComponent)
+        .join('/');
+    return '$base/$encodedPath';
+  }
+
   static String get baseUrl {
     // 1. Ưu tiên biến môi trường --dart-define=API_BASE_URL
     if (_envBaseUrl.isNotEmpty) {

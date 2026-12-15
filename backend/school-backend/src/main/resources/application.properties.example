@@ -33,3 +33,8 @@
 # FAST2SMS_KEY=your_fast2sms_api_key
 # RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxx
 # RAZORPAY_KEY_SECRET=your_razorpay_secret
+# GCP_STORAGE_ENABLED=false
+# GCP_PROJECT_ID=your_gcp_project_id
+# GCP_CREDENTIALS_LOCATION=file:/run/secrets/gcs-service-account.json
+# GCP_PUBLIC_BUCKET=astra-public-assets
+# GCP_PRIVATE_BUCKET=astra-private-materials

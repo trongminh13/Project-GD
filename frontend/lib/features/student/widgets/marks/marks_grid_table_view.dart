@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
-/// Sổ điểm điện tử dạng bảng cuộn ngang (Grid Table View)
+/// Sổ điểm điện tử dạng bảng lưới ô vuông / ô chữ nhật chuẩn học bạ Việt Nam
 class MarksGridTableView extends StatelessWidget {
   final StudentMarkbook markbook;
   final String level;
@@ -23,285 +25,360 @@ class MarksGridTableView extends StatelessWidget {
     return 'Chưa đạt';
   }
 
+  String _fmtComponentScore(double? score) {
+    if (score == null) return '-';
+    if ((score - score.roundToDouble()).abs() < 1e-6) {
+      return score.toInt().toString();
+    }
+    return score.toStringAsFixed(1);
+  }
+
+  String _fmtAvgScore(double? score) {
+    if (score == null) return '-';
+    return score.toStringAsFixed(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semLabel = selectedSemester == 2 ? 'HK2' : 'HK1';
+    final isDark = theme.brightness == Brightness.dark;
+    final headerBg = theme.colorScheme.primary;
+    final headerFg = theme.colorScheme.onPrimary;
+    final borderColor = isDark
+        ? theme.colorScheme.outlineVariant
+        : const Color(0xFFD0D7DE);
+    final evenRowBg = theme.colorScheme.surface;
+    final oddRowBg = isDark
+        ? theme.colorScheme.surfaceContainerLowest
+        : const Color(0xFFF4F6F9);
 
     if (selectedSemester == 3) {
-      // BẢNG CHUẨN TỔNG KẾT CẢ NĂM (ĐTB HK1, ĐTB HK2, ĐTB CẢ NĂM, XẾP LOẠI)
-      return Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border.all(
-            color: AppColors.cardBorder,
-            width: AppColors.cardBorderWidth,
-          ),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingRowHeight: 40,
-            dataRowMinHeight: 40,
-            dataRowMaxHeight: 46,
-            horizontalMargin: 12,
-            columnSpacing: 20,
-            headingRowColor: WidgetStateProperty.all(
-              theme.colorScheme.surfaceContainerLowest,
-            ),
-            columns: const [
-              DataColumn(
-                label: Text(
-                  'Môn học',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-              DataColumn(
-                label: Text(
-                  'ĐTB HK1',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-              DataColumn(
-                label: Text(
-                  'ĐTB HK2 (x2)',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-              DataColumn(
-                label: Text(
-                  'ĐTB Cả năm',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-              DataColumn(
-                label: Text(
-                  'Xếp loại Cả năm',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            ],
-            rows: markbook.subjects.map((s) {
-              final hk1Str = s.semester1?.avg != null
-                  ? s.semester1!.avg!.toStringAsFixed(1)
-                  : '-';
-              final hk2Str = s.semester2?.avg != null
-                  ? s.semester2!.avg!.toStringAsFixed(1)
-                  : '-';
-              final calculatedYearAvg =
-                  s.yearAvg ??
-                  (s.semester1?.avg != null && s.semester2?.avg != null
-                      ? ((s.semester1!.avg! + 2 * s.semester2!.avg!) / 3.0)
-                      : null);
-              final yearStr = calculatedYearAvg != null
-                  ? calculatedYearAvg.toStringAsFixed(1)
-                  : '-';
-              final classStr =
-                  s.academicClassification ??
-                  (calculatedYearAvg != null
-                      ? _classifyScore(calculatedYearAvg)
-                      : 'Đạt');
-
-              return DataRow(
-                cells: [
-                  DataCell(
-                    Text(
-                      s.subjectName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    Text(hk1Str, style: const TextStyle(fontSize: 11.5)),
-                  ),
-                  DataCell(
-                    Text(hk2Str, style: const TextStyle(fontSize: 11.5)),
-                  ),
-                  DataCell(
-                    Text(
-                      yearStr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                  DataCell(
-                    Text(
-                      classStr,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }).toList(),
-          ),
-        ),
+      return _buildYearSummaryTable(
+        context: context,
+        headerBg: headerBg,
+        headerFg: headerFg,
+        borderColor: borderColor,
+        evenRowBg: evenRowBg,
+        oddRowBg: oddRowBg,
       );
     }
 
-    // BẢNG ĐIỂM CHI TIẾT TỪNG KỲ (HK1 HOẶC HK2)
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: AppColors.cardBorderWidth,
-        ),
+    final semLabel = selectedSemester == 2 ? 'HK2' : 'HK1';
+    final columnWidths = <int, TableColumnWidth>{
+      0: const FlexColumnWidth(1.7),
+      1: const FlexColumnWidth(2.4),
+      2: const FlexColumnWidth(1.0),
+      3: const FlexColumnWidth(1.0),
+      4: const FlexColumnWidth(1.0),
+      5: const FlexColumnWidth(1.0),
+      6: const FlexColumnWidth(1.2),
+    };
+
+    final rows = <TableRow>[
+      _buildHeaderRow(
+        headers: [
+          'Môn học',
+          'Điểm TX ($semLabel)',
+          'Giữa kỳ',
+          'Cuối kỳ',
+          'ĐTB $semLabel',
+          'ĐTB Năm',
+          'Xếp loại',
+        ],
+        headerBg: headerBg,
+        headerFg: headerFg,
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowHeight: 40,
-          dataRowMinHeight: 40,
-          dataRowMaxHeight: 46,
-          horizontalMargin: 12,
-          columnSpacing: 16,
-          headingRowColor: WidgetStateProperty.all(
-            theme.colorScheme.surfaceContainerLowest,
-          ),
-          columns: [
-            const DataColumn(
-              label: Text(
-                'Môn học',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-              ),
+      ...markbook.subjects.asMap().entries.map((entry) {
+        final index = entry.key;
+        final s = entry.value;
+        final sem = selectedSemester == 2 ? s.semester2 : s.semester1;
+        final isNarrative =
+            markbook.isNarrativeOnly ||
+            (sem != null && sem.avg == null && sem.ckScore == null);
+        final hasNarrativeResult =
+            isNarrative && (sem != null || s.academicClassification != null);
+
+        final calculatedYearAvg =
+            s.yearAvg ??
+            (s.semester1?.avg != null && s.semester2?.avg != null
+                ? ((s.semester1!.avg! + 2 * s.semester2!.avg!) / 3.0)
+                : null);
+
+        final gkStr = isNarrative
+            ? (hasNarrativeResult ? 'Đ' : '-')
+            : _fmtComponentScore(sem?.gkScore);
+        final ckStr = isNarrative
+            ? (hasNarrativeResult ? 'Đ' : '-')
+            : _fmtComponentScore(sem?.ckScore);
+        final avgStr = isNarrative
+            ? (hasNarrativeResult ? 'Đ' : '-')
+            : _fmtAvgScore(sem?.avg);
+        final yearStr = isNarrative
+            ? (hasNarrativeResult ? 'Đ' : '-')
+            : _fmtAvgScore(calculatedYearAvg);
+        final classStr = sem?.avg != null
+            ? _classifyScore(sem!.avg)
+            : (isNarrative
+                  ? (s.academicClassification ?? 'Đạt')
+                  : 'Chưa có điểm');
+
+        final rowBg = index.isEven ? evenRowBg : oddRowBg;
+
+        return TableRow(
+          decoration: BoxDecoration(color: rowBg),
+          children: [
+            _buildTextCell(
+              s.subjectName,
+              alignment: Alignment.centerLeft,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMainOf(context),
             ),
-            DataColumn(
-              label: Text(
-                'TX $semLabel',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
+            _buildTxSubCells(
+              context: context,
+              scores: sem?.txScores ?? const [],
+              isNarrative: isNarrative,
+              hasNarrativeResult: hasNarrativeResult,
+              borderColor: borderColor,
             ),
-            DataColumn(
-              label: Text(
-                'GK $semLabel',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
+            _buildTextCell(gkStr, color: AppColors.textMainOf(context)),
+            _buildTextCell(ckStr, color: AppColors.textMainOf(context)),
+            _buildTextCell(
+              avgStr,
+              fontWeight: FontWeight.bold,
+              color: sem?.avg != null ? headerBg : AppColors.textSub,
             ),
-            DataColumn(
-              label: Text(
-                'CK $semLabel',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
+            _buildTextCell(
+              yearStr,
+              fontWeight: FontWeight.bold,
+              color: calculatedYearAvg != null ? headerBg : AppColors.textSub,
             ),
-            DataColumn(
-              label: Text(
-                'ĐTB $semLabel',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            const DataColumn(
-              label: Text(
-                'ĐTB Năm',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-              ),
-            ),
-            const DataColumn(
-              label: Text(
-                'Xếp loại',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-              ),
+            _buildTextCell(
+              classStr,
+              fontWeight: FontWeight.w600,
+              fontSize: 11.5,
+              color: AppColors.textMainOf(context),
             ),
           ],
-          rows: markbook.subjects.map((s) {
-            final sem = selectedSemester == 2 ? s.semester2 : s.semester1;
-            final txStr = (sem?.txScores != null && sem!.txScores.isNotEmpty)
-                ? sem.txScores
-                      .map((e) => e != null ? e.toStringAsFixed(1) : '-')
-                      .join(', ')
-                : '-';
-            final gkStr = sem?.gkScore != null
-                ? sem!.gkScore!.toStringAsFixed(1)
-                : '-';
-            final ckStr = sem?.ckScore != null
-                ? sem!.ckScore!.toStringAsFixed(1)
-                : '-';
-            final avgStr = sem?.avg != null
-                ? sem!.avg!.toStringAsFixed(1)
-                : '-';
-            final calculatedYearAvg =
-                s.yearAvg ??
-                (s.semester1?.avg != null && s.semester2?.avg != null
-                    ? ((s.semester1!.avg! + 2 * s.semester2!.avg!) / 3.0)
-                    : null);
-            final yearStr = calculatedYearAvg != null
-                ? calculatedYearAvg.toStringAsFixed(1)
-                : '-';
-            final isNarrative =
-                markbook.isNarrativeOnly ||
-                (sem != null && sem.avg == null && sem.ckScore == null);
-            final classStr = sem?.avg != null
-                ? _classifyScore(sem!.avg)
-                : (isNarrative
-                      ? (s.academicClassification ?? 'Đạt')
-                      : 'Chưa có điểm');
+        );
+      }),
+    ];
 
-            return DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    s.subjectName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                DataCell(Text(txStr, style: const TextStyle(fontSize: 11.5))),
-                DataCell(Text(gkStr, style: const TextStyle(fontSize: 11.5))),
-                DataCell(Text(ckStr, style: const TextStyle(fontSize: 11.5))),
-                DataCell(
-                  Text(
-                    avgStr,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    yearStr,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    classStr,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
+    return _buildResponsiveGridShell(
+      borderColor: borderColor,
+      minWidth: 740,
+      columnWidths: columnWidths,
+      rows: rows,
+    );
+  }
+
+  Widget _buildYearSummaryTable({
+    required BuildContext context,
+    required Color headerBg,
+    required Color headerFg,
+    required Color borderColor,
+    required Color evenRowBg,
+    required Color oddRowBg,
+  }) {
+    final columnWidths = <int, TableColumnWidth>{
+      0: const FlexColumnWidth(2.0),
+      1: const FlexColumnWidth(1.1),
+      2: const FlexColumnWidth(1.2),
+      3: const FlexColumnWidth(1.2),
+      4: const FlexColumnWidth(1.4),
+    };
+
+    final rows = <TableRow>[
+      _buildHeaderRow(
+        headers: [
+          'Môn học',
+          'ĐTB HK1',
+          'ĐTB HK2 (x2)',
+          'ĐTB Cả năm',
+          'Xếp loại Cả năm',
+        ],
+        headerBg: headerBg,
+        headerFg: headerFg,
+      ),
+      ...markbook.subjects.asMap().entries.map((entry) {
+        final index = entry.key;
+        final s = entry.value;
+        final calculatedYearAvg =
+            s.yearAvg ??
+            (s.semester1?.avg != null && s.semester2?.avg != null
+                ? ((s.semester1!.avg! + 2 * s.semester2!.avg!) / 3.0)
+                : null);
+        final classStr =
+            s.academicClassification ??
+            (calculatedYearAvg != null
+                ? _classifyScore(calculatedYearAvg)
+                : 'Đạt');
+        final rowBg = index.isEven ? evenRowBg : oddRowBg;
+
+        return TableRow(
+          decoration: BoxDecoration(color: rowBg),
+          children: [
+            _buildTextCell(
+              s.subjectName,
+              alignment: Alignment.centerLeft,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMainOf(context),
+            ),
+            _buildTextCell(
+              _fmtAvgScore(s.semester1?.avg),
+              color: AppColors.textMainOf(context),
+            ),
+            _buildTextCell(
+              _fmtAvgScore(s.semester2?.avg),
+              color: AppColors.textMainOf(context),
+            ),
+            _buildTextCell(
+              _fmtAvgScore(calculatedYearAvg),
+              fontWeight: FontWeight.bold,
+              color: calculatedYearAvg != null ? headerBg : AppColors.textSub,
+            ),
+            _buildTextCell(
+              classStr,
+              fontWeight: FontWeight.w600,
+              fontSize: 11.5,
+              color: AppColors.textMainOf(context),
+            ),
+          ],
+        );
+      }),
+    ];
+
+    return _buildResponsiveGridShell(
+      borderColor: borderColor,
+      minWidth: 560,
+      columnWidths: columnWidths,
+      rows: rows,
+    );
+  }
+
+  Widget _buildResponsiveGridShell({
+    required Color borderColor,
+    required double minWidth,
+    required Map<int, TableColumnWidth> columnWidths,
+    required List<TableRow> rows,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.hasBoundedWidth ? constraints.maxWidth : minWidth;
+        final tableWidth = math.max(maxW, minWidth);
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: tableWidth,
+            child: Table(
+              columnWidths: columnWidths,
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              border: TableBorder.all(color: borderColor, width: 1),
+              children: rows,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  TableRow _buildHeaderRow({
+    required List<String> headers,
+    required Color headerBg,
+    required Color headerFg,
+  }) {
+    return TableRow(
+      decoration: BoxDecoration(color: headerBg),
+      children: headers.map((title) {
+        return Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: headerFg,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildTextCell(
+    String text, {
+    Alignment alignment = Alignment.center,
+    FontWeight fontWeight = FontWeight.w500,
+    double fontSize = 12,
+    Color? color,
+  }) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      alignment: alignment,
+      child: Text(
+        text,
+        textAlign: alignment == Alignment.centerLeft
+            ? TextAlign.left
+            : TextAlign.center,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          color: color,
         ),
+      ),
+    );
+  }
+
+  Widget _buildTxSubCells({
+    required BuildContext context,
+    required List<double?> scores,
+    required bool isNarrative,
+    required bool hasNarrativeResult,
+    required Color borderColor,
+  }) {
+    final textColor = AppColors.textMainOf(context);
+    if (scores.isEmpty) {
+      return _buildTextCell(
+        isNarrative && hasNarrativeResult ? 'Đ' : '-',
+        color: textColor,
+      );
+    }
+
+    return SizedBox(
+      height: 38,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: scores.asMap().entries.map((entry) {
+          final i = entry.key;
+          final val = entry.value;
+          final label = isNarrative ? 'Đ' : _fmtComponentScore(val);
+          return Expanded(
+            child: Container(
+              alignment: Alignment.center,
+              decoration: i < scores.length - 1
+                  ? BoxDecoration(
+                      border: Border(
+                        right: BorderSide(color: borderColor, width: 1),
+                      ),
+                    )
+                  : null,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: textColor,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

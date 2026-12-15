@@ -50,6 +50,12 @@ public class Notification {
     @Column(name = "data_payload", columnDefinition = "TEXT")
     private String dataPayload;
 
+    @Column(name = "event_date", length = 40)
+    private String eventDate;
+
+    @Column(length = 255)
+    private String location;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

@@ -140,49 +140,54 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
           child: SingleChildScrollView(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                child: ConstrainedBox(
-                  key: const Key('student_desktop_portal_card'),
-                  constraints: const BoxConstraints(maxWidth: 1240),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      border: Border.all(color: theme.dividerColor),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildPromoRectBanner(context, primary),
-                        _buildNoticeBanner(context, primary),
-                        _buildHeroWithBottomTabs(context, primary, now),
-                        if (widget.searchQuery.trim().isNotEmpty)
-                          _buildSearchFilterBanner(context, primary),
-                        _buildShortcutCardsSection(context, primary),
-                        _buildThreeColumnFeedSection(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+              child: ConstrainedBox(
+                key: const Key('student_desktop_portal_card'),
+                constraints: const BoxConstraints(maxWidth: double.infinity),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: Colors.transparent),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildPromoRectBanner(context, primary),
+                      _buildNoticeBanner(context, primary),
+                      _buildHeroWithBottomTabs(context, primary, now),
+                      if (widget.searchQuery.trim().isNotEmpty)
+                        _buildSearchFilterBanner(context, primary),
+                      const SizedBox(height: 12),
+                      _sectionSurface(
+                        theme,
+                        child: _buildShortcutCardsSection(context, primary),
+                      ),
+                      const SizedBox(height: 12),
+                      _sectionSurface(
+                        theme,
+                        child: _buildThreeColumnFeedSection(
                           context,
                           primary: primary,
                           lessons: filteredLessons,
                           homework: filteredHomework,
                           materials: filteredMaterials,
                         ),
-                        _buildMiddleAnnouncementRibbon(context, primary),
-                        _buildMainWithRightSidebar(
+                      ),
+                      const SizedBox(height: 12),
+                      _buildMiddleAnnouncementRibbon(context, primary),
+                      const SizedBox(height: 12),
+                      _sectionSurface(
+                        theme,
+                        child: _buildMainWithRightSidebar(
                           context,
                           primary: primary,
                           materials: filteredMaterials,
                         ),
-                        _buildPortalFooter(context),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 12),
+                      _sectionSurface(
+                        theme,
+                        child: _buildPortalFooter(context),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -770,6 +775,18 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
     );
   }
 
+  Widget _sectionSurface(ThemeData theme, {required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+
   Widget _buildShortcutCardsSection(BuildContext context, Color primary) {
     final theme = Theme.of(context);
     return Padding(
@@ -849,6 +866,7 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
                     subtitle:
                         'Tra cứu điểm thường xuyên, giữa kỳ, cuối kỳ và nhận xét học bạ.',
                     accent: const Color(0xFFE8851A),
+                    trailingIllustration: const _MiniMarksIllustration(),
                     onTap: () => widget.onSwitchTab(4),
                   ),
                 ),
@@ -2002,6 +2020,95 @@ class _MiniTextbookStackIllustration extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Minh họa thẻ bảng điểm & biểu đồ cột thu nhỏ cho thẻ Bảng điểm TT22 & TT27.
+class _MiniMarksIllustration extends StatelessWidget {
+  const _MiniMarksIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      key: const Key('shortcut_marks_illustration'),
+      width: 96,
+      height: 52,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF28221A) : const Color(0xFFFFFBF4),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: isDark ? const Color(0xFF4A3B28) : const Color(0xFFF2DFC4),
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8851A).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: const Text(
+                  'TT22',
+                  style: TextStyle(
+                    fontSize: 6.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFE8851A),
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: const Text(
+                  '10',
+                  style: TextStyle(
+                    fontSize: 6.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF047857),
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _bar(12, const Color(0xFF3B82F6)),
+              const SizedBox(width: 4),
+              _bar(18, const Color(0xFFE8851A)),
+              const SizedBox(width: 4),
+              _bar(15, const Color(0xFF0A86A5)),
+              const SizedBox(width: 4),
+              _bar(22, const Color(0xFF10B981)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bar(double height, Color color) {
+    return Expanded(
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.85),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+        ),
       ),
     );
   }

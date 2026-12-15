@@ -4,13 +4,19 @@ import 'package:flutter/material.dart';
 /// Trình dựng khung iframe cho game HTML. Chỉ có thực tế trên web;
 /// trên non-web hiển thị empty card.
 class GameFrame extends StatelessWidget {
-  const GameFrame({super.key});
+  final String gameTitle;
+
+  const GameFrame({
+    super.key,
+    this.gameTitle = 'Cứu Bóng Đèn',
+    String gameFile = 'cuu-bong-den.html',
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const AppEmptyCard(
+    return AppEmptyCard(
       title: 'Trò chơi hiện có trên web',
-      message: 'Trò chơi Cứu Bóng Đèn chỉ khả dụng khi mở trang web.',
+      message: 'Trò chơi $gameTitle hiện chỉ khả dụng trên phiên bản web.',
       icon: Icons.web,
     );
   }

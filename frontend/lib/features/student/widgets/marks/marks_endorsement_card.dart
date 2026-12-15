@@ -26,7 +26,7 @@ class MarksEndorsementCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: AppColors.cardBorderRadius,
+        borderRadius: BorderRadius.zero,
         border: Border.all(
           color: AppColors.cardBorder,
           width: AppColors.cardBorderWidth,
@@ -74,7 +74,7 @@ class MarksEndorsementCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: conductFill.withValues(alpha: 0.12),
-                  borderRadius: AppColors.cardBorderRadius,
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(
                     color: conductFill.withValues(alpha: 0.40),
                   ),
@@ -96,7 +96,7 @@ class MarksEndorsementCard extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: const BoxDecoration(
               color: AppColors.surfaceAlt,
-              borderRadius: AppColors.cardBorderRadius,
+              borderRadius: BorderRadius.zero,
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,7 +126,7 @@ class MarksEndorsementCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.surfaceAlt,
               border: Border.all(color: AppColors.cardBorder),
-              borderRadius: AppColors.cardBorderRadius,
+              borderRadius: BorderRadius.zero,
             ),
             child: Row(
               children: [
