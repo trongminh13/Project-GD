@@ -42,4 +42,10 @@ public class MaterialFile {
 
     @Column(name = "rendered_at")
     private LocalDateTime renderedAt;
+
+    @Column(name = "render_status", nullable = false, length = 20)
+    private String renderStatus = "PROCESSING";
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
 }

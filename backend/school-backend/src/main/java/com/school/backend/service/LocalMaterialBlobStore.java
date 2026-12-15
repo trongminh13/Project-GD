@@ -1,6 +1,8 @@
 package com.school.backend.service;
 
 import com.school.backend.util.MaterialPathUtils;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -11,9 +13,15 @@ import java.util.Comparator;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 @ConditionalOnProperty(name = "gcp.storage.enabled", havingValue = "false", matchIfMissing = true)
 public class LocalMaterialBlobStore implements MaterialBlobStore {
+
+    @PostConstruct
+    public void logActiveProvider() {
+        log.info("[STORAGE] Active provider = LOCAL");
+    }
 
     @Override
     public boolean isCloudEnabled() {
@@ -56,8 +64,8 @@ public class LocalMaterialBlobStore implements MaterialBlobStore {
 
     @Override
     public Optional<byte[]> loadRenderedPage(Long fileId, int pageNumber) throws IOException {
-        Path pagePath = resolvePagePath(fileId, pageNumber);
-        if (!Files.exists(pagePath) || !Files.isReadable(pagePath)) {
+        Path pagePath = resolveExistingPagePath(fileId, pageNumber);
+        if (pagePath == null) {
             return Optional.empty();
         }
         return Optional.of(Files.readAllBytes(pagePath));
@@ -65,8 +73,7 @@ public class LocalMaterialBlobStore implements MaterialBlobStore {
 
     @Override
     public boolean renderedPageExists(Long fileId, int pageNumber) {
-        Path pagePath = resolvePagePath(fileId, pageNumber);
-        return Files.exists(pagePath) && Files.isReadable(pagePath);
+        return resolveExistingPagePath(fileId, pageNumber) != null;
     }
 
     @Override
@@ -97,11 +104,27 @@ public class LocalMaterialBlobStore implements MaterialBlobStore {
         }
     }
 
+    private Path resolveExistingPagePath(Long fileId, int pageNumber) {
+        Path padded = resolvePagePath(fileId, pageNumber);
+        if (Files.exists(padded) && Files.isReadable(padded)) {
+            return padded;
+        }
+        Path legacy = MaterialPathUtils.getMaterialsBaseDir()
+                .resolve("pages")
+                .resolve(String.valueOf(fileId))
+                .resolve("p" + pageNumber + ".jpg")
+                .normalize();
+        if (Files.exists(legacy) && Files.isReadable(legacy)) {
+            return legacy;
+        }
+        return null;
+    }
+
     private Path resolvePagePath(Long fileId, int pageNumber) {
         return MaterialPathUtils.getMaterialsBaseDir()
                 .resolve("pages")
                 .resolve(String.valueOf(fileId))
-                .resolve("p" + pageNumber + ".jpg")
+                .resolve(String.format("p%04d.jpg", pageNumber))
                 .normalize();
     }
 }

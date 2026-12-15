@@ -17,6 +17,15 @@ class FadeInListItem extends StatefulWidget {
     this.animate = true,
   });
 
+  /// Preset chuẩn cho hiệu ứng trượt lên mềm mại dùng chung ở các portal Web/Mobile.
+  const FadeInListItem.portal({
+    super.key,
+    required this.index,
+    required this.child,
+    this.animate = true,
+  }) : duration = const Duration(milliseconds: 400),
+       offset = 24.0;
+
   @override
   State<FadeInListItem> createState() => _FadeInListItemState();
 }

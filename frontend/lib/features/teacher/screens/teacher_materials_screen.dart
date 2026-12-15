@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
@@ -28,6 +31,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
   bool _isLoading = true;
   bool _isUploading = false;
   String? _errorMessage;
+  String _storageMode = 'DEMO';
+  int _maxUploadMb = 150;
 
   List<Map<String, dynamic>> _materials = [];
   List<Map<String, dynamic>> _subjects = [
@@ -61,6 +66,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       await Future.delayed(const Duration(milliseconds: 150));
       if (!mounted) return;
       setState(() {
+        _storageMode = 'DEMO';
+        _maxUploadMb = 50;
         _materials = [
           {
             'id': 101,
@@ -91,13 +98,63 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         '/subjects',
         policy: ApiTimeoutPolicy.fastRead,
       );
-      final assignRaw = await ApiClient.instance.get(
-        '/teaching-assignments/me',
-        policy: ApiTimeoutPolicy.fastRead,
-      );
-      final assignRes = assignRaw is List
-          ? assignRaw.whereType<Map>().toList()
-          : const <Map>[];
+
+      String detectedStorageMode = 'LOCAL';
+      int detectedMaxUploadMb = 150;
+      try {
+        final storageRes = await ApiClient.instance.get(
+          '/teacher/materials/storage-status',
+          policy: ApiTimeoutPolicy.fastRead,
+        );
+        if (storageRes is Map) {
+          detectedStorageMode =
+              storageRes['cloudEnabled'] == true ? 'GCS' : 'LOCAL';
+          final parsedMax = int.tryParse(
+            storageRes['maxUploadMb']?.toString() ?? '',
+          );
+          if (parsedMax != null && parsedMax > 0) {
+            detectedMaxUploadMb = parsedMax;
+          }
+        }
+      } catch (_) {}
+
+      final classMap = <int, String>{};
+      try {
+        final authClassesRes = await ApiClient.instance.get(
+          '/teacher/materials/classes',
+          policy: ApiTimeoutPolicy.fastRead,
+        );
+        if (authClassesRes is List) {
+          for (final item in authClassesRes.whereType<Map>()) {
+            final id = int.tryParse(item['id']?.toString() ?? '');
+            final name = item['name']?.toString().trim() ?? '';
+            if (id != null && name.isNotEmpty) {
+              classMap[id] = name;
+            }
+          }
+        }
+      } catch (_) {
+        try {
+          final assignRaw = await ApiClient.instance.get(
+            '/teaching-assignments/me',
+            policy: ApiTimeoutPolicy.fastRead,
+          );
+          final assignRes = assignRaw is List
+              ? assignRaw.whereType<Map>().toList()
+              : const <Map>[];
+          for (final item in assignRes) {
+            final sc = item['schoolClass'];
+            if (sc is Map && sc['id'] != null) {
+              final id = int.tryParse(sc['id'].toString());
+              if (id != null) {
+                final grade = sc['grade']?.toString() ?? '';
+                final sec = sc['section']?.toString() ?? '';
+                classMap[id] = 'Lớp $grade$sec'.trim();
+              }
+            }
+          }
+        } catch (_) {}
+      }
 
       if (!mounted) return;
       final loadedMaterials = res is List
@@ -112,29 +169,16 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     'name': e['name']?.toString() ?? 'Môn học',
                   })
               .toList()
-          : _subjects;
-
-      final classMap = <int, String>{};
-      for (final item in assignRes) {
-        final sc = item['schoolClass'];
-        if (sc is Map && sc['id'] != null) {
-          final id = int.tryParse(sc['id'].toString());
-          if (id != null) {
-            final grade = sc['grade']?.toString() ?? '';
-            final sec = sc['section']?.toString() ?? '';
-            classMap[id] = 'Lớp $grade$sec'.trim();
-          }
-        }
-      }
+          : <Map<String, dynamic>>[];
 
       setState(() {
+        _storageMode = detectedStorageMode;
+        _maxUploadMb = detectedMaxUploadMb;
         _materials = loadedMaterials;
         if (loadedSubjects.isNotEmpty) _subjects = loadedSubjects;
-        if (classMap.isNotEmpty) {
-          _classes = classMap.entries
-              .map((e) => {'id': e.key, 'name': e.value})
-              .toList();
-        }
+        _classes = classMap.entries
+            .map((e) => {'id': e.key, 'name': e.value})
+            .toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -207,22 +251,29 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     onChanged: (v) => setDialogState(() => selectedSubjectId = v),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: selectedClassId,
-                    decoration: const InputDecoration(
-                      labelText: 'Lớp áp dụng',
-                      border: OutlineInputBorder(),
+                  if (_classes.isNotEmpty)
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedClassId,
+                      decoration: const InputDecoration(
+                        labelText: 'Lớp áp dụng',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _classes
+                          .map(
+                            (c) => DropdownMenuItem<int>(
+                              value: int.tryParse(c['id'].toString()),
+                              child: Text(c['name']?.toString() ?? ''),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) =>
+                          setDialogState(() => selectedClassId = v),
+                    )
+                  else
+                    const Text(
+                      'Chưa có lớp được phân công — tài liệu sẽ lưu ở kho cá nhân.',
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
-                    items: _classes
-                        .map(
-                          (c) => DropdownMenuItem<int>(
-                            value: int.tryParse(c['id'].toString()),
-                            child: Text(c['name']?.toString() ?? ''),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setDialogState(() => selectedClassId = v),
-                  ),
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -239,7 +290,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     label: Text(
                       pickedPdf != null
                           ? pickedPdf!.name
-                          : 'Chọn tệp PDF (tối đa 10MB)',
+                          : 'Chọn tệp PDF (tối đa ${_maxUploadMb}MB)',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -338,6 +389,20 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         request.fields['classIds'] = classId.toString();
       }
 
+      final maxBytes = _maxUploadMb * 1024 * 1024;
+      if (pickedPdf.size > maxBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tệp PDF vượt quá giới hạn ${_maxUploadMb}MB. Vui lòng nén tệp trước khi tải lên.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
       final bytes = pickedPdf.bytes;
       final filePath = kIsWeb ? null : pickedPdf.path;
       if (bytes != null) {
@@ -348,16 +413,29 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         request.files.add(
           await http.MultipartFile.fromPath('file', filePath),
         );
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
       }
 
-      final streamed = await request.send();
+      final streamed = await request.send().timeout(const Duration(seconds: 120));
       final response = await http.Response.fromStream(streamed);
       if (!mounted) return;
 
-      if (response.statusCode == 200) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã tải lên PDF và khởi chạy tách trang lên GCS!'),
+          SnackBar(
+            content: Text(
+              _storageMode == 'GCS'
+                  ? 'Đã tải lên PDF lên Google Cloud Storage và khởi chạy tách trang!'
+                  : 'Đã tải lên PDF vào lưu trữ cục bộ và khởi chạy tách trang!',
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -372,13 +450,30 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           ),
         );
       } else {
+        String detail = response.body;
+        try {
+          final parsed = jsonDecode(response.body);
+          if (parsed is Map && parsed['message'] != null) {
+            detail = parsed['message'].toString();
+          }
+        } catch (_) {}
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Lỗi tải lên (${response.statusCode}): ${response.body}'),
+            content: Text('Lỗi tải lên (${response.statusCode}): $detail'),
             backgroundColor: AppColors.error,
           ),
         );
       }
+    } on TimeoutException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Quá thời gian tải lên (120s). Vui lòng kiểm tra kết nối mạng hoặc thử tệp nhỏ hơn.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -512,15 +607,56 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       );
     }
 
+    final storageLabel = _storageMode == 'GCS'
+        ? 'Google Cloud Storage · Tối đa ${_maxUploadMb}MB'
+        : _storageMode == 'LOCAL'
+            ? 'Lưu trữ cục bộ (Chưa bật GCS) · Tối đa ${_maxUploadMb}MB'
+            : 'Chế độ Demo · Dữ liệu minh họa cục bộ';
+    final storageIcon = _storageMode == 'GCS'
+        ? Icons.cloud_done_outlined
+        : _storageMode == 'LOCAL'
+            ? Icons.storage_outlined
+            : Icons.science_outlined;
+
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, isEmbedded ? 8 : 16, 16, isEmbedded ? 24 : 88),
-      itemCount: _materials.length,
-      itemBuilder: (context, index) {
+      itemCount: _materials.length + 1,
+      itemBuilder: (context, rawIndex) {
+        if (rawIndex == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                key: const ValueKey('teacher_materials_storage_chip'),
+                avatar: Icon(storageIcon, size: 16),
+                label: Text(storageLabel, style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          );
+        }
+        final index = rawIndex - 1;
         final item = _materials[index];
         final subj = item['subject'];
         final subjName = subj is Map
             ? (subj['name']?.toString() ?? 'Môn học')
             : 'Môn học';
+        final files = item['files'];
+        final firstFile =
+            files is List && files.isNotEmpty && files.first is Map
+                ? files.first as Map
+                : null;
+        final pageCount = firstFile?['pageCount'] ?? item['pageCount'];
+        final renderStatus = firstFile?['renderStatus']?.toString().toUpperCase();
+        final isRendered = renderStatus == 'READY' ||
+            (renderStatus == null && firstFile?['renderedAt'] != null);
+        final statusSuffix = firstFile != null
+            ? (renderStatus == 'FAILED'
+                ? ' • Lỗi tách trang${firstFile['errorMessage'] != null ? ': ${firstFile['errorMessage']}' : ''}'
+                : (isRendered
+                    ? ' • ${pageCount ?? '?'} trang · Sẵn sàng'
+                    : ' • ${pageCount != null ? '$pageCount trang · ' : ''}Đang tách trang...'))
+            : '';
         final primary = AppColors.primaryOf(context);
         return FadeInListItem(
           index: (index + 1).clamp(1, 6),
@@ -543,7 +679,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}',
+                '$subjName${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

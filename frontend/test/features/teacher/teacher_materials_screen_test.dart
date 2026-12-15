@@ -23,6 +23,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const ValueKey('teacher_materials_storage_chip')), findsOneWidget);
         expect(find.text('Sách Toán 3 - Tập 1 (Demo)'), findsOneWidget);
         expect(find.text('Tải lên PDF'), findsOneWidget);
         expect(tester.takeException(), isNull);

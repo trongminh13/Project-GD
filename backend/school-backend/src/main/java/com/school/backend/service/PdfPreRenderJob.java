@@ -33,10 +33,10 @@ import java.util.concurrent.Semaphore;
 @Service
 public class PdfPreRenderJob {
 
-    private static final int RENDER_DPI   = 120; // Độ phân giải tối ưu cho màn hình di động
+    private static final int RENDER_DPI   = 150; // Độ phân giải sắc nét khi zoom công thức Toán/Lý/Hóa
     private static final int MAX_FILE_MB  = 200; // Giới hạn kích thước file an toàn
     private static final int MAX_PAGES    = 400; // Giới hạn số trang xử lý
-    private static final int JPEG_QUALITY = 80;  // 80% chất lượng cân bằng dung lượng và độ sắc nét
+    private static final int JPEG_QUALITY = 85;  // 85% chất lượng cân bằng dung lượng và độ sắc nét
 
     private final MaterialFileRepository materialFileRepository;
     private final Semaphore pdfRenderSemaphore;
@@ -105,11 +105,13 @@ public class PdfPreRenderJob {
             pdfBytes = store.loadRawPdf(materialFileId, mf.getFileName()).orElse(null);
         } catch (Exception ex) {
             log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
+            markFailed(mf, "Đường dẫn tệp PDF không hợp lệ: " + ex.getMessage());
             return;
         }
 
         if (pdfBytes == null || pdfBytes.length == 0) {
             log.warn("[PreRender] Tệp PDF không tồn tại cho materialFileId={}", materialFileId);
+            markFailed(mf, "Không tìm thấy tệp PDF gốc trên kho lưu trữ.");
             return;
         }
 
@@ -117,6 +119,7 @@ public class PdfPreRenderJob {
             long fileMb = pdfBytes.length / (1024L * 1024L);
             if (fileMb > MAX_FILE_MB) {
                 log.warn("[PreRender] File {} dung lượng {}MB vượt ngưỡng cho phép {}MB", materialFileId, fileMb, MAX_FILE_MB);
+                markFailed(mf, "Dung lượng tệp vượt ngưỡng xử lý (" + MAX_FILE_MB + "MB).");
                 return;
             }
 
@@ -124,12 +127,18 @@ public class PdfPreRenderJob {
                 int totalPages = doc.getNumberOfPages();
                 if (totalPages > MAX_PAGES) {
                     log.warn("[PreRender] File {} có {} trang vượt giới hạn {} trang", materialFileId, totalPages, MAX_PAGES);
+                    markFailed(mf, "Số trang PDF vượt giới hạn xử lý (" + MAX_PAGES + " trang).");
                     return;
                 }
 
                 PDFRenderer renderer = new PDFRenderer(doc);
                 int renderedSuccessCount = 0;
                 for (int i = 0; i < totalPages; i++) {
+                    if (!materialFileRepository.existsById(materialFileId)) {
+                        log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trong lúc render trang {}, dừng và dọn blob.", materialFileId, i + 1);
+                        safeCleanupOrphanedBlobs(store, materialFileId);
+                        return;
+                    }
                     int pageNum = i + 1;
                     if (store.renderedPageExists(materialFileId, pageNum)) {
                         renderedSuccessCount++;
@@ -138,12 +147,16 @@ public class PdfPreRenderJob {
 
                     try {
                         pdfRenderSemaphore.acquire();
+                        BufferedImage img = null;
                         try {
-                            BufferedImage img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
+                            img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
                             byte[] jpegBytes = encodeJpegBytes(img, JPEG_QUALITY);
                             store.saveRenderedPage(materialFileId, pageNum, jpegBytes);
                             renderedSuccessCount++;
                         } finally {
+                            if (img != null) {
+                                img.flush();
+                            }
                             pdfRenderSemaphore.release();
                         }
                     } catch (Exception pageEx) {
@@ -151,17 +164,43 @@ public class PdfPreRenderJob {
                     }
                 }
 
+                if (!materialFileRepository.existsById(materialFileId)) {
+                    log.info("[PreRender] Phát hiện materialFileId={} đã bị xóa trước khi lưu trạng thái READY, dừng và dọn blob.", materialFileId);
+                    safeCleanupOrphanedBlobs(store, materialFileId);
+                    return;
+                }
+
                 if (renderedSuccessCount > 0) {
+                    mf.setPageCount(totalPages);
+                    mf.setRenderStatus("READY");
+                    mf.setErrorMessage(null);
                     mf.setRenderedAt(LocalDateTime.now());
                     materialFileRepository.save(mf);
                     log.info("[PreRender] Hoàn thành pre-render {}/{} trang cho fileId={} (cloud={})",
                             renderedSuccessCount, totalPages, materialFileId, store.isCloudEnabled());
+                } else {
+                    markFailed(mf, "Không thể render trang nào từ tệp PDF.");
                 }
             }
 
         } catch (Exception e) {
             log.error("[PreRender] Lỗi trong quá trình pre-render fileId={}: {}", materialFileId, e.getMessage(), e);
+            markFailed(mf, "Lỗi đọc/tách trang PDF: " + e.getMessage());
         }
+    }
+
+    private void safeCleanupOrphanedBlobs(MaterialBlobStore store, Long materialFileId) {
+        try {
+            store.deleteFileBlobs(materialFileId);
+        } catch (Exception ex) {
+            log.warn("[PreRender] Không thể dọn blob lọt khe cho materialFileId={}: {}", materialFileId, ex.getMessage());
+        }
+    }
+
+    private void markFailed(MaterialFile mf, String reason) {
+        mf.setRenderStatus("FAILED");
+        mf.setErrorMessage(reason);
+        materialFileRepository.save(mf);
     }
 
     private byte[] encodeJpegBytes(BufferedImage img, int quality) throws IOException {

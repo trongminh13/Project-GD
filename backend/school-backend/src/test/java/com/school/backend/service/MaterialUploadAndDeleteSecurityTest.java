@@ -1,5 +1,6 @@
 package com.school.backend.service;
 
+import com.school.backend.controller.MaterialController;
 import com.school.backend.entity.Material;
 import com.school.backend.entity.MaterialFile;
 import com.school.backend.entity.SchoolClass;
@@ -14,23 +15,35 @@ import com.school.backend.repository.SchoolClassRepository;
 import com.school.backend.repository.StudentRepository;
 import com.school.backend.repository.SubjectRepository;
 import com.school.backend.repository.TeacherRepository;
+import com.school.backend.repository.TeachingAssignmentRepository;
 import com.school.backend.repository.UserRepository;
 import com.school.backend.security.SchoolAccessPolicy;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -51,9 +64,19 @@ class MaterialUploadAndDeleteSecurityTest {
     @Mock private SchoolAccessPolicy accessPolicy;
     @Mock private PdfPreRenderJob pdfPreRenderJob;
     @Mock private MaterialBlobStore materialBlobStore;
+    @Mock private TeachingAssignmentRepository teachingAssignmentRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private MaterialService materialService;
+
+    private static byte[] createMinimalValidPdfBytes() throws Exception {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
 
     @Test
     void uploadMaterialPdf_rejectsNonPdfMagicBytes() {
@@ -67,7 +90,7 @@ class MaterialUploadAndDeleteSecurityTest {
 
     @Test
     void uploadMaterialPdf_savesRawPdfAndSchedulesPreRender() throws Exception {
-        byte[] validPdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] validPdf = createMinimalValidPdfBytes();
         MockMultipartFile pdfFile = new MockMultipartFile("file", "toan_5.pdf", "application/pdf", validPdf);
 
         Teacher teacher = new Teacher();
@@ -76,6 +99,7 @@ class MaterialUploadAndDeleteSecurityTest {
         subject.setId(2L);
         SchoolClass sc = new SchoolClass();
         sc.setId(3L);
+        sc.setHomeroomTeacher(teacher);
 
         when(teacherRepository.findByUserUsername("gv_lan")).thenReturn(Optional.of(teacher));
         when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
@@ -100,8 +124,56 @@ class MaterialUploadAndDeleteSecurityTest {
 
         assertNotNull(result);
         assertEquals(100L, result.getId());
+        ArgumentCaptor<MaterialFile> mfCaptor = ArgumentCaptor.forClass(MaterialFile.class);
+        verify(materialFileRepository).save(mfCaptor.capture());
+        assertEquals(1, mfCaptor.getValue().getPageCount());
         verify(materialBlobStore, times(1)).saveRawPdf(eq(200L), eq("toan_5.pdf"), eq(validPdf));
         verify(pdfPreRenderJob, times(1)).preRenderAllPages(200L);
+    }
+
+    @Test
+    void uploadMaterialPdf_rejectsCorruptPdfAndUnauthorizedClassBeforeTouchingGcs() throws Exception {
+        MockMultipartFile corruptPdf = new MockMultipartFile(
+                "file", "broken.pdf", "application/pdf", "%PDF-1.4\ncorrupt-body".getBytes(StandardCharsets.US_ASCII));
+        assertThrows(ResponseStatusException.class, () ->
+                materialService.uploadMaterialPdf("gv_lan", "Broken", null, 2L, List.of(3L), corruptPdf));
+        verifyNoInteractions(materialBlobStore);
+
+        byte[] validPdf = createMinimalValidPdfBytes();
+        MockMultipartFile okPdf = new MockMultipartFile("file", "toan.pdf", "application/pdf", validPdf);
+        Teacher teacher = new Teacher();
+        teacher.setId(10L);
+        Teacher otherTeacher = new Teacher();
+        otherTeacher.setId(99L);
+        Subject subject = new Subject();
+        subject.setId(2L);
+        SchoolClass otherClass = new SchoolClass();
+        otherClass.setId(7L);
+        otherClass.setHomeroomTeacher(otherTeacher);
+
+        when(teacherRepository.findByUserUsername("gv_lan")).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(7L)).thenReturn(Optional.of(otherClass));
+        when(teachingAssignmentRepository.findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(10L, 7L))
+                .thenReturn(List.of());
+
+        assertThrows(AccessDeniedException.class, () ->
+                materialService.uploadMaterialPdf("gv_lan", "Toán", null, 2L, List.of(7L), okPdf));
+        verifyNoInteractions(materialBlobStore);
+    }
+
+    @Test
+    void materialPageService_usesSavedPageCountWithoutDownloadingRawPdfFromGcs() throws Exception {
+        MaterialPageService pageService = new MaterialPageService(new Semaphore(2));
+        ReflectionTestUtils.setField(pageService, "materialBlobStore", materialBlobStore);
+
+        MaterialFile mf = new MaterialFile();
+        mf.setId(300L);
+        mf.setFileName("sgk.pdf");
+        mf.setPageCount(42);
+
+        assertEquals(42, pageService.pageCount(mf));
+        verifyNoInteractions(materialBlobStore);
     }
 
     @Test
@@ -135,7 +207,29 @@ class MaterialUploadAndDeleteSecurityTest {
         when(realOwner.getAuthorities()).thenReturn((Collection) List.of(new SimpleGrantedAuthority("TEACHER")));
 
         materialService.deleteMaterial(55L, realOwner);
-        verify(materialBlobStore, times(1)).deleteFileBlobs(550L);
-        verify(materialRepository, times(1)).delete(material);
+        InOrder inOrder = inOrder(materialRepository, applicationEventPublisher);
+        inOrder.verify(materialRepository, times(1)).delete(material);
+        inOrder.verify(applicationEventPublisher, times(1))
+                .publishEvent(new MaterialBlobsCleanupEvent(55L, List.of(550L)));
+        verifyNoInteractions(materialBlobStore);
+    }
+
+    @Test
+    void materialController_returnsStorageStatusAnd413OnMaxUploadSize() {
+        MaterialController controller = new MaterialController();
+        ReflectionTestUtils.setField(controller, "materialService", materialService);
+        ReflectionTestUtils.setField(controller, "maxFileSizeConfig", "150MB");
+        when(materialBlobStore.isCloudEnabled()).thenReturn(true);
+
+        ResponseEntity<Map<String, Object>> statusRes = controller.getStorageStatus();
+        assertEquals(HttpStatus.OK, statusRes.getStatusCode());
+        assertEquals(true, statusRes.getBody().get("cloudEnabled"));
+        assertEquals("GCS", statusRes.getBody().get("storageMode"));
+        assertEquals(150, statusRes.getBody().get("maxUploadMb"));
+
+        ResponseEntity<Map<String, Object>> tooLargeRes = controller.handleMaxUploadSize(
+                new MaxUploadSizeExceededException(150L * 1024 * 1024));
+        assertEquals(HttpStatus.PAYLOAD_TOO_LARGE, tooLargeRes.getStatusCode());
+        assertTrue(String.valueOf(tooLargeRes.getBody().get("message")).contains("150MB"));
     }
 }

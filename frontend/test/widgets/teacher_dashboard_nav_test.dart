@@ -901,9 +901,7 @@ void main() {
         await tester.tapAt(const Offset(600, 400));
         await tester.pumpAndSettle();
 
-        // 2. Expand sidebar via toggle button, then open Appearance centered Dialog (3-col grid), NOT BottomSheet
-        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
-        await tester.pumpAndSettle();
+        // 2. Open Appearance centered Dialog (3-col grid), NOT BottomSheet (sidebar is open by default)
         await tester.tap(
           find.descendant(
             of: find.byKey(const Key('teacher_pinned_sidebar')),
@@ -1017,7 +1015,7 @@ void main() {
     );
 
     testWidgets(
-      'TC-TEACHER-WEB-10: Desktop sidebar starts collapsed (68px), expands smoothly on hover/click (220px), and moves connected active cutout',
+      'TC-TEACHER-WEB-10: Desktop sidebar starts open (220px), ignores hover collapse, toggles via << button (68px <-> 220px), and moves connected active cutout',
       (tester) async {
         tester.view.physicalSize = const Size(1280, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -1039,27 +1037,29 @@ void main() {
 
         final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
         expect(sidebarFinder, findsOneWidget);
-        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
         expect(
           find.byKey(const Key('teacher_sidebar_active_cutout_Trang chủ')),
           findsOneWidget,
         );
 
-        // Hover chuột -> bung rộng ra 220px
+        // Hover vào rồi rời chuột -> sidebar vẫn giữ mở 220px
         final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await gesture.addPointer(location: Offset.zero);
         addTearDown(gesture.removePointer);
         await gesture.moveTo(tester.getCenter(sidebarFinder));
         await tester.pumpAndSettle();
-        expect(tester.getSize(sidebarFinder).width, equals(220.0));
-        expect(tester.takeException(), isNull);
-
-        // Rời chuột -> thu gọn về 68px
         await gesture.moveTo(const Offset(800, 400));
         await tester.pumpAndSettle();
-        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+        expect(tester.getSize(sidebarFinder).width, equals(220.0));
 
-        // Click nút ghim -> giữ mở 220px và đổi tab nối màu sang Lớp của tôi
+        // Bấm nút ô vuông << -> thu gọn về 68px
+        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sidebarFinder).width, equals(68.0));
+        expect(tester.takeException(), isNull);
+
+        // Bấm nút ô vuông >> -> mở rộng lại 220px và đổi tab nối màu sang Lớp của tôi
         await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
         await tester.pumpAndSettle();
         expect(tester.getSize(sidebarFinder).width, equals(220.0));
@@ -1122,8 +1122,6 @@ void main() {
         await tester.pumpAndSettle();
 
         final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
-        await tester.tap(find.byKey(const Key('teacher_sidebar_toggle_btn')));
-        await tester.pumpAndSettle();
 
         await tester.tap(
           find.descendant(

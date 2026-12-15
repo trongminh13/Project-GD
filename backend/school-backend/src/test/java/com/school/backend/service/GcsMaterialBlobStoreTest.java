@@ -4,6 +4,7 @@ import com.google.api.gax.paging.Page;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.BlobId;
+import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
 import com.school.backend.config.GcsConfig;
 import com.school.backend.controller.MaterialPageController;
@@ -11,6 +12,7 @@ import com.school.backend.entity.MaterialFile;
 import com.school.backend.security.SchoolAccessPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -94,8 +96,8 @@ class GcsMaterialBlobStoreTest {
 
         store.deleteFileBlobs(42L);
 
-        verify(storage, times(1)).delete(rawBlobId);
-        verify(storage, times(1)).delete(pageBlobId);
+        verify(storage, times(1)).delete(List.of(rawBlobId));
+        verify(storage, times(1)).delete(List.of(pageBlobId));
     }
 
     @Test
@@ -124,5 +126,96 @@ class GcsMaterialBlobStoreTest {
                 .thenThrow(new AccessDeniedException("Không có quyền"));
         assertThrows(AccessDeniedException.class, () -> controller.getPageAccess(99L, 1, auth));
         verify(materialPageService, never()).getPageSignedUrl(argThat(f -> f != null && Long.valueOf(99L).equals(f.getId())), anyInt());
+    }
+
+    @Test
+    void gcsMaterialBlobStore_verifyBucketOnStartup_failsFastWhenBucketMissing() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "missing-bucket");
+        when(storage.list(eq("missing-bucket"), any(Storage.BlobListOption.class)))
+                .thenThrow(new IllegalStateException("403/404 missing-bucket"));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, store::verifyBucketOnStartup);
+        assertTrue(ex.getMessage().contains("missing-bucket"));
+    }
+
+    @Test
+    void gcsMaterialBlobStore_saveRawPdfAndRenderedPage_usesStandardSourcePdfAndZeroPaddedPage() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        byte[] pdfBytes = new byte[]{1, 2, 3};
+        byte[] jpgBytes = new byte[]{4, 5};
+        store.saveRawPdf(42L, "Sách Toán Lớp 5 (Bản mới).pdf", pdfBytes);
+        store.saveRenderedPage(42L, 1, jpgBytes);
+
+        ArgumentCaptor<BlobInfo> infoCaptor = ArgumentCaptor.forClass(BlobInfo.class);
+        verify(storage, times(2)).create(infoCaptor.capture(), any(byte[].class));
+
+        List<BlobInfo> captured = infoCaptor.getAllValues();
+        assertEquals(BlobId.of("astra-private-materials", "materials/raw/42/source.pdf"), captured.get(0).getBlobId());
+        assertEquals("application/pdf", captured.get(0).getContentType());
+        assertEquals(BlobId.of("astra-private-materials", "materials/pages/42/p0001.jpg"), captured.get(1).getBlobId());
+        assertEquals("image/jpeg", captured.get(1).getContentType());
+    }
+
+    @Test
+    void gcsMaterialBlobStore_loadRawPdfAndPage_fallsBackToLegacyKeysWhenStandardMissing() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        byte[] expectedRaw = new byte[]{10, 20};
+        Blob legacyRawBlob = mock(Blob.class);
+        when(legacyRawBlob.exists()).thenReturn(true);
+        when(legacyRawBlob.getContent()).thenReturn(expectedRaw);
+        when(storage.get(BlobId.of("astra-private-materials", "materials/raw/42/source.pdf"))).thenReturn(null);
+        when(storage.get(BlobId.of("astra-private-materials", "materials/raw/42/sach_cu.pdf"))).thenReturn(legacyRawBlob);
+
+        Optional<byte[]> rawResult = store.loadRawPdf(42L, "sach_cu.pdf");
+        assertTrue(rawResult.isPresent());
+        assertArrayEquals(expectedRaw, rawResult.orElseThrow());
+
+        byte[] expectedPage = new byte[]{30, 40};
+        Blob legacyPageBlob = mock(Blob.class);
+        when(legacyPageBlob.exists()).thenReturn(true);
+        when(legacyPageBlob.getContent()).thenReturn(expectedPage);
+        when(storage.get(BlobId.of("astra-private-materials", "materials/pages/42/p0001.jpg"))).thenReturn(null);
+        when(storage.get(BlobId.of("astra-private-materials", "materials/pages/42/p1.jpg"))).thenReturn(legacyPageBlob);
+
+        Optional<byte[]> pageResult = store.loadRenderedPage(42L, 1);
+        assertTrue(pageResult.isPresent());
+        assertArrayEquals(expectedPage, pageResult.orElseThrow());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void gcsMaterialBlobStore_deleteFileBlobs_batchesDeletesBy100() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        Page<Blob> rawPage = mock(Page.class);
+        when(rawPage.iterateAll()).thenReturn(List.of());
+
+        List<Blob> pageBlobs = new java.util.ArrayList<>();
+        for (int i = 1; i <= 150; i++) {
+            Blob b = mock(Blob.class);
+            when(b.getBlobId()).thenReturn(BlobId.of("astra-private-materials", String.format("materials/pages/42/p%04d.jpg", i)));
+            pageBlobs.add(b);
+        }
+        Page<Blob> pagesPage = mock(Page.class);
+        when(pagesPage.iterateAll()).thenReturn(pageBlobs);
+
+        when(storage.list(eq("astra-private-materials"), eq(Storage.BlobListOption.prefix("materials/raw/42/"))))
+                .thenReturn(rawPage);
+        when(storage.list(eq("astra-private-materials"), eq(Storage.BlobListOption.prefix("materials/pages/42/"))))
+                .thenReturn(pagesPage);
+
+        store.deleteFileBlobs(42L);
+
+        ArgumentCaptor<List<BlobId>> batchCaptor = ArgumentCaptor.forClass(List.class);
+        verify(storage, times(2)).delete(batchCaptor.capture());
+        List<List<BlobId>> batches = batchCaptor.getAllValues();
+        assertEquals(100, batches.get(0).size());
+        assertEquals(50, batches.get(1).size());
     }
 }

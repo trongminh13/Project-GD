@@ -63,4 +63,55 @@ class PdfPreRenderJobTest {
         verifyNoInteractions(materialFileRepository);
         verifyNoInteractions(pdfRenderExecutor);
     }
+
+    @Test
+    void renderFileInternal_marksFailedWhenRawPdfMissing() throws Exception {
+        MaterialFile mf = new MaterialFile();
+        mf.setId(501L);
+        mf.setFileName("missing.pdf");
+        when(materialFileRepository.findById(501L)).thenReturn(java.util.Optional.of(mf));
+        MaterialBlobStore emptyStore = mock(MaterialBlobStore.class);
+        when(emptyStore.loadRawPdf(501L, "missing.pdf")).thenReturn(java.util.Optional.empty());
+
+        PdfPreRenderJob job = new PdfPreRenderJob(
+                materialFileRepository, new Semaphore(2), pdfRenderExecutor);
+        ReflectionTestUtils.setField(job, "materialBlobStore", emptyStore);
+
+        job.renderFileInternal(501L);
+
+        verify(materialFileRepository).save(argThat(saved ->
+                "FAILED".equals(saved.getRenderStatus()) && saved.getErrorMessage() != null));
+    }
+
+    @Test
+    void renderFileInternal_abortsAndCleansUpWhenMaterialFileDeletedMidRender() throws Exception {
+        byte[] pdfBytes;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+
+        MaterialFile mf = new MaterialFile();
+        mf.setId(601L);
+        mf.setFileName("deleted_mid_render.pdf");
+        when(materialFileRepository.findById(601L)).thenReturn(java.util.Optional.of(mf));
+        when(materialFileRepository.existsById(601L)).thenReturn(true, false);
+
+        MaterialBlobStore store = mock(MaterialBlobStore.class);
+        when(store.loadRawPdf(601L, "deleted_mid_render.pdf")).thenReturn(java.util.Optional.of(pdfBytes));
+
+        PdfPreRenderJob job = new PdfPreRenderJob(
+                materialFileRepository, new Semaphore(2), pdfRenderExecutor);
+        ReflectionTestUtils.setField(job, "materialBlobStore", store);
+
+        job.renderFileInternal(601L);
+
+        verify(store, times(1)).saveRenderedPage(eq(601L), anyInt(), any(byte[].class));
+        verify(store, times(1)).saveRenderedPage(eq(601L), eq(1), any(byte[].class));
+        verify(materialFileRepository, never()).save(any());
+        verify(store, times(1)).deleteFileBlobs(601L);
+    }
 }

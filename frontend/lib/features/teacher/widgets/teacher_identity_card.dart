@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/portal_segmented_stats_strip.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/models/school_class.dart';
 
@@ -381,13 +382,36 @@ class TeacherIdentityCard extends StatelessWidget {
                   style: TextStyle(fontSize: 13, color: textSub),
                 ),
                 const SizedBox(height: 12),
-                _buildWebSegmentedStatsStrip(
-                  context,
-                  isDark: isDark,
-                  primary: isDark ? primary : blueAccent,
-                  textMain: textMain,
-                  textSub: textSub,
-                  classLabel: classLabel,
+                PortalSegmentedStatsStrip(
+                  key: const Key('teacher_web_stats_strip'),
+                  highlightColor: isDark ? primary : blueAccent,
+                  neutralBgColor: isDark
+                      ? TeacherUiStyle.surfaceAlt(context)
+                      : const Color(0xFFF8FAFC),
+                  textMainColor: textMain,
+                  textSubColor: textSub,
+                  cells: [
+                    PortalStatCell(
+                      icon: Icons.school_outlined,
+                      label: classLabel,
+                      highlighted: true,
+                    ),
+                    if (teacherId.isNotEmpty)
+                      PortalStatCell(
+                        icon: Icons.badge_outlined,
+                        label: 'Mã GV: $teacherId',
+                      ),
+                    if (todayLessonCount > 0)
+                      PortalStatCell(
+                        icon: Icons.schedule_outlined,
+                        label: '$todayLessonCount tiết hôm nay',
+                      ),
+                    if (pendingLeaveCount > 0)
+                      PortalStatCell(
+                        icon: Icons.assignment_late_outlined,
+                        label: '$pendingLeaveCount đơn chờ duyệt',
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 RichText(
@@ -444,111 +468,6 @@ class TeacherIdentityCard extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWebSegmentedStatsStrip(
-    BuildContext context, {
-    required bool isDark,
-    required Color primary,
-    required Color textMain,
-    required Color textSub,
-    required String classLabel,
-  }) {
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : const Color(0xFFCBD5E1);
-    final neutralBg = isDark
-        ? TeacherUiStyle.surfaceAlt(context)
-        : const Color(0xFFF8FAFC);
-
-    final cells = <Widget>[
-      _webRectCell(
-        icon: Icons.school_outlined,
-        label: classLabel,
-        bg: primary,
-        fg: Colors.white,
-        iconColor: Colors.white,
-        isHighlighted: true,
-      ),
-      if (teacherId.isNotEmpty)
-        _webRectCell(
-          icon: Icons.badge_outlined,
-          label: 'Mã GV: $teacherId',
-          bg: neutralBg,
-          fg: textMain,
-          iconColor: textSub,
-        ),
-      if (todayLessonCount > 0)
-        _webRectCell(
-          icon: Icons.schedule_outlined,
-          label: '$todayLessonCount tiết hôm nay',
-          bg: neutralBg,
-          fg: textMain,
-          iconColor: textSub,
-        ),
-      if (pendingLeaveCount > 0)
-        _webRectCell(
-          icon: Icons.assignment_late_outlined,
-          label: '$pendingLeaveCount đơn chờ duyệt',
-          bg: neutralBg,
-          fg: textMain,
-          iconColor: textSub,
-        ),
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Container(
-        key: const Key('teacher_web_stats_strip'),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          border: Border.all(color: borderColor, width: 1),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (int i = 0; i < cells.length; i++) ...[
-                if (i > 0) Container(width: 1, color: borderColor),
-                cells[i],
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _webRectCell({
-    required IconData icon,
-    required String label,
-    required Color bg,
-    required Color fg,
-    required Color iconColor,
-    bool isHighlighted = false,
-  }) {
-    return Container(
-      color: bg,
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: iconColor),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
-              color: fg,
-              letterSpacing: isHighlighted ? 0.2 : 0,
-            ),
           ),
         ],
       ),

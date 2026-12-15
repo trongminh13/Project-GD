@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ashadeep/core/services/school_class_service.dart';
 import 'package:ashadeep/core/services/teacher_portal_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/student_attendance_screen.dart';
@@ -1666,29 +1667,22 @@ class _TimetableScreenState extends State<TimetableScreen> {
       );
     }
 
-    if (isDesktop) {
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: buildBody(ctx),
-          ),
-        ),
-      );
-      return;
-    }
-
-    showModalBottomSheet(
+    AdaptivePortalModal.show<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
+      maxWidth: 460,
+      isScrollControlled: false,
+      mobileBackgroundColor: Theme.of(context).colorScheme.surface,
+      mobileShape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: buildBody,
+      builder: (ctx, isDesktopModal) => isDesktopModal
+          ? Material(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: buildBody(ctx),
+            )
+          : buildBody(ctx),
     );
   }
 }

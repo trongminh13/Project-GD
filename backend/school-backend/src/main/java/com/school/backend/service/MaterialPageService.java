@@ -115,6 +115,9 @@ public class MaterialPageService {
     }
 
     public int pageCount(MaterialFile mf) throws IOException {
+        if (mf != null && mf.getPageCount() != null && mf.getPageCount() > 0) {
+            return mf.getPageCount();
+        }
         byte[] pdfBytes = blobStore().loadRawPdf(mf.getId(), mf.getFileName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tệp PDF không tồn tại trên hệ thống"));
         try (PDDocument doc = Loader.loadPDF(pdfBytes)) {

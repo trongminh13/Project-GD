@@ -1,3 +1,142 @@
+## [2026-12-15 09:28] Kiểm tra `existsById` trước mỗi trang trong `PdfPreRenderJob` & xác nhận `@Transactional`
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`
+- Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), Unit Test (Mockito)
+- Lệnh đã chạy và kết quả:
+  - `rg -n "@Transactional" PdfPreRenderJob.java MaterialService.java` — Đạt — `PdfPreRenderJob.java` không có `@Transactional` (query `existsById` đọc committed state mới nhất mỗi trang); `MaterialService.deleteMaterial` có `@Transactional(rollbackFor = Exception.class)` (đảm bảo `@TransactionalEventListener(AFTER_COMMIT)` bắn event sau commit).
+  - `./mvnw clean test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,MaterialBlobCleanupListenerTest,PdfPreRenderJobTest,MaterialPathSecurityTest` — Đạt — `Tests run: 24, Failures: 0, Errors: 0, Skipped: 0`
+- Yêu cầu → test:
+  - Kiểm tra `existsById(materialFileId)` trước mỗi trang và trước `save(mf)`, dừng ngay khi bị xóa và dọn lại blob → `PdfPreRenderJobTest.renderFileInternal_abortsAndCleansUpWhenMaterialFileDeletedMidRender` (PDF 2 trang: chỉ `saveRenderedPage` 1 lần cho trang 1, không `save(mf)`, gọi `deleteFileBlobs(601L)`)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Live E2E trên `:8082` + GCS thật (cần restart `./Project-GD/scripts/run-backend-gcs.sh`).
+- Kết luận: Đạt (Unit test).
+
+## [2026-12-15 09:22] Sửa lỗi Timeout `DELETE /teacher/materials/{id}` bằng Batch Delete GCS & dọn nền `@Async`
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/config/AsyncConfig.java`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/service/MaterialBlobsCleanupEvent.java`, `backend/school-backend/src/main/java/com/school/backend/service/MaterialBlobCleanupListener.java`, `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialController.java`, `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `backend/school-backend/src/test/java/com/school/backend/service/GcsMaterialBlobStoreTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialBlobCleanupListenerTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialUploadAndDeleteSecurityTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`
+- Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), Unit Test (Mockito)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw clean test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,MaterialBlobCleanupListenerTest,PdfPreRenderJobTest,MaterialPathSecurityTest` — Đạt — `Tests run: 24, Failures: 0, Errors: 0, Skipped: 0` (`GcsMaterialBlobStoreTest`: 8/8, `MaterialBlobCleanupListenerTest`: 2/2, `MaterialUploadAndDeleteSecurityTest`: 6/6, `PdfPreRenderJobTest`: 4/4, `MaterialPathSecurityTest`: 4/4)
+- Yêu cầu → test:
+  - Batch delete tối đa 100 `BlobId`/lần trong `GcsMaterialBlobStore.deleteByPrefix` → `GcsMaterialBlobStoreTest.gcsMaterialBlobStore_deleteFileBlobs_batchesDeletesBy100` (150 blobs chia đúng 2 lô 100 + 50)
+  - Xóa DB xong phát `MaterialBlobsCleanupEvent` để `@Async("gcsCleanupExecutor") @TransactionalEventListener(AFTER_COMMIT)` dọn GCS ở nền, trả `200 OK` ngay → `MaterialUploadAndDeleteSecurityTest.deleteMaterial_rejectsOtherTeacherAndDeletesBlobsForOwner` (`InOrder`)
+  - Retry ngắn 2 lần và log `ERROR` khi GCS lỗi → `MaterialBlobCleanupListenerTest` (2/2 Đạt)
+  - Chống race condition trong `PdfPreRenderJob` khi `MaterialFile` bị xóa giữa chừng → `PdfPreRenderJobTest.renderFileInternal_abortsAndCleansUpWhenMaterialFileDeletedMidRender` (dừng render, không gọi `save`, dọn `deleteFileBlobs`)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Tiến trình backend trên `:8082` chưa được khởi động lại với bản sửa mới nên chưa test live E2E xóa tài liệu nhiều trang trên Chrome + GCS thật.
+- Kết luận: Đạt (Unit test).
+
+## [2026-12-15 09:07] Chuẩn hóa vòng đời xóa DB → GCS `afterCommit`, khóa `source.pdf` / `p0001.jpg` và nâng chất lượng render 150 DPI / 85%
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/service/LocalMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `backend/school-backend/src/test/java/com/school/backend/service/GcsMaterialBlobStoreTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialUploadAndDeleteSecurityTest.java`
+- Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), Unit Test (Mockito)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw clean test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,PdfPreRenderJobTest` — Đạt — `Tests run: 16, Failures: 0, Errors: 0, Skipped: 0` (`GcsMaterialBlobStoreTest`: 7/7, `MaterialUploadAndDeleteSecurityTest`: 6/6, `PdfPreRenderJobTest`: 3/3)
+- Yêu cầu → test:
+  - Xóa DB trước rồi mới dọn GCS/local blob trong `TransactionSynchronization.afterCommit()` → `MaterialUploadAndDeleteSecurityTest.deleteMaterial_rejectsOtherTeacherAndDeletesBlobsForOwner` (`InOrder` xác nhận `delete(material)` trước `deleteFileBlobs(550L)`)
+  - Lưu file gốc `materials/raw/{fileId}/source.pdf` và ảnh trang `materials/pages/{fileId}/p0001.jpg` (fallback key cũ `p{pageNumber}.jpg` / `{safeFileName}` để giữ tương thích dữ liệu cũ) → `GcsMaterialBlobStoreTest` (2 test mới: `saveRawPdfAndRenderedPage_usesStandardSourcePdfAndZeroPaddedPage`, `loadRawPdfAndPage_fallsBackToLegacyKeysWhenStandardMissing`)
+  - Nâng `RENDER_DPI = 150`, `JPEG_QUALITY = 85` và `img.flush()` sau mỗi trang trong `PdfPreRenderJob` → `PdfPreRenderJobTest` (3/3 Đạt)
+- Lỗi hoặc cảnh báo mới: Không có (lần chạy đầu không `clean` gặp `Unresolved compilation problem` do file `.class` cũ từ IDE; `./mvnw clean test` biên dịch sạch 221 main files và 36 test files, đạt 16/16).
+- Chưa kiểm chứng: Tiến trình backend đang chạy trên cổng `:8082` chưa được khởi động lại sau 4 chỉnh sửa này nên chưa chạy lại live E2E upload/render/delete trên GCS thật với `source.pdf`, `p0001.jpg` và `150 DPI`.
+- Kết luận: Đạt (Unit test).
+
+## [2026-12-15 08:53] Trả đủ `files` & `targetClasses` trong response `POST /teacher/materials/upload` và chấp nhận dải `2xx` trên UI
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`
+- Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), Flutter analyze (`NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=MaterialUploadAndDeleteSecurityTest` — Đạt — `Tests run: 6, Failures: 0, Errors: 0, Skipped: 0`
+  - `flutter analyze` — Đạt — `No issues found! (ran in 13.0s)`
+- Yêu cầu → test:
+  - `saved.getFiles().add(mf)` & `saved.getTargetClasses().add(savedMc)` trong `uploadMaterialPdf` → `MaterialUploadAndDeleteSecurityTest` (6/6 Đạt)
+  - Chấp nhận `response.statusCode >= 200 && response.statusCode < 300` trên `TeacherMaterialsScreen` → `flutter analyze` (0 lỗi)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Restart tiến trình `:8082` (`PID 166808`) và `flutter run -d chrome` để quan sát JSON response `201` mới có đủ `files` & `targetClasses` trên trình duyệt.
+- Kết luận: Đạt.
+
+## [2026-12-15 08:38] Hardening GCS (`@PostConstruct`, `V17` `render_status`) & Kiểm chứng E2E đẩy PDF thật lên GCS (`:8082` + Postgres `:5439`)
+- Phạm vi:
+  - Script & Migration: `scripts/run-backend-gcs.sh`, `backend/school-backend/src/main/resources/db/migration/V17__add_material_render_status.sql`
+  - Backend: `GcsMaterialBlobStore.java`, `LocalMaterialBlobStore.java`, `MaterialFile.java`, `MaterialService.java`, `PdfPreRenderJob.java`, `MaterialController.java`, `GcsMaterialBlobStoreTest.java`, `PdfPreRenderJobTest.java`
+  - Frontend: `teacher_materials_screen.dart`
+- Môi trường: Linux desktop, Java 21 / Maven (`./mvnw`), PostgreSQL 15.20 (`localhost:5439`), Google Cloud Storage (`du-an-luu-tru-sach-giao-khoa-2026`), Flutter analyze & test (`NO_PROXY=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,PdfPreRenderJobTest` — Đạt — `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`
+  - `flutter analyze` — Đạt — `No issues found! (ran in 5.8s)`
+  - `flutter test test/features/teacher/teacher_materials_screen_test.dart test/widgets/material_card_test.dart` — Đạt — `9/9 All tests passed!`
+  - Kiểm chứng E2E thật trên `:8082` + Postgres `:5439` + GCS thật:
+    - Log boot: `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)` & Flyway `V17` thành công.
+    - `POST /api/auth/signin` (`T001`/`teacher123`): `HTTP 200` (JWT thật).
+    - `GET /api/teacher/materials/storage-status`: `{"cloudEnabled":true,"storageMode":"GCS","maxUploadMb":150}`.
+    - `POST /api/teacher/materials/upload` (`qa_gcs_smoke.pdf`): `HTTP 201`, Postgres `material_files` ghi `page_count=1`, `render_status='READY'`, `has_rendered_at=t`.
+    - `GET /api/materials/files/7/pages/1/access`: trả về V4 Signed URL `https://storage.googleapis.com/du-an-luu-tru-sach-giao-khoa-2026/materials/pages/7/p1.jpg?...`.
+    - `DELETE /api/teacher/materials/7`: `HTTP 200`, dọn sạch DB và GCS sau test.
+- Yêu cầu → test:
+  - Fail-fast `@PostConstruct` dùng `storage.list(..., pageSize(1))` tương thích `Storage Object Admin`, trạng thái `READY`/`FAILED` ở `PdfPreRenderJob` → `GcsMaterialBlobStoreTest` (5/5), `PdfPreRenderJobTest` (3/3) và E2E thật (Đạt).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Bấm nút upload trực tiếp trên giao diện Chrome Web (đã xác nhận API upload + pre-render + GCS + xóa chạy thật qua `curl`, và widget UI qua `flutter test`).
+- Kết luận: Đạt.
+
+## [2026-12-15 08:21] Khắc phục edge-case ADMIN & upload guard/413/Timeout cho luồng Tài liệu PDF/GCS
+- Phạm vi: `MaterialService.java`, `MaterialController.java`, `MaterialUploadAndDeleteSecurityTest.java`, `teacher_materials_screen.dart`
+- Môi trường: Linux desktop, Java 17 / Maven (`./mvnw`), Flutter analyze & test (`NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,PdfPreRenderJobTest` — Đạt — `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0` (6/6 `MaterialUploadAndDeleteSecurityTest`, 4/4 `GcsMaterialBlobStoreTest`, 2/2 `PdfPreRenderJobTest`)
+  - `flutter analyze` — Đạt — `No issues found! (ran in 7.4s)`
+  - `flutter test test/features/teacher/teacher_materials_screen_test.dart test/widgets/material_card_test.dart` — Đạt — `9/9 All tests passed!`
+- Yêu cầu → test:
+  - `MaterialController.getStorageStatus()` & `handleMaxUploadSize()` trả `413` → `MaterialUploadAndDeleteSecurityTest` (6/6 Đạt)
+  - `ADMIN` lấy danh sách lớp `/teacher/materials/classes` không lỗi thiếu hồ sơ Teacher; guard `bytes == null && filePath == null`, parse JSON lỗi `413` & bắt `TimeoutException` (120s) trên `TeacherMaterialsScreen` → `flutter analyze` & `teacher_materials_screen_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Upload & đọc lại file PDF thật lên Google Cloud Storage bucket thật bằng `./scripts/run-backend-gcs.sh` + PostgreSQL + Chrome Web (môi trường sandbox không bật PostgreSQL và không kết nối mạng GCS thật).
+- Kết luận: Đạt (trong phạm vi unit/widget test và kiểm tra tĩnh).
+
+## [2026-12-15 08:14] Ổn định hóa luồng đẩy PDF lên Google Cloud Storage từ trang Giáo viên (Backend + GCS CORS + Frontend)
+- Phạm vi:
+  - Backend: `MaterialService.java`, `MaterialController.java`, `PdfPreRenderJob.java`, `MaterialPageService.java`, `MaterialUploadAndDeleteSecurityTest.java`
+  - Config: `scripts/gcs-cors.json`
+  - Frontend: `teacher_materials_screen.dart`, `teacher_materials_screen_test.dart`
+- Môi trường: Linux desktop, Java 17 / Maven (`./mvnw`), Flutter analyze & test (`NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost`)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=MaterialUploadAndDeleteSecurityTest,GcsMaterialBlobStoreTest,PdfPreRenderJobTest` — Đạt — `Tests run: 11, Failures: 0, Errors: 0, Skipped: 0` (5/5 `MaterialUploadAndDeleteSecurityTest`, 4/4 `GcsMaterialBlobStoreTest`, 2/2 `PdfPreRenderJobTest`)
+  - `./mvnw test -Dtest=MaterialPageStreamingTest` — Chưa chạy được do môi trường chưa bật PostgreSQL (`localhost:5432 refused`, 4 `@SpringBootTest` error)
+  - `flutter analyze` — Đạt — `No issues found! (ran in 13.3s)`
+  - `flutter test test/features/teacher/teacher_materials_screen_test.dart test/widgets/material_card_test.dart` — Đạt — `9/9 All tests passed!`
+- Yêu cầu → test:
+  - Xác thực cấu trúc PDFBox & lưu `pageCount` khi upload + pre-render, chặn PDF hỏng & chặn gắn lớp ngoài quyền (ReBAC), dọn blob mồ côi khi rollback DB, dùng `mf.getPageCount()` tránh tải lại PDF từ GCS → `MaterialUploadAndDeleteSecurityTest` (5/5 Đạt)
+  - Hiển thị badge trạng thái lưu trữ (`GCS`/`LOCAL`/`DEMO`), đồng bộ giới hạn dung lượng & timeout 120s khi upload PDF → `teacher_materials_screen_test.dart` (Đạt)
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Upload & đọc lại file PDF thật lên Google Cloud Storage bucket thật bằng `./scripts/run-backend-gcs.sh` + PostgreSQL + Chrome Web (do môi trường sandbox không bật PostgreSQL và không kết nối mạng GCS thật).
+- Kết luận: Đạt (trong phạm vi unit/widget test và kiểm tra tĩnh; cần chạy thêm 1 lượt smoke-test đẩy PDF thật trên môi trường đã bật PostgreSQL & GCS).
+
+## [2026-12-15 08:28] Đóng gói Core Portal UI (SOLID/DRY/KISS/YAGNI) & chuyển Teacher sang kế thừa
+- Phạm vi:
+  - `frontend/lib/core/widgets/collapsible_portal_sidebar.dart` (Tạo mới — `CollapsiblePortalSidebar` & `PortalSidebarItem` data-driven, hỗ trợ mọi role kế thừa nút `<< / >>`, stagger labels, active nối màu)
+  - `frontend/lib/core/widgets/adaptive_portal_modal.dart` (Tạo mới — `AdaptivePortalModal.show` tự động chọn `Dialog` Web / `BottomSheet` Mobile)
+  - `frontend/lib/core/widgets/appearance_settings_modal.dart` (Tạo mới — `AppearanceSettingsModal.show` dùng chung Dark Mode + Màu chữ + Hình nền học đường)
+  - `frontend/lib/core/widgets/portal_segmented_stats_strip.dart` (Tạo mới — `PortalSegmentedStatsStrip` & `PortalStatCell` cho dải ô chữ nhật nối sát nhau)
+  - `frontend/lib/core/widgets/fade_in_list_item.dart` (Sửa — thêm constructor `FadeInListItem.portal`)
+  - `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart`, `teacher_identity_card.dart`, `teacher_dashboard_screen.dart`, `teacher_homework_list_screen.dart`, `timetable_screen.dart` (Sửa — kế thừa từ `core/widgets/`, xóa code trùng lặp)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/core/widgets/ Project-GD/frontend/lib/features/teacher/ Project-GD/frontend/lib/features/profile/` — Đạt — `No issues found! (ran in 12.9s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart test/widgets/teacher_homework_list_test.dart` — Đạt — `00:16 +30: All tests passed!` (30/30 tests).
+- Yêu cầu → test:
+  - Đóng gói vào `core/widgets/` theo SOLID/DRY/KISS/YAGNI mà không vỡ bất kỳ luồng/giao diện nào của Teacher → 30/30 PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa gắn sang `Student`, `Admin`, `Parent` (đã sẵn sàng cho đợt triển khai kế tiếp theo từng role).
+- Kết luận: Đạt
+
+## [2026-12-15 08:05] Đặt Sidebar Website Giáo viên luôn mở mặc định (220px) & nút ô vuông << / >> đóng mở thủ công
+- Phạm vi:
+  - `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart` (Sửa — bỏ `MouseRegion` tự đóng/mở khi hover, đặt `_isExpanded = true` mặc định `220px`, thêm nút ô vuông bo góc `<< / >>` `Key('teacher_sidebar_toggle_btn')` với `AnimatedRotation` 180° ở Header Sidebar)
+  - `frontend/test/widgets/teacher_dashboard_nav_test.dart` (Sửa — cập nhật `TC-TEACHER-WEB-08`, `TC-TEACHER-WEB-10`, `TC-TEACHER-WEB-11` kiểm chứng mặc định mở `220px`, hover không tự đóng, bấm `<<` thu về `68px` và bấm `>>` mở lại `220px`)
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `/home/dotrongminh/development/flutter/bin/flutter analyze Project-GD/frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart Project-GD/frontend/test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 7.5s)`.
+  - `cd Project-GD/frontend && NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost /home/dotrongminh/development/flutter/bin/flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +27: All tests passed!` (27/27 tests).
+- Yêu cầu → test:
+  - Sidebar luôn mở `220px` mặc định, hover không tự đóng, bấm nút ô vuông `<<` thu về `68px` và bấm `>>` mở lại `220px` → `TC-TEACHER-WEB-10`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome sau lần sửa này (bấm `R` Hot Restart để xem trực tiếp).
+- Kết luận: Đạt
+
 ## [2026-12-14 17:03] Bật lại hiệu ứng FadeInListItem mỗi khi chuyển tab (bao gồm quay lại Trang chủ)
 - Phạm vi:
   - `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart` (Sửa — bỏ `_animatedTabs` và `didUpdateWidget`, gắn `ValueKey('teacher_tab_${tabIndex}_block_$itemIndex')` để `FadeInListItem` chạy lại mượt mà mỗi lần chuyển tab)
