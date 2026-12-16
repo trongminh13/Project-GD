@@ -4,7 +4,7 @@ import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_motion_widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trang chủ Cổng thông tin Giáo dục trên Desktop Web (>= 960px),
 /// thiết kế theo bố cục 11 tầng tổng quát của mẫu Education Landing Page

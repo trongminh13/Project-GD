@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 const Color _kPrimaryBlue = Color(0xFF2457C5);

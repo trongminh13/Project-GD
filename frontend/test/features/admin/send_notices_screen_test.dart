@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/features/admin/screens/send_notices_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/services/student_portal_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void showStudentNoticeDetailModal({
   required BuildContext context,

@@ -2,7 +2,7 @@ import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_webview_platform.dart';

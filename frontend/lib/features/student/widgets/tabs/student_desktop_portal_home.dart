@@ -9,7 +9,7 @@ import 'package:ashadeep/features/student/widgets/games/student_portal_games_sec
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef StudentDesktopLessonCallback =
     void Function({

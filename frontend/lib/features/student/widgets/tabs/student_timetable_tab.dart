@@ -8,7 +8,7 @@ import 'package:ashadeep/core/widgets/student_page_frame.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
 import 'package:ashadeep/utils/format_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _LessonStatus { completed, ongoing, upcoming }
 

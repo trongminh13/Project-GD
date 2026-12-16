@@ -1,7 +1,7 @@
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/features/auth/screens/forgot_password_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAuthService extends AuthService {

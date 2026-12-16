@@ -14,7 +14,7 @@ import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity
 import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
 import 'package:ashadeep/utils/format_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef StudentLessonDetailCallback =
     void Function({

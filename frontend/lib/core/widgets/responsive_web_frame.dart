@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Helper bố cục dùng chung cho Flutter Web (Desktop & Mobile Web) và Native.
 ///

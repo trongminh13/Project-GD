@@ -2,7 +2,7 @@ import 'dart:ui';
 import "package:ashadeep/features/student/screens/student_dashboard_screen.dart";
 import "package:ashadeep/features/auth/screens/force_change_password_screen.dart";
 import "package:ashadeep/features/auth/screens/forgot_password_screen.dart";
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/models/user.dart';

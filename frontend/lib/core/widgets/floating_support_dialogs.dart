@@ -1,7 +1,7 @@
 import 'package:ashadeep/core/services/support_lead_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/floating_support_dock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tạo widget [FloatingSupportDock] chuẩn cho Landing và Cổng Học sinh,
 /// dùng chung logic mở "Tư vấn nhanh", "Gói Plus" và mục hỗ trợ thứ 3.

@@ -1,7 +1,7 @@
 import 'package:ashadeep/core/services/academic_service.dart';
 import 'package:ashadeep/core/services/timetable_service.dart';
 import 'package:ashadeep/features/admin/screens/edit_timetable_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
