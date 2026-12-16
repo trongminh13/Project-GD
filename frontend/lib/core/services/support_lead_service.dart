@@ -11,7 +11,7 @@ class SupportLeadService {
         forceDemoMode = null;
 
   @visibleForTesting
-  SupportLeadService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  SupportLeadService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;

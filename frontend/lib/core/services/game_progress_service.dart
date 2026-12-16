@@ -11,7 +11,7 @@ class GameProgressService {
         forceDemoMode = null;
 
   @visibleForTesting
-  GameProgressService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  GameProgressService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;

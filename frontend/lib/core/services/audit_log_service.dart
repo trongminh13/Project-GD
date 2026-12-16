@@ -12,7 +12,7 @@ class AuditLogService {
         forceDemoMode = null;
 
   @visibleForTesting
-  AuditLogService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  AuditLogService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;

@@ -8,7 +8,7 @@ import 'package:ashadeep/core/services/auth_service.dart';
 
 class MockAuthService extends AuthService {
   final String? token;
-  MockAuthService({String? this.token});
+  MockAuthService({this.token});
 
   @override
   Future<String?> getToken() async => token;

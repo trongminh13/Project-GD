@@ -11,7 +11,7 @@ class TextbookService {
         forceDemoMode = null;
 
   @visibleForTesting
-  TextbookService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  TextbookService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;

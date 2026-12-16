@@ -35,7 +35,7 @@ class ApiClient {
         baseUrl = null,
         _cacheManager = NetworkCacheManager();
 
-  ApiClient._custom({http.Client? client, AuthService? authService, String? this.baseUrl, NetworkCacheManager? cacheManager})
+  ApiClient._custom({http.Client? client, AuthService? authService, this.baseUrl, NetworkCacheManager? cacheManager})
       : _client = client ?? _sharedHttpClient,
         _authService = authService ?? AuthService(),
         _cacheManager = cacheManager ?? NetworkCacheManager();

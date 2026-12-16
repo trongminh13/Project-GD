@@ -12,7 +12,7 @@ class AcademicService {
         forceDemoMode = null;
 
   @visibleForTesting
-  AcademicService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  AcademicService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;

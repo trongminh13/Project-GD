@@ -12,7 +12,7 @@ class TimetableService {
         forceDemoMode = null;
 
   @visibleForTesting
-  TimetableService.forTesting({ApiClient? apiClient, bool? this.forceDemoMode})
+  TimetableService.forTesting({ApiClient? apiClient, this.forceDemoMode})
       : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;
