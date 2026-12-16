@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 void showStudentThemeCustomizationSheet(BuildContext context) {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/primary_palette.dart';
 export 'package:ashadeep/core/theme/primary_palette.dart';
 import 'animal_mascot_data.dart';

@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'animal_mascot_data.dart';
 
 /// Painter vẽ 10 linh vật bạn đồng hành (Vector Canvas thuần)

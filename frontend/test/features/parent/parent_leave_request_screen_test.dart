@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/services/leave_request_service.dart';
 import 'package:ashadeep/features/parent/screens/parent_leave_request_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeLeaveRequestService extends LeaveRequestService {

@@ -1,5 +1,5 @@
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trình dựng khung iframe cho game HTML. Chỉ có thực tế trên web;
 /// trên non-web hiển thị empty card.

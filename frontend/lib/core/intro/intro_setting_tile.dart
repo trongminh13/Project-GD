@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/intro/intro_policy.dart';
 
 /// Công tắc "Hiệu ứng mở app" cho màn Cài đặt.

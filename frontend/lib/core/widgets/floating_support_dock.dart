@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Một tùy chọn trong menu trượt lên của [FloatingSupportDock].
 class FloatingSupportAction {

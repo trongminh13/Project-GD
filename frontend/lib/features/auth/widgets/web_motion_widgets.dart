@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hiển thị phần tử mượt mà một lần duy nhất (fade + trượt nhẹ lên)
 /// khi mới mở trang ([immediate] = true) hoặc khi cuộn vào khung nhìn qua [scrollController].

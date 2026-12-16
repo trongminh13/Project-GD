@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
@@ -126,7 +125,7 @@ class _AdminAppState extends State<AdminApp> {
               pageTransitionsTheme: PageTransitionsTheme(
                 builders: {
                   TargetPlatform.android: const ZoomPageTransitionsBuilder(),
-                  TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: const ZoomPageTransitionsBuilder(),
                   TargetPlatform.windows: const ZoomPageTransitionsBuilder(),
                   TargetPlatform.macOS: const ZoomPageTransitionsBuilder(),
                 },
@@ -193,7 +192,7 @@ class _AdminAppState extends State<AdminApp> {
               pageTransitionsTheme: PageTransitionsTheme(
                 builders: {
                   TargetPlatform.android: const ZoomPageTransitionsBuilder(),
-                  TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: const ZoomPageTransitionsBuilder(),
                   TargetPlatform.windows: const ZoomPageTransitionsBuilder(),
                   TargetPlatform.macOS: const ZoomPageTransitionsBuilder(),
                 },

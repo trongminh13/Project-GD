@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Cấu hình phong cách màu sắc cho từng khung box bo góc (Đa sắc Pastel vui nhộn, không đổ màu 1 hướng)
 class PrimaryBoxStyle {

@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/features/admin/widgets/admin_account_action_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAdminAuthService extends AuthService {

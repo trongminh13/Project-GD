@@ -9,18 +9,17 @@ class AuditLogService {
   factory AuditLogService() => _instance;
   AuditLogService._internal()
       : _apiClient = ApiClient.instance,
-        _forceDemoMode = null;
+        forceDemoMode = null;
 
   @visibleForTesting
-  AuditLogService.forTesting({ApiClient? apiClient, bool? forceDemoMode})
-      : _apiClient = apiClient ?? ApiClient.instance,
-        _forceDemoMode = forceDemoMode;
+  AuditLogService.forTesting({ApiClient? apiClient, this.forceDemoMode})
+      : _apiClient = apiClient ?? ApiClient.instance;
 
   final ApiClient _apiClient;
-  final bool? _forceDemoMode;
+  final bool? forceDemoMode;
 
   bool get _isDemoMode =>
-      _forceDemoMode ?? (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback);
+      forceDemoMode ?? (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback);
 
   static final List<Map<String, dynamic>> _demoLogs = [
     {

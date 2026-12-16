@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/services/homework_mock_content_provider.dart';
 import 'package:ashadeep/features/student/screens/student_homework_result_screen.dart';

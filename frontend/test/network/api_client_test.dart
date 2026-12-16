@@ -7,11 +7,11 @@ import 'package:ashadeep/core/network/api_exceptions.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 
 class MockAuthService extends AuthService {
-  final String? _token;
-  MockAuthService({String? token}) : _token = token;
+  final String? token;
+  MockAuthService({this.token});
 
   @override
-  Future<String?> getToken() async => _token;
+  Future<String?> getToken() async => token;
 }
 
 void main() {

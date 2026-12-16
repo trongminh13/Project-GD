@@ -7,7 +7,7 @@ import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Gradient bìa theo môn dùng chung cho bìa sách và bìa trò chơi, để hai khối
 /// cạnh nhau giữ cùng ngôn ngữ màu.
