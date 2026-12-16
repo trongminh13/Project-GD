@@ -126,177 +126,195 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundOf(context),
       appBar: AppBar(title: const Text('Gửi thông báo'), elevation: 0),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Soạn thông báo mới',
-                  style: AppTextStyles.heading2(context),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Loại thông báo',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      Text(
+                        'Soạn thông báo mới',
+                        style: AppTextStyles.heading2(context),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const ValueKey('chip_type_announcement'),
-                            label: const Text('Thông báo chung'),
-                            selected: _selectedType == 'ANNOUNCEMENT',
-                            onSelected: (_) =>
-                                setState(() => _selectedType = 'ANNOUNCEMENT'),
-                          ),
-                          ChoiceChip(
-                            key: const ValueKey('chip_type_event'),
-                            label: const Text('Sự kiện'),
-                            selected: _selectedType == 'EVENT',
-                            onSelected: (_) =>
-                                setState(() => _selectedType = 'EVENT'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Đối tượng nhận',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedAudience,
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        items: _audiences.map((String value) {
-                          return DropdownMenuItem<String>(
-                            value: value,
-                            child: Text(value),
-                          );
-                        }).toList(),
-                        onChanged: (newValue) {
-                          setState(() {
-                            _selectedAudience = newValue!;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      if (_selectedType == 'EVENT') ...[
-                        TextField(
-                          key: const ValueKey('input_event_date'),
-                          controller: _eventDateController,
-                          decoration: InputDecoration(
-                            labelText: 'Ngày giờ sự kiện',
-                            hintText: 'VD: 20/12/2026 08:00',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Loại thông báo',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          key: const ValueKey('input_event_location'),
-                          controller: _locationController,
-                          decoration: InputDecoration(
-                            labelText: 'Địa điểm',
-                            hintText: 'VD: Hội trường A',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      const Text(
-                        'Tiêu đề',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _titleController,
-                        decoration: InputDecoration(
-                          hintText: 'Ví dụ: Thông báo lịch nghỉ lễ toàn trường',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Nội dung thông báo',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _messageController,
-                        maxLines: 5,
-                        decoration: InputDecoration(
-                          hintText: 'Nhập nội dung thông báo...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.warning,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: _isSending ? null : _submitNotice,
-                          icon: _isSending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  key: const ValueKey('chip_type_announcement'),
+                                  label: const Text('Thông báo chung'),
+                                  selected: _selectedType == 'ANNOUNCEMENT',
+                                  onSelected: (_) => setState(
+                                    () => _selectedType = 'ANNOUNCEMENT',
                                   ),
-                                )
-                              : const Icon(Icons.send, color: Colors.white),
-                          label: Text(
-                            _isSending ? 'Đang gửi...' : 'Phát thông báo',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
+                                ),
+                                ChoiceChip(
+                                  key: const ValueKey('chip_type_event'),
+                                  label: const Text('Sự kiện'),
+                                  selected: _selectedType == 'EVENT',
+                                  onSelected: (_) =>
+                                      setState(() => _selectedType = 'EVENT'),
+                                ),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Đối tượng nhận',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedAudience,
+                              decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                              ),
+                              items: _audiences.map((String value) {
+                                return DropdownMenuItem<String>(
+                                  value: value,
+                                  child: Text(value),
+                                );
+                              }).toList(),
+                              onChanged: (newValue) {
+                                setState(() {
+                                  _selectedAudience = newValue!;
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                            if (_selectedType == 'EVENT') ...[
+                              TextField(
+                                key: const ValueKey('input_event_date'),
+                                controller: _eventDateController,
+                                decoration: InputDecoration(
+                                  labelText: 'Ngày giờ sự kiện',
+                                  hintText: 'VD: 20/12/2026 08:00',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                key: const ValueKey('input_event_location'),
+                                controller: _locationController,
+                                decoration: InputDecoration(
+                                  labelText: 'Địa điểm',
+                                  hintText: 'VD: Hội trường A',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            const Text(
+                              'Tiêu đề',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _titleController,
+                              decoration: InputDecoration(
+                                hintText:
+                                    'Ví dụ: Thông báo lịch nghỉ lễ toàn trường',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Nội dung thông báo',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _messageController,
+                              maxLines: 5,
+                              decoration: InputDecoration(
+                                hintText: 'Nhập nội dung thông báo...',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+          SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.warning,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _isSending ? null : _submitNotice,
+                      icon: _isSending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send, color: Colors.white),
+                      label: Text(
+                        _isSending ? 'Đang gửi...' : 'Phát thông báo',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
