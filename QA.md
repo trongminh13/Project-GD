@@ -1,3 +1,17 @@
+## [2026-12-16 11:48] Sửa fixture PDF deterministic cho `MaterialPageStreamingTest` & health-check `backend-ci.yml`
+- Phạm vi: `backend/school-backend/src/test/java/com/school/backend/controller/MaterialPageStreamingTest.java`, `.github/workflows/backend-ci.yml`
+- Môi trường: Linux local, Java 21.0.13 (release 17), Maven Wrapper (`./mvnw`), thư mục `Project-GD/backend/school-backend`.
+- Lệnh đã chạy và kết quả:
+  - `./mvnw clean test-compile` — Đạt — `BUILD SUCCESS` (`Compiling 223 source files`, `Compiling 39 source files`, `23.502 s`).
+  - `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/backend-ci.yml')); print('YAML OK')"` — Đạt — `YAML OK`.
+  - `DB_URL=jdbc:postgresql://localhost:5439/ashadeep_school_db DB_PASSWORD=password123 ./mvnw -Dtest=MaterialPageStreamingTest test` và thử lại với `DB_PASSWORD=postgres` — Không đạt (lỗi xác thực DB local) — `Unable to obtain connection from database: FATAL: password authentication failed for user "postgres" (SQL State: 28P01)`.
+- Yêu cầu → test:
+  - Thay fixture copy file ngoài repo (`../../SGK Toán 1, tập một-mau.pdf`) bằng tự sinh file `test_stream_sample.pdf` 3 trang bằng Apache PDFBox (`PDDocument`) và dọn file ở `cleanUp()` → biên dịch sạch (`clean test-compile` PASS); cần chạy runtime test với đúng `DB_PASSWORD` local hoặc trên GitHub Actions `Backend CI`.
+  - Sửa `--health-cmd "pg_isready -U postgres -d ashadeep_school_db"` trong `.github/workflows/backend-ci.yml` → `YAML OK`.
+- Lỗi hoặc cảnh báo mới: Không có lỗi biên dịch mới.
+- Chưa kiểm chứng: Chưa chạy runtime `MaterialPageStreamingTest` và toàn bộ 202 test trên local vì PostgreSQL local cổng 5439 từ chối mật khẩu mặc định (`password123` / `postgres`) và không đọc `.env` theo quy tắc bảo mật.
+- Kết luận: Chưa đạt kiểm chứng runtime local (đã đạt compile & YAML validation; cần người dùng chạy lại `./mvnw -Dtest=MaterialPageStreamingTest test` với `DB_PASSWORD` thật hoặc push lên CI).
+
 ## [2026-12-16 10:15] Chuyển `Giao diện & Màu sắc` sang hiển thị inline trên Web Desktop (Giáo viên & Học sinh)
 - Phạm vi: `appearance_settings_modal.dart`, `teacher_collapsible_sidebar.dart`, `teacher_dashboard_tabs.dart`, `teacher_dashboard_screen.dart`, `student_dashboard_screen.dart`, `teacher_dashboard_nav_test.dart`, `student_dashboard_nav_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)

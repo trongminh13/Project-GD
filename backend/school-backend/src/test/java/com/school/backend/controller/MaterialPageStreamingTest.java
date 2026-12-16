@@ -4,6 +4,8 @@ import com.school.backend.entity.*;
 import com.school.backend.enums.Role;
 import com.school.backend.repository.*;
 import com.school.backend.security.jwt.JwtUtils;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -81,20 +83,22 @@ public class MaterialPageStreamingTest {
     private MaterialClass materialClass;
 
     private final String TEST_PREFIX = "test_stream_";
+    private static final String TEST_PDF_NAME = "test_stream_sample.pdf";
+    private static final int TEST_PDF_PAGES = 3;
 
     @BeforeEach
     void setUp() throws Exception {
         cleanUp();
 
-        // Đảm bảo thư mục lưu trữ có file PDF mẫu
+        // Tạo file PDF mẫu deterministic bằng PDFBox (không phụ thuộc file ngoài repo)
         Path baseDir = Paths.get("uploads/materials").toAbsolutePath().normalize();
         Files.createDirectories(baseDir);
-        Path targetPdf = baseDir.resolve("SGK_Toan_1_Tap_1.pdf");
-        if (!Files.exists(targetPdf)) {
-            Path rootPdf = Paths.get("../../SGK Toán 1, tập một-mau.pdf").toAbsolutePath().normalize();
-            if (Files.exists(rootPdf)) {
-                Files.copy(rootPdf, targetPdf);
+        Path targetPdf = baseDir.resolve(TEST_PDF_NAME);
+        try (PDDocument doc = new PDDocument()) {
+            for (int i = 0; i < TEST_PDF_PAGES; i++) {
+                doc.addPage(new PDPage());
             }
+            doc.save(targetPdf.toFile());
         }
 
         // Tạo niên khóa
@@ -193,9 +197,9 @@ public class MaterialPageStreamingTest {
 
         materialFile = new MaterialFile();
         materialFile.setMaterial(material);
-        materialFile.setFileName("SGK_Toan_1_Tap_1.pdf");
-        materialFile.setFileUrl("uploads/materials/SGK_Toan_1_Tap_1.pdf");
-        materialFile.setPageCount(118);
+        materialFile.setFileName(TEST_PDF_NAME);
+        materialFile.setFileUrl("uploads/materials/" + TEST_PDF_NAME);
+        materialFile.setPageCount(TEST_PDF_PAGES);
         materialFile.setVersion(1);
         materialFile = materialFileRepository.save(materialFile);
 
@@ -244,17 +248,24 @@ public class MaterialPageStreamingTest {
         userRepository.findByUsername(TEST_PREFIX + "studentA").ifPresent(u -> userRepository.delete(u));
         userRepository.findByUsername(TEST_PREFIX + "studentB").ifPresent(u -> userRepository.delete(u));
         userRepository.findByUsername(TEST_PREFIX + "teacher").ifPresent(u -> userRepository.delete(u));
+
+        Path testPdf = Paths.get("uploads/materials").toAbsolutePath().normalize().resolve(TEST_PDF_NAME);
+        try {
+            Files.deleteIfExists(testPdf);
+        } catch (Exception ignored) {
+            // Bỏ qua nếu file chưa tồn tại
+        }
     }
 
     @Test
-    @DisplayName("PDF Page Info: Học sinh đúng lớp lấy tổng số trang -> 200 OK & totalPages = 118")
+    @DisplayName("PDF Page Info: Học sinh đúng lớp lấy tổng số trang -> 200 OK & totalPages = 3")
     void testGetPageInfo_StudentBelongingToClass() throws Exception {
         String token = jwtUtils.generateTokenFromUsername(userStudentA.getUsername());
 
         mockMvc.perform(get("/api/materials/files/" + materialFile.getId() + "/pages")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPages", is(118)));
+                .andExpect(jsonPath("$.totalPages", is(TEST_PDF_PAGES)));
     }
 
     @Test
