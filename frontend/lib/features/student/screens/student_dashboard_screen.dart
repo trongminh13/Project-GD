@@ -38,7 +38,6 @@ import 'package:ashadeep/features/student/widgets/sheets/student_attendance_shee
 import 'package:ashadeep/features/student/widgets/sheets/student_lesson_detail_modal.dart';
 import 'package:ashadeep/features/student/widgets/sheets/student_more_sheet.dart';
 import 'package:ashadeep/features/student/widgets/sheets/student_notice_detail_modal.dart';
-import 'package:ashadeep/features/student/widgets/sheets/student_theme_sheet.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -693,25 +692,45 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       fallback: _profile?['className']?.toString(),
     );
 
-    return ResponsiveWebFrame.wrap(
-      context,
-      AppShell(
-        scaffoldKey: _shellScaffoldKey,
-        title: 'Cổng học sinh',
-        body: body,
-        destinations: destinations,
-        selectedIndex: _currentIndex,
-        onDestinationSelected: _selectTab,
-        accountName: studentName,
-        accountSubtitle: 'Mã HS: $studentCode · $className',
-        avatarIcon: Icons.face,
-        drawerItems: _buildStudentDrawerItems(),
-        desktopSidebar: _buildStudentDesktopSidebar(
-          themeManager,
-          studentName: studentName,
-          studentCode: studentCode,
-          className: className,
-        ),
+    return PopScope(
+      canPop: !_showInlineAppearance,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _showInlineAppearance) {
+          setState(() => _showInlineAppearance = false);
+        }
+      },
+      child: ResponsiveWebFrame.wrap(
+        context,
+        AppShell(
+          scaffoldKey: _shellScaffoldKey,
+          title: 'Cổng học sinh',
+          body: body,
+          destinations: destinations,
+          selectedIndex: _currentIndex,
+          suppressBottomSelection: _showInlineAppearance,
+          onDestinationSelected: _selectTab,
+          accountName: studentName,
+          accountSubtitle: 'Mã HS: $studentCode · $className',
+          avatarIcon: Icons.face,
+          drawerItems: _buildStudentDrawerItems(),
+          mobileDrawer: Drawer(
+            width: 264,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            child: _buildStudentDesktopSidebar(
+              themeManager,
+              studentName: studentName,
+              studentCode: studentCode,
+              className: className,
+              isDrawerMode: true,
+            ),
+          ),
+          desktopSidebar: _buildStudentDesktopSidebar(
+            themeManager,
+            studentName: studentName,
+            studentCode: studentCode,
+            className: className,
+          ),
         logoutLabel: 'Đăng xuất tài khoản',
         footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
         onLogout: _logout,
@@ -761,6 +780,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             if (_currentIndex != 0) _currentIndex = 0;
           });
         },
+      ),
       ),
     );
   }
@@ -1355,15 +1375,29 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     required String studentName,
     required String studentCode,
     required String className,
+    bool isDrawerMode = false,
   }) {
     final isDark = themeManager?.isDark ?? false;
     final isPaperEmerald =
         (themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey) ==
             ThemeManager.paperBackdropKey;
+    void runAction(VoidCallback action) {
+      if (isDrawerMode) {
+        _closeDrawerIfOpen();
+      }
+      action();
+    }
+
     return CollapsiblePortalSidebar(
-      sidebarKey: const Key('student_pinned_sidebar'),
+      isDrawerMode: isDrawerMode,
+      expandedWidth: isDrawerMode ? 264.0 : 220.0,
+      sidebarKey: isDrawerMode
+          ? const Key('student_mobile_drawer_sidebar')
+          : const Key('student_pinned_sidebar'),
       toggleButtonKey: const Key('student_sidebar_toggle_btn'),
-      activeCutoutKeyPrefix: 'student_sidebar_active_cutout_',
+      activeCutoutKeyPrefix: isDrawerMode
+          ? 'student_drawer_active_cutout_'
+          : 'student_sidebar_active_cutout_',
       activeBgColor: isPaperEmerald
           ? (isDark ? const Color(0xFF0B2E33) : const Color(0xFFCCFFFF))
           : null,
@@ -1375,42 +1409,42 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       avatarIcon: Icons.face_rounded,
       selectedItemId: _showInlineAppearance ? 'appearance' : 'tab_$_currentIndex',
       themeManager: themeManager,
-      onLogout: _logout,
+      onLogout: () => runAction(_logout),
       primaryItems: [
         PortalSidebarItem(
           id: 'tab_0',
           icon: Icons.home_outlined,
           activeIcon: Icons.home_rounded,
           label: 'Trang chủ',
-          onTap: () => _selectTab(0),
+          onTap: () => runAction(() => _selectTab(0)),
         ),
         PortalSidebarItem(
           id: 'tab_1',
           icon: Icons.calendar_today_outlined,
           activeIcon: Icons.calendar_today_rounded,
           label: 'Lịch học',
-          onTap: () => _selectTab(1),
+          onTap: () => runAction(() => _selectTab(1)),
         ),
         PortalSidebarItem(
           id: 'tab_2',
           icon: Icons.menu_book_outlined,
           activeIcon: Icons.menu_book_rounded,
           label: 'Sách học',
-          onTap: () => _selectTab(2),
+          onTap: () => runAction(() => _selectTab(2)),
         ),
         PortalSidebarItem(
           id: 'tab_3',
           icon: Icons.assignment_outlined,
           activeIcon: Icons.assignment_rounded,
           label: 'Bài tập',
-          onTap: () => _selectTab(3),
+          onTap: () => runAction(() => _selectTab(3)),
         ),
         PortalSidebarItem(
           id: 'tab_4',
           icon: Icons.analytics_outlined,
           activeIcon: Icons.analytics_rounded,
           label: 'Bảng điểm',
-          onTap: () => _selectTab(4),
+          onTap: () => runAction(() => _selectTab(4)),
         ),
         PortalSidebarItem(
           id: 'tab_5',
@@ -1418,7 +1452,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           activeIcon: Icons.notifications_rounded,
           label: 'Thông báo',
           badgeCount: _unreadNoticesCount,
-          onTap: () => _selectTab(5),
+          onTap: () => runAction(() => _selectTab(5)),
         ),
       ],
       utilityItems: [
@@ -1427,25 +1461,25 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           icon: Icons.palette_outlined,
           activeIcon: Icons.palette_rounded,
           label: 'Giao diện & Màu sắc',
-          onTap: _showThemeCustomizationSheet,
+          onTap: () => runAction(_showThemeCustomizationSheet),
         ),
         PortalSidebarItem(
           id: 'password',
           icon: Icons.lock_reset_outlined,
           label: 'Đổi mật khẩu',
-          onTap: _showChangePasswordDialog,
+          onTap: () => runAction(_showChangePasswordDialog),
         ),
         PortalSidebarItem(
           id: 'support',
           icon: Icons.support_agent_outlined,
           label: 'Trợ giúp & Liên hệ',
-          onTap: _showSupportDialog,
+          onTap: () => runAction(_showSupportDialog),
         ),
         PortalSidebarItem(
           id: 'sync',
           icon: Icons.sync_rounded,
           label: 'Đồng bộ dữ liệu',
-          onTap: _loadAllData,
+          onTap: () => runAction(_loadAllData),
         ),
       ],
     );
@@ -1459,7 +1493,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildCurrentTab() {
-    if (_showInlineAppearance && ResponsiveWebFrame.isDesktop(context)) {
+    if (_showInlineAppearance) {
       ThemeManager? tm;
       try {
         tm = Provider.of<ThemeManager>(context, listen: true);
@@ -1467,12 +1501,34 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         tm = null;
       }
       if (tm != null) {
+        final isDesktop = ResponsiveWebFrame.isDesktop(context);
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
-          child: AppearanceSettingsView(
-            key: const Key('student_web_appearance_inline'),
-            themeManager: tm,
-            embedded: true,
+          padding: EdgeInsets.all(isDesktop ? 8 : 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isDesktop)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      key: const Key('student_mobile_appearance_back_btn'),
+                      onPressed: () =>
+                          setState(() => _showInlineAppearance = false),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('Quay lại'),
+                    ),
+                  ),
+                ),
+              RepaintBoundary(
+                child: AppearanceSettingsView(
+                  key: const Key('student_web_appearance_inline'),
+                  themeManager: tm,
+                  embedded: true,
+                ),
+              ),
+            ],
           ),
         );
       }
@@ -1668,10 +1724,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   );
 
   void _showThemeCustomizationSheet() {
-    if (ResponsiveWebFrame.isDesktop(context)) {
-      setState(() => _showInlineAppearance = true);
-      return;
-    }
-    showStudentThemeCustomizationSheet(context);
+    setState(() => _showInlineAppearance = true);
   }
 }

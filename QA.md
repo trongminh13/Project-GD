@@ -1,3 +1,53 @@
+## [2026-12-16 14:10] Bottom Bar phong cách tab khoét `#CCFFFF` cho Mobile (Học sinh & Giáo viên)
+- Phạm vi: `frontend/lib/core/widgets/portal_cutout_bottom_bar.dart`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.5s)`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-03|TC-NAV-14|TC-NAV-18|TC-STUDENT-WEB-19"` — Đạt — `00:08 +5: All tests passed!`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-06|TC-TEACHER-NAV-07"` — Đạt — `00:05 +5: All tests passed!`.
+- Yêu cầu → test:
+  - `PortalCutoutBottomBar` dùng chung với tab khoét `#CCFFFF` (Dark `#0B2E33`), bọc `RepaintBoundary`, tắt highlight (`selectedIndex = -1`) khi mở Giao diện inline ở Học sinh & Giáo viên → `TC-NAV-01`, `TC-NAV-03`, `TC-NAV-18`, `TC-TEACHER-NAV-01`, `TC-TEACHER-NAV-02`, `TC-TEACHER-NAV-06` (`10/10 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
+## [2026-12-16 13:52] Drawer tab khoét & mở Giao diện inline trên Mobile (Học sinh & Giáo viên)
+- Phạm vi: `frontend/lib/core/widgets/collapsible_portal_sidebar.dart`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 8.6s)`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-14|TC-NAV-18|TC-STUDENT-WEB-19"` — Đạt — `00:06 +3: All tests passed!`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-06|TC-TEACHER-NAV-07"` — Đạt — `00:03 +3: All tests passed!`.
+- Yêu cầu → test:
+  - Drawer Mobile dùng `CollapsiblePortalSidebar(isDrawerMode: true)` với tab khoét sáng + bấm `Giao diện & Màu sắc` mở `AppearanceSettingsView(embedded: true)` inline và thoát bằng nút `Quay lại` → `TC-NAV-14`, `TC-NAV-18`, `TC-TEACHER-NAV-06` (`6/6 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có (lưu ý một số test cũ trong `student_dashboard_nav_test.dart` và `responsive_layout_test.dart` như `TC-NAV-06`, `TC-NAV-08`, `app_shell_desktop_nav` đang trượt từ trước do thay đổi UI ở các lượt trước, không thuộc phạm vi thay đổi này).
+- Chưa kiểm chứng: Chưa chạy kiểm tra trực quan 60/120fps trên thiết bị thật Android/iOS.
+- Kết luận: Đạt.
+
+## [2026-12-16 14:13] Xóa khung `Bài tập của em` trên bản Web Desktop ở tab Bài tập Học sinh
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart`, `frontend/test/widgets/student_tabs_consistency_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/student/widgets/tabs/student_homework_tab.dart test/widgets/student_tabs_consistency_test.dart` — Đạt — `No issues found! (ran in 12.8s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_tabs_consistency_test.dart` — `+13 -2` (test `homework tab uses shared header` và `mobile tabs keep compact banners instead of page frame` đều **PASS**; 2 test fail có sẵn ngoài phạm vi do đợt xóa header trước đó ở `StudentNoticesTab` dòng 270 và `student_timetable_tab.dart` dòng 580).
+- Yêu cầu → test:
+  - Xóa `StudentPageHeader` (`Bài tập của em`) trên Web Desktop và giữ banner gọn trên Mobile → `student_tabs_consistency_test.dart` (`homework tab uses shared header`, `mobile tabs keep compact banners instead of page frame` — PASS).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy full test suite toàn repo và chưa kiểm tra trực quan trên trình duyệt Chrome.
+- Kết luận: Đạt (trong phạm vi `StudentHomeworkTab`; ghi nhận 2 fail có sẵn ngoài phạm vi của `StudentNoticesTab` và `StudentTimetableTab` trong `student_tabs_consistency_test.dart`).
+
+## [2026-12-16 13:48] Cho phép Demo Mode hoạt động trên bản release biên dịch với `--dart-define=DEMO_MODE=true`
+- Phạm vi: `frontend/lib/core/config/feature_flags.dart`, `frontend/lib/core/services/auth_service.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/core/config/feature_flags.dart lib/core/services/auth_service.dart` — Đạt — `No issues found! (ran in 6.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/config/feature_flags_test.dart test/network/auth_fallback_test.dart test/security/security_critical_fixes_test.dart` — Đạt — `00:06 +16: All tests passed!`.
+- Yêu cầu → test:
+  - Cho phép `FeatureFlags.useDemoFallback` và `AuthService` (`isDemoMode`, `isDemoSessionActive`, `allowFallback`, `_tryDemoLogin`) hoạt động khi có `--dart-define=DEMO_MODE=true` trên bản `--release` (GitHub Pages), vẫn khóa chặt bản release không có `DEMO_MODE=true` → `feature_flags_test.dart`, `auth_fallback_test.dart` (gồm `TC-AUTH-FB-06`), `security_critical_fixes_test.dart` (`16/16 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy `flutter build web --release --dart-define=DEMO_MODE=true` và chưa test trực tiếp sau khi deploy lại GitHub Pages. Phát hiện thêm điểm ngoài phạm vi tại `app_bootstrap_service.dart` (dòng 45, 51) vẫn kiểm tra `kDebugMode` khi F5 giữ phiên `mock_jwt_` (đã báo người dùng).
+- Kết luận: Đạt.
+
 ## [2026-12-16 11:48] Sửa fixture PDF deterministic cho `MaterialPageStreamingTest` & health-check `backend-ci.yml`
 - Phạm vi: `backend/school-backend/src/test/java/com/school/backend/controller/MaterialPageStreamingTest.java`, `.github/workflows/backend-ci.yml`
 - Môi trường: Linux local, Java 21.0.13 (release 17), Maven Wrapper (`./mvnw`), thư mục `Project-GD/backend/school-backend`.

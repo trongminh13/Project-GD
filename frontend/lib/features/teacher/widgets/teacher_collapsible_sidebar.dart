@@ -12,6 +12,7 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
   final VoidCallback onOpenAppearance;
   final VoidCallback onSyncData;
   final VoidCallback onLogout;
+  final bool isDrawerMode;
 
   const TeacherCollapsibleSidebar({
     super.key,
@@ -23,6 +24,7 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
     required this.onSyncData,
     required this.onLogout,
     this.themeManager,
+    this.isDrawerMode = false,
   });
 
   String? get _selectedItemId {
@@ -38,9 +40,15 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CollapsiblePortalSidebar(
-      sidebarKey: const Key('teacher_pinned_sidebar'),
+      isDrawerMode: isDrawerMode,
+      expandedWidth: isDrawerMode ? 264.0 : 220.0,
+      sidebarKey: isDrawerMode
+          ? const Key('teacher_mobile_drawer_sidebar')
+          : const Key('teacher_pinned_sidebar'),
       toggleButtonKey: const Key('teacher_sidebar_toggle_btn'),
-      activeCutoutKeyPrefix: 'teacher_sidebar_active_cutout_',
+      activeCutoutKeyPrefix: isDrawerMode
+          ? 'teacher_drawer_active_cutout_'
+          : 'teacher_sidebar_active_cutout_',
       accountName: teacherName,
       accountSubtitle: teacherSubtitle,
       avatarIcon: Icons.person_rounded,
