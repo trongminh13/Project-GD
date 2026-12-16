@@ -1,3 +1,27 @@
+## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
+- Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.5s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +27: All tests passed!`.
+- Yêu cầu → test:
+  - Dùng helper `_buildTabSectionTitle` thêm `left: 42` trên Mobile (`< 960px`) cho 4 tiêu đề (`Lớp của tôi`, `Điểm danh lớp học`, `Kho bài tập giáo viên`, `Tiện ích giáo viên`) → `27/27 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
+## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
+- Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.5s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +27: All tests passed!`.
+- Yêu cầu → test:
+  - Dùng helper `_buildTabSectionTitle` thêm `left: 42` trên Mobile (`< 960px`) cho 4 tiêu đề (`Lớp của tôi`, `Điểm danh lớp học`, `Kho bài tập giáo viên`, `Tiện ích giáo viên`) → `27/27 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
 ## [2026-12-16 14:51] Nút `☰` nổi trong suốt (`Positioned`) trên Mobile (Học sinh & Giáo viên)
 - Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.

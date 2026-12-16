@@ -949,6 +949,21 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     );
   }
 
+  Widget _buildTabSectionTitle(String title, Color textMain) {
+    final isDesktop = ResponsiveWebFrame.isDesktop(context);
+    return Padding(
+      padding: EdgeInsets.only(left: isDesktop ? 0 : 42),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: textMain,
+        ),
+      ),
+    );
+  }
+
   Widget _buildClassTab() {
     final assignedClass = widget.assignedClass;
     final level = EducationLevelHelper.fromGrade(assignedClass?.grade);
@@ -965,14 +980,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           _staggeredBlock(
             tabIndex: 1,
             itemIndex: 0,
-            child: Text(
-              'Lớp của tôi',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: textMain,
-              ),
-            ),
+            child: _buildTabSectionTitle('Lớp của tôi', textMain),
           ),
           const SizedBox(height: 12),
           _staggeredBlock(
@@ -1049,14 +1057,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           _staggeredBlock(
             tabIndex: 2,
             itemIndex: 0,
-            child: Text(
-              'Điểm danh lớp học',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: textMain,
-              ),
-            ),
+            child: _buildTabSectionTitle('Điểm danh lớp học', textMain),
           ),
           const SizedBox(height: 12),
           if (classes.length > 1) ...[
@@ -1126,14 +1127,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           _staggeredBlock(
             tabIndex: 3,
             itemIndex: 0,
-            child: Text(
-              'Kho bài tập giáo viên',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: textMain,
-              ),
-            ),
+            child: _buildTabSectionTitle('Kho bài tập giáo viên', textMain),
           ),
           const SizedBox(height: 12),
           _staggeredBlock(
@@ -1182,14 +1176,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
               _staggeredBlock(
                 tabIndex: 4,
                 itemIndex: 0,
-                child: Text(
-                  'Tiện ích giáo viên',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: textMain,
-                  ),
-                ),
+                child: _buildTabSectionTitle('Tiện ích giáo viên', textMain),
               ),
               const SizedBox(height: 12),
               _staggeredBlock(
