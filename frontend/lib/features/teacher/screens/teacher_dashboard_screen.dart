@@ -211,18 +211,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           drawer: isDesktop ? null : _buildTeacherDrawer(themeManager),
           drawerEdgeDragWidth: 60.0,
           body: SafeArea(
-            child: Column(
+            bottom: false,
+            child: Stack(
               children: [
-                if (!isDesktop && !isUltraNarrow)
-                  _buildTeacherFloatingMobileHeader(
-                    context,
-                    isDark: isDark,
-                    totalNotificationBadge: totalNotificationBadge,
-                    themeManager: themeManager,
-                  ),
-                const DemoModeBanner(),
-            Expanded(
-              child: TeacherDashboardTabs(
+                Positioned.fill(
+                  child: Column(
+                    children: [
+                      const DemoModeBanner(),
+                      Expanded(
+                        child: TeacherDashboardTabs(
                 teacherId: _resolvedTeacherId.isNotEmpty
                     ? _resolvedTeacherId
                     : widget.resolvedTeacherId,
@@ -248,12 +245,27 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     ? _showAppearanceBottomSheet
                     : null,
                 themeManager: themeManager,
-              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isDesktop && !isUltraNarrow)
+                  Positioned(
+                    top: 6,
+                    left: 10,
+                    right: 10,
+                    child: _buildTeacherFloatingMobileHeader(
+                      context,
+                      isDark: isDark,
+                      totalNotificationBadge: totalNotificationBadge,
+                      themeManager: themeManager,
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
       },
     );
 
@@ -329,11 +341,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     required ThemeManager? themeManager,
   }) {
     final pillBg = isDark
-        ? Theme.of(context).colorScheme.surface.withValues(alpha: 0.82)
-        : Colors.white.withValues(alpha: 0.84);
+        ? Theme.of(context).colorScheme.surface.withValues(alpha: 0.48)
+        : Colors.white.withValues(alpha: 0.50);
     final pillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.08);
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.10);
     final fg = TeacherUiStyle.textMain(context);
 
     Widget buildPillButton({
@@ -360,48 +372,42 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       );
     }
 
-    return SizedBox(
+    return Row(
       key: const Key('teacher_floating_mobile_header'),
-      height: 44,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(
-          children: [
-            Builder(
-              builder: (scaffoldContext) => buildPillButton(
-                tooltip: 'Mở menu điều hướng',
-                onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
-                child: Icon(Icons.menu, size: 20, color: fg),
-              ),
-            ),
-            const Spacer(),
-            buildPillButton(
-              key: const Key('teacher_mobile_notification_bell'),
-              tooltip: 'Thông báo & Nhắc việc',
-              onTap: _showMobileNotificationsSheet,
-              child: totalNotificationBadge > 0
-                  ? Badge.count(
-                      count: totalNotificationBadge,
-                      backgroundColor: AppColors.error,
-                      child: Icon(
-                        Icons.notifications_none_rounded,
-                        size: 20,
-                        color: fg,
-                      ),
-                    )
-                  : Icon(Icons.notifications_none_rounded, size: 20, color: fg),
-            ),
-            if (themeManager != null) ...[
-              const SizedBox(width: 8),
-              buildPillButton(
-                tooltip: 'Giao diện & Màu sắc',
-                onTap: _showAppearanceBottomSheet,
-                child: Icon(Icons.palette_outlined, size: 20, color: fg),
-              ),
-            ],
-          ],
+      children: [
+        Builder(
+          builder: (scaffoldContext) => buildPillButton(
+            tooltip: 'Mở menu điều hướng',
+            onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
+            child: Icon(Icons.menu, size: 20, color: fg),
+          ),
         ),
-      ),
+        const Expanded(child: IgnorePointer(child: SizedBox.shrink())),
+        buildPillButton(
+          key: const Key('teacher_mobile_notification_bell'),
+          tooltip: 'Thông báo & Nhắc việc',
+          onTap: _showMobileNotificationsSheet,
+          child: totalNotificationBadge > 0
+              ? Badge.count(
+                  count: totalNotificationBadge,
+                  backgroundColor: AppColors.error,
+                  child: Icon(
+                    Icons.notifications_none_rounded,
+                    size: 20,
+                    color: fg,
+                  ),
+                )
+              : Icon(Icons.notifications_none_rounded, size: 20, color: fg),
+        ),
+        if (themeManager != null) ...[
+          const SizedBox(width: 8),
+          buildPillButton(
+            tooltip: 'Giao diện & Màu sắc',
+            onTap: _showAppearanceBottomSheet,
+            child: Icon(Icons.palette_outlined, size: 20, color: fg),
+          ),
+        ],
+      ],
     );
   }
 

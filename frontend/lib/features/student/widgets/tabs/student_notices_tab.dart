@@ -64,7 +64,7 @@ class StudentNoticesTab extends StatelessWidget {
         children: [
           if (!isDesktop) ...[
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(40, 14, 14, 14),
               decoration: BoxDecoration(
                 border: Border.all(
                   color: AppColors.cardBorder,

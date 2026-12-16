@@ -48,7 +48,7 @@ class StudentHomeworkTab extends StatelessWidget {
         children: [
           if (!isDesktop) ...[
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(40, 12, 12, 12),
               decoration: BoxDecoration(
                 border: Border.all(
                   color: isPrimary

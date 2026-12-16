@@ -135,38 +135,41 @@ class StudentTimetableTab extends StatelessWidget {
     final primary = AppColors.primaryOf(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final titleBlock = Wrap(
-      spacing: 10,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          'Lịch học của em',
-          style: TextStyle(
-            fontSize: isDesktop ? 16 : 15,
-            fontWeight: FontWeight.w800,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.timetableMutedPillBgOf(context),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.5 : 0.7),
-            ),
-          ),
-          child: Text(
-            semesterBadge,
+    final titleBlock = Padding(
+      padding: EdgeInsets.only(left: isDesktop ? 0 : 42),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Lịch học của em',
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: isDesktop ? 16 : 15,
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
             ),
           ),
-        ),
-      ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.timetableMutedPillBgOf(context),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: isDark ? 0.5 : 0.7),
+              ),
+            ),
+            child: Text(
+              semesterBadge,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
 
     final weekSelector = LayoutBuilder(
