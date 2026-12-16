@@ -730,7 +730,7 @@ void main() {
         );
         expect(find.text('Bảng tin & Thông báo nhà trường'), findsNothing);
 
-        // Bấm Giao diện & Màu sắc -> mở Dialog căn giữa (NOT BottomSheet)
+        // Bấm Giao diện & Màu sắc -> mở inline trong vùng chính (NOT Dialog/BottomSheet) & sáng tab khoét
         await tester.tap(
           find.descendant(
             of: sidebarFinder,
@@ -739,9 +739,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.byKey(const Key('student_web_appearance_dialog')),
+          find.byKey(const Key('student_web_appearance_inline')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('student_sidebar_active_cutout_Giao diện & Màu sắc')),
+          findsOneWidget,
+        );
+        expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
         expect(tester.takeException(), isNull);
       },

@@ -26,6 +26,9 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
   });
 
   String? get _selectedItemId {
+    if (selectedTabIndex == 7) {
+      return 'appearance';
+    }
     if (selectedTabIndex >= 0 && selectedTabIndex <= 6) {
       return 'tab_$selectedTabIndex';
     }
