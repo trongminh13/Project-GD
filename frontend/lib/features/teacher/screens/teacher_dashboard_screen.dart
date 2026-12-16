@@ -281,6 +281,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 onOpenAppearanceSettings: themeManager != null
                     ? _showAppearanceBottomSheet
                     : null,
+                themeManager: themeManager,
               ),
             ),
           ],
@@ -457,6 +458,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   void _showAppearanceBottomSheet() {
     final themeManager = _tryReadThemeManager(listen: false);
     if (themeManager == null) return;
+    if (ResponsiveWebFrame.isDesktop(context)) {
+      setState(() => _selectedTabIndex = 7);
+      return;
+    }
     AppearanceSettingsModal.show(
       context,
       themeManager,

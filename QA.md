@@ -1,3 +1,27 @@
+## [2026-12-16 10:15] Chuyển `Giao diện & Màu sắc` sang hiển thị inline trên Web Desktop (Giáo viên & Học sinh)
+- Phạm vi: `appearance_settings_modal.dart`, `teacher_collapsible_sidebar.dart`, `teacher_dashboard_tabs.dart`, `teacher_dashboard_screen.dart`, `student_dashboard_screen.dart`, `teacher_dashboard_nav_test.dart`, `student_dashboard_nav_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` trên 7 file đã sửa — Đạt — `No issues found!`
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart test/widgets/student_dashboard_nav_test.dart --name "TC-TEACHER-WEB-08|TC-TEACHER-WEB-10|TC-TEACHER-WEB-11|TC-STUDENT-WEB-19|TC-STUDENT-WEB-20"` — Đạt — `00:07 +5: All tests passed!`
+- Yêu cầu → test:
+  - Chuyển `Giao diện & Màu sắc` sang `AppearanceSettingsView` inline trên Web Desktop (Mobile giữ BottomSheet), sáng tab khoét ở sidebar trái, không bật `Dialog` hay `BottomSheet` → `TC-TEACHER-WEB-08`, `TC-STUDENT-WEB-19` (`5/5 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có (đã sửa `Material` bọc `SwitchListTile` để không lỗi ink splash).
+- Chưa kiểm chứng: Chưa Hot Restart (`R`) trên Chrome để xem trực tiếp bằng mắt.
+- Kết luận: Đạt (`5/5` test pass, `0` issues).
+
+## [2026-12-16 09:46] Đồng bộ viền chuẩn cho các box trên Trang chủ Giáo viên Desktop
+- Phạm vi: `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`)
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze .../teacher_identity_card.dart .../teacher_dashboard_tabs.dart` — Đạt — `No issues found! (ran in 7.9s)`
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:23 +27: All tests passed!`
+- Yêu cầu → test:
+  - Đồng bộ `Border.all(color: TeacherUiStyle.cardBorder(context), width: AppColors.cardBorderWidth)` cho `_buildWebHeroCard`, `_buildWebLessonCard` và `_webActionCard` khớp với `_sectionCard` ở các tab Lớp của tôi / Điểm danh / Bài tập → `teacher_dashboard_nav_test.dart` (27/27 PASS).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa Hot Restart (`R`) trên Chrome để xem trực tiếp bằng mắt.
+- Kết luận: Đạt (`27/27` test pass, `0` issues).
+
 ## [2026-12-15 15:28] Ẩn chip trạng thái Google Cloud Storage ở màn Tài liệu & Sách PDF (Giáo viên)
 - Phạm vi: `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.

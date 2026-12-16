@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -29,6 +31,7 @@ class TeacherDashboardTabs extends StatefulWidget {
   final int pendingGradeCount;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onOpenAppearanceSettings;
+  final ThemeManager? themeManager;
   final int? selectedIndex;
   final ValueChanged<int>? onTabChanged;
 
@@ -45,6 +48,7 @@ class TeacherDashboardTabs extends StatefulWidget {
     this.pendingGradeCount = 0,
     this.onRefresh,
     this.onOpenAppearanceSettings,
+    this.themeManager,
     this.selectedIndex,
     this.onTabChanged,
   });
@@ -613,6 +617,15 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         return const ProfileScreen(embedded: true);
       case 6:
         return const TeacherMaterialsScreen(embedded: true);
+      case 7:
+        if (widget.themeManager != null) {
+          return AppearanceSettingsView(
+            key: const Key('teacher_web_appearance_inline'),
+            themeManager: widget.themeManager!,
+            embedded: true,
+          );
+        }
+        return _buildHomeTab();
       default:
         return _buildHomeTab();
     }
@@ -1287,7 +1300,10 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: TeacherUiStyle.cardBg(context),
-        border: Border.all(color: primary.withValues(alpha: 0.14)),
+        border: Border.all(
+          color: TeacherUiStyle.cardBorder(context),
+          width: AppColors.cardBorderWidth,
+        ),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -1381,9 +1397,8 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             border: Border.all(
-              color: isDark
-                  ? Colors.white12
-                  : const Color(0xFFE2E8F0),
+              color: TeacherUiStyle.cardBorder(context),
+              width: AppColors.cardBorderWidth,
             ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [

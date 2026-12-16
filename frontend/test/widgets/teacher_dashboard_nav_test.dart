@@ -901,7 +901,7 @@ void main() {
         await tester.tapAt(const Offset(600, 400));
         await tester.pumpAndSettle();
 
-        // 2. Open Appearance centered Dialog (3-col grid), NOT BottomSheet (sidebar is open by default)
+        // 2. Open Appearance inline inside main content (NOT Dialog/BottomSheet) with sidebar cutout active
         await tester.tap(
           find.descendant(
             of: find.byKey(const Key('teacher_pinned_sidebar')),
@@ -910,12 +910,15 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.byKey(const Key('teacher_web_appearance_dialog')),
+          find.byKey(const Key('teacher_web_appearance_inline')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('teacher_sidebar_active_cutout_Giao diện & Màu sắc')),
+          findsOneWidget,
+        );
+        expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
-        await tester.tap(find.byIcon(Icons.close));
-        await tester.pumpAndSettle();
 
         // 3. Profile opens inline 2-column Web layout with sidebar still pinned
         await tester.tap(

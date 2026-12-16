@@ -10,6 +10,7 @@ import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
 import 'package:ashadeep/core/widgets/collapsible_portal_sidebar.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
@@ -53,6 +54,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   int _currentIndex =
       0; // 0: Trang chủ, 1: Lịch học, 2: Học liệu, 3: Bài tập, 4: Thêm
+  bool _showInlineAppearance = false;
   bool _isLoading = true;
   bool _hasHomeworkError = false;
   bool _hasMaterialsError = false;
@@ -1371,7 +1373,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       accountName: studentName,
       accountSubtitle: 'Mã HS: $studentCode · $className',
       avatarIcon: Icons.face_rounded,
-      selectedItemId: 'tab_$_currentIndex',
+      selectedItemId: _showInlineAppearance ? 'appearance' : 'tab_$_currentIndex',
       themeManager: themeManager,
       onLogout: _logout,
       primaryItems: [
@@ -1425,7 +1427,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           icon: Icons.palette_outlined,
           activeIcon: Icons.palette_rounded,
           label: 'Giao diện & Màu sắc',
-          onTap: () => showStudentThemeCustomizationSheet(context),
+          onTap: _showThemeCustomizationSheet,
         ),
         PortalSidebarItem(
           id: 'password',
@@ -1452,10 +1454,29 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   void _selectTab(int index) {
     setState(() {
       _currentIndex = index;
+      _showInlineAppearance = false;
     });
   }
 
   Widget _buildCurrentTab() {
+    if (_showInlineAppearance && ResponsiveWebFrame.isDesktop(context)) {
+      ThemeManager? tm;
+      try {
+        tm = Provider.of<ThemeManager>(context, listen: true);
+      } catch (_) {
+        tm = null;
+      }
+      if (tm != null) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(8),
+          child: AppearanceSettingsView(
+            key: const Key('student_web_appearance_inline'),
+            themeManager: tm,
+            embedded: true,
+          ),
+        );
+      }
+    }
     switch (_currentIndex) {
       case 0:
         return StudentHomeTab(
@@ -1646,6 +1667,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     room: room,
   );
 
-  void _showThemeCustomizationSheet() =>
-      showStudentThemeCustomizationSheet(context);
+  void _showThemeCustomizationSheet() {
+    if (ResponsiveWebFrame.isDesktop(context)) {
+      setState(() => _showInlineAppearance = true);
+      return;
+    }
+    showStudentThemeCustomizationSheet(context);
+  }
 }

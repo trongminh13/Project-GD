@@ -307,9 +307,8 @@ class TeacherIdentityCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: cardBg,
         border: Border.all(
-          color: isDark
-              ? Colors.white12
-              : const Color(0xFF3B82F6).withValues(alpha: 0.14),
+          color: TeacherUiStyle.cardBorder(context),
+          width: AppColors.cardBorderWidth,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
