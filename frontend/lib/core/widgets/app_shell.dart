@@ -1151,43 +1151,37 @@ class AppShell extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final pillBg = isDark
-        ? theme.colorScheme.surface.withValues(alpha: 0.82)
-        : Colors.white.withValues(alpha: 0.84);
+        ? theme.colorScheme.surface.withValues(alpha: 0.48)
+        : Colors.white.withValues(alpha: 0.50);
     final pillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.08);
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.10);
     final fg = AppColors.textPrimaryOf(context);
 
-    return SizedBox(
+    return Row(
       key: const Key('app_shell_floating_mobile_header'),
-      height: 44,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(
-          children: [
-            Builder(
-              builder: (scaffoldContext) => Material(
-                color: pillBg,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: pillBorder),
-                ),
-                child: InkWell(
-                  onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 38,
-                    height: 36,
-                    child: Icon(Icons.menu, size: 20, color: fg),
-                  ),
-                ),
+      children: [
+        Builder(
+          builder: (scaffoldContext) => Material(
+            color: pillBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: pillBorder),
+            ),
+            child: InkWell(
+              onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 38,
+                height: 36,
+                child: Icon(Icons.menu, size: 20, color: fg),
               ),
             ),
-            const Spacer(),
-            if (topBarActions.isNotEmpty) ...topBarActions,
-          ],
+          ),
         ),
-      ),
+        const Expanded(child: IgnorePointer(child: SizedBox.shrink())),
+        if (topBarActions.isNotEmpty) ...topBarActions,
+      ],
     );
   }
 
@@ -1372,19 +1366,29 @@ class AppShell extends StatelessWidget {
       );
     }
 
-    final mobileColumn = SafeArea(
+    final Widget mobileColumn = SafeArea(
       top: true,
       bottom: false,
       left: false,
       right: false,
-      child: Column(
-        children: [
-          floatingMobileHeader
-              ? _buildFloatingMobileHeader(context)
-              : _buildMobileHeader(context),
-          Expanded(child: body),
-        ],
-      ),
+      child: floatingMobileHeader
+          ? Stack(
+              children: [
+                Positioned.fill(child: body),
+                Positioned(
+                  top: 6,
+                  left: 10,
+                  right: 10,
+                  child: _buildFloatingMobileHeader(context),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                _buildMobileHeader(context),
+                Expanded(child: body),
+              ],
+            ),
     );
 
     return Scaffold(

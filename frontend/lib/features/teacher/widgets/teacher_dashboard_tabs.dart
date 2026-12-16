@@ -627,7 +627,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(left: 44, bottom: 10),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: FilledButton.tonalIcon(

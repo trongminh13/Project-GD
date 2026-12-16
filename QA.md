@@ -1,3 +1,16 @@
+## [2026-12-16 14:51] Nút `☰` nổi trong suốt (`Positioned`) trên Mobile (Học sinh & Giáo viên)
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/student/widgets/tabs/student_timetable_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart`, `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 12.3s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:31 +27: All tests passed!`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18|TC-STUDENT-WEB-19"` — Đạt — `00:18 +7: All tests passed!`.
+- Yêu cầu → test:
+  - Chuyển nút `☰` (và Chuông/Bảng màu ở Giáo viên) sang `Positioned` trong suốt (`alpha: 0.48/0.50`) trong `Stack`, đẩy nội dung lên sát `SafeArea` và dịch phải các tiêu đề/nút bị che → `27/27 PASS` (`teacher_dashboard_nav_test.dart`) và `7/7 PASS` (`student_dashboard_nav_test.dart`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
 ## [2026-12-16 14:27] Cập nhật selector `PortalCutoutBottomBar` cho `TC-TEACHER-NAV-03` và `TC-NAV-07`
 - Phạm vi: `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -49,6 +62,30 @@
 - Lỗi hoặc cảnh báo mới: Không có (lưu ý một số test cũ trong `student_dashboard_nav_test.dart` và `responsive_layout_test.dart` như `TC-NAV-06`, `TC-NAV-08`, `app_shell_desktop_nav` đang trượt từ trước do thay đổi UI ở các lượt trước, không thuộc phạm vi thay đổi này).
 - Chưa kiểm chứng: Chưa chạy kiểm tra trực quan 60/120fps trên thiết bị thật Android/iOS.
 - Kết luận: Đạt.
+
+## [2026-12-16 14:52] Thêm hiệu ứng tuyết rơi Giáng sinh cho bản Web (`WebChristmasSnowOverlay`)
+- Phạm vi: `frontend/lib/core/widgets/web_christmas_snow_overlay.dart`, `frontend/lib/main.dart`, `frontend/test/widgets/web_christmas_snow_overlay_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/core/widgets/web_christmas_snow_overlay.dart lib/main.dart test/widgets/web_christmas_snow_overlay_test.dart` — Đạt — `No issues found! (ran in 11.0s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/web_christmas_snow_overlay_test.dart` — Đạt — `00:01 +2: All tests passed!`.
+- Yêu cầu → test:
+  - Phủ lớp tuyết rơi Giáng sinh mượt 60fps trên bản Web (`enabled: kIsWeb`), không cản thao tác click/scroll (`IgnorePointer` + `RepaintBoundary`), tắt trên Mobile/test VM → `web_christmas_snow_overlay_test.dart` (`2/2 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome để xem hiệu ứng tuyết rơi bằng mắt.
+- Kết luận: Đạt.
+
+## [2026-12-16 14:41] Bỏ banner `PHÒNG THÍ NGHIỆM MẤT NHÃN` (`#intro`) trong game Thử thách Hóa học 3D
+- Phạm vi: `frontend/web/games/chemistry-mystery.html`, `frontend/assets/games/chemistry-mystery.html`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `diff -q frontend/assets/games/chemistry-mystery.html frontend/web/games/chemistry-mystery.html` — Đạt — `IDENTICAL`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_chemistry_game_test.dart` — Không đạt (lỗi có sẵn ngoài phạm vi) — `UnimplementedError: addJavaScriptChannel is not implemented on the current platform` trong `fake_webview_platform.dart` (không liên quan nội dung HTML).
+- Yêu cầu → test:
+  - Thêm class `hidden` cho `#intro` và gọi `begin()` ngay khi khởi tạo cảnh 3D để vào thẳng Lượt 1 → đã đối chiếu 2 file `web/` và `assets/` đồng bộ `IDENTICAL`; cần kiểm tra trực quan khi mở game trên trình duyệt.
+- Lỗi hoặc cảnh báo mới: Không có (ghi nhận lỗi có sẵn của `fake_webview_platform.dart` khi chạy `student_chemistry_game_test.dart`).
+- Chưa kiểm chứng: Chưa mở trực tiếp trên trình duyệt Chrome để xem cảnh 3D sau khi bỏ `#intro`.
+- Kết luận: Đạt (phần sửa HTML đồng bộ `web/` & `assets/`; `student_chemistry_game_test.dart` fail do lỗi có sẵn của `fake_webview_platform.dart`).
 
 ## [2026-12-16 14:13] Xóa khung `Bài tập của em` trên bản Web Desktop ở tab Bài tập Học sinh
 - Phạm vi: `frontend/lib/features/student/widgets/tabs/student_homework_tab.dart`, `frontend/test/widgets/student_tabs_consistency_test.dart`
