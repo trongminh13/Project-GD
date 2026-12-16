@@ -162,6 +162,7 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                       color: Colors.transparent,
                       child: SizedBox(
                         width: double.infinity,
+                        height: 380,
                         child: TableCalendar(
                           firstDay: DateTime.utc(2025, 1, 1),
                           lastDay: DateTime.utc(2030, 12, 31),

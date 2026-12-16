@@ -184,6 +184,7 @@ class _SendNoticesScreenState extends State<SendNoticesScreen> {
                             ),
                             const SizedBox(height: 8),
                             DropdownButtonFormField<String>(
+                              key: const ValueKey('send_notice_audience_dropdown'),
                               initialValue: _selectedAudience,
                               decoration: InputDecoration(
                                 border: OutlineInputBorder(

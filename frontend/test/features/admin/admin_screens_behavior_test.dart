@@ -160,7 +160,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Thông báo nghỉ lễ');
       await tester.enterText(find.byType(TextField).at(1), 'Học sinh nghỉ lễ theo lịch.');
-      await tester.tap(find.text('Toàn trường'));
+      await tester.tap(find.byKey(const ValueKey('send_notice_audience_dropdown')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Khối 1').last);
       await tester.pumpAndSettle();
