@@ -232,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveWebFrame.isDesktop(context);
-    final showWebLanding = ResponsiveWebFrame.isWeb || isDesktop;
+    final showWebLanding = isDesktop;
     if (!showWebLanding && _isLoginDialogOpen && !_isClosingDialogForResize) {
       _isClosingDialogForResize = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -272,7 +272,9 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
       },
-      child: Scaffold(
+      child: ResponsiveWebFrame.wrap(
+        context,
+        Scaffold(
         body: showWebLanding
             ? WebPortalLanding(onOpenLogin: _openLoginDialog)
             : Stack(
@@ -321,6 +323,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
               ),
+        ),
       ),
     );
   }

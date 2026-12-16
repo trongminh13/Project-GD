@@ -34,35 +34,42 @@ class ResponsiveWebFrame {
 
   static bool get isWeb => kIsWeb;
 
-  static bool isDesktop(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+  static bool isDesktop(BuildContext context) => false;
 
-  /// Web desktop: dùng để tinh chỉnh shell theo nền tảng; breakpoint vẫn là
-  /// nguồn quyết định layout chính.
-  static bool isWebDesktop(BuildContext context) => isWeb && isDesktop(context);
+  /// Web desktop: nhánh mobile luôn chạy layout điện thoại.
+  static bool isWebDesktop(BuildContext context) => false;
 
   static bool isWebPinnedSidebar(BuildContext context) =>
-      debugOverrideWebPinnedSidebar ??
-      (isWeb &&
-          MediaQuery.sizeOf(context).width >= webPinnedSidebarBreakpoint);
+      debugOverrideWebPinnedSidebar ?? false;
 
   static bool isWebRightBannerVisible(BuildContext context) =>
-      debugOverrideWebRightBanner ??
-      (isWeb &&
-          MediaQuery.sizeOf(context).width >= webRightBannerBreakpoint);
+      debugOverrideWebRightBanner ?? false;
 
   static double webRightBannerWidth(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= webRightBannerWideBreakpoint
           ? 248.0
           : 196.0;
 
-  /// Giữ API cũ cho các màn chưa migrate trong phase 1.
+  /// Trên nhánh mobile, nếu mở trên màn hình rộng (> 520px) thì căn giữa khung
+  /// điện thoại `maxWidth: 430` để giữ đúng tỉ lệ mobile.
   static Widget wrap(
     BuildContext context,
     Widget child, {
-    double maxWidth = 1200,
+    double maxWidth = 430,
   }) {
-    return child;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    if (screenWidth <= 520) {
+      return child;
+    }
+    return ColoredBox(
+      color: const Color(0xFF0F172A),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: ClipRect(child: child),
+        ),
+      ),
+    );
   }
 
   /// Tính số cột GridView linh hoạt theo bề rộng khả dụng.

@@ -212,7 +212,11 @@ class StudentNoticesTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -232,7 +236,6 @@ class StudentNoticesTab extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Spacer(),
                                 Wrap(
                                   spacing: 8,
                                   children: [

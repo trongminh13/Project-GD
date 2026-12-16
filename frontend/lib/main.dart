@@ -5,7 +5,6 @@ import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
-import 'package:ashadeep/core/intro/intro_gate.dart';
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -205,17 +204,8 @@ class _AdminAppState extends State<AdminApp> {
                 },
               ),
             ),
-            home: IntroGate(
-              ready: _bootstrapFuture,
-              appName: 'Giáo Dục Đại Việt',
-              tagline: 'Luôn đi cùng con đến trường',
-              semanticsLabel: 'Ứng dụng nhà trường. Chạm để bỏ qua phần giới thiệu',
-              skipHint: 'Chạm để bỏ qua',
-              builder: (context) {
-                if (_resolvedScreen != null) {
-                  return _resolvedScreen!;
-                }
-                return FutureBuilder<Widget>(
+            home: _resolvedScreen ??
+                FutureBuilder<Widget>(
                   future: _bootstrapFuture,
                   builder: (context, snapshot) {
                     if (snapshot.hasData) {
@@ -239,9 +229,7 @@ class _AdminAppState extends State<AdminApp> {
                       ),
                     );
                   },
-                );
-              },
-            ),
+                ),
           );
         },
       ),

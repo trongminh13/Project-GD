@@ -1,3 +1,40 @@
+## [2026-12-16 15:16] Bỏ `IntroGate` khỏi `main.dart` trên nhánh `mobile`
+- Phạm vi: `frontend/lib/main.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Bỏ màn hình giới thiệu `IntroGate` khi mở app, đi thẳng vào `FutureBuilder` (`LoginScreen` / Dashboard đã lưu phiên) → kiểm tra tĩnh bằng `flutter analyze frontend/lib` đạt.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp app từ cold start trên Chrome/thiết bị.
+- Kết luận: Đạt.
+
+## [2026-12-16 15:13] Fix overflow `430px` (`student_notices_tab`, `AppearanceSettingsView`) & ép Login Mobile trên Chrome Web
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart`, `frontend/lib/core/widgets/appearance_settings_modal.dart`, `frontend/lib/features/auth/screens/login_screen.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.9s)`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18"` — Đạt — `00:04 +6: All tests passed!`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-03|TC-TEACHER-NAV-04|TC-TEACHER-NAV-05|TC-TEACHER-NAV-06|TC-TEACHER-MOBILE-09"` — Đạt — `00:03 +7: All tests passed!`.
+- Yêu cầu → test:
+  - Fix overflow `15px` ở `student_notices_tab.dart:215`, overflow `118px` ở `AppearanceSettingsView`, và ép `LoginScreen` hiển thị khung Mobile `430px` trên Chrome Web → `6/6 PASS` (Học sinh Mobile) và `7/7 PASS` (Giáo viên Mobile).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp `LoginScreen` trên Chrome Desktop.
+- Kết luận: Đạt.
+
+## [2026-12-16 15:06] Ép giao diện Mobile (khung 430px căn giữa trên Desktop) tại `ResponsiveWebFrame`
+- Phạm vi: `frontend/lib/core/widgets/responsive_web_frame.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 7.2s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-03|TC-TEACHER-NAV-04|TC-TEACHER-NAV-05|TC-TEACHER-NAV-06|TC-TEACHER-MOBILE-09"` — Đạt — `00:06 +7: All tests passed!`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18"` — Không đạt (`4/6 PASS`, `2 FAIL`) — phát hiện overflow thật ở bề rộng `430px`: `TC-NAV-03` (`student_notices_tab.dart:215` — `RenderFlex overflowed by 15 pixels on the right`) và `TC-NAV-18` (`AppearanceSettingsView` — `RenderFlex overflowed by 118 pixels on the right`).
+- Yêu cầu → test:
+  - Chạy nhánh Mobile 430px trên mọi kích thước màn hình → Giáo viên Mobile `7/7 PASS`, Học sinh Mobile `4/6 PASS` (lộ 2 lỗi overflow ngang ở `430px`).
+- Lỗi hoặc cảnh báo mới: Có 2 lỗi overflow ngang ở `430px` trong `student_notices_tab.dart:215` và `AppearanceSettingsView`.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp trên Chrome Desktop.
+- Kết luận: Chưa đạt (cần fix 2 lỗi overflow ngang ở `430px`).
+
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -9,6 +46,43 @@
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
 - Kết luận: Đạt.
+
+## [2026-12-16 15:16] Bỏ `IntroGate` khỏi `main.dart` trên nhánh `mobile`
+- Phạm vi: `frontend/lib/main.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Bỏ màn hình giới thiệu `IntroGate` khi mở app, đi thẳng vào `FutureBuilder` (`LoginScreen` / Dashboard đã lưu phiên) → kiểm tra tĩnh bằng `flutter analyze frontend/lib` đạt.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp app từ cold start trên Chrome/thiết bị.
+- Kết luận: Đạt.
+
+## [2026-12-16 15:13] Fix overflow `430px` (`student_notices_tab`, `AppearanceSettingsView`) & ép Login Mobile trên Chrome Web
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_notices_tab.dart`, `frontend/lib/core/widgets/appearance_settings_modal.dart`, `frontend/lib/features/auth/screens/login_screen.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.9s)`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18"` — Đạt — `00:04 +6: All tests passed!`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-03|TC-TEACHER-NAV-04|TC-TEACHER-NAV-05|TC-TEACHER-NAV-06|TC-TEACHER-MOBILE-09"` — Đạt — `00:03 +7: All tests passed!`.
+- Yêu cầu → test:
+  - Fix overflow `15px` ở `student_notices_tab.dart:215`, overflow `118px` ở `AppearanceSettingsView`, và ép `LoginScreen` hiển thị khung Mobile `430px` trên Chrome Web → `6/6 PASS` (Học sinh Mobile) và `7/7 PASS` (Giáo viên Mobile).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp `LoginScreen` trên Chrome Desktop.
+- Kết luận: Đạt.
+
+## [2026-12-16 15:06] Ép giao diện Mobile (khung 430px căn giữa trên Desktop) tại `ResponsiveWebFrame`
+- Phạm vi: `frontend/lib/core/widgets/responsive_web_frame.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 7.2s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-03|TC-TEACHER-NAV-04|TC-TEACHER-NAV-05|TC-TEACHER-NAV-06|TC-TEACHER-MOBILE-09"` — Đạt — `00:06 +7: All tests passed!`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18"` — Không đạt (`4/6 PASS`, `2 FAIL`) — phát hiện overflow thật ở bề rộng `430px`: `TC-NAV-03` (`student_notices_tab.dart:215` — `RenderFlex overflowed by 15 pixels on the right`) và `TC-NAV-18` (`AppearanceSettingsView` — `RenderFlex overflowed by 118 pixels on the right`).
+- Yêu cầu → test:
+  - Chạy nhánh Mobile 430px trên mọi kích thước màn hình → Giáo viên Mobile `7/7 PASS`, Học sinh Mobile `4/6 PASS` (lộ 2 lỗi overflow ngang ở `430px`).
+- Lỗi hoặc cảnh báo mới: Có 2 lỗi overflow ngang ở `430px` trong `student_notices_tab.dart:215` và `AppearanceSettingsView`.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp trên Chrome Desktop.
+- Kết luận: Chưa đạt (cần fix 2 lỗi overflow ngang ở `430px`).
 
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`

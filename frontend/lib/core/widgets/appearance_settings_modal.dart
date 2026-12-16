@@ -90,19 +90,25 @@ class _AppearanceSettingsViewState extends State<AppearanceSettingsView> {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Icon(Icons.palette_outlined, color: primary),
-              const SizedBox(width: 8),
-              Text(
-                'Giao diện & Cá nhân hóa',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: textMain,
+          Expanded(
+            child: Row(
+              children: [
+                Icon(Icons.palette_outlined, color: primary),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Giao diện & Cá nhân hóa',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textMain,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (widget.onClose != null)
             IconButton(
