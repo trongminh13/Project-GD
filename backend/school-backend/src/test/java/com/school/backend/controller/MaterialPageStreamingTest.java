@@ -5,12 +5,12 @@ import com.school.backend.enums.Role;
 import com.school.backend.repository.*;
 import com.school.backend.security.jwt.JwtUtils;
 import com.school.backend.service.MaterialBlobStore;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.is;
@@ -84,7 +87,9 @@ public class MaterialPageStreamingTest {
     private MaterialFile materialFile;
     private MaterialClass materialClass;
 
-    private final String TEST_PREFIX = "test_stream_";
+    private static final String TEST_PREFIX = "test_stream_";
+    private static final String TEST_PDF_NAME = "test_stream_sample.pdf";
+    private static final int TEST_PDF_PAGES = 3;
 
     private static byte[] createPdfWithPages(int pageCount) throws Exception {
         try (PDDocument document = new PDDocument();
@@ -197,16 +202,16 @@ public class MaterialPageStreamingTest {
 
         materialFile = new MaterialFile();
         materialFile.setMaterial(material);
-        materialFile.setFileName("SGK_Toan_1_Tap_1.pdf");
-        materialFile.setFileUrl("uploads/materials/SGK_Toan_1_Tap_1.pdf");
-        materialFile.setPageCount(118);
+        materialFile.setFileName(TEST_PDF_NAME);
+        materialFile.setFileUrl("uploads/materials/" + TEST_PDF_NAME);
+        materialFile.setPageCount(TEST_PDF_PAGES);
         materialFile.setVersion(1);
         materialFile = materialFileRepository.save(materialFile);
         materialBlobStore.saveRawPdf(
                 materialFile.getId(),
                 materialFile.getEducationLevel(),
                 materialFile.getFileName(),
-                createPdfWithPages(118));
+                createPdfWithPages(TEST_PDF_PAGES));
 
         materialClass = new MaterialClass();
         materialClass.setMaterial(material);
@@ -257,17 +262,23 @@ public class MaterialPageStreamingTest {
         userRepository.findByUsername(TEST_PREFIX + "studentA").ifPresent(u -> userRepository.delete(u));
         userRepository.findByUsername(TEST_PREFIX + "studentB").ifPresent(u -> userRepository.delete(u));
         userRepository.findByUsername(TEST_PREFIX + "teacher").ifPresent(u -> userRepository.delete(u));
+
+        Path testPdf = Paths.get("uploads/materials").toAbsolutePath().normalize().resolve(TEST_PDF_NAME);
+        try {
+            Files.deleteIfExists(testPdf);
+        } catch (Exception ignored) {
+        }
     }
 
     @Test
-    @DisplayName("PDF Page Info: Học sinh đúng lớp lấy tổng số trang -> 200 OK & totalPages = 118")
+    @DisplayName("PDF Page Info: Học sinh đúng lớp lấy tổng số trang -> 200 OK & totalPages = 3")
     void testGetPageInfo_StudentBelongingToClass() throws Exception {
         String token = jwtUtils.generateTokenFromUsername(userStudentA.getUsername());
 
         mockMvc.perform(get("/api/materials/files/" + materialFile.getId() + "/pages")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPages", is(118)));
+                .andExpect(jsonPath("$.totalPages", is(TEST_PDF_PAGES)));
     }
 
     @Test
