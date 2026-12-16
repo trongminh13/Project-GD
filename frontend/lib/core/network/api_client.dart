@@ -23,7 +23,7 @@ class ApiClient {
 
   final http.Client _client;
   final AuthService _authService;
-  final String? _baseUrl;
+  final String? baseUrl;
   final NetworkCacheManager _cacheManager;
 
   /// Bộ nhớ tạm gộp các request GET trùng URL đang bay trên mạng (Request Deduplication)
@@ -32,13 +32,12 @@ class ApiClient {
   ApiClient._internal()
       : _client = _sharedHttpClient,
         _authService = AuthService(),
-        _baseUrl = null,
+        baseUrl = null,
         _cacheManager = NetworkCacheManager();
 
-  ApiClient._custom({http.Client? client, AuthService? authService, String? baseUrl, NetworkCacheManager? cacheManager})
+  ApiClient._custom({http.Client? client, AuthService? authService, String? this.baseUrl, NetworkCacheManager? cacheManager})
       : _client = client ?? _sharedHttpClient,
         _authService = authService ?? AuthService(),
-        _baseUrl = baseUrl,
         _cacheManager = cacheManager ?? NetworkCacheManager();
 
   /// Factory constructor: Nếu không truyền tham số thì trả về Singleton dùng chung connection pool
@@ -75,7 +74,7 @@ class ApiClient {
     if (path.startsWith('http://') || path.startsWith('https://')) {
       fullUrl = path;
     } else {
-      final defaultBase = _baseUrl ?? ApiConstants.baseUrl;
+      final defaultBase = baseUrl ?? ApiConstants.baseUrl;
       final base = defaultBase.endsWith('/')
           ? defaultBase.substring(0, defaultBase.length - 1)
           : defaultBase;
