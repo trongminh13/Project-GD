@@ -1,3 +1,14 @@
+## [2026-12-16 15:28] Bọc khung Mobile `430px` toàn app tại `MaterialApp.builder` & tắt tuyết rơi Web
+- Phạm vi: `frontend/lib/main.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Bọc `ResponsiveWebFrame.wrap` ở `MaterialApp.builder` để mọi màn hình con `Navigator.push` đều giữ khung `430px` trên Desktop, đồng thời bỏ `WebChristmasSnowOverlay` trên nhánh `mobile` → kiểm tra tĩnh bằng `flutter analyze frontend/lib` đạt.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp trên Chrome Desktop để kiểm tra luồng `Navigator.push` qua các màn con.
+- Kết luận: Đạt.
+
 ## [2026-12-16 15:16] Bỏ `IntroGate` khỏi `main.dart` trên nhánh `mobile`
 - Phạm vi: `frontend/lib/main.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -45,6 +56,17 @@
   - Dùng helper `_buildTabSectionTitle` thêm `left: 42` trên Mobile (`< 960px`) cho 4 tiêu đề (`Lớp của tôi`, `Điểm danh lớp học`, `Kho bài tập giáo viên`, `Tiện ích giáo viên`) → `27/27 PASS`.
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
+## [2026-12-16 15:28] Bọc khung Mobile `430px` toàn app tại `MaterialApp.builder` & tắt tuyết rơi Web
+- Phạm vi: `frontend/lib/main.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Bọc `ResponsiveWebFrame.wrap` ở `MaterialApp.builder` để mọi màn hình con `Navigator.push` đều giữ khung `430px` trên Desktop, đồng thời bỏ `WebChristmasSnowOverlay` trên nhánh `mobile` → kiểm tra tĩnh bằng `flutter analyze frontend/lib` đạt.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở chạy trực tiếp trên Chrome Desktop để kiểm tra luồng `Navigator.push` qua các màn con.
 - Kết luận: Đạt.
 
 ## [2026-12-16 15:16] Bỏ `IntroGate` khỏi `main.dart` trên nhánh `mobile`

@@ -4,7 +4,7 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
-import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
+import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -64,9 +64,9 @@ class _AdminAppState extends State<AdminApp> {
             title: 'Cổng Thông Tin Giáo Dục Đại Việt',
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
-              return WebChristmasSnowOverlay(
-                enabled: kIsWeb,
-                child: child ?? const SizedBox.shrink(),
+              return ResponsiveWebFrame.wrap(
+                context,
+                child ?? const SizedBox.shrink(),
               );
             },
             themeMode: themeManager.mode,
