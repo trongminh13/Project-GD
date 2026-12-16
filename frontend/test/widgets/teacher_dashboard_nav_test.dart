@@ -112,7 +112,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(BottomNavigationBar),
+            of: find.byType(PortalCutoutBottomBar),
             matching: find.text('Điểm danh'),
           ),
         );
@@ -122,7 +122,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(BottomNavigationBar),
+            of: find.byType(PortalCutoutBottomBar),
             matching: find.text('Bài tập'),
           ),
         );

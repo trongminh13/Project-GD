@@ -631,21 +631,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       ],
     );
 
-    final body = isDesktop
-        ? contentColumn
-        : Stack(
-            children: [
-              Positioned.fill(
-                child: AppThemedBackdrop(
-                  bgImagePath: bgImagePath,
-                  blur: true,
-                  lightOverlayAlpha: 0.08,
-                  darkOverlayAlpha: 0.65,
-                ),
-              ),
-              Positioned.fill(child: contentColumn),
-            ],
-          );
+    final body = contentColumn;
 
     final destinations = <AppShellDestination>[
       const AppShellDestination(
@@ -734,9 +720,16 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         logoutLabel: 'Đăng xuất tài khoản',
         footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
         onLogout: _logout,
-        backgroundColor: isDesktop
-            ? Colors.transparent
-            : theme.colorScheme.surface,
+        floatingMobileHeader: true,
+        backgroundColor: Colors.transparent,
+        mobileBackdrop: !isDesktop
+            ? AppThemedBackdrop(
+                bgImagePath: bgImagePath,
+                blur: true,
+                lightOverlayAlpha: 0.08,
+                darkOverlayAlpha: 0.65,
+              )
+            : null,
         desktopBackdrop: isDesktop
             ? AppThemedBackdrop(
                 bgImagePath: bgImagePath,
