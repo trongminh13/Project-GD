@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
+import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
@@ -69,11 +70,15 @@ void main() {
         await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
 
-        final navBarFinder = find.byType(BottomNavigationBar);
+        final navBarFinder = find.byType(PortalCutoutBottomBar);
         expect(navBarFinder, findsOneWidget);
 
-        final navBar = tester.widget<BottomNavigationBar>(navBarFinder);
+        final navBar = tester.widget<PortalCutoutBottomBar>(navBarFinder);
         expect(navBar.items.length, equals(5));
+        expect(
+          find.byKey(const ValueKey('teacher_bottom_active_cutout_0')),
+          findsOneWidget,
+        );
         expect(navBar.items[0].label, equals('Trang chủ'));
         expect(navBar.items[1].label, equals('Lớp của tôi'));
         expect(navBar.items[2].label, equals('Điểm danh'));
@@ -175,9 +180,21 @@ void main() {
         scaffoldState.openDrawer();
         await tester.pumpAndSettle();
 
-        expect(find.text('Chế độ Tối (Dark Mode)'), findsOneWidget);
+        expect(find.byKey(const Key('teacher_mobile_drawer_sidebar')), findsOneWidget);
         expect(find.text('Giao diện & Màu sắc'), findsOneWidget);
         expect(find.text('Đăng xuất tài khoản'), findsOneWidget);
+
+        // Tap Giao diện & Màu sắc -> closes drawer and opens inline appearance
+        await tester.tap(find.text('Giao diện & Màu sắc'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('teacher_web_appearance_inline')), findsOneWidget);
+        expect(find.byKey(const ValueKey('teacher_bottom_active_cutout_0')), findsNothing);
+        expect(find.byKey(const Key('teacher_mobile_appearance_back_btn')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('teacher_mobile_appearance_back_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('teacher_web_appearance_inline')), findsNothing);
       },
     );
 

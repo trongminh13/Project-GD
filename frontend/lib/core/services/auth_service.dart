@@ -22,15 +22,17 @@ class AuthService {
     : _httpClient = client,
       _isDemoModeOverride = isDemoMode;
 
+  bool get _canUseDemo => kDebugMode || ApiConstants.isDemoMode;
+
   bool get isDemoMode =>
-      kDebugMode && (_isDemoModeOverride ?? ApiConstants.isDemoMode);
+      _canUseDemo && (_isDemoModeOverride ?? ApiConstants.isDemoMode);
 
   static bool isMockToken(String? token) =>
       token != null && token.startsWith('mock_jwt_token_');
 
   Future<bool> isDemoSessionActive() async {
     if (isDemoMode) return true;
-    if (!kDebugMode) return false;
+    if (!_canUseDemo) return false;
     final token = await getToken();
     return isMockToken(token);
   }
@@ -101,7 +103,7 @@ class AuthService {
       } else {
         // Trong môi trường debug/demo fallback, nếu tài khoản demo chuẩn chưa kịp nạp vào DB
         final allowFallback =
-            kDebugMode &&
+            _canUseDemo &&
             (isDemoMode ||
                 (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
         if (allowFallback) {
@@ -127,9 +129,9 @@ class AuthService {
       }
     } catch (e) {
       // TUYỆT ĐỐI KHÔNG SILENT FALLBACK TRÊN BẢN PRODUCTION:
-      // Chỉ kích hoạt demo login trong môi trường debug khi có cờ isDemoMode hoặc FeatureFlags.useDemoFallback
+      // Chỉ kích hoạt demo login trong môi trường debug hoặc khi biên dịch tường minh --dart-define=DEMO_MODE=true
       final allowFallback =
-          kDebugMode &&
+          _canUseDemo &&
           (isDemoMode ||
               (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
       if (allowFallback) {
@@ -143,12 +145,12 @@ class AuthService {
     }
   }
 
-  /// Cơ chế xác thực dự phòng cho môi trường Demo và Offline (chỉ chạy trong Debug)
+  /// Cơ chế xác thực dự phòng cho môi trường Demo và Offline (Debug hoặc --dart-define=DEMO_MODE=true)
   Future<Map<String, dynamic>> _tryDemoLogin(
     String username,
     String password,
   ) async {
-    if (!kDebugMode) {
+    if (!_canUseDemo) {
       return {
         'success': false,
         'message': 'Chế độ demo không khả dụng trên bản phát hành.',

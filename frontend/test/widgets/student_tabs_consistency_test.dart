@@ -236,8 +236,8 @@ void main() {
         ),
       );
 
-      expect(find.byType(StudentPageHeader), findsOneWidget);
-      expect(find.text('Bài tập của em'), findsOneWidget);
+      expect(find.byType(StudentPageHeader), findsNothing);
+      expect(find.text('Bài tập của em'), findsNothing);
     });
 
     testWidgets('notices tab uses shared header and segmented filter', (

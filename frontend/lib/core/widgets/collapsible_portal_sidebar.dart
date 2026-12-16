@@ -43,6 +43,7 @@ class CollapsiblePortalSidebar extends StatefulWidget {
   final String activeCutoutKeyPrefix;
   final Color? activeBgColor;
   final Color? activeFgColor;
+  final bool isDrawerMode;
 
   const CollapsiblePortalSidebar({
     super.key,
@@ -64,6 +65,7 @@ class CollapsiblePortalSidebar extends StatefulWidget {
     this.activeCutoutKeyPrefix = 'portal_sidebar_active_cutout_',
     this.activeBgColor,
     this.activeFgColor,
+    this.isDrawerMode = false,
   });
 
   @override
@@ -128,13 +130,7 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
                 Color(0xFF1C1F4D),
               ]);
 
-    return AnimatedContainer(
-      key: widget.sidebarKey,
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutCubic,
-      width: _isExpanded ? widget.expandedWidth : widget.collapsedWidth,
-      height: double.infinity,
-      child: Material(
+    final sidebarBody = Material(
         color: Colors.transparent,
         child: ClipRect(
           child: DecoratedBox(
@@ -248,7 +244,26 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
             ),
           ),
         ),
-      ),
+      );
+
+    if (widget.isDrawerMode) {
+      return RepaintBoundary(
+        child: SizedBox(
+          key: widget.sidebarKey,
+          width: widget.expandedWidth,
+          height: double.infinity,
+          child: sidebarBody,
+        ),
+      );
+    }
+
+    return AnimatedContainer(
+      key: widget.sidebarKey,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+      width: _isExpanded ? widget.expandedWidth : widget.collapsedWidth,
+      height: double.infinity,
+      child: sidebarBody,
     );
   }
 
@@ -288,7 +303,7 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
   }
 
   Widget _buildHeader() {
-    if (!_isExpanded) {
+    if (!_isExpanded && !widget.isDrawerMode) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Center(child: _buildSquareToggleButton(size: 36)),
@@ -347,8 +362,10 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              _buildSquareToggleButton(size: 30),
+              if (!widget.isDrawerMode) ...[
+                const SizedBox(width: 6),
+                _buildSquareToggleButton(size: 30),
+              ],
             ],
           ),
         ),

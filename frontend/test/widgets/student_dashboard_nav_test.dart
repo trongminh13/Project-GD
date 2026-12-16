@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/features/student/screens/student_dashboard_screen.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
@@ -19,15 +20,22 @@ void main() {
       'TC-NAV-01: BottomNavigationBar has 6 items with Bảng điểm at index 4 and Thông báo at index 5',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
-        final navBarFinder = find.byType(BottomNavigationBar);
+        final navBarFinder = find.byType(PortalCutoutBottomBar);
         expect(navBarFinder, findsOneWidget);
 
-        final navBar = tester.widget<BottomNavigationBar>(navBarFinder);
+        final navBar = tester.widget<PortalCutoutBottomBar>(navBarFinder);
         expect(navBar.items.length, equals(6));
+        expect(
+          find.byKey(const ValueKey('student_bottom_active_cutout_0')),
+          findsOneWidget,
+        );
 
         // Verify labels in exact sequence
         expect(navBar.items[0].label, equals('Trang chủ'));
@@ -48,7 +56,10 @@ void main() {
       'TC-NAV-02: Clean layout without top AppBar; Pull-to-Refresh indicator exists',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -87,7 +98,10 @@ void main() {
       'TC-NAV-04: Tapping Cài đặt on Hero Card opens student utilities BottomSheet',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -163,7 +177,10 @@ void main() {
       'TC-NAV-07: Unread badge is displayed on notification BottomNavigationBar tab',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -193,7 +210,10 @@ void main() {
         });
 
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -228,7 +248,10 @@ void main() {
       'TC-NAV-09: Tapping Bảng điểm in Thêm bottom sheet switches to Marks tab',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -251,7 +274,10 @@ void main() {
       'TC-NAV-10: Timetable defaults to Daily view and shows weekday tabs',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -280,7 +306,10 @@ void main() {
       'TC-NAV-11: Tapping Theo tuần switches to Weekly full view and displays all 5 days',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -347,7 +376,10 @@ void main() {
       'TC-NAV-13: Hero Card has Settings/Logout and Footer has standalone Logout button (px=0) with Flat Square Design',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -397,7 +429,10 @@ void main() {
       'TC-NAV-14: Left edge swipe opens Navigation Drawer with student info, utilities, sync, and fixed logout',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -411,14 +446,11 @@ void main() {
         scaffoldState.openDrawer();
         await tester.pumpAndSettle();
 
-        // 1. Verify Student Info Header in Drawer
+        // 1. Verify Student Info Header in Cutout Drawer
         final drawerFinder = find.byType(Drawer);
         expect(drawerFinder, findsOneWidget);
         expect(
-          find.descendant(
-            of: drawerFinder,
-            matching: find.text('Trường THPT Đại Việt'),
-          ),
+          find.byKey(const Key('student_mobile_drawer_sidebar')),
           findsOneWidget,
         );
         expect(
@@ -435,19 +467,12 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(
-          find.descendant(
-            of: drawerFinder,
-            matching: find.textContaining('GVCN'),
-          ),
-          findsOneWidget,
-        );
 
         // 2. Verify Utility & Configuration Menu Items
         expect(
           find.descendant(
             of: drawerFinder,
-            matching: find.text('Cài đặt giao diện & Màu sắc'),
+            matching: find.text('Giao diện & Màu sắc'),
           ),
           findsOneWidget,
         );
@@ -461,14 +486,19 @@ void main() {
         expect(
           find.descendant(
             of: drawerFinder,
-            matching: find.text('Trợ giúp & Liên hệ nhà trường'),
+            matching: find.text('Trợ giúp & Liên hệ'),
           ),
           findsOneWidget,
         );
+        await tester.drag(
+          find.descendant(of: drawerFinder, matching: find.byType(ListView)),
+          const Offset(0, -160),
+        );
+        await tester.pumpAndSettle();
         expect(
           find.descendant(
             of: drawerFinder,
-            matching: find.text('Đồng bộ / Tải lại dữ liệu'),
+            matching: find.text('Đồng bộ dữ liệu'),
           ),
           findsOneWidget,
         );
@@ -481,16 +511,9 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(
-          find.descendant(
-            of: drawerFinder,
-            matching: find.text('Đại Việt School Portal · v2.4 (Build 2026)'),
-          ),
-          findsOneWidget,
-        );
 
-        // 4. Test tapping an item (e.g., Trợ giúp & Liên hệ nhà trường)
-        await tester.tap(find.text('Trợ giúp & Liên hệ nhà trường'));
+        // 4. Test tapping an item (e.g., Trợ giúp & Liên hệ)
+        await tester.tap(find.text('Trợ giúp & Liên hệ'));
         await tester.pumpAndSettle();
 
         expect(find.text('Trợ giúp & Liên hệ'), findsOneWidget);
@@ -507,7 +530,10 @@ void main() {
       'TC-NAV-15: Student Dashboard cards and boxes have High-Contrast Black Border and Flat Square Design',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -558,7 +584,10 @@ void main() {
       'TC-NAV-16: Marks tab features Hero KPI Card with prominent Rank Box, theme divider grid lines, and no progress bars',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -594,7 +623,10 @@ void main() {
       'TC-NAV-17: Student Header Card displays time greeting, school name, and tapping header card opens utilities sheet',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -623,7 +655,10 @@ void main() {
       'TC-NAV-18: Shell menu button opens drawer on mobile without edge swipe',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(home: StudentDashboardScreen()),
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(home: StudentDashboardScreen()),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -645,9 +680,40 @@ void main() {
         expect(
           find.descendant(
             of: drawerFinder,
-            matching: find.text('Trợ giúp & Liên hệ nhà trường'),
+            matching: find.text('Trợ giúp & Liên hệ'),
           ),
           findsOneWidget,
+        );
+
+        // Tap Giao diện & Màu sắc -> closes drawer and opens inline appearance
+        await tester.tap(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Giao diện & Màu sắc'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('student_web_appearance_inline')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('student_bottom_active_cutout_0')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('student_mobile_appearance_back_btn')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('student_mobile_appearance_back_btn')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('student_web_appearance_inline')),
+          findsNothing,
         );
       },
     );

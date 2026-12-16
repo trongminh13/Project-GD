@@ -7,7 +7,6 @@ import 'package:ashadeep/core/widgets/app_section_header.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/widgets/student_page_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_header.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StudentHomeworkTab extends StatelessWidget {
@@ -47,16 +46,7 @@ class StudentHomeworkTab extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.all(isDesktop ? 22 : 16),
         children: [
-          // Desktop: page frame dùng chung; mobile: banner gọn cũ.
-          if (isDesktop)
-            const StudentPageHeader(
-              icon: Icons.assignment_outlined,
-              title: 'Bài tập của em',
-              description:
-                  'Làm bài ngay trong ứng dụng. Bài làm được lưu nháp tự động, hạn nộp tính theo giờ máy chủ.',
-              tone: StudentPageTone.warning,
-            )
-          else
+          if (!isDesktop) ...[
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -82,7 +72,8 @@ class StudentHomeworkTab extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 20),
+          ],
 
           if (hasError)
             AppCardErrorWithRetry(

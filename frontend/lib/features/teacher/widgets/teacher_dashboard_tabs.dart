@@ -5,6 +5,7 @@ import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
+import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/teacher/screens/student_attendance_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
@@ -34,6 +35,7 @@ class TeacherDashboardTabs extends StatefulWidget {
   final ThemeManager? themeManager;
   final int? selectedIndex;
   final ValueChanged<int>? onTabChanged;
+  final VoidCallback? onExitAppearance;
 
   const TeacherDashboardTabs({
     super.key,
@@ -51,6 +53,7 @@ class TeacherDashboardTabs extends StatefulWidget {
     this.themeManager,
     this.selectedIndex,
     this.onTabChanged,
+    this.onExitAppearance,
   });
 
   @override
@@ -146,10 +149,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
 
   @override
   Widget build(BuildContext context) {
-    final navBg = TeacherUiStyle.cardBg(context);
-    final navBorder = TeacherUiStyle.subtleBorder(context);
     final primary = TeacherUiStyle.primary(context);
-    final sub = TeacherUiStyle.textSub(context);
     final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
     final bodyContent = widget.onRefresh != null
@@ -192,29 +192,20 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     return Column(
       children: [
         Expanded(child: bodyContent),
-        Container(
-          decoration: BoxDecoration(
-            color: navBg,
-            border: Border(top: BorderSide(color: navBorder, width: 1.0)),
-          ),
-          child: BottomNavigationBar(
-            currentIndex: _currentIndex,
-            onTap: _selectTab,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: navBg,
-            selectedItemColor: primary,
-            unselectedItemColor: sub,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-            elevation: 0,
-            items: List.generate(_labels.length, (index) {
-              return BottomNavigationBarItem(
-                icon: Icon(_icons[index]),
-                activeIcon: Icon(_activeIcons[index]),
-                label: _labels[index],
-              );
-            }),
+        PortalCutoutBottomBar(
+          selectedIndex:
+              (_activeTabIndex >= 0 && _activeTabIndex <= 4)
+                  ? _activeTabIndex
+                  : -1,
+          onTap: _selectTab,
+          activeCutoutKeyPrefix: 'teacher_bottom_active_cutout_',
+          items: List.generate(
+            _labels.length,
+            (index) => PortalBottomBarItem(
+              icon: _icons[index],
+              activeIcon: _activeIcons[index],
+              label: _labels[index],
+            ),
           ),
         ),
       ],
@@ -619,10 +610,38 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         return const TeacherMaterialsScreen(embedded: true);
       case 7:
         if (widget.themeManager != null) {
-          return AppearanceSettingsView(
-            key: const Key('teacher_web_appearance_inline'),
-            themeManager: widget.themeManager!,
-            embedded: true,
+          final isDesktop = ResponsiveWebFrame.isDesktop(context);
+          final view = RepaintBoundary(
+            child: AppearanceSettingsView(
+              key: const Key('teacher_web_appearance_inline'),
+              themeManager: widget.themeManager!,
+              embedded: true,
+            ),
+          );
+          if (isDesktop) {
+            return view;
+          }
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      key: const Key('teacher_mobile_appearance_back_btn'),
+                      onPressed: widget.onExitAppearance ??
+                          () => widget.onTabChanged?.call(0),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('Quay lại'),
+                    ),
+                  ),
+                ),
+                view,
+              ],
+            ),
           );
         }
         return _buildHomeTab();

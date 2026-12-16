@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
+import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -86,6 +87,10 @@ class AppShell extends StatelessWidget {
     this.desktopBackdrop,
     this.floatingOverlay,
     this.desktopSidebar,
+    this.mobileDrawer,
+    this.suppressBottomSelection = false,
+    this.bottomActiveBgColor,
+    this.bottomActiveFgColor,
   });
 
   final String title;
@@ -121,34 +126,14 @@ class AppShell extends StatelessWidget {
   final Widget? desktopBackdrop;
   final Widget? floatingOverlay;
   final Widget? desktopSidebar;
+  final Widget? mobileDrawer;
+  final bool suppressBottomSelection;
+  final Color? bottomActiveBgColor;
+  final Color? bottomActiveFgColor;
 
   static const double desktopTopBarHeight = 56;
   static const double desktopContentMaxWidth = 1440;
   static const double desktopNavMaxWidth = 1240;
-
-  Widget _destinationIcon(
-    BuildContext context,
-    AppShellDestination destination, {
-    required bool selected,
-  }) {
-    final iconData = selected && destination.selectedIcon != null
-        ? destination.selectedIcon!
-        : destination.icon;
-    final color = selected
-        ? AppColors.primaryOf(context)
-        : AppColors.textSecondaryOf(context);
-    final icon = Icon(iconData, color: color, size: 22);
-
-    final count = destination.badgeCount ?? 0;
-    if (count > 0) {
-      return Badge.count(
-        count: count,
-        backgroundColor: AppColors.error,
-        child: icon,
-      );
-    }
-    return icon;
-  }
 
   Widget _buildSidebarDesktopHeader(BuildContext context) {
     final theme = Theme.of(context);
@@ -1189,37 +1174,22 @@ class AppShell extends StatelessWidget {
   }
 
   Widget _buildBottomBar(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.dividerColor, width: 1)),
-      ),
-      child: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: onDestinationSelected,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: theme.colorScheme.surface,
-        selectedItemColor: AppColors.primaryOf(context),
-        unselectedItemColor: AppColors.textSecondaryOf(context),
-        selectedFontSize: 12,
-        unselectedFontSize: 12,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-        elevation: 0,
-        items: destinations
-            .map(
-              (destination) => BottomNavigationBarItem(
-                icon: _destinationIcon(context, destination, selected: false),
-                activeIcon: _destinationIcon(
-                  context,
-                  destination,
-                  selected: true,
-                ),
-                label: destination.label,
-              ),
-            )
-            .toList(),
-      ),
+    return PortalCutoutBottomBar(
+      selectedIndex: suppressBottomSelection ? -1 : selectedIndex,
+      onTap: onDestinationSelected,
+      activeBgColor: bottomActiveBgColor,
+      activeFgColor: bottomActiveFgColor,
+      activeCutoutKeyPrefix: 'student_bottom_active_cutout_',
+      items: destinations
+          .map(
+            (destination) => PortalBottomBarItem(
+              icon: destination.icon,
+              activeIcon: destination.selectedIcon,
+              label: destination.label,
+              badgeCount: destination.badgeCount ?? 0,
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -1357,7 +1327,7 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       key: scaffoldKey,
       backgroundColor: backgroundColor ?? theme.colorScheme.surface,
-      drawer: _buildDrawer(),
+      drawer: mobileDrawer ?? _buildDrawer(),
       drawerEnableOpenDragGesture: true,
       drawerEdgeDragWidth: drawerEdgeDragWidth,
       body: SafeArea(

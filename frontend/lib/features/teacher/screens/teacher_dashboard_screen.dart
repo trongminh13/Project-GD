@@ -8,8 +8,6 @@ import 'package:ashadeep/core/services/school_class_service.dart';
 import 'package:ashadeep/core/services/teacher_portal_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
-import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
-import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -18,10 +16,8 @@ import 'package:ashadeep/features/teacher/widgets/teacher_dashboard_tabs.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
 import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/features/auth/screens/login_screen.dart';
-import 'package:ashadeep/features/profile/screens/profile_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
-import 'package:ashadeep/features/teacher/screens/teacher_materials_screen.dart';
 import 'package:ashadeep/features/teacher/screens/timetable_screen.dart';
 
 class TeacherDashboardScreen extends StatefulWidget {
@@ -66,6 +62,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   int _pendingLeaveCount = 0;
   int _pendingGradeCount = 0;
   int _selectedTabIndex = 0;
+  int _previousTabIndex = 0;
   DateTime? _lastPressedAt;
 
   @override
@@ -277,7 +274,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 pendingGradeCount: _pendingGradeCount,
                 onRefresh: _loadTeacherDataAsync,
                 selectedIndex: _selectedTabIndex,
-                onTabChanged: (idx) => setState(() => _selectedTabIndex = idx),
+                onTabChanged: (idx) => setState(() {
+                  _selectedTabIndex = idx;
+                  if (idx != 7) _previousTabIndex = idx;
+                }),
+                onExitAppearance: () =>
+                    setState(() => _selectedTabIndex = _previousTabIndex),
                 onOpenAppearanceSettings: themeManager != null
                     ? _showAppearanceBottomSheet
                     : null,
@@ -325,6 +327,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
         if (didPop) return;
+        if (_selectedTabIndex == 7) {
+          setState(() => _selectedTabIndex = _previousTabIndex);
+          return;
+        }
         final now = DateTime.now();
         const maxDuration = Duration(seconds: 2);
         final isWarning =
@@ -362,10 +368,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final resolvedId = _resolvedTeacherId.isNotEmpty
         ? _resolvedTeacherId
         : (widget.resolvedTeacherId.isEmpty ? 'N/A' : widget.resolvedTeacherId);
-    final primary = TeacherUiStyle.primary(context);
-    final itemStyle = docked
-        ? AppPortalDrawerStyle.shell
-        : AppPortalDrawerStyle.classic;
 
     void closeDrawerIfModal() {
       if (!docked && Navigator.of(context).canPop()) {
@@ -379,94 +381,58 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         teacherSubtitle: 'Mã GV: $resolvedId • $classText',
         selectedTabIndex: _selectedTabIndex,
         themeManager: themeManager,
-        onSelectTab: (idx) => setState(() => _selectedTabIndex = idx),
+        onSelectTab: (idx) => setState(() {
+          _selectedTabIndex = idx;
+          if (idx != 7) _previousTabIndex = idx;
+        }),
         onOpenAppearance: _showAppearanceBottomSheet,
         onSyncData: _loadTeacherDataAsync,
         onLogout: _logout,
       );
     }
 
-    return AppPortalDrawer(
-      key: docked ? const Key('teacher_pinned_sidebar') : null,
-      style: itemStyle,
-      docked: docked,
-      accountName: name,
-      accountSubtitle: 'Mã GV: $resolvedId • $classText',
-      avatarIcon: Icons.school,
-      menuItems: [
-        if (themeManager != null)
-          SwitchListTile(
-            value: themeManager.isDark,
-            onChanged: (_) => themeManager.toggleTheme(),
-            secondary: Icon(
-              themeManager.isDark ? Icons.dark_mode : Icons.light_mode,
-              color: primary,
-            ),
-            title: const Text('Chế độ Tối (Dark Mode)'),
-          ),
-        AppPortalDrawerItem(
-          style: itemStyle,
-          icon: Icons.palette_outlined,
-          title: 'Giao diện & Màu sắc',
-          subtitle: 'Hình nền, màu chữ hiển thị',
-          onTap: () {
-            closeDrawerIfModal();
-            _showAppearanceBottomSheet();
-          },
-        ),
-        AppPortalDrawerItem(
-          style: itemStyle,
-          icon: Icons.person_outline,
-          title: 'Hồ sơ cá nhân',
-          onTap: () {
-            closeDrawerIfModal();
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
-          },
-        ),
-        AppPortalDrawerItem(
-          style: itemStyle,
-          icon: Icons.menu_book_outlined,
-          title: 'Tài liệu & Sách PDF',
-          subtitle: 'Tải lên & quản lý học liệu',
-          onTap: () {
-            closeDrawerIfModal();
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TeacherMaterialsScreen()),
-            );
-          },
-        ),
-        AppPortalDrawerItem(
-          style: itemStyle,
-          icon: Icons.sync_outlined,
-          title: 'Đồng bộ dữ liệu',
-          onTap: () {
-            closeDrawerIfModal();
-            _loadTeacherDataAsync();
-          },
-        ),
-      ],
-      logoutLabel: 'Đăng xuất tài khoản',
-      onLogout: () {
-        closeDrawerIfModal();
-        _logout();
-      },
+    return Drawer(
+      width: 264,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: TeacherCollapsibleSidebar(
+        isDrawerMode: true,
+        teacherName: name,
+        teacherSubtitle: 'Mã GV: $resolvedId • $classText',
+        selectedTabIndex: _selectedTabIndex,
+        themeManager: themeManager,
+        onSelectTab: (idx) {
+          closeDrawerIfModal();
+          setState(() {
+            _selectedTabIndex = idx;
+            if (idx != 7) _previousTabIndex = idx;
+          });
+        },
+        onOpenAppearance: () {
+          closeDrawerIfModal();
+          _showAppearanceBottomSheet();
+        },
+        onSyncData: () {
+          closeDrawerIfModal();
+          _loadTeacherDataAsync();
+        },
+        onLogout: () {
+          closeDrawerIfModal();
+          _logout();
+        },
+      ),
     );
   }
 
   void _showAppearanceBottomSheet() {
     final themeManager = _tryReadThemeManager(listen: false);
     if (themeManager == null) return;
-    if (ResponsiveWebFrame.isDesktop(context)) {
-      setState(() => _selectedTabIndex = 7);
-      return;
-    }
-    AppearanceSettingsModal.show(
-      context,
-      themeManager,
-      dialogKey: const Key('teacher_web_appearance_dialog'),
-    );
+    setState(() {
+      if (_selectedTabIndex != 7) {
+        _previousTabIndex = _selectedTabIndex;
+      }
+      _selectedTabIndex = 7;
+    });
   }
 
   void _showMobileNotificationsSheet() {

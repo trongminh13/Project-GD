@@ -11,11 +11,11 @@ class FeatureFlags {
   static bool useDemoFallback = _initDemoFallback();
 
   static bool _initDemoFallback() {
-    if (!kDebugMode) return false;
-
-    // 1. Ưu tiên cờ biên dịch chính thức --dart-define=DEMO_MODE=true
+    // 1. Ưu tiên cờ biên dịch chính thức --dart-define=DEMO_MODE=true (hoạt động cả trên bản release trình chiếu)
     const isDemo = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
     if (isDemo) return true;
+
+    if (!kDebugMode) return false;
 
     // 2. Cấu hình cục bộ trong .env (chỉ đọc trong môi trường debug)
     try {
