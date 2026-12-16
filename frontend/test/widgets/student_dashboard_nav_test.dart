@@ -191,7 +191,7 @@ void main() {
         // Verify unread count matches unread notices (mock notices has 2 unread: notice 1 and notice 2)
         expect(
           find.descendant(
-            of: find.byType(BottomNavigationBar),
+            of: find.byType(PortalCutoutBottomBar),
             matching: find.text('2'),
           ),
           findsOneWidget,

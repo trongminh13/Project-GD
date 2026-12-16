@@ -1,3 +1,29 @@
+## [2026-12-16 14:27] Cập nhật selector `PortalCutoutBottomBar` cho `TC-TEACHER-NAV-03` và `TC-NAV-07`
+- Phạm vi: `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_dashboard_nav_test.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 10.9s)`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:15 +27: All tests passed!`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-07|TC-NAV-14|TC-NAV-18|TC-STUDENT-WEB-19"` — Đạt — `00:07 +7: All tests passed!`.
+- Yêu cầu → test:
+  - Chuyển selector còn sót `BottomNavigationBar` sang `PortalCutoutBottomBar` → toàn bộ suite `teacher_dashboard_nav_test.dart` (`27/27 PASS`) và `TC-NAV-01..03, 07, 14, 18, 19` (`7/7 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ `student_dashboard_nav_test.dart` (còn các test cũ như `TC-NAV-06`, `TC-NAV-08` không thuộc phạm vi thay đổi này).
+- Kết luận: Đạt.
+
+## [2026-12-16 14:23] Bỏ header trắng 56px trên Mobile — thay bằng hàng nút nổi trong suốt (Học sinh & Giáo viên)
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found! (ran in 6.1s)`.
+  - `flutter test test/widgets/student_dashboard_nav_test.dart --name "TC-NAV-01|TC-NAV-02|TC-NAV-03|TC-NAV-14|TC-NAV-18|TC-STUDENT-WEB-19"` — Đạt — `00:08 +6: All tests passed!`.
+  - `flutter test test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-NAV-01|TC-TEACHER-NAV-02|TC-TEACHER-NAV-06|TC-TEACHER-NAV-07"` — Đạt — `00:04 +5: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ header trắng 56px trên Mobile, lộ nền giấy liền mạch, giữ nút pill nổi `☰` + Chuông + Bảng màu và `drawerEdgeDragWidth: 60.0` → `TC-NAV-01..03`, `TC-NAV-14`, `TC-NAV-18`, `TC-TEACHER-NAV-01..02`, `TC-TEACHER-NAV-06..07` (`11/11 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa kiểm tra trực quan cử chỉ vuốt cạnh trên thiết bị di động thật (`360×780`, `390×844`).
+- Kết luận: Đạt.
+
 ## [2026-12-16 14:10] Bottom Bar phong cách tab khoét `#CCFFFF` cho Mobile (Học sinh & Giáo viên)
 - Phạm vi: `frontend/lib/core/widgets/portal_cutout_bottom_bar.dart`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.

@@ -91,6 +91,8 @@ class AppShell extends StatelessWidget {
     this.suppressBottomSelection = false,
     this.bottomActiveBgColor,
     this.bottomActiveFgColor,
+    this.floatingMobileHeader = false,
+    this.mobileBackdrop,
   });
 
   final String title;
@@ -130,6 +132,8 @@ class AppShell extends StatelessWidget {
   final bool suppressBottomSelection;
   final Color? bottomActiveBgColor;
   final Color? bottomActiveFgColor;
+  final bool floatingMobileHeader;
+  final Widget? mobileBackdrop;
 
   static const double desktopTopBarHeight = 56;
   static const double desktopContentMaxWidth = 1440;
@@ -1143,6 +1147,50 @@ class AppShell extends StatelessWidget {
     );
   }
 
+  Widget _buildFloatingMobileHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final pillBg = isDark
+        ? theme.colorScheme.surface.withValues(alpha: 0.82)
+        : Colors.white.withValues(alpha: 0.84);
+    final pillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.08);
+    final fg = AppColors.textPrimaryOf(context);
+
+    return SizedBox(
+      key: const Key('app_shell_floating_mobile_header'),
+      height: 44,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          children: [
+            Builder(
+              builder: (scaffoldContext) => Material(
+                color: pillBg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: pillBorder),
+                ),
+                child: InkWell(
+                  onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 38,
+                    height: 36,
+                    child: Icon(Icons.menu, size: 20, color: fg),
+                  ),
+                ),
+              ),
+            ),
+            const Spacer(),
+            if (topBarActions.isNotEmpty) ...topBarActions,
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMobileHeader(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
@@ -1324,24 +1372,35 @@ class AppShell extends StatelessWidget {
       );
     }
 
+    final mobileColumn = SafeArea(
+      top: true,
+      bottom: false,
+      left: false,
+      right: false,
+      child: Column(
+        children: [
+          floatingMobileHeader
+              ? _buildFloatingMobileHeader(context)
+              : _buildMobileHeader(context),
+          Expanded(child: body),
+        ],
+      ),
+    );
+
     return Scaffold(
       key: scaffoldKey,
       backgroundColor: backgroundColor ?? theme.colorScheme.surface,
       drawer: mobileDrawer ?? _buildDrawer(),
       drawerEnableOpenDragGesture: true,
       drawerEdgeDragWidth: drawerEdgeDragWidth,
-      body: SafeArea(
-        top: true,
-        bottom: false,
-        left: false,
-        right: false,
-        child: Column(
-          children: [
-            _buildMobileHeader(context),
-            Expanded(child: body),
-          ],
-        ),
-      ),
+      body: mobileBackdrop != null
+          ? Stack(
+              children: [
+                Positioned.fill(child: mobileBackdrop!),
+                mobileColumn,
+              ],
+            )
+          : mobileColumn,
       bottomNavigationBar: showMobileBottomNavigation
           ? _buildBottomBar(context)
           : null,
