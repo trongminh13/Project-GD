@@ -1,6 +1,6 @@
 import "package:ashadeep/features/student/screens/student_dashboard_screen.dart";
 import "package:ashadeep/features/auth/screens/force_change_password_screen.dart";
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';

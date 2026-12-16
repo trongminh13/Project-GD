@@ -1,7 +1,7 @@
 import 'package:ashadeep/core/services/academic_service.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AcademicManagementScreen extends StatefulWidget {
   final AcademicService? academicService;

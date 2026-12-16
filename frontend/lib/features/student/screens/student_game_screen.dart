@@ -1,5 +1,5 @@
 import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StudentGameScreen extends StatelessWidget {
   final String title;

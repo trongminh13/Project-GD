@@ -8,7 +8,7 @@ import 'package:ashadeep/features/admin/screens/add_teacher_screen.dart';
 import 'package:ashadeep/features/admin/screens/bulk_import_screen.dart';
 import 'package:ashadeep/features/admin/screens/send_notices_screen.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

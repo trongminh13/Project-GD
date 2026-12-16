@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
 import 'package:ashadeep/core/intro/intro_policy.dart';
 

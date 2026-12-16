@@ -12,7 +12,7 @@ import 'package:ashadeep/features/student/widgets/tabs/student_materials_tab.dar
 import 'package:ashadeep/features/student/widgets/tabs/student_notices_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_timetable_tab.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

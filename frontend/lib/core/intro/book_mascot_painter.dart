@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Bảng màu của intro. Mặc định theo spec thiết kế chuẩn của hệ thống.
 class IntroPalette {
