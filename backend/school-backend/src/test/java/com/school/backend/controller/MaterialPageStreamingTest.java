@@ -4,10 +4,13 @@ import com.school.backend.entity.*;
 import com.school.backend.enums.Role;
 import com.school.backend.repository.*;
 import com.school.backend.security.jwt.JwtUtils;
+import com.school.backend.service.MaterialBlobStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,9 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.is;
@@ -67,6 +68,9 @@ public class MaterialPageStreamingTest {
     @Autowired
     private MaterialClassRepository materialClassRepository;
 
+    @Autowired
+    private MaterialBlobStore materialBlobStore;
+
     private User userStudentA;
     private User userStudentB;
     private Student studentA;
@@ -82,20 +86,20 @@ public class MaterialPageStreamingTest {
 
     private final String TEST_PREFIX = "test_stream_";
 
+    private static byte[] createPdfWithPages(int pageCount) throws Exception {
+        try (PDDocument document = new PDDocument();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            for (int i = 0; i < pageCount; i++) {
+                document.addPage(new PDPage());
+            }
+            document.save(output);
+            return output.toByteArray();
+        }
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         cleanUp();
-
-        // Đảm bảo thư mục lưu trữ có file PDF mẫu
-        Path baseDir = Paths.get("uploads/materials").toAbsolutePath().normalize();
-        Files.createDirectories(baseDir);
-        Path targetPdf = baseDir.resolve("SGK_Toan_1_Tap_1.pdf");
-        if (!Files.exists(targetPdf)) {
-            Path rootPdf = Paths.get("../../SGK Toán 1, tập một-mau.pdf").toAbsolutePath().normalize();
-            if (Files.exists(rootPdf)) {
-                Files.copy(rootPdf, targetPdf);
-            }
-        }
 
         // Tạo niên khóa
         academicYear = academicYearRepository.findByIsCurrentTrue().orElseGet(() -> {
@@ -198,6 +202,11 @@ public class MaterialPageStreamingTest {
         materialFile.setPageCount(118);
         materialFile.setVersion(1);
         materialFile = materialFileRepository.save(materialFile);
+        materialBlobStore.saveRawPdf(
+                materialFile.getId(),
+                materialFile.getEducationLevel(),
+                materialFile.getFileName(),
+                createPdfWithPages(118));
 
         materialClass = new MaterialClass();
         materialClass.setMaterial(material);
@@ -215,7 +224,11 @@ public class MaterialPageStreamingTest {
                 .filter(m -> "SGK Toán 1 Test Stream".equals(m.getTitle()))
                 .forEach(m -> {
                     materialClassRepository.deleteAll(materialClassRepository.findByMaterialId(m.getId()));
-                    materialFileRepository.deleteAll(materialFileRepository.findByMaterialId(m.getId()));
+                    materialFileRepository.findByMaterialId(m.getId()).forEach(file -> {
+                        materialBlobStore.deleteFileBlobs(file.getId(), file.getEducationLevel());
+                        materialFileRepository.delete(file);
+                    });
+                    materialFileRepository.flush();
                     materialRepository.delete(m);
                     materialRepository.flush();
                 });
