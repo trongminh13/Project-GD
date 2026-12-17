@@ -44,6 +44,19 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     {'id': 1, 'name': 'Lớp 3A', 'educationLevel': 'primary'},
   ];
 
+  static const Map<String, String> _subjectViLabels = {
+    'mathematics': 'Toán',
+    'math': 'Toán',
+    'english': 'Tiếng Anh',
+    'science': 'Khoa học',
+  };
+
+  static String _localizeSubjectName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'Môn học';
+    return _subjectViLabels[trimmed.toLowerCase()] ?? trimmed;
+  }
+
   static String _inferEducationLevelFromText(String? raw) {
     final digits = RegExp(r'\d+').firstMatch(raw ?? '')?.group(0);
     final grade = digits != null ? int.tryParse(digits) : null;
@@ -224,15 +237,21 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           ? res.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
 
-      final loadedSubjects = subjRes is List
-          ? subjRes
-              .whereType<Map>()
-              .map((e) => {
-                    'id': e['id'],
-                    'name': e['name']?.toString() ?? 'Môn học',
-                  })
-              .toList()
-          : <Map<String, dynamic>>[];
+      final seenSubjectNames = <String>{};
+      final loadedSubjects = <Map<String, dynamic>>[];
+      if (subjRes is List) {
+        for (final e in subjRes.whereType<Map>()) {
+          final displayName = _localizeSubjectName(
+            e['name']?.toString() ?? 'Môn học',
+          );
+          if (seenSubjectNames.add(displayName.toLowerCase())) {
+            loadedSubjects.add({
+              'id': e['id'],
+              'name': displayName,
+            });
+          }
+        }
+      }
 
       setState(() {
         _storageMode = detectedStorageMode;

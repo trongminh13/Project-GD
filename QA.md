@@ -1,3 +1,76 @@
+## [2026-12-17 11:32] Thiết kế lại màn Chi tiết sách đọc chuẩn Web Desktop (2 cột) & Mục lục Dialog cho Trình đọc sách
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/student/screens/student_book_detail_screen.dart lib/features/student/screens/student_book_reader_screen.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found! (ran in 6.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_book_detail_desktop_test.dart test/widgets/student_book_reader_page1_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Desktop (`1440x900`) dùng khung `maxWidth: 1120px` chia 2 cột (`320px` bìa + tiến độ + CTA + thông số tài liệu / cột phải giới thiệu + mục lục), bỏ sticky `bottomNavigationBar`, ẩn đường dẫn Android `storage/emulated/0` & copy 4G → `student_book_detail_desktop_test.dart` (`PASS`).
+  - Mobile (`390x844`) giữ nguyên bố cục dọc + `bottomNavigationBar` → `student_book_detail_desktop_test.dart` (`PASS`).
+  - `StudentBookReaderScreen` mở Mục lục bằng `AdaptivePortalModal` (`Dialog` trên Desktop thay vì `BottomSheet`) và giới hạn chiều rộng thanh `Slider` dưới đáy `maxWidth: 880` → `student_book_detail_desktop_test.dart` & `student_book_reader_page1_test.dart` (`6/6 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy full test suite toàn repo và chưa kiểm tra trực quan trên trình duyệt Chrome.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:46] Ẩn khối Mục lục bài học giả lập khi sách thật chưa có mục lục từ API
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ danh sách 4 chương Toán giả (`Chương 4 ... Trang 83 - 110`), ưu tiên đọc `chapters`/`tableOfContents` thật từ API và ẩn hoàn toàn khối `Mục lục bài học` khi sách thật chưa có mục lục → `6/6 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên Chrome để kiểm tra chi tiết sách mới không còn khối mục lục giả.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:22] Sửa sách mới luôn mở ở trang 1, tổng trang thật & loading `SpokesSpinner`
+- Phạm vi: `frontend/lib/core/widgets/spokes_spinner.dart`, `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart` — Đạt — `00:01 +3: All tests passed!`.
+- Yêu cầu → test:
+  - Sách mới không có `lastReadPage` mở mặc định ở trang `1` và hiển thị tổng số trang thật (`pageCount`), cùng `SpokesSpinner` (`CustomPainter` + `RotationTransition` + `RepaintBoundary`) khi trang chưa tải xong → `3/3 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở đọc trực tiếp file PDF trên Chrome để quan sát chuyển động thực tế của `SpokesSpinner`.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:04] Việt hóa và gộp trùng tên môn học trên dropdown `TeacherMaterialsScreen`
+- Phạm vi: `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Việt hóa `Mathematics` → `Toán`, `English` → `Tiếng Anh`, `Science` → `Khoa học` qua `_localizeSubjectName` và lọc trùng tên hiển thị khi nạp danh sách `/subjects` → `flutter analyze frontend/lib` đạt `0` lỗi/cảnh báo.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp hộp thoại Tải lên PDF trên Chrome để quan sát dropdown Môn học thực tế.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:54] Tối ưu `backend/school-backend/Dockerfile` & Rebuild Docker Backend GCS
+- Phạm vi: `backend/school-backend/Dockerfile`
+- Môi trường: Linux local, Docker BuildKit / Docker Compose (`project-gd-backend-1`, `project-gd-postgres-1`), thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Đạt — `Image project-gd-backend Built (140.3s)`, `Container project-gd-backend-1 Started`.
+  - `docker logs project-gd-backend-1 --tail 80 | grep -E "STORAGE|DbValidate|DbMigrate|Started|ERROR|Exception|Failed"` — Đạt — `Successfully validated 19 migrations`, `Current version of schema "public": 19`, `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)`, `Started SchoolBackendApplication in 17.945 seconds`.
+- Yêu cầu → test:
+  - Bỏ `dependency:go-offline -B`, bật BuildKit cache `/root/.m2` và khởi động `project-gd-backend-1` kết nối GCS thật → build xong trong `2m22s`, log xác nhận Flyway V19 và `GcsMaterialBlobStore` active trên bucket `du-an-luu-tru-sach-giao-khoa-2026`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa rebuild container `project-gd-frontend-1` (`:8081`) và chưa thực hiện upload thử 1 file PDF trực tiếp từ UI giáo viên.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:36] Cấu hình Docker GCS (`docker-compose.gcs.yml`, `docker-compose.yml`, `frontend/Dockerfile`)
+- Phạm vi: `docker-compose.yml`, `docker-compose.gcs.yml`, `frontend/Dockerfile`, `.env.gcs.example`
+- Môi trường: Linux local, Docker Compose, thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml config --quiet && test -f ../json-key/qa-project-505105-c6bcff5abeec.json` — Đạt — `CONFIG_AND_KEY_OK`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Chưa kiểm chứng do vượt quá giới hạn 3 phút (đang tải Maven `dependency:go-offline -B` ở `182.2s` qua `repo.gradle.org` / `redshift`, đã chủ động hủy task theo Quy tắc 12).
+- Yêu cầu → test:
+  - Cấu hình Docker Compose override bật `GCP_STORAGE_ENABLED=true`, mount key JSON `:ro`, và hỗ trợ build arg `GCS_PUBLIC_BASE_URL` cho `frontend/Dockerfile` → `docker compose config --quiet` hợp lệ, file key host tồn tại.
+- Lỗi hoặc cảnh báo mới: Không có lỗi cú pháp; bước `docker build` bị nghẽn mạng Maven `go-offline` > 3 phút.
+- Chưa kiểm chứng: Chưa hoàn tất `docker compose ... up -d --build backend` và chưa xác nhận log `[STORAGE] Active provider = GCS` trong container `project-gd-backend-1`.
+- Kết luận: Chưa đạt (chưa kiểm chứng đầy đủ do môi trường build Docker tải Maven bị nghẽn quá 3 phút).
+
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -9,6 +82,79 @@
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
 - Kết luận: Đạt.
+
+## [2026-12-17 11:32] Thiết kế lại màn Chi tiết sách đọc chuẩn Web Desktop (2 cột) & Mục lục Dialog cho Trình đọc sách
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/student/screens/student_book_detail_screen.dart lib/features/student/screens/student_book_reader_screen.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found! (ran in 6.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_book_detail_desktop_test.dart test/widgets/student_book_reader_page1_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Desktop (`1440x900`) dùng khung `maxWidth: 1120px` chia 2 cột (`320px` bìa + tiến độ + CTA + thông số tài liệu / cột phải giới thiệu + mục lục), bỏ sticky `bottomNavigationBar`, ẩn đường dẫn Android `storage/emulated/0` & copy 4G → `student_book_detail_desktop_test.dart` (`PASS`).
+  - Mobile (`390x844`) giữ nguyên bố cục dọc + `bottomNavigationBar` → `student_book_detail_desktop_test.dart` (`PASS`).
+  - `StudentBookReaderScreen` mở Mục lục bằng `AdaptivePortalModal` (`Dialog` trên Desktop thay vì `BottomSheet`) và giới hạn chiều rộng thanh `Slider` dưới đáy `maxWidth: 880` → `student_book_detail_desktop_test.dart` & `student_book_reader_page1_test.dart` (`6/6 PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy full test suite toàn repo và chưa kiểm tra trực quan trên trình duyệt Chrome.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:46] Ẩn khối Mục lục bài học giả lập khi sách thật chưa có mục lục từ API
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ danh sách 4 chương Toán giả (`Chương 4 ... Trang 83 - 110`), ưu tiên đọc `chapters`/`tableOfContents` thật từ API và ẩn hoàn toàn khối `Mục lục bài học` khi sách thật chưa có mục lục → `6/6 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên Chrome để kiểm tra chi tiết sách mới không còn khối mục lục giả.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:22] Sửa sách mới luôn mở ở trang 1, tổng trang thật & loading `SpokesSpinner`
+- Phạm vi: `frontend/lib/core/widgets/spokes_spinner.dart`, `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart` — Đạt — `00:01 +3: All tests passed!`.
+- Yêu cầu → test:
+  - Sách mới không có `lastReadPage` mở mặc định ở trang `1` và hiển thị tổng số trang thật (`pageCount`), cùng `SpokesSpinner` (`CustomPainter` + `RotationTransition` + `RepaintBoundary`) khi trang chưa tải xong → `3/3 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở đọc trực tiếp file PDF trên Chrome để quan sát chuyển động thực tế của `SpokesSpinner`.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:04] Việt hóa và gộp trùng tên môn học trên dropdown `TeacherMaterialsScreen`
+- Phạm vi: `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze frontend/lib` — Đạt — `No issues found!`.
+- Yêu cầu → test:
+  - Việt hóa `Mathematics` → `Toán`, `English` → `Tiếng Anh`, `Science` → `Khoa học` qua `_localizeSubjectName` và lọc trùng tên hiển thị khi nạp danh sách `/subjects` → `flutter analyze frontend/lib` đạt `0` lỗi/cảnh báo.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp hộp thoại Tải lên PDF trên Chrome để quan sát dropdown Môn học thực tế.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:54] Tối ưu `backend/school-backend/Dockerfile` & Rebuild Docker Backend GCS
+- Phạm vi: `backend/school-backend/Dockerfile`
+- Môi trường: Linux local, Docker BuildKit / Docker Compose (`project-gd-backend-1`, `project-gd-postgres-1`), thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Đạt — `Image project-gd-backend Built (140.3s)`, `Container project-gd-backend-1 Started`.
+  - `docker logs project-gd-backend-1 --tail 80 | grep -E "STORAGE|DbValidate|DbMigrate|Started|ERROR|Exception|Failed"` — Đạt — `Successfully validated 19 migrations`, `Current version of schema "public": 19`, `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)`, `Started SchoolBackendApplication in 17.945 seconds`.
+- Yêu cầu → test:
+  - Bỏ `dependency:go-offline -B`, bật BuildKit cache `/root/.m2` và khởi động `project-gd-backend-1` kết nối GCS thật → build xong trong `2m22s`, log xác nhận Flyway V19 và `GcsMaterialBlobStore` active trên bucket `du-an-luu-tru-sach-giao-khoa-2026`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa rebuild container `project-gd-frontend-1` (`:8081`) và chưa thực hiện upload thử 1 file PDF trực tiếp từ UI giáo viên.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:36] Cấu hình Docker GCS (`docker-compose.gcs.yml`, `docker-compose.yml`, `frontend/Dockerfile`)
+- Phạm vi: `docker-compose.yml`, `docker-compose.gcs.yml`, `frontend/Dockerfile`, `.env.gcs.example`
+- Môi trường: Linux local, Docker Compose, thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml config --quiet && test -f ../json-key/qa-project-505105-c6bcff5abeec.json` — Đạt — `CONFIG_AND_KEY_OK`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Chưa kiểm chứng do vượt quá giới hạn 3 phút (đang tải Maven `dependency:go-offline -B` ở `182.2s` qua `repo.gradle.org` / `redshift`, đã chủ động hủy task theo Quy tắc 12).
+- Yêu cầu → test:
+  - Cấu hình Docker Compose override bật `GCP_STORAGE_ENABLED=true`, mount key JSON `:ro`, và hỗ trợ build arg `GCS_PUBLIC_BASE_URL` cho `frontend/Dockerfile` → `docker compose config --quiet` hợp lệ, file key host tồn tại.
+- Lỗi hoặc cảnh báo mới: Không có lỗi cú pháp; bước `docker build` bị nghẽn mạng Maven `go-offline` > 3 phút.
+- Chưa kiểm chứng: Chưa hoàn tất `docker compose ... up -d --build backend` và chưa xác nhận log `[STORAGE] Active provider = GCS` trong container `project-gd-backend-1`.
+- Kết luận: Chưa đạt (chưa kiểm chứng đầy đủ do môi trường build Docker tải Maven bị nghẽn quá 3 phút).
 
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`

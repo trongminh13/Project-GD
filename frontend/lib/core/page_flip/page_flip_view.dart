@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 
 import 'fold_geometry.dart';
 import 'page_fold_painter.dart';
@@ -478,11 +479,10 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
                           builder: (context, _) {
                             if (window.imageOf(_front) != null) return const SizedBox.shrink();
                             return widget.loadingBuilder?.call(context) ??
-                                const Center(
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                Center(
+                                  child: SpokesSpinner(
+                                    size: 26,
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 );
                           },

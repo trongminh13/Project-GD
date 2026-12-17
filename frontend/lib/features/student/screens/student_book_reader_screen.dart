@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/textbook_service.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
@@ -44,7 +46,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   @override
   void initState() {
     super.initState();
-    final total = widget.data['pageCount'] as int? ?? 110;
+    final total = int.tryParse(widget.data['pageCount']?.toString() ?? '') ?? 110;
     _totalPages = total > 0 ? total : 110;
     _currentPage = widget.initialPage.clamp(1, _totalPages);
     _pageController = PageController(initialPage: _currentPage - 1);
@@ -125,90 +127,104 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   }
 
   void _showTableOfContents() {
-    showModalBottomSheet(
+    AdaptivePortalModal.show(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      backgroundColor: Colors.white,
-      builder: (ctx) => Container(
-        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 420),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  const Icon(Icons.list_alt, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Mục lục sách điện tử',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textMain,
+      maxWidth: 520,
+      maxHeight: 520,
+      mobileBackgroundColor: Colors.white,
+      mobileShape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (ctx, isDesktop) => Material(
+        color: Colors.white,
+        shape: isDesktop
+            ? const RoundedRectangleBorder(
+                borderRadius: BorderRadius.zero,
+                side: BorderSide(color: AppColors.border),
+              )
+            : null,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isDesktop ? 520 : 480,
+            maxHeight: isDesktop ? 520 : 420,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.list_alt, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Mục lục sách điện tử',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textMain,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1, thickness: 1, color: AppColors.border),
-            Expanded(
-              child: ListView.separated(
-                itemCount: _chapters.length,
-                separatorBuilder: (context, index) =>
-                    const Divider(height: 1, color: AppColors.border),
-                itemBuilder: (_, idx) {
-                  final ch = _chapters[idx];
-                  final isCurrent =
-                      _currentPage >= ch['startPage'] &&
-                      _currentPage <= ch['endPage'];
-                  return ListTile(
-                    dense: true,
-                    leading: Icon(
-                      isCurrent ? Icons.bookmark : Icons.bookmark_border,
-                      color: isCurrent ? AppColors.primary : AppColors.textSub,
-                    ),
-                    title: Text(
-                      ch['title'],
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: isCurrent
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: isCurrent
-                            ? AppColors.primary
-                            : AppColors.textMain,
+              const Divider(height: 1, thickness: 1, color: AppColors.border),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _chapters.length,
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1, color: AppColors.border),
+                  itemBuilder: (_, idx) {
+                    final ch = _chapters[idx];
+                    final isCurrent =
+                        _currentPage >= ch['startPage'] &&
+                        _currentPage <= ch['endPage'];
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        isCurrent ? Icons.bookmark : Icons.bookmark_border,
+                        color: isCurrent ? AppColors.primary : AppColors.textSub,
                       ),
-                    ),
-                    trailing: Text(
-                      'Tr. ${ch['startPage']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSub,
+                      title: Text(
+                        ch['title'],
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isCurrent
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: isCurrent
+                              ? AppColors.primary
+                              : AppColors.textMain,
+                        ),
                       ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      final targetPage = ch['startPage'] as int;
-                      setState(() {
-                        _currentPage = targetPage;
-                      });
-                      _flipController.jumpTo(targetPage - 1);
-                      if (_isZoomMode && _pageController.hasClients) {
-                        _pageController.jumpToPage(targetPage - 1);
-                      }
-                    },
-                  );
-                },
+                      trailing: Text(
+                        'Tr. ${ch['startPage']}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSub,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        final targetPage = ch['startPage'] as int;
+                        setState(() {
+                          _currentPage = targetPage;
+                        });
+                        _flipController.jumpTo(targetPage - 1);
+                        if (_isZoomMode && _pageController.hasClients) {
+                          _pageController.jumpToPage(targetPage - 1);
+                        }
+                      },
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -431,11 +447,8 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              CircularProgressIndicator(
-                                value: progress.expectedTotalBytes != null
-                                    ? progress.cumulativeBytesLoaded /
-                                          progress.expectedTotalBytes!
-                                    : null,
+                              const SpokesSpinner(
+                                size: 28,
                                 color: AppColors.primary,
                               ),
                               const SizedBox(height: 12),
@@ -729,100 +742,110 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             ),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: ResponsiveWebFrame.isDesktop(context)
+                  ? 880
+                  : double.infinity,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  color: _currentPage > 1
-                      ? (_isDarkMode ? Colors.white : AppColors.textMain)
-                      : Colors.grey[400],
-                  onPressed: _currentPage > 1 ? _prevPage : null,
-                  tooltip: 'Trang trước',
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      color: _currentPage > 1
+                          ? (_isDarkMode ? Colors.white : AppColors.textMain)
+                          : Colors.grey[400],
+                      onPressed: _currentPage > 1 ? _prevPage : null,
+                      tooltip: 'Trang trước',
+                    ),
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          activeTrackColor: AppColors.primary,
+                          inactiveTrackColor: _isDarkMode
+                              ? Colors.grey[800]
+                              : AppColors.border,
+                          thumbColor: AppColors.primary,
+                          trackHeight: 3.0,
+                        ),
+                        child: Slider(
+                          min: 1.0,
+                          max: _totalPages.toDouble(),
+                          value: _currentPage.toDouble(),
+                          divisions: _totalPages > 1 ? _totalPages - 1 : 1,
+                          onChanged: (val) {
+                            final target = val.toInt();
+                            if (target != _currentPage) {
+                              setState(() {
+                                _currentPage = target;
+                              });
+                              _flipController.jumpTo(target - 1);
+                              if (_isZoomMode && _pageController.hasClients) {
+                                _pageController.jumpToPage(target - 1);
+                              }
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      color: _currentPage < _totalPages
+                          ? (_isDarkMode ? Colors.white : AppColors.textMain)
+                          : Colors.grey[400],
+                      onPressed: _currentPage < _totalPages ? _nextPage : null,
+                      tooltip: 'Trang sau',
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: AppColors.primary,
-                      inactiveTrackColor: _isDarkMode
-                          ? Colors.grey[800]
-                          : AppColors.border,
-                      thumbColor: AppColors.primary,
-                      trackHeight: 3.0,
-                    ),
-                    child: Slider(
-                      min: 1.0,
-                      max: _totalPages.toDouble(),
-                      value: _currentPage.toDouble(),
-                      divisions: _totalPages > 1 ? _totalPages - 1 : 1,
-                      onChanged: (val) {
-                        final target = val.toInt();
-                        if (target != _currentPage) {
-                          setState(() {
-                            _currentPage = target;
-                          });
-                          _flipController.jumpTo(target - 1);
-                          if (_isZoomMode && _pageController.hasClients) {
-                            _pageController.jumpToPage(target - 1);
-                          }
-                        }
-                      },
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Tiến độ: ${((_currentPage / _totalPages) * 100).toInt()}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
+                        ),
+                      ),
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_outline,
+                              size: 12,
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Đã tự động lưu trang $_currentPage',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  color: _currentPage < _totalPages
-                      ? (_isDarkMode ? Colors.white : AppColors.textMain)
-                      : Colors.grey[400],
-                  onPressed: _currentPage < _totalPages ? _nextPage : null,
-                  tooltip: 'Trang sau',
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Tiến độ: ${((_currentPage / _totalPages) * 100).toInt()}%',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
-                    ),
-                  ),
-                  Flexible(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.check_circle_outline,
-                          size: 12,
-                          color: AppColors.success,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            'Đã tự động lưu trang $_currentPage',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.success,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
