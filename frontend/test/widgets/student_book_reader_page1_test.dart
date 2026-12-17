@@ -31,6 +31,8 @@ void main() {
         );
         expect(find.textContaining('trang 18'), findsNothing);
         expect(find.textContaining('/ 110'), findsNothing);
+        expect(find.text('Mục lục bài học'), findsNothing);
+        expect(find.textContaining('Phép tính có nhớ'), findsNothing);
       },
     );
 

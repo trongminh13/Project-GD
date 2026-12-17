@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
@@ -23,6 +24,29 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
   late int _lastReadPage;
 
   List<Map<String, dynamic>> get _tableOfContents {
+    final rawChapters = widget.data['chapters'] ?? widget.data['tableOfContents'];
+    if (rawChapters is List && rawChapters.isNotEmpty) {
+      final totalPages = _resolveTotalPages();
+      final parsed = <Map<String, dynamic>>[];
+      for (final item in rawChapters) {
+        if (item is Map) {
+          final chapterTitle = item['title']?.toString().trim() ?? '';
+          final startPage = int.tryParse(item['startPage']?.toString() ?? '');
+          if (chapterTitle.isNotEmpty && startPage != null && startPage > 0) {
+            parsed.add({
+              'title': chapterTitle,
+              'startPage': startPage.clamp(1, totalPages),
+            });
+          }
+        }
+      }
+      if (parsed.isNotEmpty) return parsed;
+    }
+
+    if (!FeatureFlags.useDemoFallback) {
+      return const [];
+    }
+
     final title = (widget.data['title'] ?? '').toString().toLowerCase();
     if (title.contains('toán 1') || title.contains('toan 1')) {
       return [
@@ -52,26 +76,7 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
         },
       ];
     }
-    return [
-      {
-        'title': 'Chương 1: Ôn tập và bổ sung kiến thức đầu năm (Trang 4 - 28)',
-        'startPage': 4,
-      },
-      {
-        'title': 'Chương 2: Bảng nhân và bảng chia cơ bản (Trang 29 - 56)',
-        'startPage': 29,
-      },
-      {
-        'title':
-            'Chương 3: Làm quen với hình phẳng và hình khối (Trang 57 - 82)',
-        'startPage': 57,
-      },
-      {
-        'title':
-            'Chương 4: Phép tính có nhớ trong phạm vi 1000 (Trang 83 - 110)',
-        'startPage': 83,
-      },
-    ];
+    return const [];
   }
 
   int _resolveTotalPages() {
@@ -429,83 +434,85 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Mục lục bài học
-          const Text(
-            'Mục lục bài học',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMain,
+          // Mục lục bài học (chỉ hiện khi có dữ liệu thật hoặc demo Toán 1)
+          if (_tableOfContents.isNotEmpty) ...[
+            const Text(
+              'Mục lục bài học',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textMain,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
-              color: Colors.white,
-            ),
-            child: Column(
-              children: _tableOfContents.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final chapter = entry.value;
-                return InkWell(
-                  onTap: () {
-                    if (_isDownloaded) {
-                      _openReader(page: chapter['startPage'] as int);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Vui lòng tải sách về máy để mở đọc chương này!',
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.border),
+                color: Colors.white,
+              ),
+              child: Column(
+                children: _tableOfContents.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final chapter = entry.value;
+                  return InkWell(
+                    onTap: () {
+                      if (_isDownloaded) {
+                        _openReader(page: chapter['startPage'] as int);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Vui lòng tải sách về máy để mở đọc chương này!',
+                            ),
+                            duration: Duration(seconds: 2),
                           ),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      border: idx < _tableOfContents.length - 1
-                          ? const Border(
-                              bottom: BorderSide(color: AppColors.border),
-                            )
-                          : null,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.bookmark_outline,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            chapter['title'] as String,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textMain,
-                              fontWeight: FontWeight.w500,
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        border: idx < _tableOfContents.length - 1
+                            ? const Border(
+                                bottom: BorderSide(color: AppColors.border),
+                              )
+                            : null,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.bookmark_outline,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              chapter['title'] as String,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMain,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
-                        const Icon(
-                          Icons.chevron_right,
-                          size: 16,
-                          color: AppColors.textSub,
-                        ),
-                      ],
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: AppColors.textSub,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 20),
+          ],
           // KHỐI QUẢN LÝ TẢI THEO NHU CẦU & KIỂM SOÁT BỘ NHỚ
           if (_isDownloaded)
             // Trạng thái 1: ĐÃ TẢI VỀ MÁY (Sẵn sàng đọc offline & Quản lý bộ nhớ)
@@ -1324,117 +1331,118 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Khối Mục lục bài học
-                      Container(
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 14,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.toc_rounded,
-                                    size: 19,
-                                    color: primary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Mục lục bài học (${_tableOfContents.length} phần)',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: textMain,
+                      // Khối Mục lục bài học (chỉ hiện khi có dữ liệu thật hoặc demo Toán 1)
+                      if (_tableOfContents.isNotEmpty)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.toc_rounded,
+                                      size: 19,
+                                      color: primary,
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Divider(height: 1, color: borderColor),
-                            ..._tableOfContents.asMap().entries.map((entry) {
-                              final idx = entry.key;
-                              final chapter = entry.value;
-                              final startPage = chapter['startPage'] as int;
-                              return Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () => _openReader(page: startPage),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 14,
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Mục lục bài học (${_tableOfContents.length} phần)',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: textMain,
+                                      ),
                                     ),
-                                    decoration: BoxDecoration(
-                                      border: idx < _tableOfContents.length - 1
-                                          ? Border(
-                                              bottom: BorderSide(
-                                                color: borderColor,
+                                  ],
+                                ),
+                              ),
+                              Divider(height: 1, color: borderColor),
+                              ..._tableOfContents.asMap().entries.map((entry) {
+                                final idx = entry.key;
+                                final chapter = entry.value;
+                                final startPage = chapter['startPage'] as int;
+                                return Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () => _openReader(page: startPage),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 14,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        border: idx < _tableOfContents.length - 1
+                                            ? Border(
+                                                bottom: BorderSide(
+                                                  color: borderColor,
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 26,
+                                            height: 26,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: primary.withValues(
+                                                alpha: 0.1,
                                               ),
-                                            )
-                                          : null,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 26,
-                                          height: 26,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: primary.withValues(
-                                              alpha: 0.1,
+                                            ),
+                                            child: Text(
+                                              '${idx + 1}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: primary,
+                                              ),
                                             ),
                                           ),
-                                          child: Text(
-                                            '${idx + 1}',
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              chapter['title'] as String,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: textMain,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Text(
+                                            'Trang $startPage',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                               color: primary,
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            chapter['title'] as String,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: textMain,
-                                            ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            Icons.arrow_forward_ios_rounded,
+                                            size: 13,
+                                            color: textSub,
                                           ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text(
-                                          'Trang $startPage',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: primary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Icon(
-                                          Icons.arrow_forward_ios_rounded,
-                                          size: 13,
-                                          color: textSub,
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            }),
-                          ],
+                                );
+                              }),
+                            ],
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

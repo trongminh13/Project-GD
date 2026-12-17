@@ -12,6 +12,18 @@
 - Chưa kiểm chứng: Chưa chạy full test suite toàn repo và chưa kiểm tra trực quan trên trình duyệt Chrome.
 - Kết luận: Đạt.
 
+## [2026-12-17 11:46] Ẩn khối Mục lục bài học giả lập khi sách thật chưa có mục lục từ API
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ danh sách 4 chương Toán giả (`Chương 4 ... Trang 83 - 110`), ưu tiên đọc `chapters`/`tableOfContents` thật từ API và ẩn hoàn toàn khối `Mục lục bài học` khi sách thật chưa có mục lục → `6/6 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên Chrome để kiểm tra chi tiết sách mới không còn khối mục lục giả.
+- Kết luận: Đạt.
+
 ## [2026-12-17 11:22] Sửa sách mới luôn mở ở trang 1, tổng trang thật & loading `SpokesSpinner`
 - Phạm vi: `frontend/lib/core/widgets/spokes_spinner.dart`, `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -83,6 +95,18 @@
   - `StudentBookReaderScreen` mở Mục lục bằng `AdaptivePortalModal` (`Dialog` trên Desktop thay vì `BottomSheet`) và giới hạn chiều rộng thanh `Slider` dưới đáy `maxWidth: 880` → `student_book_detail_desktop_test.dart` & `student_book_reader_page1_test.dart` (`6/6 PASS`).
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa chạy full test suite toàn repo và chưa kiểm tra trực quan trên trình duyệt Chrome.
+- Kết luận: Đạt.
+
+## [2026-12-17 11:46] Ẩn khối Mục lục bài học giả lập khi sách thật chưa có mục lục từ API
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_reader_page1_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found!`.
+  - `flutter test test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `00:02 +6: All tests passed!`.
+- Yêu cầu → test:
+  - Bỏ danh sách 4 chương Toán giả (`Chương 4 ... Trang 83 - 110`), ưu tiên đọc `chapters`/`tableOfContents` thật từ API và ẩn hoàn toàn khối `Mục lục bài học` khi sách thật chưa có mục lục → `6/6 PASS`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa mở trực tiếp trên Chrome để kiểm tra chi tiết sách mới không còn khối mục lục giả.
 - Kết luận: Đạt.
 
 ## [2026-12-17 11:22] Sửa sách mới luôn mở ở trang 1, tổng trang thật & loading `SpokesSpinner`
