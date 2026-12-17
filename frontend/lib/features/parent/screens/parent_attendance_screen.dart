@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' as fl show Material, MaterialType;
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -158,8 +159,8 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: Material(
-                      color: Colors.transparent,
+                    child: fl.Material(
+                      type: fl.MaterialType.transparency,
                       child: SizedBox(
                         width: double.infinity,
                         height: 380,

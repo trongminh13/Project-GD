@@ -49,6 +49,14 @@ class _FakeWebViewController extends PlatformWebViewController {
   ) async {}
 
   @override
+  Future<void> addJavaScriptChannel(
+    JavaScriptChannelParams javaScriptChannelParams,
+  ) async {}
+
+  @override
+  Future<void> reload() async {}
+
+  @override
   Future<void> loadFlutterAsset(String key) async {
     lastLoadedWebViewAsset = key;
     scheduleMicrotask(() => _fakeOnPageFinished?.call('file://$key'));

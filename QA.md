@@ -1,3 +1,17 @@
+## [2026-12-17 14:17] Gắn `AppThemedBackdrop` đồng bộ hình nền cho Chi tiết sách đọc & fix 3 lỗi CI (`ParentAttendanceScreen` + `FakeWebViewPlatform`)
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`, `frontend/lib/features/parent/screens/parent_attendance_screen.dart`, `frontend/test/helpers/fake_webview_platform.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/student/screens/student_book_detail_screen.dart lib/features/parent/screens/parent_attendance_screen.dart test/helpers/fake_webview_platform.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found! (ran in 8.2s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_book_detail_desktop_test.dart test/widgets/student_book_reader_page1_test.dart test/widgets/student_chemistry_game_test.dart test/features/parent/parent_screens_test.dart` — Đạt — `00:13 +14: All tests passed!`.
+- Yêu cầu → test:
+  - Đồng bộ hình nền `AppThemedBackdrop` + `Scaffold(backgroundColor: Colors.transparent)` cho `StudentBookDetailScreen` (Desktop & Mobile) → `student_book_detail_desktop_test.dart` (`PASS`).
+  - Fix `No Material widget found` & overflow `TableCalendar` do xung đột `material_ui` vs `flutter/material` bằng `fl.Material` → `parent_screens_test.dart` (`8/8 PASS`).
+  - Fix `UnimplementedError: addJavaScriptChannel` trong `fake_webview_platform.dart` → `student_chemistry_game_test.dart` (`PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy full test suite `flutter test` sau đợt sửa này; các lỗi CI còn lại đang được tổng hợp trong kế hoạch dọn sạch CI Frontend.
+- Kết luận: Đạt (14/14 test cases liên quan PASS).
+
 ## [2026-12-17 11:32] Thiết kế lại màn Chi tiết sách đọc chuẩn Web Desktop (2 cột) & Mục lục Dialog cho Trình đọc sách
 - Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -82,6 +96,20 @@
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
 - Kết luận: Đạt.
+
+## [2026-12-17 14:17] Gắn `AppThemedBackdrop` đồng bộ hình nền cho Chi tiết sách đọc & fix 3 lỗi CI (`ParentAttendanceScreen` + `FakeWebViewPlatform`)
+- Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`, `frontend/lib/features/parent/screens/parent_attendance_screen.dart`, `frontend/test/helpers/fake_webview_platform.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/student/screens/student_book_detail_screen.dart lib/features/parent/screens/parent_attendance_screen.dart test/helpers/fake_webview_platform.dart test/widgets/student_book_detail_desktop_test.dart` — Đạt — `No issues found! (ran in 8.2s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_book_detail_desktop_test.dart test/widgets/student_book_reader_page1_test.dart test/widgets/student_chemistry_game_test.dart test/features/parent/parent_screens_test.dart` — Đạt — `00:13 +14: All tests passed!`.
+- Yêu cầu → test:
+  - Đồng bộ hình nền `AppThemedBackdrop` + `Scaffold(backgroundColor: Colors.transparent)` cho `StudentBookDetailScreen` (Desktop & Mobile) → `student_book_detail_desktop_test.dart` (`PASS`).
+  - Fix `No Material widget found` & overflow `TableCalendar` do xung đột `material_ui` vs `flutter/material` bằng `fl.Material` → `parent_screens_test.dart` (`8/8 PASS`).
+  - Fix `UnimplementedError: addJavaScriptChannel` trong `fake_webview_platform.dart` → `student_chemistry_game_test.dart` (`PASS`).
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa chạy full test suite `flutter test` sau đợt sửa này; các lỗi CI còn lại đang được tổng hợp trong kế hoạch dọn sạch CI Frontend.
+- Kết luận: Đạt (14/14 test cases liên quan PASS).
 
 ## [2026-12-17 11:32] Thiết kế lại màn Chi tiết sách đọc chuẩn Web Desktop (2 cột) & Mục lục Dialog cho Trình đọc sách
 - Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`

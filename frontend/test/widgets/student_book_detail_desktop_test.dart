@@ -32,7 +32,12 @@ void main() {
         find.byKey(const ValueKey('book_detail_desktop_frame')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('book_detail_themed_backdrop')),
+        findsOneWidget,
+      );
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, Colors.transparent);
       expect(scaffold.bottomNavigationBar, isNull);
 
       expect(find.text('Đọc tiếp trang 14'), findsOneWidget);
@@ -63,7 +68,12 @@ void main() {
         find.byKey(const ValueKey('book_detail_desktop_frame')),
         findsNothing,
       );
+      expect(
+        find.byKey(const ValueKey('book_detail_themed_backdrop')),
+        findsOneWidget,
+      );
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, Colors.transparent);
       expect(scaffold.bottomNavigationBar, isNotNull);
       expect(find.text('Đọc sách ngay'), findsOneWidget);
       expect(tester.takeException(), isNull);

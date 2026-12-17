@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/app_shell.dart' show AppThemedBackdrop;
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 
@@ -227,6 +230,38 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
     }
   }
 
+  String _resolveBackdropPath(BuildContext context) {
+    try {
+      return Provider.of<ThemeManager>(context).bgImagePath;
+    } catch (_) {
+      return ThemeManager.paperBackdropKey;
+    }
+  }
+
+  Widget _wrapWithThemedBackdrop({
+    required BuildContext context,
+    required Widget child,
+    double lightOverlayAlpha = 0.14,
+    double darkOverlayAlpha = 0.70,
+  }) {
+    final bgImagePath = _resolveBackdropPath(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          key: const ValueKey('book_detail_themed_backdrop'),
+          child: AppThemedBackdrop(
+            bgImagePath: bgImagePath,
+            blur: true,
+            lightOverlayAlpha: lightOverlayAlpha,
+            darkOverlayAlpha: darkOverlayAlpha,
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveWebFrame.isDesktop(context);
@@ -267,7 +302,7 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
     }
 
     final scaffold = Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -888,7 +923,17 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
       ),
     );
 
-    return ResponsiveWebFrame.wrap(context, ClipRect(child: scaffold));
+    return ResponsiveWebFrame.wrap(
+      context,
+      ClipRect(
+        child: _wrapWithThemedBackdrop(
+          context: context,
+          child: scaffold,
+          lightOverlayAlpha: 0.08,
+          darkOverlayAlpha: 0.65,
+        ),
+      ),
+    );
   }
 
   Widget _buildDesktopScaffold({
@@ -906,9 +951,6 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
     final progressRatio = (_lastReadPage / totalPages).clamp(0.0, 1.0);
     final progressPercent = (progressRatio * 100).round();
     final isDark = theme.brightness == Brightness.dark;
-    final pageBg = isDark
-        ? theme.colorScheme.surface
-        : const Color(0xFFF6F7FB);
     final cardBg = theme.colorScheme.surface;
     final borderColor = isDark
         ? theme.colorScheme.outlineVariant
@@ -917,10 +959,12 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
     final textSub = theme.colorScheme.onSurfaceVariant;
     final primary = theme.colorScheme.primary;
 
-    return Scaffold(
-      backgroundColor: pageBg,
+    final desktopScaffold = Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: cardBg,
+        backgroundColor: isDark
+            ? cardBg.withValues(alpha: 0.94)
+            : Colors.white.withValues(alpha: 0.92),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 58,
@@ -1451,6 +1495,13 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
           ),
         ),
       ),
+    );
+
+    return _wrapWithThemedBackdrop(
+      context: context,
+      child: desktopScaffold,
+      lightOverlayAlpha: 0.14,
+      darkOverlayAlpha: 0.70,
     );
   }
 
