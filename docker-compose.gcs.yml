@@ -1,0 +1,17 @@
+services:
+  backend:
+    environment:
+      GCP_STORAGE_ENABLED: "true"
+      GCP_PROJECT_ID: "${GCP_PROJECT_ID:-qa-project-505105}"
+      GCP_PRIVATE_BUCKET: "${GCP_PRIVATE_BUCKET:-du-an-luu-tru-sach-giao-khoa-2026}"
+      GCP_PUBLIC_BUCKET: "${GCP_PUBLIC_BUCKET:-education-app-2026}"
+      GCP_CREDENTIALS_LOCATION: "file:/app/secrets/gcp-key.json"
+    volumes:
+      - ${GCP_CREDENTIALS_HOST_PATH:-../json-key/qa-project-505105-c6bcff5abeec.json}:/app/secrets/gcp-key.json:ro
+
+  frontend:
+    build:
+      args:
+        DEMO_MODE: "false"
+        API_BASE_URL: "/api"
+        GCS_PUBLIC_BASE_URL: "${FRONTEND_GCS_PUBLIC_BASE_URL:-https://storage.googleapis.com/education-app-2026}"

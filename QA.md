@@ -1,3 +1,27 @@
+## [2026-12-17 09:54] Tối ưu `backend/school-backend/Dockerfile` & Rebuild Docker Backend GCS
+- Phạm vi: `backend/school-backend/Dockerfile`
+- Môi trường: Linux local, Docker BuildKit / Docker Compose (`project-gd-backend-1`, `project-gd-postgres-1`), thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Đạt — `Image project-gd-backend Built (140.3s)`, `Container project-gd-backend-1 Started`.
+  - `docker logs project-gd-backend-1 --tail 80 | grep -E "STORAGE|DbValidate|DbMigrate|Started|ERROR|Exception|Failed"` — Đạt — `Successfully validated 19 migrations`, `Current version of schema "public": 19`, `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)`, `Started SchoolBackendApplication in 17.945 seconds`.
+- Yêu cầu → test:
+  - Bỏ `dependency:go-offline -B`, bật BuildKit cache `/root/.m2` và khởi động `project-gd-backend-1` kết nối GCS thật → build xong trong `2m22s`, log xác nhận Flyway V19 và `GcsMaterialBlobStore` active trên bucket `du-an-luu-tru-sach-giao-khoa-2026`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa rebuild container `project-gd-frontend-1` (`:8081`) và chưa thực hiện upload thử 1 file PDF trực tiếp từ UI giáo viên.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:36] Cấu hình Docker GCS (`docker-compose.gcs.yml`, `docker-compose.yml`, `frontend/Dockerfile`)
+- Phạm vi: `docker-compose.yml`, `docker-compose.gcs.yml`, `frontend/Dockerfile`, `.env.gcs.example`
+- Môi trường: Linux local, Docker Compose, thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml config --quiet && test -f ../json-key/qa-project-505105-c6bcff5abeec.json` — Đạt — `CONFIG_AND_KEY_OK`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Chưa kiểm chứng do vượt quá giới hạn 3 phút (đang tải Maven `dependency:go-offline -B` ở `182.2s` qua `repo.gradle.org` / `redshift`, đã chủ động hủy task theo Quy tắc 12).
+- Yêu cầu → test:
+  - Cấu hình Docker Compose override bật `GCP_STORAGE_ENABLED=true`, mount key JSON `:ro`, và hỗ trợ build arg `GCS_PUBLIC_BASE_URL` cho `frontend/Dockerfile` → `docker compose config --quiet` hợp lệ, file key host tồn tại.
+- Lỗi hoặc cảnh báo mới: Không có lỗi cú pháp; bước `docker build` bị nghẽn mạng Maven `go-offline` > 3 phút.
+- Chưa kiểm chứng: Chưa hoàn tất `docker compose ... up -d --build backend` và chưa xác nhận log `[STORAGE] Active provider = GCS` trong container `project-gd-backend-1`.
+- Kết luận: Chưa đạt (chưa kiểm chứng đầy đủ do môi trường build Docker tải Maven bị nghẽn quá 3 phút).
+
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.
@@ -9,6 +33,30 @@
 - Lỗi hoặc cảnh báo mới: Không có.
 - Chưa kiểm chứng: Chưa kiểm tra trực quan trên thiết bị di động thật (`360×780`, `390×844`).
 - Kết luận: Đạt.
+
+## [2026-12-17 09:54] Tối ưu `backend/school-backend/Dockerfile` & Rebuild Docker Backend GCS
+- Phạm vi: `backend/school-backend/Dockerfile`
+- Môi trường: Linux local, Docker BuildKit / Docker Compose (`project-gd-backend-1`, `project-gd-postgres-1`), thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Đạt — `Image project-gd-backend Built (140.3s)`, `Container project-gd-backend-1 Started`.
+  - `docker logs project-gd-backend-1 --tail 80 | grep -E "STORAGE|DbValidate|DbMigrate|Started|ERROR|Exception|Failed"` — Đạt — `Successfully validated 19 migrations`, `Current version of schema "public": 19`, `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)`, `Started SchoolBackendApplication in 17.945 seconds`.
+- Yêu cầu → test:
+  - Bỏ `dependency:go-offline -B`, bật BuildKit cache `/root/.m2` và khởi động `project-gd-backend-1` kết nối GCS thật → build xong trong `2m22s`, log xác nhận Flyway V19 và `GcsMaterialBlobStore` active trên bucket `du-an-luu-tru-sach-giao-khoa-2026`.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Chưa kiểm chứng: Chưa rebuild container `project-gd-frontend-1` (`:8081`) và chưa thực hiện upload thử 1 file PDF trực tiếp từ UI giáo viên.
+- Kết luận: Đạt.
+
+## [2026-12-17 09:36] Cấu hình Docker GCS (`docker-compose.gcs.yml`, `docker-compose.yml`, `frontend/Dockerfile`)
+- Phạm vi: `docker-compose.yml`, `docker-compose.gcs.yml`, `frontend/Dockerfile`, `.env.gcs.example`
+- Môi trường: Linux local, Docker Compose, thư mục `Project-GD`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml config --quiet && test -f ../json-key/qa-project-505105-c6bcff5abeec.json` — Đạt — `CONFIG_AND_KEY_OK`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend` — Chưa kiểm chứng do vượt quá giới hạn 3 phút (đang tải Maven `dependency:go-offline -B` ở `182.2s` qua `repo.gradle.org` / `redshift`, đã chủ động hủy task theo Quy tắc 12).
+- Yêu cầu → test:
+  - Cấu hình Docker Compose override bật `GCP_STORAGE_ENABLED=true`, mount key JSON `:ro`, và hỗ trợ build arg `GCS_PUBLIC_BASE_URL` cho `frontend/Dockerfile` → `docker compose config --quiet` hợp lệ, file key host tồn tại.
+- Lỗi hoặc cảnh báo mới: Không có lỗi cú pháp; bước `docker build` bị nghẽn mạng Maven `go-offline` > 3 phút.
+- Chưa kiểm chứng: Chưa hoàn tất `docker compose ... up -d --build backend` và chưa xác nhận log `[STORAGE] Active provider = GCS` trong container `project-gd-backend-1`.
+- Kết luận: Chưa đạt (chưa kiểm chứng đầy đủ do môi trường build Docker tải Maven bị nghẽn quá 3 phút).
 
 ## [2026-12-16 14:57] Dịch phải 4 tiêu đề tab Giáo viên trên Mobile tránh bị nút `☰` che
 - Phạm vi: `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`

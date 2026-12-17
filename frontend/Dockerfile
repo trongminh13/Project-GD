@@ -3,15 +3,16 @@ WORKDIR /app
 
 ARG DEMO_MODE=false
 ARG API_BASE_URL=""
+ARG GCS_PUBLIC_BASE_URL=""
 
 COPY pubspec.yaml pubspec.lock ./
 RUN flutter pub get
 
 COPY . .
 RUN touch .env && if [ -n "${API_BASE_URL}" ]; then \
-      flutter build web --release --no-wasm-dry-run --dart-define=DEMO_MODE=${DEMO_MODE} --dart-define=API_BASE_URL=${API_BASE_URL}; \
+      flutter build web --release --no-wasm-dry-run --dart-define=DEMO_MODE=${DEMO_MODE} --dart-define=API_BASE_URL=${API_BASE_URL} --dart-define=GCS_PUBLIC_BASE_URL=${GCS_PUBLIC_BASE_URL}; \
     else \
-      flutter build web --release --no-wasm-dry-run --dart-define=DEMO_MODE=${DEMO_MODE}; \
+      flutter build web --release --no-wasm-dry-run --dart-define=DEMO_MODE=${DEMO_MODE} --dart-define=GCS_PUBLIC_BASE_URL=${GCS_PUBLIC_BASE_URL}; \
     fi
 
 FROM nginx:alpine
