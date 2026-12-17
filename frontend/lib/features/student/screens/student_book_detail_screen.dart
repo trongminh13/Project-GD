@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -27,7 +28,8 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
   late int _lastReadPage;
 
   List<Map<String, dynamic>> get _tableOfContents {
-    final rawChapters = widget.data['chapters'] ?? widget.data['tableOfContents'];
+    final rawChapters =
+        widget.data['chapters'] ?? widget.data['tableOfContents'];
     if (rawChapters is List && rawChapters.isNotEmpty) {
       final totalPages = _resolveTotalPages();
       final parsed = <Map<String, dynamic>>[];
@@ -63,8 +65,7 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
           'startPage': 24,
         },
         {
-          'title':
-              'Chủ đề 3: Phép cộng và phép trừ trong phạm vi 10 (Trang 50 - 81)',
+          'title': 'Chủ đề 3: Phép cộng và phép trừ trong phạm vi 10 (Trang 50 - 81)',
           'startPage': 50,
         },
         {
@@ -73,8 +74,7 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
           'startPage': 82,
         },
         {
-          'title':
-              'Chủ đề 5: Ôn tập học kì 1 và ứng dụng thực hành (Trang 100 - 118)',
+          'title': 'Chủ đề 5: Ôn tập học kì 1 và ứng dụng thực hành (Trang 100 - 118)',
           'startPage': 100,
         },
       ];
@@ -976,7 +976,10 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
               onPressed: () => Navigator.of(context).pop(),
               style: TextButton.styleFrom(
                 foregroundColor: textMain,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               icon: const Icon(Icons.arrow_back_rounded, size: 18),
               label: const Text(
@@ -1424,7 +1427,8 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
                                         vertical: 14,
                                       ),
                                       decoration: BoxDecoration(
-                                        border: idx < _tableOfContents.length - 1
+                                        border:
+                                            idx < _tableOfContents.length - 1
                                             ? Border(
                                                 bottom: BorderSide(
                                                   color: borderColor,
@@ -1516,10 +1520,7 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Flexible(
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: textSub),
-          ),
+          child: Text(label, style: TextStyle(fontSize: 12.5, color: textSub)),
         ),
         const SizedBox(width: 12),
         Flexible(
@@ -1536,4 +1537,5 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
       ],
     );
   }
+
 }
