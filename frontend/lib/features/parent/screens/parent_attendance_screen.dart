@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' as fl show Material, MaterialType;
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
@@ -82,8 +83,9 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
       }
     }
 
-    final targetStudentId =
-        (resolvedId != null && resolvedId.isNotEmpty) ? resolvedId : 'student123';
+    final targetStudentId = (resolvedId != null && resolvedId.isNotEmpty)
+        ? resolvedId
+        : 'student123';
     final rawData = await (widget.attendanceService ?? AttendanceService())
         .getStudentAttendance(targetStudentId);
     final normalizedData = <DateTime, String>{
@@ -206,9 +208,8 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                           calendarStyle: CalendarStyle(
                             outsideDaysVisible: false,
                             todayDecoration: BoxDecoration(
-                              color: AppColors.primaryOf(
-                                context,
-                              ).withValues(alpha: 0.3),
+                              color: AppColors.primaryOf(context)
+                                  .withValues(alpha: 0.3),
                               shape: BoxShape.circle,
                             ),
                             selectedDecoration: BoxDecoration(
@@ -387,14 +388,10 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
   }
 
   Widget _buildHistoryList() {
-    final historyEvents =
-        _attendanceData.entries
-            .where((e) {
-              final s = _normalizeStatus(e.value);
-              return s == 'Absent' || s == 'Late' || s == 'Leave';
-            })
-            .toList()
-          ..sort((a, b) => b.key.compareTo(a.key));
+    final historyEvents = _attendanceData.entries.where((e) {
+      final s = _normalizeStatus(e.value);
+      return s == 'Absent' || s == 'Late' || s == 'Leave';
+    }).toList()..sort((a, b) => b.key.compareTo(a.key));
 
     if (historyEvents.isEmpty) return const SizedBox();
 
@@ -424,9 +421,8 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: _getStatusColor(
-                          entry.value,
-                        ).withValues(alpha: 0.1),
+                        color: _getStatusColor(entry.value)
+                            .withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -465,9 +461,8 @@ class _ParentAttendanceScreenState extends State<ParentAttendanceScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: _getStatusColor(
-                          entry.value,
-                        ).withValues(alpha: 0.1),
+                        color: _getStatusColor(entry.value)
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
