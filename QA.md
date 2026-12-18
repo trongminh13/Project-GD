@@ -1,3 +1,15 @@
+## [2026-12-18 16:02] Cập nhật API_BASE_URL cho GitHub Pages deploy.yml
+- Phạm vi: `.github/workflows/deploy.yml`, `QA.md`.
+- Môi trường: Linux local, Python 3 (`yaml.safe_load`), Git.
+- Lệnh đã chạy và kết quả:
+  - `python3 -c "import yaml; data = yaml.safe_load(open('.github/workflows/deploy.yml')); run_cmd = data['jobs']['build']['steps'][4]['run']; assert '--dart-define=API_BASE_URL=https://dis-camp-upgrades-contractors.trycloudflare.com/api' in run_cmd; print('DEPLOY_YML_OK:', run_cmd)"` — Đạt — `DEPLOY_YML_OK: flutter build web --base-href "/Project-GD/" --release -O4 --dart-define=API_BASE_URL=https://dis-camp-upgrades-contractors.trycloudflare.com/api`.
+  - `git diff --check` — Đạt — `DIFF_CHECK_CLEAN`.
+- Yêu cầu → test:
+  - Cập nhật `flutter build web` trong `.github/workflows/deploy.yml` sang `--dart-define=API_BASE_URL=https://dis-camp-upgrades-contractors.trycloudflare.com/api` (có `/api` theo chuẩn `ApiConstants.baseUrl`) → `yaml.safe_load` & assert Đạt.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy thực tế workflow `Deploy Flutter Web to GitHub Pages` trên GitHub Actions (chỉ kích hoạt khi push vào `main` hoặc `workflow_dispatch`) và kết nối thực tế tới Cloudflare Quick Tunnel URL.
+- Kết luận: Đạt
+
 ## [2026-12-18 14:41] Tối ưu tương phản AppBrandLogo trên nền tối, đồng bộ màu PWA & dọn icon khiên cũ
 - Phạm vi: `frontend/lib/features/auth/widgets/web_portal_landing.dart`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/auth/screens/splash_screen.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/web/manifest.json`, `frontend/test/widgets/app_brand_logo_test.dart`, xóa `frontend/assets/icon/media__1772210754064.png`.
 - Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`, Python 3 (`json`).
