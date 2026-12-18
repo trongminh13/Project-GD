@@ -152,6 +152,9 @@ class StudentPortalGamesSection extends StatelessWidget {
 }
 
 Widget _gameScreen(_PortalGame game) {
+  if (kIsWeb && game.id == 'tech_lab') {
+    return StudentGameScreen(title: game.gameTitle, gameFile: 'tech-lab.html');
+  }
   if (game.id == 'tech_lab') {
     return const StudentTechLabGameScreen();
   }
@@ -229,7 +232,7 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
     title: 'Phòng thực hành Công nghệ',
     subject: 'Công nghệ',
     gameTitle: 'Phòng thực hành Công nghệ',
-    gameFile: 'game/game-tech/dist/index.html',
+    gameFile: 'tech-lab.html',
     icon: Icons.precision_manufacturing_outlined,
     playable: true,
   ),
@@ -291,7 +294,12 @@ class _PortalGameDialog extends StatelessWidget {
             ),
             Divider(height: 1, color: theme.dividerColor),
             Expanded(
-              child: game.id == 'tech_lab'
+              child: kIsWeb && game.id == 'tech_lab'
+                  ? const GameFrame(
+                      gameTitle: 'Phòng thực hành Công nghệ',
+                      gameFile: 'tech-lab.html',
+                    )
+                  : game.id == 'tech_lab'
                   ? const StudentTechLabGameScreen(showAppBar: false)
                   : _supportsChemistryWebView && game.id == 'chemistry'
                       ? const StudentChemistryGameScreen(showAppBar: false)
