@@ -1115,7 +1115,10 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  Widget _buildDesktopHorizontalNavBar(BuildContext context) {
+  Widget _buildDesktopHorizontalNavBar(
+    BuildContext context, {
+    bool fillContentWidth = false,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primary = AppColors.primaryOf(context);
@@ -1144,6 +1147,7 @@ class AppShell extends StatelessWidget {
       idleTextColor: idleColor,
       contextLabel: navContextLabel,
       maxWidth: desktopNavMaxWidth,
+      fillContentWidth: fillContentWidth,
     );
   }
 
@@ -1247,6 +1251,12 @@ class AppShell extends StatelessWidget {
     final maxContentWidth = webDesktop
         ? desktopContentMaxWidth
         : double.infinity;
+    // Sidebar tuỳ biến (student/teacher) chỉ dock từ ngưỡng web pinned. Dưới
+    // ngưỡng này desktop dùng header + nav ngang để nội dung không bị chật.
+    final dockedCustomSidebar =
+        desktopSidebar != null &&
+        MediaQuery.sizeOf(context).width >=
+            ResponsiveWebFrame.webPinnedSidebarBreakpoint;
 
     if (desktop) {
       final usePaperBackdrop =
@@ -1260,7 +1270,10 @@ class AppShell extends StatelessWidget {
           : _buildDesktopPortalHeader(context, hideDrawerTriggers: false);
       final centerColumn = Column(
         children: [
-          _buildDesktopHorizontalNavBar(context),
+          _buildDesktopHorizontalNavBar(
+            context,
+            fillContentWidth: pinnedSidebar,
+          ),
           Expanded(
             child: Center(
               child: ConstrainedBox(
@@ -1276,7 +1289,7 @@ class AppShell extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: desktopSidebar != null
+        child: !pinnedSidebar && dockedCustomSidebar
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1284,6 +1297,7 @@ class AppShell extends StatelessWidget {
                   Expanded(
                     child: Column(
                       children: [
+                        _buildDesktopHorizontalNavBar(context),
                         _buildSidebarDesktopHeader(context),
                         Expanded(
                           child: Row(
@@ -1816,6 +1830,7 @@ class DesktopHorizontalNavBar extends StatelessWidget {
     required this.idleTextColor,
     this.contextLabel,
     this.maxWidth = 1240,
+    this.fillContentWidth = false,
   });
 
   final Key? navKey;
@@ -1830,6 +1845,7 @@ class DesktopHorizontalNavBar extends StatelessWidget {
   final Color idleTextColor;
   final String? contextLabel;
   final double maxWidth;
+  final bool fillContentWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -1840,11 +1856,17 @@ class DesktopHorizontalNavBar extends StatelessWidget {
         : const Color(0xFF1E1E1E);
     final trimmedContext = contextLabel?.trim();
 
+    // Nhánh pinned sidebar căn cạnh với nội dung portal (Padding 8px trong
+    // StudentDesktopPortalHome); nhánh thường giữ 16px + cap 1240 để 960px
+    // vẫn ẩn context pill đúng thiết kế.
+    final horizontalPadding = fillContentWidth ? 8.0 : 16.0;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
+          constraints: BoxConstraints(
+            maxWidth: fillContentWidth ? double.infinity : maxWidth,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final showContextPill =

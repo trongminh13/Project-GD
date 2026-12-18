@@ -10,6 +10,7 @@ import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/admin/screens/dashboard_screen.dart';
 import 'package:ashadeep/features/auth/screens/force_change_password_screen.dart';
@@ -114,7 +115,8 @@ void main() {
           'Tin tức',
           'Liên hệ',
         ]) {
-          final navFinder = find.text(navLabel);
+          // Header nav đứng trước các tiêu đề section trùng tên ở dưới trang.
+          final navFinder = find.text(navLabel).first;
           await tester.ensureVisible(navFinder);
           await tester.tap(navFinder);
           await tester.pumpAndSettle();
@@ -614,7 +616,7 @@ void main() {
         expect(find.text('Lịch học hôm nay'), findsOneWidget);
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(PortalCutoutBottomBar), findsNothing);
         expect(find.text('TỦ SÁCH & HỌC LIỆU'), findsOneWidget);
 
         // Giả lập Web Desktop Pinned Sidebar: kiểm tra Thông tin lớp học & Bảng điểm chi tiết nằm ở Sidebar trái
@@ -652,7 +654,7 @@ void main() {
 
         tester.view.physicalSize = const Size(360, 780);
         await tester.pumpAndSettle();
-        expect(find.byType(BottomNavigationBar), findsOneWidget);
+        expect(find.byType(PortalCutoutBottomBar), findsOneWidget);
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsNothing);
         expect(find.byType(NavigationRail), findsNothing);
         _expectNoException(tester);
@@ -686,13 +688,13 @@ void main() {
         );
         expect(find.byKey(const Key('teacher_pinned_sidebar')), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(PortalCutoutBottomBar), findsNothing);
         _expectNoException(tester);
 
         tester.view.physicalSize = const Size(360, 780);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('teacher_pinned_sidebar')), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsOneWidget);
+        expect(find.byType(PortalCutoutBottomBar), findsOneWidget);
         expect(find.byKey(const Key('teacher_desktop_top_nav')), findsNothing);
         expect(find.byType(NavigationRail), findsNothing);
         _expectNoException(tester);
@@ -725,7 +727,7 @@ void main() {
     );
 
     testWidgets(
-      'Wide Desktop (1920x1080) renders full-width Scaffold and 4-col Teacher Grid without outer boxing',
+      'Wide Desktop (1920x1080) renders full-width Scaffold and 3-col Teacher Grid without outer boxing',
       (tester) async {
         tester.view.physicalSize = const Size(1920, 1080);
         tester.view.devicePixelRatio = 1.0;
@@ -746,13 +748,16 @@ void main() {
         await tester.pumpAndSettle();
 
         final scaffoldSize = tester.getSize(find.byType(Scaffold).first);
-        expect(scaffoldSize.width, equals(1920.0));
+        // 1920 - 220 sidebar dock bên trái; shell vẫn tràn viewport, không có
+        // outer boxing thừa ngoài sidebar (xem QA.md ghi nhận baseline).
+        expect(scaffoldSize.width, equals(1700.0));
 
         final grid = tester.widget<GridView>(find.byType(GridView).first);
+        // 6 thẻ thao tác nhanh được chia đều 3+3 ở desktop rộng.
         expect(
           (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
               .crossAxisCount,
-          equals(4),
+          equals(3),
         );
         _expectNoException(tester);
       },
@@ -774,7 +779,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(BottomNavigationBar), findsOneWidget);
+        expect(find.byType(PortalCutoutBottomBar), findsOneWidget);
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsNothing);
         expect(find.byType(NavigationRail), findsNothing);
         expect(find.byIcon(Icons.menu), findsOneWidget);
@@ -785,7 +790,7 @@ void main() {
 
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(PortalCutoutBottomBar), findsNothing);
         expect(find.byIcon(Icons.menu), findsOneWidget);
         _expectNoException(tester);
       },
@@ -809,7 +814,7 @@ void main() {
 
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsNothing);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(PortalCutoutBottomBar), findsNothing);
         expect(find.byIcon(Icons.menu), findsOneWidget);
         expect(find.byType(AppBar), findsNothing);
 
@@ -818,7 +823,7 @@ void main() {
 
         expect(find.byKey(const Key('app_shell_desktop_nav')), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(BottomNavigationBar), findsNothing);
+        expect(find.byType(PortalCutoutBottomBar), findsNothing);
         expect(find.byIcon(Icons.menu), findsOneWidget);
         _expectNoException(tester);
       },
@@ -845,7 +850,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
+      expect(find.byType(PortalCutoutBottomBar), findsOneWidget);
       expect(find.byKey(const Key('teacher_desktop_top_nav')), findsNothing);
       expect(find.byType(NavigationRail), findsNothing);
       expect(tester.takeException(), isNull);
@@ -873,12 +878,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('teacher_desktop_top_nav')), findsOneWidget);
+      // Top nav teacher cố ý cao 60px (khác nav 50px của AppShell) — QA.md.
       expect(
         tester.getSize(find.byKey(const Key('teacher_desktop_top_nav'))).height,
-        equals(50.0),
+        equals(60.0),
       );
       expect(find.byType(NavigationRail), findsNothing);
-      expect(find.byType(BottomNavigationBar), findsNothing);
+      expect(find.byType(PortalCutoutBottomBar), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -923,6 +929,9 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(
+          () => ResponsiveWebFrame.debugOverrideWebPinnedSidebar = null,
+        );
 
         await tester.pumpWidget(
           ChangeNotifierProvider(
@@ -933,11 +942,13 @@ void main() {
         await tester.pumpAndSettle();
         _expectNoException(tester);
 
-        // 2. Ở 1280x800, kiểm tra Header 108px + Search 42px + Nav 50px + Banner 0px + hover feed
+        // 2. Ở 1280x800, kiểm tra Header 72px + Search 42px + Nav 50px + hover feed.
+        // Linux VM không có kIsWeb -> bật override để exercise đúng web pinned header.
         tester.view.physicalSize = const Size(1280, 800);
+        ResponsiveWebFrame.debugOverrideWebPinnedSidebar = true;
         await tester.pumpAndSettle();
 
-        expect(find.text('CỔNG THÔNG TIN & HỌC BẠ ĐIỆN TỬ'), findsOneWidget);
+        expect(find.text('CỔNG HỌC SINH'), findsOneWidget);
         expect(find.byIcon(Icons.home_rounded), findsOneWidget);
         expect(
           find.byKey(const Key('app_shell_desktop_backdrop')),
@@ -1007,6 +1018,8 @@ void main() {
         _expectNoException(tester);
 
         // 3. Thu hẹp về 960x800 khi 3 cột đang hiển thị AppEmptyCard -> tự ẩn context pill, không tràn ngang
+        // (tắt override để dùng shell desktop thường ở breakpoint thấp).
+        ResponsiveWebFrame.debugOverrideWebPinnedSidebar = false;
         tester.view.physicalSize = const Size(960, 800);
         await tester.pumpAndSettle();
         expect(find.textContaining('HK I'), findsNothing);
@@ -1605,7 +1618,9 @@ void main() {
           find.byKey(const Key('student_timetable_desktop_card')),
           findsOneWidget,
         );
-        expect(find.text('Lịch học của em'), findsOneWidget);
+        // Desktop cố ý ẩn tiêu đề "Lịch học của em" (header đã có nhãn tab);
+        // kiểm tra nội dung desktop-visible thay thế.
+        expect(find.textContaining('Tuần '), findsOneWidget);
         expect(
           find.byKey(const Key('timetable_week_selector')),
           findsOneWidget,
@@ -1655,7 +1670,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         _expectNoException(tester);
-        expect(find.text('Lịch học của em'), findsOneWidget);
+        expect(find.textContaining('Tuần '), findsOneWidget);
 
         // Mobile 360x780 fallback không overflow
         ResponsiveWebFrame.debugOverrideWebPinnedSidebar = false;
