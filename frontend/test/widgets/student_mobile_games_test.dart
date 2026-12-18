@@ -1,5 +1,6 @@
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_tech_lab_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/student_portal_games_section.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
 import 'package:flutter/foundation.dart';
@@ -83,7 +84,8 @@ void main() {
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
     expect(find.text('Thử thách Hóa học'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(2));
+    expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(3));
 
     await tester.tap(
       find.byKey(const Key('student_portal_game_physics_cover')),
@@ -99,6 +101,25 @@ void main() {
 
     expect(find.byType(StudentGameScreen), findsNothing);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('mobile mở màn hình Phòng thực hành Công nghệ', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('student_portal_game_tech_lab_cover')),
+      300,
+    );
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_tech_lab_cover')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StudentTechLabGameScreen), findsOneWidget);
+    expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -178,6 +199,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(2));
+    expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(3));
   });
 }
