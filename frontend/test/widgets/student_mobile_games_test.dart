@@ -87,6 +87,10 @@ void main() {
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
     expect(find.text('Chơi ngay'), findsNWidgets(3));
 
+    await tester.ensureVisible(
+      find.byKey(const Key('student_portal_game_physics_cover')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('student_portal_game_physics_cover')),
     );
@@ -107,14 +111,14 @@ void main() {
   testWidgets('mobile mở màn hình Phòng thực hành Công nghệ', (tester) async {
     await pumpAt(tester, const Size(390, 844));
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('student_portal_game_tech_lab_cover')),
-      300,
-    );
-    await tester.tap(
+    await tester.ensureVisible(
       find.byKey(const Key('student_portal_game_tech_lab_cover')),
     );
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_tech_lab_cover')),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(tester.takeException(), isNull);
     expect(find.byType(StudentTechLabGameScreen), findsOneWidget);
@@ -126,10 +130,10 @@ void main() {
   testWidgets('mobile mở màn hình đúng tên game Hóa học', (tester) async {
     await pumpAt(tester, const Size(390, 844));
 
-    await tester.scrollUntilVisible(
+    await tester.ensureVisible(
       find.byKey(const Key('student_portal_game_chemistry_cover')),
-      300,
     );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('student_portal_game_chemistry_cover')),
     );
@@ -155,10 +159,10 @@ void main() {
     ) async {
       await pumpAt(tester, const Size(390, 844), platform: platform);
 
-      await tester.scrollUntilVisible(
+      await tester.ensureVisible(
         find.byKey(const Key('student_portal_game_chemistry_cover')),
-        300,
       );
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const Key('student_portal_game_chemistry_cover')),
       );

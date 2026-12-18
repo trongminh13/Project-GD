@@ -1418,12 +1418,13 @@ void main() {
         }
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
 
-        await tester.tap(
-          find.descendant(
-            of: sidebarFinder,
-            matching: find.text('Đồng bộ / Tải lại dữ liệu'),
-          ),
+        final syncButton = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Đồng bộ / Tải lại dữ liệu'),
         );
+        await tester.ensureVisible(syncButton);
+        await tester.pumpAndSettle();
+        await tester.tap(syncButton);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         _expectNoException(tester);
