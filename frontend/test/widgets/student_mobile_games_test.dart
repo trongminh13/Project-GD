@@ -133,10 +133,13 @@ void main() {
       tester,
       const Key('student_portal_game_tech_lab_cover'),
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
     expect(find.byType(StudentTechLabGameScreen), findsOneWidget);
+    expect(lastLoadedWebViewAsset, 'assets/games/tech-lab/index.html');
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
