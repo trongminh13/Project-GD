@@ -52,6 +52,8 @@ dependencies:
   file_picker: ^8.0.0
   web: ^1.1.1
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.10.11
+  webview_flutter_wkwebview: ^3.23.5
 
 dev_dependencies:
   flutter_test:
@@ -91,7 +93,7 @@ flutter:
     - assets/branding/
     - assets/games/chemistry-mystery.html
     - assets/games/THREE-LICENSE.txt
-    - game/game-tech/dist/index.html
+    - assets/games/tech-lab/index.html
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

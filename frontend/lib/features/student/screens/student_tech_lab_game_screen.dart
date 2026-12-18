@@ -45,7 +45,7 @@ class _StudentTechLabGameScreenState
           : null,
       body: TechLabGameView(
         key: _gameKey,
-        assetPath: 'game/game-tech/dist/index.html',
+        assetPath: 'assets/games/tech-lab/index.html',
         onEvent: _handleEvent,
       ),
     );
