@@ -1,0 +1,85 @@
+import { Bridge } from './core/Bridge';
+import { DebugOverlay } from './core/Debug';
+import { Engine } from './core/Engine';
+import { preloadAllOverrides } from './parts/registry';
+import { FirstPersonRig } from './player/FirstPersonRig';
+import { buildClassroom } from './scene/Classroom';
+import { Desk } from './scene/Desk';
+import { Teacher } from './teacher/Teacher';
+import { Hud } from './ui/Hud';
+import { Game } from './game/Game';
+
+async function bootstrap(): Promise<void> {
+  const loadingEl = document.getElementById('loading');
+  const loadingFill = document.getElementById('loading-fill');
+  const loadingSub = document.getElementById('loading-sub');
+  const setProgress = (pct: number, msg: string) => {
+    if (loadingFill) loadingFill.style.width = `${pct}%`;
+    if (loadingSub) loadingSub.textContent = msg;
+  };
+
+  setProgress(25, 'Khởi tạo không gian 3D...');
+  const appEl = document.getElementById('app')!;
+  const hudEl = document.getElementById('hud')!;
+
+  const engine = new Engine(appEl);
+  const debugOverlay = new DebugOverlay(engine);
+  engine.onUpdate((dt) => debugOverlay.update(dt));
+
+  setProgress(45, 'Nạp tài nguyên mô hình...');
+  await preloadAllOverrides();
+
+  setProgress(65, 'Dựng phòng học và bàn thực hành...');
+  engine.scene.add(buildClassroom());
+  const desk = new Desk();
+  engine.scene.add(desk.root);
+
+  const rig = new FirstPersonRig(engine.camera, engine.scene, engine.tweens);
+  const teacher = new Teacher(engine.scene);
+  await teacher.loadOptionalVrm();
+  engine.registerTeacherShadows(teacher.root);
+
+  setProgress(85, 'Chuẩn bị dụng cụ & giao diện...');
+  const bridge = new Bridge();
+
+  let game!: Game;
+  const hud = new Hud(hudEl, engine.renderer.domElement, {
+    onSelectKit: (kit) => void game.switchKit(kit),
+    onHint: () => game.handleHint(),
+    onResetView: () => game.handleResetView(),
+    onResetAll: () => void game.resetCurrentKit(),
+    onToggleMute: () => game.handleToggleMute(),
+    onPutDown: () => void game.putDownRight(),
+    onToggleSwitch: () => game.handleToggleSwitch(),
+    onLabelTap: (partId) => game.handleLabelTap(partId),
+  });
+
+  game = new Game({
+    engine,
+    desk,
+    rig,
+    teacher,
+    hud,
+    bridge,
+  });
+
+  bridge.attach((cmd) => game.handleCommand(cmd));
+
+  const isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
+  if (isDebug) {
+    const win = window as unknown as { RophimGame?: Record<string, unknown> };
+    win.RophimGame = {
+      ...(win.RophimGame ?? {}),
+      debug: game.getDebugApi(),
+    };
+  }
+
+  await game.init();
+  engine.start();
+
+  setProgress(100, 'Sẵn sàng!');
+  loadingEl?.classList.add('hidden');
+  bridge.send({ type: 'ready', version: '1.0.0' });
+}
+
+void bootstrap();

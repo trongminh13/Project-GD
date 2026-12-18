@@ -1,0 +1,349 @@
+[
+  {
+    "id": "battery_holder",
+    "name": "Đế pin 2×AA",
+    "shortName": "Đế pin",
+    "kit": "circuit",
+    "tags": ["power", "holder"],
+    "description": "Chứa 2 viên pin AA tạo nguồn điện 3V (cực đỏ +, cực đen −).",
+    "hand": "right",
+    "voiceKey": "battery_holder",
+    "subtitle": "Đây là đế pin 2×AA. Nó có cực dương màu đỏ và cực âm màu đen để cấp nguồn 3V cho mạch.",
+    "ports": [
+      { "id": "cell_1", "kind": "cell-slot", "pos": [-0.014, 0.01, 0], "normal": [0, 1, 0], "up": [0, 0, 1] },
+      { "id": "cell_2", "kind": "cell-slot", "pos": [0.014, 0.01, 0], "normal": [0, 1, 0], "up": [0, 0, 1] },
+      { "id": "term_pos", "kind": "terminal", "pos": [-0.024, 0.014, 0.036], "normal": [0, 0, 1], "up": [0, 1, 0] },
+      { "id": "term_neg", "kind": "terminal", "pos": [0.024, 0.014, 0.036], "normal": [0, 0, 1], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.012, 0], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.41, "z": -0.22, "rotY": 0.22 }
+  },
+  {
+    "id": "battery_aa_1",
+    "name": "Pin AA 1,5V (1)",
+    "shortName": "Pin AA 1",
+    "kit": "circuit",
+    "tags": ["cell"],
+    "description": "Nguồn điện một chiều 1,5V. Cần lắp vào đế pin.",
+    "hand": "right",
+    "voiceKey": "battery_aa_1",
+    "subtitle": "Đây là pin AA 1,5V. Em hãy lắp hai viên pin vào đế pin để đủ điện áp 3V nhé!",
+    "ports": [
+      { "id": "body", "kind": "cell", "pos": [0, 0, 0], "normal": [0, -1, 0], "up": [0, 0, 1] }
+    ],
+    "grip": { "point": [0, 0.008, 0], "euler": [0, 1.5707963, 0], "pose": "pinch" },
+    "home": { "x": -0.47, "z": -0.06, "rotY": 0.15 }
+  },
+  {
+    "id": "battery_aa_2",
+    "name": "Pin AA 1,5V (2)",
+    "shortName": "Pin AA 2",
+    "kit": "circuit",
+    "tags": ["cell"],
+    "description": "Viên pin thứ hai giúp đạt đủ 3V cho mạch đèn.",
+    "hand": "right",
+    "voiceKey": "battery_aa_2",
+    "subtitle": "Viên pin AA 1,5V thứ hai này giúp mạch có đủ nguồn điện ổn định.",
+    "ports": [
+      { "id": "body", "kind": "cell", "pos": [0, 0, 0], "normal": [0, -1, 0], "up": [0, 0, 1] }
+    ],
+    "grip": { "point": [0, 0.008, 0], "euler": [0, 1.5707963, 0], "pose": "pinch" },
+    "home": { "x": -0.33, "z": -0.05, "rotY": 0.15 }
+  },
+  {
+    "id": "wire_red",
+    "name": "Dây nối đỏ",
+    "shortName": "Dây đỏ",
+    "kit": "circuit",
+    "tags": ["wire"],
+    "description": "Dây dẫn bọc nhựa đỏ có hai kẹp cá sấu dùng nối cực dương.",
+    "hand": "right",
+    "voiceKey": "wire_red",
+    "subtitle": "Dây nối màu đỏ thường dùng cho cực dương, có hai kẹp cá sấu ở hai đầu để kẹp vào chốt nối.",
+    "ports": [
+      { "id": "end_a", "kind": "clip", "pos": [-0.044, 0.005, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "end_b", "kind": "clip", "pos": [0.044, 0.005, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.01, 0], "euler": [0, 0, 0], "pose": "tripod" },
+    "home": { "x": -0.08, "z": -0.35, "rotY": 0.05 }
+  },
+  {
+    "id": "wire_yellow",
+    "name": "Dây nối vàng",
+    "shortName": "Dây vàng",
+    "kit": "circuit",
+    "tags": ["wire"],
+    "description": "Dây dẫn màu vàng dùng nối giữa công tắc và đui đèn.",
+    "hand": "right",
+    "voiceKey": "wire_yellow",
+    "subtitle": "Dây nối màu vàng dùng để nối chuyển tiếp giữa công tắc và đui đèn rất gọn.",
+    "ports": [
+      { "id": "end_a", "kind": "clip", "pos": [-0.044, 0.005, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "end_b", "kind": "clip", "pos": [0.044, 0.005, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.01, 0], "euler": [0, 0, 0], "pose": "tripod" },
+    "home": { "x": 0.08, "z": -0.36, "rotY": 0 }
+  },
+  {
+    "id": "wire_black",
+    "name": "Dây nối đen",
+    "shortName": "Dây đen",
+    "kit": "circuit",
+    "tags": ["wire"],
+    "description": "Dây dẫn màu đen thường nối về cực âm của nguồn.",
+    "hand": "right",
+    "voiceKey": "wire_black",
+    "subtitle": "Dây nối màu đen thường dùng nối về cực âm của nguồn điện.",
+    "ports": [
+      { "id": "end_a", "kind": "clip", "pos": [-0.044, 0.005, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "end_b", "kind": "clip", "pos": [0.044, 0.005, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.01, 0], "euler": [0, 0, 0], "pose": "tripod" },
+    "home": { "x": 0.24, "z": -0.35, "rotY": -0.05 }
+  },
+  {
+    "id": "switch",
+    "name": "Công tắc gạt",
+    "shortName": "Công tắc",
+    "kit": "circuit",
+    "tags": ["switch"],
+    "description": "Đóng và ngắt dòng điện chạy qua mạch.",
+    "hand": "right",
+    "voiceKey": "switch",
+    "subtitle": "Đây là công tắc gạt, giúp đóng hoặc ngắt dòng điện trong mạch một cách an toàn.",
+    "ports": [
+      { "id": "t1", "kind": "terminal", "pos": [-0.028, 0.012, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "t2", "kind": "terminal", "pos": [0.028, 0.012, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.01, 0], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.23, "z": -0.33, "rotY": 0.14 }
+  },
+  {
+    "id": "bulb_socket",
+    "name": "Đui đèn",
+    "shortName": "Đui đèn",
+    "kit": "circuit",
+    "tags": ["socket"],
+    "description": "Giữ bóng đèn 3V và cung cấp hai chốt nối dây dẫn.",
+    "hand": "right",
+    "voiceKey": "bulb_socket",
+    "subtitle": "Đui đèn giữ bóng đèn chắc chắn và có hai chốt kim loại để kẹp dây dẫn.",
+    "ports": [
+      { "id": "socket", "kind": "socket", "pos": [0, 0.022, 0], "normal": [0, 1, 0], "up": [0, 0, 1] },
+      { "id": "t1", "kind": "terminal", "pos": [-0.029, 0.011, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "t2", "kind": "terminal", "pos": [0.029, 0.011, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.012, 0], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": 0.38, "z": -0.14, "rotY": -0.14 }
+  },
+  {
+    "id": "bulb",
+    "name": "Bóng đèn 3V",
+    "shortName": "Bóng đèn",
+    "kit": "circuit",
+    "tags": ["bulb"],
+    "description": "Phát sáng khi dòng điện chạy qua dây tóc bên trong.",
+    "hand": "right",
+    "voiceKey": "bulb",
+    "subtitle": "Bóng đèn 3V phát sáng khi có dòng điện chạy qua dây tóc bên trong.",
+    "ports": [
+      { "id": "base", "kind": "bulb-base", "pos": [0, 0, 0], "normal": [0, -1, 0], "up": [0, 0, 1] }
+    ],
+    "grip": { "point": [0, 0.02, 0], "euler": [0, 0, 0], "pose": "pinch" },
+    "home": { "x": 0.45, "z": -0.05, "rotY": 0 }
+  },
+  {
+    "id": "led_module",
+    "name": "Mô-đun đèn LED",
+    "shortName": "Đèn LED",
+    "kit": "circuit",
+    "tags": ["led"],
+    "description": "Đèn LED tiêu thụ điện thấp, có sẵn điện trở bảo vệ.",
+    "hand": "right",
+    "voiceKey": "led_module",
+    "subtitle": "Đây là mô-đun đèn LED tiết kiệm điện. Em có thể lắp thay hoặc song song trong mạch!",
+    "ports": [
+      { "id": "t1", "kind": "terminal", "pos": [-0.028, 0.008, 0], "normal": [-1, 0, 0], "up": [0, 1, 0] },
+      { "id": "t2", "kind": "terminal", "pos": [0.028, 0.008, 0], "normal": [1, 0, 0], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.01, 0], "euler": [0, 0, 0], "pose": "pinch" },
+    "home": { "x": 0.38, "z": -0.3, "rotY": -0.2 }
+  },
+  {
+    "id": "multimeter",
+    "name": "Đồng hồ vạn năng",
+    "shortName": "Đồng hồ đo",
+    "kit": "circuit",
+    "tags": ["tool", "multimeter"],
+    "description": "Dụng cụ đo hiệu điện thế (V) trên nguồn pin.",
+    "isTool": true,
+    "hand": "right",
+    "voiceKey": "multimeter",
+    "subtitle": "Đồng hồ vạn năng dùng để đo hiệu điện thế. Em cầm nó chạm vào đế pin để kiểm tra số vôn nhé!",
+    "ports": [],
+    "grip": { "point": [0, 0.012, 0.01], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": 0.56, "z": -0.14, "rotY": -0.14 }
+  },
+  {
+    "id": "pliers",
+    "name": "Kìm tuốt dây",
+    "shortName": "Kìm",
+    "kit": "circuit",
+    "tags": ["tool", "pliers"],
+    "description": "Dùng tuốt vỏ nhựa dây dẫn và cắt dây gọn gàng.",
+    "isTool": true,
+    "hand": "right",
+    "voiceKey": "pliers",
+    "subtitle": "Kìm tuốt dây giúp tách lớp vỏ nhựa cách điện khi cần nối dây trần.",
+    "ports": [],
+    "grip": { "point": [0, 0.008, 0.015], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.55, "z": -0.14, "rotY": 0.24 }
+  },
+  {
+    "id": "base_plate",
+    "name": "Tấm đế đục lỗ",
+    "shortName": "Tấm đế",
+    "kit": "mechanic",
+    "tags": ["base"],
+    "description": "Tấm đế kim loại làm khung lắp giá đỡ và động cơ.",
+    "hand": "right",
+    "voiceKey": "base_plate",
+    "subtitle": "Tấm đế đục lỗ là khung đỡ chính cho toàn bộ mô hình cơ khí.",
+    "ports": [
+      { "id": "mount_motor", "kind": "plate-mount", "pos": [-0.024, 0.008, 0], "normal": [0, 1, 0], "up": [0, 0, 1], "onlyTags": ["motor"] },
+      { "id": "mount_a", "kind": "plate-mount", "pos": [0.024, 0.008, 0], "normal": [0, 1, 0], "up": [0, 0, 1], "onlyTags": ["bracket"] }
+    ],
+    "grip": { "point": [0, 0.008, 0], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.38, "z": -0.22, "rotY": 0.16 }
+  },
+  {
+    "id": "motor",
+    "name": "Động cơ điện mini",
+    "shortName": "Động cơ",
+    "kit": "mechanic",
+    "tags": ["motor"],
+    "description": "Tạo chuyển động quay truyền sang bánh răng nhỏ.",
+    "hand": "right",
+    "voiceKey": "motor",
+    "subtitle": "Động cơ điện mini biến đổi điện năng thành chuyển động quay cho hệ bánh răng.",
+    "ports": [
+      { "id": "foot", "kind": "mount-foot", "pos": [0, 0, 0], "normal": [0, -1, 0], "up": [0, 0, 1] },
+      { "id": "shaft", "kind": "axle-end", "pos": [0, 0.026, 0.03], "normal": [0, 0, 1], "up": [0, 1, 0], "onlyTags": ["gear-small"] }
+    ],
+    "grip": { "point": [0, 0.024, 0], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.36, "z": -0.04, "rotY": 0.2 }
+  },
+  {
+    "id": "bracket_1",
+    "name": "Giá đỡ chữ L",
+    "shortName": "Giá đỡ",
+    "kit": "mechanic",
+    "tags": ["bracket"],
+    "description": "Gắn lên tấm đế để giữ ổ trục quay vững chắc.",
+    "hand": "right",
+    "voiceKey": "bracket_1",
+    "subtitle": "Giá đỡ chữ L giúp giữ trục quay cố định vuông góc với mặt tấm đế.",
+    "ports": [
+      { "id": "foot", "kind": "mount-foot", "pos": [0, 0, 0], "normal": [0, -1, 0], "up": [0, 0, 1] },
+      { "id": "bearing", "kind": "bearing", "pos": [0, 0.026, 0], "normal": [0, 0, 1], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0.018, 0], "euler": [0, 0, 0], "pose": "pinch" },
+    "home": { "x": -0.18, "z": -0.35, "rotY": 0.05 }
+  },
+  {
+    "id": "axle",
+    "name": "Trục thép",
+    "shortName": "Trục",
+    "kit": "mechanic",
+    "tags": ["axle"],
+    "description": "Trục truyền động xuyên qua giá đỡ để gắn bánh răng và bánh xe.",
+    "hand": "right",
+    "voiceKey": "axle",
+    "subtitle": "Đây là trục thép truyền chuyển động quay từ bánh răng tới bánh xe.",
+    "ports": [
+      { "id": "mid", "kind": "axle-mid", "pos": [0, 0, 0], "normal": [0, 0, -1], "up": [0, 1, 0] },
+      { "id": "end_l", "kind": "axle-end", "pos": [0, 0, 0.03], "normal": [0, 0, 1], "up": [0, 1, 0], "onlyTags": ["gear-big"] },
+      { "id": "end_r", "kind": "axle-end", "pos": [0, 0, -0.03], "normal": [0, 0, -1], "up": [0, 1, 0], "onlyTags": ["wheel"] }
+    ],
+    "grip": { "point": [0, 0, 0], "euler": [0, 1.5707963, 0], "pose": "pinch" },
+    "home": { "x": 0.04, "z": -0.35, "rotY": 1.5707963 }
+  },
+  {
+    "id": "gear_small",
+    "name": "Bánh răng nhỏ (20 răng)",
+    "shortName": "Bánh răng nhỏ",
+    "kit": "mechanic",
+    "tags": ["gear", "gear-small"],
+    "description": "Gắn vào trục động cơ để truyền động sang bánh răng lớn.",
+    "hand": "right",
+    "voiceKey": "gear_small",
+    "subtitle": "Bánh răng nhỏ 20 răng gắn lên trục động cơ, truyền chuyển động sang bánh răng lớn với tỉ số 1:2.",
+    "ports": [
+      { "id": "bore", "kind": "bore", "pos": [0, 0, -0.004], "normal": [0, 0, -1], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0, 0], "euler": [1.5707963, 0, 0], "pose": "pinch" },
+    "home": { "x": 0.24, "z": -0.34, "rotY": 0 }
+  },
+  {
+    "id": "gear_big",
+    "name": "Bánh răng lớn (40 răng)",
+    "shortName": "Bánh răng lớn",
+    "kit": "mechanic",
+    "tags": ["gear", "gear-big"],
+    "description": "Ăn khớp với bánh răng nhỏ để giảm tốc một nửa và tăng mô-men xoắn.",
+    "hand": "right",
+    "voiceKey": "gear_big",
+    "subtitle": "Bánh răng lớn 40 răng giúp giảm tốc và tăng lực kéo khi ăn khớp với bánh răng nhỏ.",
+    "ports": [
+      { "id": "bore", "kind": "bore", "pos": [0, 0, -0.004], "normal": [0, 0, -1], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0, 0], "euler": [1.5707963, 0, 0], "pose": "tripod" },
+    "home": { "x": 0.39, "z": -0.22, "rotY": 0 }
+  },
+  {
+    "id": "wheel_1",
+    "name": "Bánh xe",
+    "shortName": "Bánh xe",
+    "kit": "mechanic",
+    "tags": ["wheel"],
+    "description": "Gắn vào đầu trục còn lại để nhận chuyển động quay.",
+    "hand": "right",
+    "voiceKey": "wheel_1",
+    "subtitle": "Bánh xe nhận chuyển động quay từ trục để thực hiện công cơ học.",
+    "ports": [
+      { "id": "bore", "kind": "bore", "pos": [0, 0, -0.004], "normal": [0, 0, -1], "up": [0, 1, 0] }
+    ],
+    "grip": { "point": [0, 0, 0], "euler": [1.5707963, 0, 0], "pose": "tripod" },
+    "home": { "x": 0.36, "z": -0.05, "rotY": -0.18 }
+  },
+  {
+    "id": "screwdriver",
+    "name": "Tua vít",
+    "shortName": "Tua vít",
+    "kit": "mechanic",
+    "tags": ["tool", "screwdriver"],
+    "description": "Dùng để siết chặt vít trên giá đỡ và động cơ.",
+    "isTool": true,
+    "hand": "right",
+    "voiceKey": "screwdriver",
+    "subtitle": "Tua vít dùng để siết chặt các khớp lắp trên tấm đế cho mô hình vững chắc.",
+    "ports": [],
+    "grip": { "point": [0, 0.008, 0.016], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": 0.54, "z": -0.12, "rotY": -0.15 }
+  },
+  {
+    "id": "wrench",
+    "name": "Cờ lê",
+    "shortName": "Cờ lê",
+    "kit": "mechanic",
+    "tags": ["tool", "wrench"],
+    "description": "Dùng để vặn chặt bu-lông và chân đế cơ khí.",
+    "isTool": true,
+    "hand": "right",
+    "voiceKey": "wrench",
+    "subtitle": "Cờ lê dùng để vặn chặt bu-lông và đai ốc khi lắp giá đỡ hoặc động cơ.",
+    "ports": [],
+    "grip": { "point": [0, 0.005, 0.01], "euler": [0, 0, 0], "pose": "power" },
+    "home": { "x": -0.55, "z": -0.12, "rotY": 0.22 }
+  }
+]

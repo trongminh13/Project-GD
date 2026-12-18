@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_tech_lab_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,6 +152,9 @@ class StudentPortalGamesSection extends StatelessWidget {
 }
 
 Widget _gameScreen(_PortalGame game) {
+  if (game.id == 'tech_lab') {
+    return const StudentTechLabGameScreen();
+  }
   if (_supportsChemistryWebView && game.id == 'chemistry') {
     return const StudentChemistryGameScreen();
   }
@@ -220,6 +224,15 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
     // Game Chemistry có HTML riêng trong frontend/web/games.
     playable: true,
   ),
+  _PortalGame(
+    id: 'tech_lab',
+    title: 'Phòng thực hành Công nghệ',
+    subject: 'Công nghệ',
+    gameTitle: 'Phòng thực hành Công nghệ',
+    gameFile: 'game/game-tech/dist/index.html',
+    icon: Icons.precision_manufacturing_outlined,
+    playable: true,
+  ),
 ];
 
 /// Dialog mở trò chơi HTML trong khung lớn, giữ nguyên shell của portal phía sau.
@@ -278,12 +291,14 @@ class _PortalGameDialog extends StatelessWidget {
             ),
             Divider(height: 1, color: theme.dividerColor),
             Expanded(
-              child: _supportsChemistryWebView && game.id == 'chemistry'
-                  ? const StudentChemistryGameScreen(showAppBar: false)
-                  : GameFrame(
-                      gameTitle: game.gameTitle,
-                      gameFile: game.gameFile,
-                    ),
+              child: game.id == 'tech_lab'
+                  ? const StudentTechLabGameScreen(showAppBar: false)
+                  : _supportsChemistryWebView && game.id == 'chemistry'
+                      ? const StudentChemistryGameScreen(showAppBar: false)
+                      : GameFrame(
+                          gameTitle: game.gameTitle,
+                          gameFile: game.gameFile,
+                        ),
             ),
           ],
         ),
