@@ -9,6 +9,7 @@ import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
 
 void main() {
   setUp(() {
@@ -157,13 +158,22 @@ void main() {
       await tester.tap(find.byIcon(Icons.notifications_outlined));
       await tester.pumpAndSettle();
 
-      // Filter chips should be present (default profile = THPT grade 10)
-      expect(find.widgetWithText(ChoiceChip, 'Tất cả'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Toàn trường'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Lớp 10A1'), findsOneWidget);
+      // Bộ lọc giờ dùng thanh segmented dùng chung (không còn ChoiceChip).
+      // Scope vào thanh lọc để tránh trùng nhãn trong danh sách thông báo.
+      final filterBar = find.byType(StudentSegmentedTabBar);
+      expect(filterBar, findsOneWidget);
+      for (final label in const ['Tất cả', 'Toàn trường', 'Lớp 10A1']) {
+        expect(
+          find.descendant(of: filterBar, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
 
-      // Tap on 'Lớp 10A1' chip
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Lớp 10A1'));
+      // Tap on 'Lớp 10A1' trong thanh lọc
+      await tester.tap(
+        find.descendant(of: filterBar, matching: find.text('Lớp 10A1')),
+      );
       await tester.pumpAndSettle();
 
       // Should display class-specific notice
@@ -234,7 +244,11 @@ void main() {
 
         // Mobile shell có header 56px; cuộn tới danh sách môn trước khi assert
         // (ListView dựng lazy, không nới lỏng bất kỳ assertion nào).
-        await tester.scrollUntilVisible(find.text('Toán học'), 300);
+        await tester.scrollUntilVisible(
+          find.text('Toán học'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
 
         // Verify Subject marks are displayed (THPT Grade 10 subjects)

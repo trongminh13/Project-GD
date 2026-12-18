@@ -58,8 +58,9 @@ void main() {
     debugDefaultTargetPlatformOverride = platform;
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = size;
+    // Override phải được trả về null TRƯỚC khi test body kết thúc: Flutter
+    // kiểm tra foundation vars ngay sau body, trước addTearDown.
     addTearDown(() {
-      debugDefaultTargetPlatformOverride = null;
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
@@ -82,7 +83,7 @@ void main() {
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
     expect(find.text('Thử thách Hóa học'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(2));
 
     await tester.tap(
       find.byKey(const Key('student_portal_game_physics_cover')),
@@ -98,6 +99,7 @@ void main() {
 
     expect(find.byType(StudentGameScreen), findsNothing);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('mobile mở màn hình đúng tên game Hóa học', (tester) async {
@@ -120,6 +122,7 @@ void main() {
       find.byKey(const Key('student_chemistry_3d_webview')),
       findsOneWidget,
     );
+    debugDefaultTargetPlatformOverride = null;
   });
 
   for (final platform in <TargetPlatform>[
@@ -144,6 +147,7 @@ void main() {
       expect(find.byType(StudentGameScreen), findsOneWidget);
       expect(find.byType(StudentChemistryGameScreen), findsNothing);
       expect(find.text('Trò chơi hiện có trên web'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
     });
   }
 
@@ -174,6 +178,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(2));
   });
 }

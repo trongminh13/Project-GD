@@ -58,8 +58,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = Size(width, 900);
+    // Trả override về null trong body (Flutter verify invariants trước tearDown).
     addTearDown(() {
-      debugDefaultTargetPlatformOverride = null;
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
@@ -86,7 +86,7 @@ void main() {
         reason: title,
       );
     }
-    expect(find.text('Chơi ngay'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(2));
     final gamesWrap = find.byKey(const Key('student_portal_games_wrap'));
     // Bìa gradient + chip môn + chip TRÒ CHƠI giống ngôn ngữ bìa sách ở trên.
     expect(
@@ -96,9 +96,10 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Mỗi thẻ game (Vật lý + Hóa học) có một chip "TRÒ CHƠI".
     expect(
       find.descendant(of: gamesWrap, matching: find.text('TRÒ CHƠI')),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(
       find.descendant(of: gamesWrap, matching: find.text('VẬT LÝ')),
@@ -126,6 +127,7 @@ void main() {
 
     expect(find.byKey(const Key('student_game_dialog')), findsNothing);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('thẻ Hóa học mở đúng dialog game Hóa học', (tester) async {
@@ -141,13 +143,20 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('student_game_dialog')), findsOneWidget);
-    expect(find.text('Thử thách Hóa học'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('student_game_dialog')),
+        matching: find.text('Thử thách Hóa học'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Cứu Bóng Đèn'), findsNothing);
     expect(find.byType(StudentChemistryGameScreen), findsOneWidget);
     expect(
       find.byKey(const Key('student_chemistry_3d_webview')),
       findsOneWidget,
     );
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('desktop hẹp 960x800 hiển thị khối trò chơi không overflow', (
@@ -157,7 +166,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(2));
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('dark mode giữ khối trò chơi không overflow', (tester) async {
@@ -165,6 +175,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(2));
+    debugDefaultTargetPlatformOverride = null;
   });
 }

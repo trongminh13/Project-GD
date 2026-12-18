@@ -34,7 +34,8 @@ void main() {
         expect(find.text('Tổng số giáo viên'), findsOneWidget);
         expect(find.text('1250'), findsOneWidget);
         expect(find.text('68'), findsOneWidget);
-        expect(find.text('Quản lý học vụ'), findsOneWidget);
+        // 1 tiêu đề nhóm + 1 thẻ thao tác nhanh cùng nhãn.
+        expect(find.text('Quản lý học vụ'), findsNWidgets(2));
         expect(find.text('Quản lý lớp học'), findsOneWidget);
         expect(find.text('Quản lý thời khóa biểu'), findsOneWidget);
         expect(find.text('Thao tác nhanh'), findsOneWidget);

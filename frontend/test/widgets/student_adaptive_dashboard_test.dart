@@ -4,6 +4,7 @@ import 'package:ashadeep/features/student/screens/student_dashboard_screen.dart'
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
+import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
 
 void main() {
   setUp(() {
@@ -45,12 +46,22 @@ void main() {
           findsOneWidget,
         );
 
-        // Verify high school subjects are available as filter chips
-        expect(find.widgetWithText(ChoiceChip, 'Toán'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Ngữ văn'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Tiếng Anh'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Vật lý'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Hóa học'), findsOneWidget);
+        // Bộ lọc môn giờ là segmented bar dùng chung (không còn ChoiceChip).
+        final filterBar = find.byType(StudentSegmentedTabBar);
+        expect(filterBar, findsOneWidget);
+        for (final subject in const [
+          'Toán',
+          'Ngữ văn',
+          'Tiếng Anh',
+          'Vật lý',
+          'Hóa học',
+        ]) {
+          expect(
+            find.descendant(of: filterBar, matching: find.text(subject)),
+            findsOneWidget,
+            reason: subject,
+          );
+        }
 
         // Verify primary school subject is NOT present in high school
         expect(find.text('Tiếng Việt'), findsNothing);
@@ -117,18 +128,18 @@ void main() {
         await tester.tap(tableToggle);
         await tester.pumpAndSettle();
 
-        // Mobile shell có header 56px; DataTable nằm trong ListView lazy nên
-        // phải cuộn tới trước khi assert (không nới lỏng assertion).
+        // Mobile shell có header 56px; bảng điểm dạng Table nằm trong
+        // ListView lazy nên phải cuộn tới trước khi assert.
         await tester.scrollUntilVisible(
-          find.byType(DataTable),
+          find.byType(Table),
           300,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
 
-        // Should now show DataTable with official columns
-        expect(find.byType(DataTable), findsOneWidget);
-        expect(find.text('TX HK1'), findsOneWidget);
+        // Should now show the official electronic markbook table
+        expect(find.byType(Table), findsOneWidget);
+        expect(find.text('Điểm TX (HK1)'), findsOneWidget);
         expect(find.text('ĐTB Năm'), findsOneWidget);
 
         // Đưa thanh chuyển view (phía trên bảng) trở lại tầm bấm.

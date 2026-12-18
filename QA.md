@@ -1,3 +1,24 @@
+## [2026-12-18 09:22] Sửa CI widget test fail (responsive shell + student tabs/dashboard + portal games + admin SendNotices)
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`, `frontend/test/widgets/student_adaptive_dashboard_test.dart`, `frontend/test/widgets/student_tabs_consistency_test.dart`, `frontend/test/widgets/student_mobile_games_test.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `frontend/test/widgets/admin_dashboard_test.dart`, `frontend/test/features/admin/admin_screens_behavior_test.dart`
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend` (không có `AGENTS.md` Section B; lệnh QA suy theo lịch sử dự án, đã được user duyệt).
+- Lệnh đã chạy và kết quả:
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/student_adaptive_dashboard_test.dart test/widgets/student_tabs_consistency_test.dart` — Không đạt (vòng 1 sau Batch A/B/C) — `EXIT=1`, `00:45 +63 -5` (log `/tmp/opencode/qa_impl_tests_1.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/widgets/admin_dashboard_test.dart test/features/admin/admin_screens_behavior_test.dart test/features/admin/send_notices_screen_test.dart` — Không đạt (vòng 1) — `EXIT=1`, `00:27 +18 -2` (log `/tmp/opencode/qa_admin_games_tests_1.log`).
+  - Sửa bổ sung theo phê duyệt (cùng phạm vi): scope finder segmented tab (`TC-NAV-06`), đếm chip `TRÒ CHƠI` = 2, clear SnackBar giữa 2 lần gửi SendNotices, cập nhật expectation grid 1920 = 3 cột / brand header pinned / timetable desktop-visible, căn nav ngang theo nhánh pinned (`fillContentWidth`) để khớp portal card.
+  - `flutter test test/widgets/responsive_layout_test.dart --plain-name "TC-PORTAL-QA-01"` — Đạt — `00:06 +1: All tests passed!` (log `/tmp/opencode/qa_portal2.log`).
+  - `flutter test test/widgets/responsive_layout_test.dart --plain-name "TC-WEB-3COL-01"` — Đạt — `00:06 +1: All tests passed!` (log `/tmp/opencode/qa_web3col2.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/widgets/admin_dashboard_test.dart test/features/admin/admin_screens_behavior_test.dart test/features/admin/send_notices_screen_test.dart` — Đạt — `00:15 +20: All tests passed!` (log `/tmp/opencode/qa_admin_games_tests_2.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter analyze` — Đạt — `No issues found! (ran in 7.5s)` (log `/tmp/opencode/qa_analyze_20261217.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:30 +417: All tests passed!` (log `/tmp/opencode/qa_full_test_20261217b.log`).
+- Yêu cầu → test:
+  - `AppShell` ưu tiên docked drawer `app_shell_pinned_sidebar` khi web pinned, chỉ dock sidebar custom từ >=1200 và thêm nav ngang cho nhánh custom; teacher chỉ dock sidebar từ >=1200 → responsive shell tests PASS.
+  - Cập nhật test stale (PortalCutoutBottomBar, segmented filter, DataTable→Table, đếm label/chip) + reset `debugDefaultTargetPlatformOverride` trong body → dashboard/nav/adaptive/tabs/mobile/portal/admin tests PASS.
+  - `admin_screens_behavior_test.dart` đảm bảo dropdown visible và clear SnackBar giữa các lần submit → PASS.
+  - Expectation đã duyệt: 1920 scaffold 1700 (trừ sidebar dock), teacher top nav 60px, grid teacher 3 cột (6 thẻ 3+3), nav pinned căn cạnh portal card, timetable desktop kiểm tra nội dung desktop-visible → PASS.
+- Lỗi hoặc cảnh báo mới: Không có (`flutter analyze` clean).
+- Chưa kiểm chứng: Không chạy format command riêng (không có Section B); không kiểm tra visual thủ công trên Chrome; không chạy CI thực tế.
+- Kết luận: Đạt (full suite `+417` pass).
+
 ## [2026-12-17 14:17] Gắn `AppThemedBackdrop` đồng bộ hình nền cho Chi tiết sách đọc & fix 3 lỗi CI (`ParentAttendanceScreen` + `FakeWebViewPlatform`)
 - Phạm vi: `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/test/widgets/student_book_detail_desktop_test.dart`, `frontend/lib/features/parent/screens/parent_attendance_screen.dart`, `frontend/test/helpers/fake_webview_platform.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend`.

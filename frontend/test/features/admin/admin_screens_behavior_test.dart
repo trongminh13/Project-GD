@@ -158,8 +158,16 @@ void main() {
       // 3. Mở lại và chọn Khối 1 từ Dropdown -> gửi audienceType='GRADE', targetId='1'
       await tester.tap(find.text('OPEN_SEND'));
       await tester.pumpAndSettle();
+      // SnackBar thành công của lần gửi trước có thể che nút "Phát thông báo".
+      ScaffoldMessenger.of(
+        tester.element(find.byType(SendNoticesScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Thông báo nghỉ lễ');
       await tester.enterText(find.byType(TextField).at(1), 'Học sinh nghỉ lễ theo lịch.');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('send_notice_audience_dropdown')),
+      );
       await tester.tap(find.byKey(const ValueKey('send_notice_audience_dropdown')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Khối 1').last);

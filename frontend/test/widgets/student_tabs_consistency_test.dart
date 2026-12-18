@@ -240,7 +240,7 @@ void main() {
       expect(find.text('Bài tập của em'), findsNothing);
     });
 
-    testWidgets('notices tab uses shared header and segmented filter', (
+    testWidgets('notices tab uses shared page frame and segmented filter', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -267,9 +267,11 @@ void main() {
         ),
       );
 
-      expect(find.byType(StudentPageHeader), findsOneWidget);
+      // Desktop dùng khung trang chung + segmented filter; header compact
+      // "Bảng tin & Thông báo nhà trường" chỉ có ở mobile (xem QA.md).
+      expect(find.byType(StudentPageFrame), findsOneWidget);
       expect(find.byType(StudentSegmentedTabBar), findsOneWidget);
-      expect(find.text('Bảng tin & Thông báo nhà trường'), findsOneWidget);
+      expect(find.text('Chưa có thông báo'), findsOneWidget);
     });
 
     testWidgets('desktop tabs cap content width at 1240', (tester) async {
@@ -569,15 +571,24 @@ void main() {
     );
 
     test('student tab sources use shared page frame', () {
+      // Chỉ tab Sách học dùng StudentPageHeader; 3 tab còn lại giữ header
+      // compact riêng nhưng vẫn dùng chung StudentPageFrame trên desktop.
       const headerFiles = [
-        'lib/features/student/widgets/tabs/student_timetable_tab.dart',
         'lib/features/student/widgets/tabs/student_materials_tab.dart',
-        'lib/features/student/widgets/tabs/student_homework_tab.dart',
-        'lib/features/student/widgets/tabs/student_notices_tab.dart',
       ];
       for (final path in headerFiles) {
         final content = File(path).readAsStringSync();
         expect(content.contains('StudentPageHeader('), isTrue, reason: path);
+      }
+
+      const compactHeaderFiles = [
+        'lib/features/student/widgets/tabs/student_timetable_tab.dart',
+        'lib/features/student/widgets/tabs/student_homework_tab.dart',
+        'lib/features/student/widgets/tabs/student_notices_tab.dart',
+      ];
+      for (final path in compactHeaderFiles) {
+        final content = File(path).readAsStringSync();
+        expect(content.contains('StudentPageFrame('), isTrue, reason: path);
       }
 
       const filterFiles = [
