@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
+import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/features/auth/screens/login_screen.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
@@ -183,17 +184,13 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.school_rounded,
-                    size: 80,
-                    color: Colors.white,
-                  ),
+                const AppBrandLogo(
+                  size: 80,
+                  circular: true,
+                  backgroundColor: Colors.white,
+                  padding: EdgeInsets.all(12),
+                  fit: BoxFit.contain,
+                  fallbackIconColor: AppColors.splashBackground,
                 ),
                 const SizedBox(height: 20),
                 Text(

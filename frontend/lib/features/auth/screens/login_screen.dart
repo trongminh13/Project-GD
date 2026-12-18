@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/models/user.dart';
+import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_portal_landing.dart';
@@ -362,18 +363,15 @@ class _LoginScreenState extends State<LoginScreen> {
             // Header căn lề trái theo phong cách hiện đại
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: _kPrimaryBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  size: 30,
-                  color: _kPrimaryBlue,
-                ),
+              child: AppBrandLogo(
+                size: 52,
+                borderRadius: BorderRadius.circular(14),
+                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.95)
+                    : _kPrimaryBlue.withValues(alpha: 0.10),
+                padding: const EdgeInsets.all(6),
+                fit: BoxFit.contain,
+                fallbackIconColor: _kPrimaryBlue,
               ),
             ),
             const SizedBox(height: 16),
