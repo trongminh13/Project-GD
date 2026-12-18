@@ -49,6 +49,24 @@ Widget _mobileHome() {
   );
 }
 
+Future<void> scrollToAndTapGame(
+  WidgetTester tester,
+  Key key,
+) async {
+  final cover = find.byKey(key);
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(
+    cover,
+    300,
+    scrollable: find.byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ).first,
+  );
+  await tester.ensureVisible(cover);
+  await tester.pumpAndSettle();
+  await tester.tap(cover);
+}
+
 void main() {
   Future<void> pumpAt(
     WidgetTester tester,
@@ -57,6 +75,9 @@ void main() {
   }) async {
     installFakeWebViewPlatform();
     debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+    });
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = size;
     // Override phải được trả về null TRƯỚC khi test body kết thúc: Flutter
@@ -87,12 +108,9 @@ void main() {
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
     expect(find.text('Chơi ngay'), findsNWidgets(3));
 
-    await tester.ensureVisible(
-      find.byKey(const Key('student_portal_game_physics_cover')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('student_portal_game_physics_cover')),
+    await scrollToAndTapGame(
+      tester,
+      const Key('student_portal_game_physics_cover'),
     );
     await tester.pumpAndSettle();
 
@@ -111,12 +129,9 @@ void main() {
   testWidgets('mobile mở màn hình Phòng thực hành Công nghệ', (tester) async {
     await pumpAt(tester, const Size(390, 844));
 
-    await tester.ensureVisible(
-      find.byKey(const Key('student_portal_game_tech_lab_cover')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('student_portal_game_tech_lab_cover')),
+    await scrollToAndTapGame(
+      tester,
+      const Key('student_portal_game_tech_lab_cover'),
     );
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -130,12 +145,9 @@ void main() {
   testWidgets('mobile mở màn hình đúng tên game Hóa học', (tester) async {
     await pumpAt(tester, const Size(390, 844));
 
-    await tester.ensureVisible(
-      find.byKey(const Key('student_portal_game_chemistry_cover')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('student_portal_game_chemistry_cover')),
+    await scrollToAndTapGame(
+      tester,
+      const Key('student_portal_game_chemistry_cover'),
     );
     await tester.pumpAndSettle();
 
@@ -159,12 +171,9 @@ void main() {
     ) async {
       await pumpAt(tester, const Size(390, 844), platform: platform);
 
-      await tester.ensureVisible(
-        find.byKey(const Key('student_portal_game_chemistry_cover')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('student_portal_game_chemistry_cover')),
+      await scrollToAndTapGame(
+        tester,
+        const Key('student_portal_game_chemistry_cover'),
       );
       await tester.pumpAndSettle();
 

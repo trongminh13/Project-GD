@@ -1422,8 +1422,6 @@ void main() {
           of: sidebarFinder,
           matching: find.text('Đồng bộ / Tải lại dữ liệu'),
         );
-        await tester.ensureVisible(syncButton);
-        await tester.pumpAndSettle();
         await tester.tap(syncButton);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -1453,9 +1451,13 @@ void main() {
         );
         expect(tester.widget<ListTile>(homeDrawerTile).selected, isFalse);
 
-        await tester.tap(
-          find.descendant(of: sidebarFinder, matching: find.text('Trang chủ')),
+        final homeTextFinder = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Trang chủ'),
         );
+        await tester.ensureVisible(homeTextFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(homeTextFinder);
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
