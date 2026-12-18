@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/portal_segmented_stats_strip.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/models/school_class.dart';
@@ -325,18 +326,15 @@ class TeacherIdentityCard extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: isDark ? primary.withValues(alpha: 0.16) : blueBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.school_rounded,
-                  size: 34,
-                  color: isDark ? primary : const Color(0xFF3B82F6),
-                ),
+              AppBrandLogo(
+                size: 72,
+                circular: true,
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.95)
+                    : blueBg,
+                padding: const EdgeInsets.all(10),
+                fit: BoxFit.contain,
+                fallbackIconColor: isDark ? primary : const Color(0xFF3B82F6),
               ),
               Positioned(
                 right: 2,

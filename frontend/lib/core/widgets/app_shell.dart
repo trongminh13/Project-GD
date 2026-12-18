@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -656,6 +657,7 @@ class AppShell extends StatelessWidget {
     bool compact = false,
     bool hideMenuButton = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.only(top: compact ? 0 : 6),
       child: Column(
@@ -670,18 +672,15 @@ class AppShell extends StatelessWidget {
                   _buildDrawerButton(),
                   const SizedBox(width: 4),
                 ],
-                Container(
-                  width: compact ? 38 : 44,
-                  height: compact ? 38 : 44,
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.school_rounded,
-                    color: primary,
-                    size: compact ? 20 : 24,
-                  ),
+                AppBrandLogo(
+                  size: compact ? 38 : 44,
+                  borderRadius: BorderRadius.circular(8),
+                  backgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.95)
+                      : primary.withValues(alpha: 0.12),
+                  padding: const EdgeInsets.all(4),
+                  fit: BoxFit.contain,
+                  fallbackIconColor: primary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1436,11 +1435,6 @@ class _PortalBrandEmblem extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0E1F4D), Color(0xFF1E40AF)],
-        ),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: const Color(0xFFF59E0B).withValues(alpha: 0.7),
@@ -1454,23 +1448,16 @@ class _PortalBrandEmblem extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Icon(Icons.school_rounded, size: 21, color: Color(0xFFFBBF24)),
-          Positioned(
-            right: 5,
-            bottom: 5,
-            child: Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                color: Color(0xFF38BDF8),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-        ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: AppBrandLogo(
+          size: 40,
+          borderRadius: BorderRadius.circular(9),
+          backgroundColor: Colors.white,
+          padding: const EdgeInsets.all(4),
+          fit: BoxFit.contain,
+          showFallbackDot: true,
+        ),
       ),
     );
   }

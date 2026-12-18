@@ -1,6 +1,7 @@
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/support_lead_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_motion_widgets.dart';
@@ -247,18 +248,13 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: _kPrimary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
+                      AppBrandLogo(
+                        size: 32,
+                        borderRadius: BorderRadius.circular(6),
+                        backgroundColor: Colors.white,
+                        padding: const EdgeInsets.all(3),
+                        fit: BoxFit.contain,
+                        fallbackIconColor: _kPrimary,
                       ),
                       const SizedBox(width: 10),
                       const Text(

@@ -1,3 +1,125 @@
+## [2026-12-18 14:41] Tối ưu tương phản AppBrandLogo trên nền tối, đồng bộ màu PWA & dọn icon khiên cũ
+- Phạm vi: `frontend/lib/features/auth/widgets/web_portal_landing.dart`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/auth/screens/splash_screen.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/web/manifest.json`, `frontend/test/widgets/app_brand_logo_test.dart`, xóa `frontend/assets/icon/media__1772210754064.png`.
+- Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`, Python 3 (`json`).
+- Lệnh đã chạy và kết quả:
+  - `python3 -c "import json; d = json.load(open('frontend/web/manifest.json')); assert d['background_color'] == '#FFFFFF' and d['theme_color'] == '#2457C5'; print('MANIFEST_JSON_OK')" && git diff --check` — Đạt — `MANIFEST_JSON_OK`, không có lỗi khoảng trắng.
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.0s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/app_brand_logo_test.dart test/widgets/responsive_layout_test.dart --reporter compact` — Đạt — `00:31 +26: All tests passed!`.
+- Yêu cầu → test:
+  - Đảm bảo cánh sách chữ `D` (`#2457C5`) của `app_logo_512.png` (RGBA trong suốt) nổi rõ trên nền Header Navy (`WebPortalLanding`), Topbar/Sidebar (`AppShell`), màn chờ `#0D1454` (`SplashScreen`), và Dark Mode (`LoginScreen`, `TeacherIdentityCard`) → kiểm tra qua `app_brand_logo_test.dart` (`3/3 PASS`) và `responsive_layout_test.dart` (`23/23 PASS`, bao gồm Dark Mode & Web Portal Landing).
+  - Đồng bộ màu PWA `manifest.json` (`background_color` `#FFFFFF`, `theme_color` `#2457C5`) và dọn file ảnh khiên ngang `1024×682` cũ không dùng → `MANIFEST_JSON_OK` + `flutter analyze` `0 issues`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị trực quan trên thiết bị thật Android / iOS sau khi đóng gói bản release.
+- Kết luận: Đạt
+
+## [2026-12-18 14:20] Chuẩn hóa iOS/Android Branding, Web Icons & Sửa AppBrandLogo chặn lỗi CI
+- Phạm vi: `frontend/ios/Runner/Info.plist`, `frontend/ios/Runner/Base.lproj/LaunchScreen.storyboard`, `frontend/lib/core/widgets/app_brand_logo.dart`, `frontend/test/widgets/app_brand_logo_test.dart` (tạo mới), `frontend/android/app/src/main/res/values-v31/styles.xml`, `frontend/android/app/src/main/res/values-night-v31/styles.xml`, `frontend/web/favicon.png`, `frontend/web/icons/Icon-192.png`, `frontend/web/icons/Icon-512.png`, `frontend/web/icons/Icon-maskable-192.png`, `frontend/web/icons/Icon-maskable-512.png`.
+- Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`, Python 3 (`plistlib`, `xml.etree.ElementTree`, `Pillow`).
+- Lệnh đã chạy và kết quả:
+  - `python3 -c "import plistlib, xml.etree.ElementTree as ET; ..."` (kiểm tra `Info.plist`, `LaunchScreen.storyboard`, `values-v31/styles.xml`, `values-night-v31/styles.xml`, `values/colors.xml`, `mipmap-anydpi-v26/ic_launcher.xml`) — Đạt — `PLIST_AND_XML_OK`.
+  - `grep -rn "import 'package:flutter/material.dart'" frontend/lib frontend/test` — Đạt — chỉ còn duy nhất 1 dòng có `// ignore: deprecated_member_use` hợp lệ tại `lib/features/parent/screens/parent_attendance_screen.dart:2` (bọc `fl.Material` cho `TableCalendar`), `app_brand_logo.dart` đã chuyển sang `package:material_ui/material_ui.dart`.
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.8s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/app_brand_logo_test.dart --reporter compact` — Đạt — `00:07 +2: All tests passed!`.
+  - `git diff --check` — Đạt — không có lỗi định dạng hoặc khoảng trắng thừa.
+- Yêu cầu → test:
+  - Đồng bộ tên hiển thị iOS (`CFBundleDisplayName` = `Giáo Dục Đại Việt`, `CFBundleName` = `DaivietEdu`, `ITSAppUsesNonExemptEncryption` = `false`) & AutoLayout `180x180` cho `LaunchScreen.storyboard` → `plistlib` + `ElementTree` parse đạt `PLIST_AND_XML_OK`.
+  - Chặn lỗi `deprecated_member_use` trên GitHub Actions (`Flutter 3.50.3`) và sửa lỗi trừ kép `padding` trong `AppBrandLogo` → `flutter analyze` (0 issues) + 2 widget tests trong `test/widgets/app_brand_logo_test.dart` (`size: 80, padding: 12` render `56x56` thay vì `32x32`; padding bất đối xứng `60` với `h:6, v:10` render `48x40`).
+  - Đồng bộ Android 12+ Splash safe-zone (`@drawable/ic_launcher_foreground`) & sinh lại bộ Web Favicon / PWA Icons từ `assets/branding/app_logo.png` → `ElementTree` XML parse đạt + kiểm tra kích thước PNG (`64x64`, `192x192`, `512x512`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Build thực tế qua Xcode (`flutter build ios`) do môi trường Linux không có macOS/Xcode, và hiển thị runtime trên thiết bị vật lý Android 12+ / iOS SpringBoard.
+- Kết luận: Đạt
+
+## [2026-12-18 14:05] Dọn ảnh thừa trước commit
+- Phạm vi: di chuyển 2 file untracked `frontend/assets/branding/College Logo.jpg` (10.7K) và `images/milaoktasafitri-fireflies-9945302.jpg` (844K) sang `/tmp/opencode/trash/`; cập nhật `QA.md`. Không xóa thư mục `images/` (code còn trỏ `images/school.jpg`, `images/bg_*.jpg`); giữ `frontend/assets/branding/app_logo.png` (pubspec `image_path`) và 3 PNG branding mới. Rollback: move ngược 2 file từ `/tmp/opencode/trash/` về đường dẫn cũ.
+- Môi trường: Linux local (Fedora 45), Flutter `3.47.6` / Dart `3.13.5`, JDK 17, Gradle `9.3.1`, AGP `8.11.1`, KGP `2.2.20`.
+- Lệnh đã chạy và kết quả:
+  - `mkdir -p /tmp/opencode/trash && mv "frontend/assets/branding/College Logo.jpg" /tmp/opencode/trash/ && mv "images/milaoktasafitri-fireflies-9945302.jpg" /tmp/opencode/trash/` — Đạt — `REPO_CLEAN_OF_JUNK`; `ls -lh /tmp/opencode/trash` hiển thị đủ 2 file (11K, 844K).
+  - `git status --short` — Đạt — không còn `?? frontend/assets/branding/College Logo.jpg` hay `?? images/`; phần untracked chỉ còn asset/resource hợp lệ và `frontend/assets/branding/`.
+  - `git diff --check` — Đạt — không có output.
+  - `git diff -- . ':(exclude)QA.md' | grep -Ein 'api[_-]?key|secret|token|password|bearer|BEGIN [A-Z ]*PRIVATE KEY'` — Đạt — không có kết quả.
+  - `flutter analyze` — Đạt — `No issues found! (ran in 10.5s)` (log `/tmp/opencode/qa_junk_cleanup_analyze.log`).
+  - `flutter test` — Đạt — `02:11 +417: All tests passed!` (log `/tmp/opencode/qa_junk_cleanup_full_test.log`).
+  - `flutter build apk --debug` — Đạt — `✓ Built build/app/outputs/flutter-apk/app-debug.apk`; `Running Gradle task 'assembleDebug'... 66,8s` (log `/tmp/opencode/qa_junk_cleanup_build_apk.log`).
+  - `unzip -l frontend/build/app/outputs/flutter-apk/app-debug.apk | grep -Ei 'College|milaokta'` — Đạt — không có kết quả, APK không bundle ảnh rác.
+- Yêu cầu → test:
+  - Không dùng `git add .`, dọn 2 ảnh thừa → move có rollback + kiểm tra `git status --short`.
+  - Không làm hỏng asset/reference sau khi dọn → analyze/test/build PASS; asset bundle sạch.
+- Lỗi hoặc cảnh báo mới: Không có lỗi mới. Vẫn còn cảnh báo AGP `8.11.1` / KGP `2.2.20` sẽ bị drop (đã ghi ở entry 11:51; không nâng vì ngoài phạm vi duyệt).
+- Chưa kiểm chứng: runtime iOS/Android như các entry trước (không có emulator/thiết bị local).
+- Kết luận: Đạt. Sẵn sàng stage tay theo danh sách rõ ràng; chưa commit/push.
+
+## [2026-12-18 11:51] Fix toolchain Android & build APK debug thành công
+- Phạm vi: `frontend/android/settings.gradle.kts` (AGP `8.3.2`→`8.11.1`, KGP `1.9.22`→`2.2.20`), `frontend/android/build.gradle.kts` (classpath AGP/KGP), `frontend/android/gradle/wrapper/gradle-wrapper.properties` (Gradle `9.7.1`→`9.3.1`), `frontend/android/gradle.properties` (`-Xmx1536M`→`-Xmx3072M`), `frontend/android/app/src/main/res/drawable/launch_background.xml` và `frontend/android/app/src/main/res/drawable-v21/launch_background.xml` (`android:drawable="#FFFFFF"`→`"@android:color/white"`); cập nhật `QA.md`.
+- Môi trường: Linux local (Fedora 45), Flutter `3.47.6` / Dart `3.13.5`, JDK 17, Gradle `9.3.1`, AGP `8.11.1`, KGP `2.2.20`, target local debug APK.
+- Lệnh đã chạy và kết quả:
+  - `flutter build apk --debug --android-skip-build-dependency-validation` — Không đạt — `org/gradle/api/artifacts/SelfResolvingDependency`; `BUILD FAILED in 4m 32s` (log `/tmp/opencode/qa_android_skip_apk.log`). Bypass flag không sửa được lỗi Gradle/AGP.
+  - `flutter build apk --debug` sau khi đổi AGP/Gradle — Không đạt — `Error: Your project's Kotlin version (2.0.0) is lower than Flutter's minimum supported version of 2.2.20. Please upgrade your Kotlin version.`; `BUILD FAILED in 4m 15s` (log `/tmp/opencode/qa_toolchain_build_apk.log`).
+  - `flutter build apk --debug` sau khi nâng KGP — Không đạt — `AAPT: error: '#FFFFFF' is incompatible with attribute drawable (attr) reference.` tại `drawable-v21/launch_background.xml:4`; `BUILD FAILED in 2m 47s` (log `/tmp/opencode/qa_toolchain_build_apk2.log`).
+  - `flutter build apk --debug` sau khi đổi `@android:color/white` — Không đạt — `Java heap space`; `BUILD FAILED in 3m 16s` (log `/tmp/opencode/qa_toolchain_build_apk3.log`).
+  - `cd frontend/android && ./gradlew --stop` — Đạt — `Stopping Daemon(s)` / `1 Daemon stopped` (Gradle `9.3.1` khởi động lại).
+  - `flutter build apk --debug` sau heap `3072M` + dừng daemon — Đạt — `✓ Built build/app/outputs/flutter-apk/app-debug.apk`; `Running Gradle task 'assembleDebug'... 180,0s` (log `/tmp/opencode/qa_toolchain_build_apk4.log`).
+  - `ls -lh frontend/build/app/outputs/flutter-apk/app-debug.apk` + `unzip -l ... | grep -E 'splash_logo|ic_launcher|launch_background'` — Đạt — APK `175M`, chứa `res/drawable-nodpi-v4/splash_logo.png`, `res/drawable-v21/launch_background.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml`, launcher PNG đủ density.
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.9s)` (log `/tmp/opencode/qa_final_analyze.log`).
+  - `flutter test` — Đạt — `01:55 +417: All tests passed!` (log `/tmp/opencode/qa_final_full_test.log`).
+  - `git diff --check` — Đạt — không có output (11:51).
+  - `git diff | grep -Ein 'api[_-]?key|secret|token|password|bearer|BEGIN [A-Z ]*PRIVATE KEY'` — Đạt — không có kết quả (không lộ secret).
+- Yêu cầu → test:
+  - Build APK local từ source sau đổi logo → build PASS, artifact chứa splash/logo resource → kiểm tra bằng `unzip -l`.
+  - Không skip/disable test, không nới expectation → full suite `+417` PASS.
+  - Dark mode/nền trắng splash → `@android:color/white` ở cả 2 `launch_background*.xml`; `values-v31`/`values-night-v31` đã `#FFFFFF` (entry trước) → build PASS; runtime vẫn cần thiết bị.
+  - Android API 26–30 cold start, API 31+ splash tròn, Recent Apps/mask, iOS TestFlight cài mới, LaunchScreen dark mode/Aspect Fit, icon 20–29pt → chưa verify (xem Unverified).
+- Lỗi hoặc cảnh báo mới: Không có lỗi mới. Cảnh báo build còn lại: AGP `8.11.1` sẽ bị drop, đề xuất `9.0.1`; KGP `2.2.20` sẽ bị drop, đề xuất `2.3.20` (không nâng vì vượt phạm vi đã duyệt).
+- Chưa kiểm chứng: `adb devices` rỗng, `flutter emulators` = `Unable to find any emulator sources`, chỉ có Linux/Chrome; không test được iOS trên Linux. Các mốc runtime trên cần CI/device matrix.
+- Kết luận: Đạt cho build APK debug + analyze + full test + static resource/diff/secret. Runtime iOS/Android vẫn unverified; chưa commit/push.
+
+## [2026-12-18 11:16] iOS LaunchScreen dùng Aspect Fit cho logo
+- Phạm vi: `frontend/ios/Runner/Base.lproj/LaunchScreen.storyboard` (contentMode `center` -> `scaleAspectFit`).
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`).
+- Lệnh đã chạy và kết quả:
+  - Parse XML storyboard bằng Python `xml.etree` — Đạt — `imageView contentMode= scaleAspectFit image= LaunchImage`, `XML_PARSE=PASS` (log không lưu file, kết quả trong phiên).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter analyze` — Đạt — `No issues found! (ran in 8.5s)` (log `/tmp/opencode/qa_contentmode_analyze.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:35 +417: All tests passed!` (log `/tmp/opencode/qa_contentmode_full_test.log`; lượt trước đó từng timeout do máy quá tải, load average 61-117).
+- Yêu cầu → test:
+  - Senior iOS yêu cầu Content Mode Aspect Fit → parse storyboard xác nhận `scaleAspectFit`; nền vẫn hardcoded `#FFFFFF`, constraint Center X/Center Y giữ nguyên.
+- Lỗi hoặc cảnh báo mới: Không có. Build APK vẫn chưa đạt do toolchain Gradle 9.7.1 / AGP 8.3.2 (xem entry trước); chưa chọn phương án fix.
+- Chưa kiểm chứng: TestFlight cài mới, notch/Dynamic Island, Spotlight/Settings icon 20-29pt, Android API 26-30/31+ runtime, Recent Apps/mask; không có thiết bị/emulator local.
+- Kết luận: Đạt cho phạm vi storyboard (analyze + full test + XML parse). Toolchain build APK vẫn pending quyết định.
+
+## [2026-12-18 10:45] QA iOS/Android: fix splash crash, safe-zone, nền trắng logo & LaunchScreen
+- Phạm vi: tạo `frontend/assets/branding/app_logo_transparent.png`, cập nhật `frontend/assets/branding/app_logo_512.png`, `frontend/assets/branding/app_logo_adaptive_fg.png`, tạo `frontend/android/app/src/main/res/drawable-nodpi/splash_logo.png`; sửa `frontend/pubspec.yaml`, `frontend/android/app/src/main/res/drawable/launch_background.xml`, `frontend/android/app/src/main/res/drawable-v21/launch_background.xml`, `frontend/android/app/src/main/res/values-v31/styles.xml`, `frontend/android/app/src/main/res/values-night-v31/styles.xml`, `frontend/ios/Runner/Base.lproj/LaunchScreen.storyboard`, `frontend/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage*.png`; xóa 6 file icon iOS thừa (`50x50@1x/@2x`, `57x57@1x/@2x`, `72x72@1x/@2x`); sinh lại launcher icons Android/iOS.
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), `dart run flutter_launcher_icons` v0.13.1.
+- Lệnh đã chạy và kết quả:
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost dart run flutter_launcher_icons` — Đạt — `✓ Successfully generated launcher icons` (log `/tmp/opencode/logo_icons_gen2.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter analyze` — Đạt — `No issues found! (ran in 8.1s)` (log `/tmp/opencode/qa_logo2_analyze.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:36 +417: All tests passed!` (log `/tmp/opencode/qa_logo2_full_test.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter build apk --debug` — **Không đạt** — lỗi toolchain có sẵn: `Error: Your project's Android Gradle Plugin version (Android Gradle Plugin version 8.3.2) is lower than Flutter's minimum supported version of Android Gradle Plugin version 8.11.1. Please upgrade your Android Gradle Plugin version.` (log `/tmp/opencode/qa_logo2_build_apk.log`, `Gradle task assembleDebug failed with exit code 1`). Không sửa AGP vì nằm ngoài phạm vi duyệt.
+  - Kiểm tra tĩnh: `values/colors.xml` = `#FFFFFF`; adaptive foreground bbox `0.599–0.611` canvas (đạt safe zone ~60%); `app_logo_transparent.png` alpha `(0,255)`, góc `(255,255,255,0)`; `app_logo_512.png` alpha `(0,255)`; tất cả icon iOS `alpha_min=255`; `LaunchImage.png/@2x/@3x` = `180/360/540` px nền trắng; `splash_logo.png` = PNG RGB 240x240; 6 file icon thừa đã xóa sau khi generate.
+- Yêu cầu → test:
+  - Android P0 `@mipmap/ic_launcher` trong `<bitmap>` → thay bằng `@drawable/splash_logo` PNG tĩnh ở cả 2 `launch_background*.xml` → kiểm tra tĩnh resource; build runtime chưa verify do lỗi AGP.
+  - Android P1 safe zone → foreground regenerate với mark chiếm ~60% canvas → kiểm tra bbox bằng PIL.
+  - Android P1 nền → `adaptive_icon_background`, `windowSplashScreenBackground`, splash drawable đều `#FFFFFF` → kiểm tra tĩnh.
+  - iOS LaunchScreen → `LaunchImage*.png` dựng lại từ logo nền trắng, storyboard image view `180x180` → kiểm tra kích thước file/Contents.json.
+  - Dọn rác → xóa 6 file icon không được `Contents.json` tham chiếu sau khi chạy generator.
+- Lỗi hoặc cảnh báo mới: Cảnh báo deprecated key `flutter_icons` khi generate (có sẵn). Build APK fail do AGP 8.3.2 < 8.11.1 (toolchain có sẵn, không phải lỗi asset); chưa khắc phục vì cần phê duyệt riêng.
+- Chưa kiểm chứng: `flutter build ios --no-codesign` (bỏ theo yêu cầu, để CI), chạy thiết bị Android/iOS thật để xem mask/splash, CI thực tế. Có thể thử lại build APK với `--android-skip-build-dependency-validation` nếu được duyệt (không tự ý bỏ qua validation).
+- Kết luận: Đạt ở mức static + analyze + full test; build APK **Failed** do cấu hình AGP có sẵn. Không report task hoàn tất cho phần build cho đến khi xử lý AGP hoặc được duyệt bypass.
+
+## [2026-12-18 10:27] Đổi sang logo chính thức (in-app + launcher/favicon) và đồng bộ splash Android 12+
+- Phạm vi: tạo `frontend/assets/branding/app_logo_512.png`, `frontend/assets/branding/app_logo_adaptive_fg.png`, `frontend/lib/core/widgets/app_brand_logo.dart`; sửa `frontend/pubspec.yaml`, `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/auth/screens/splash_screen.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/auth/widgets/web_portal_landing.dart`, `frontend/lib/features/teacher/widgets/teacher_identity_card.dart`, `frontend/android/app/src/main/res/drawable/launch_background.xml`, `frontend/android/app/src/main/res/drawable-v21/launch_background.xml`; thêm `frontend/android/app/src/main/res/values-v31/styles.xml`, `frontend/android/app/src/main/res/values-night-v31/styles.xml`; sinh lại launcher icons Android/iOS (`mipmap-*`, `drawable-*`, `mipmap-anydpi-v26`, `values/colors.xml`, iOS `AppIcon.appiconset/*`).
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), `dart run flutter_launcher_icons` v0.13.1, thư mục `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost dart run flutter_launcher_icons` — Đạt — `✓ Successfully generated launcher icons` (log `/tmp/opencode/logo_icons_gen.log`). Có cảnh báo deprecated key `flutter_icons` (cấu hình cũ đã có từ trước, không phải lỗi sinh icon).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter analyze` — Đạt — `No issues found! (ran in 9.6s)` (log `/tmp/opencode/qa_logo_analyze.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:32 +417: All tests passed!` (log `/tmp/opencode/qa_logo_full_test.log`).
+- Yêu cầu → test:
+  - In-app dùng widget chung `AppBrandLogo` (asset 512px + cacheWidth/cacheHeight theo DPR + `ClipRRect`/`ClipOval` + fallback icon cũ) → `flutter analyze` sạch và full widget suite pass; chưa có test riêng cho widget này (ngoài phạm vi đã duyệt).
+  - Launcher iOS: `remove_alpha_ios: true` → kiểm tra bằng PIL: `Icon-App-1024x1024@1x.png` `alpha_min=255` (nền đặc, không alpha).
+  - Launcher Android adaptive: background `#2457C5` (`values/colors.xml`, `mipmap-anydpi-v26/ic_launcher.xml`), foreground padding ~18%/cạnh → `ic_launcher_foreground.png` `alpha_min=0`, góc trong suốt.
+  - Splash native: `launch_background*.xml` dùng nền `#2457C5` + `@mipmap/ic_launcher`; Android 12+ thêm `values-v31`/`values-night-v31` với `windowSplashScreenAnimatedIcon` cùng icon → đồng bộ logo khi mở app.
+- Lỗi hoặc cảnh báo mới: Cảnh báo deprecated key `flutter_icons` khi generate (có sẵn từ cấu hình cũ). Phát hiện quan trọng: file `app_logo.png` người dùng cung cấp là PNG RGBA 1858x1858 nhưng các góc có màu trắng `alpha=255` (không trong suốt như mô tả); đã giữ nguyên nội dung theo file gốc và dùng nền adaptive `#2457C5` theo duyệt. Cần review visual: logo có nền trắng sẽ hiện ô trắng trên nền xanh ở icon/splash; nếu muốn nền thật sự trong suốt cần cung cấp file PNG đã xử lý hoặc duyệt bước tách nền.
+- Chưa kiểm chứng: chạy ứng dụng thật trên Android/iOS/web để xem mask icon và splash trên thiết bị; chạy CI thực tế; test riêng cho `AppBrandLogo`; format command riêng (không có Section B).
+- Kết luận: Đạt (analyze sạch, full suite `+417` pass; có rủi ro visual nền logo trắng như ghi chú trên).
+
 ## [2026-12-18 09:22] Sửa CI widget test fail (responsive shell + student tabs/dashboard + portal games + admin SendNotices)
 - Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `frontend/test/widgets/student_dashboard_nav_test.dart`, `frontend/test/widgets/student_adaptive_dashboard_test.dart`, `frontend/test/widgets/student_tabs_consistency_test.dart`, `frontend/test/widgets/student_mobile_games_test.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `frontend/test/widgets/admin_dashboard_test.dart`, `frontend/test/features/admin/admin_screens_behavior_test.dart`
 - Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), thư mục `Project-GD/frontend` (không có `AGENTS.md` Section B; lệnh QA suy theo lịch sử dự án, đã được user duyệt).
