@@ -220,6 +220,165 @@ public class MaterialService {
         return materialRepository.findById(saved.getId()).orElse(saved);
     }
 
+    /**
+     * Bước 1 (Direct-to-GCS): Tạo bản ghi DRAFT + UPLOADING và cấp V4 Signed PUT URL (TTL 15 phút)
+     * để trình duyệt đẩy thẳng PDF lên Google Cloud Storage, không đi qua Cloudflare Tunnel / RAM backend.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> initDirectPdfUpload(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String requestedEducationLevel,
+            String originalFileName,
+            Long fileSizeBytes,
+            long maxUploadBytes) {
+        if (!blobStore().isCloudEnabled()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Direct Upload chỉ khả dụng khi bật Google Cloud Storage. Vui lòng dùng /teacher/materials/upload.");
+        }
+        String fileName = originalFileName != null && !originalFileName.isBlank()
+                ? originalFileName.trim()
+                : "document.pdf";
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ định dạng tệp PDF (.pdf).");
+        }
+        if (fileSizeBytes != null && fileSizeBytes <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF rỗng không hợp lệ.");
+        }
+        if (fileSizeBytes != null && maxUploadBytes > 0 && fileSizeBytes > maxUploadBytes) {
+            long maxMb = Math.max(1L, maxUploadBytes / (1024L * 1024L));
+            throw new ResponseStatusException(
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Tệp PDF vượt quá dung lượng tối đa cho phép (" + maxMb + "MB).");
+        }
+
+        Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Tài khoản chưa có hồ sơ giáo viên để đứng tên tải tài liệu."));
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
+
+        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds);
+        if (authorizedClasses.size() > 1) {
+            long distinctLevelCount = authorizedClasses.stream()
+                    .map(sc -> com.school.backend.enums.EducationLevel.fromGrade(sc.getGrade()).toStorageFolder())
+                    .distinct()
+                    .count();
+            if (distinctLevelCount > 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Không thể gán cùng một tài liệu cho các lớp thuộc nhiều cấp học khác nhau.");
+            }
+        }
+
+        Material m = new Material();
+        m.setSubject(subject);
+        m.setCreatedByTeacher(teacher);
+        m.setTitle(title != null && !title.isBlank() ? title.trim() : fileName);
+        m.setDescription(description);
+        m.setStatus("DRAFT");
+        Material saved = materialRepository.save(m);
+
+        String levelFolder = resolveStorageLevelFolder(authorizedClasses, requestedEducationLevel);
+        String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(fileName);
+        MaterialFile mf = new MaterialFile();
+        mf.setMaterial(saved);
+        mf.setFileName(safeFileName);
+        mf.setEducationLevel(levelFolder);
+        mf.setFileUrl("blob://materials/raw/" + levelFolder + "/" + safeFileName);
+        mf.setRenderStatus("UPLOADING");
+        mf.setVersion(1);
+        mf = materialFileRepository.save(mf);
+        if (saved.getFiles() != null) {
+            saved.getFiles().add(mf);
+        }
+
+        for (SchoolClass sc : authorizedClasses) {
+            MaterialClass mc = new MaterialClass();
+            mc.setMaterial(saved);
+            mc.setSchoolClass(sc);
+            MaterialClass savedMc = materialClassRepository.save(mc);
+            if (saved.getTargetClasses() != null) {
+                saved.getTargetClasses().add(savedMc);
+            }
+        }
+
+        long ttlMinutes = 15L;
+        String uploadUrl = blobStore()
+                .generateRawPdfUploadSignedUrl(mf.getId(), levelFolder, "application/pdf", ttlMinutes)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Không thể tạo liên kết tải lên Google Cloud Storage."));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("materialId", saved.getId());
+        result.put("fileId", mf.getId());
+        result.put("uploadUrl", uploadUrl);
+        result.put("requiredHeaders", Map.of("Content-Type", "application/pdf"));
+        result.put("expiresInMinutes", ttlMinutes);
+        return result;
+    }
+
+    /**
+     * Bước 3 (Direct-to-GCS): Xác nhận tệp đã lên GCS, kiểm tra magic bytes %PDF-,
+     * xuất bản tài liệu (PUBLISHED) và khởi chạy tách trang bất đồng bộ.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Material confirmDirectPdfUpload(Long materialId, Authentication auth) throws IOException {
+        Material material = materialRepository.findById(materialId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tài liệu không tồn tại."));
+
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            String ownerUsername = material.getCreatedByTeacher() != null
+                    && material.getCreatedByTeacher().getUser() != null
+                    ? material.getCreatedByTeacher().getUser().getUsername()
+                    : null;
+            if (auth == null || ownerUsername == null || !ownerUsername.equals(auth.getName())) {
+                throw new AccessDeniedException("Bạn không có quyền xác nhận tài liệu của giáo viên khác.");
+            }
+        }
+
+        List<MaterialFile> files = materialFileRepository.findByMaterialIdOrderByVersionDesc(materialId);
+        if (files.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tài liệu chưa có tệp đính kèm.");
+        }
+        MaterialFile mf = files.get(0);
+
+        byte[] header = blobStore()
+                .readRawPdfHeaderBytes(mf.getId(), mf.getEducationLevel(), mf.getFileName(), 5)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Không tìm thấy tệp PDF trên Google Cloud Storage. Vui lòng thử tải lên lại."));
+        if (header.length < 5
+                || header[0] != '%'
+                || header[1] != 'P'
+                || header[2] != 'D'
+                || header[3] != 'F'
+                || header[4] != '-') {
+            try {
+                deleteMaterialFileBlobs(mf.getId(), mf.getEducationLevel());
+            } catch (Exception ignored) {
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung tệp tải lên không phải định dạng PDF hợp lệ.");
+        }
+
+        material.setStatus("PUBLISHED");
+        materialRepository.save(material);
+        mf.setRenderStatus("PROCESSING");
+        mf.setErrorMessage(null);
+        materialFileRepository.save(mf);
+
+        schedulePreRenderAfterCommit(mf.getId());
+        return materialRepository.findById(material.getId()).orElse(material);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void deleteMaterial(Long materialId, Authentication auth) {
         Material material = materialRepository.findById(materialId)

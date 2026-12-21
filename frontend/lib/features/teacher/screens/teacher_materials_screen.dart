@@ -607,6 +607,35 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         );
         return;
       }
+      final effectiveMaxMb = _storageMode == 'GCS'
+          ? _maxUploadMb
+          : (kIsWeb && _maxUploadMb > 100 ? 100 : _maxUploadMb);
+      final maxBytes = effectiveMaxMb * 1024 * 1024;
+      if (pickedPdf.size > maxBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tệp PDF vượt quá giới hạn ${effectiveMaxMb}MB. Vui lòng nén tệp trước khi tải lên.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      if (_storageMode == 'GCS') {
+        await _uploadPdfDirectToGcs(
+          title: title,
+          description: description,
+          subjectId: subjectId,
+          classId: classId,
+          educationLevel: educationLevel,
+          pickedPdf: pickedPdf,
+        );
+        return;
+      }
+
       final uri = Uri.parse('${ApiConstants.baseUrl}/teacher/materials/upload');
       final request = http.MultipartRequest('POST', uri);
       request.headers['Authorization'] = 'Bearer $token';
@@ -619,21 +648,6 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         request.fields['classIds'] = classId.toString();
       }
       request.fields['educationLevel'] = educationLevel;
-
-      final effectiveMaxMb = kIsWeb && _maxUploadMb > 100 ? 100 : _maxUploadMb;
-      final maxBytes = effectiveMaxMb * 1024 * 1024;
-      if (pickedPdf.size > maxBytes) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Tệp PDF vượt quá giới hạn ${effectiveMaxMb}MB${kIsWeb ? ' trên Web/Cloudflare' : ''}. Vui lòng nén tệp trước khi tải lên.',
-            ),
-            backgroundColor: AppColors.error,
-          ),
-        );
-        return;
-      }
 
       final bytes = pickedPdf.bytes;
       final filePath = kIsWeb ? null : pickedPdf.path;
@@ -656,18 +670,14 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         return;
       }
 
-      final streamed = await request.send().timeout(const Duration(seconds: 120));
+      final streamed = await request.send().timeout(const Duration(seconds: 300));
       final response = await http.Response.fromStream(streamed);
       if (!mounted) return;
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _storageMode == 'GCS'
-                  ? 'Đã tải lên PDF lên Google Cloud Storage và khởi chạy tách trang!'
-                  : 'Đã tải lên PDF vào lưu trữ cục bộ và khởi chạy tách trang!',
-            ),
+          const SnackBar(
+            content: Text('Đã tải lên PDF vào lưu trữ cục bộ và khởi chạy tách trang!'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -721,7 +731,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Quá thời gian tải lên (120s). Vui lòng kiểm tra kết nối mạng hoặc thử tệp nhỏ hơn.',
+            'Quá thời gian tải lên. Vui lòng kiểm tra kết nối mạng hoặc thử tệp nhỏ hơn.',
           ),
           backgroundColor: AppColors.error,
         ),
@@ -738,6 +748,139 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       if (mounted) {
         setState(() => _isUploading = false);
       }
+    }
+  }
+
+  Future<void> _uploadPdfDirectToGcs({
+    required String title,
+    required String description,
+    required int subjectId,
+    required int? classId,
+    required String educationLevel,
+    required PlatformFile pickedPdf,
+  }) async {
+    final bytes = pickedPdf.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    int? createdMaterialId;
+    try {
+      // Bước 1: Xin V4 Signed PUT URL từ Backend (chỉ gửi metadata JSON nhỏ)
+      final initRes = await ApiClient.instance.post(
+        '/teacher/materials/upload/init',
+        body: {
+          'title': title,
+          if (description.isNotEmpty) 'description': description,
+          'subjectId': subjectId,
+          if (classId != null) 'classIds': [classId],
+          'educationLevel': educationLevel,
+          'fileName': pickedPdf.name,
+          'fileSize': pickedPdf.size,
+        },
+        policy: ApiTimeoutPolicy.mutation,
+      );
+
+      if (initRes is! Map || initRes['uploadUrl'] == null) {
+        throw Exception('Backend không trả về liên kết tải lên GCS hợp lệ.');
+      }
+
+      createdMaterialId = int.tryParse(initRes['materialId']?.toString() ?? '');
+      final uploadUrl = initRes['uploadUrl'].toString();
+      final headers = <String, String>{'Content-Type': 'application/pdf'};
+      final reqHeaders = initRes['requiredHeaders'];
+      if (reqHeaders is Map) {
+        reqHeaders.forEach((k, v) {
+          if (k != null && v != null) {
+            headers[k.toString()] = v.toString();
+          }
+        });
+      }
+
+      // Bước 2: Đẩy thẳng tệp PDF lên Google Cloud Storage (không gửi Authorization)
+      http.Response putRes;
+      try {
+        putRes = await http
+            .put(Uri.parse(uploadUrl), headers: headers, body: bytes)
+            .timeout(const Duration(seconds: 300));
+      } catch (putErr) {
+        if (createdMaterialId != null) {
+          try {
+            await ApiClient.instance.delete(
+              '/teacher/materials/$createdMaterialId',
+              policy: ApiTimeoutPolicy.mutation,
+            );
+          } catch (_) {}
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              kIsWeb
+                  ? 'Không thể đẩy tệp trực tiếp lên Google Cloud Storage (có thể bucket chưa bật CORS cho method PUT). Chi tiết: $putErr'
+                  : 'Không thể đẩy tệp trực tiếp lên Google Cloud Storage: $putErr',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      if (putRes.statusCode < 200 || putRes.statusCode >= 300) {
+        if (createdMaterialId != null) {
+          try {
+            await ApiClient.instance.delete(
+              '/teacher/materials/$createdMaterialId',
+              policy: ApiTimeoutPolicy.mutation,
+            );
+          } catch (_) {}
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Google Cloud Storage từ chối tải tệp (${putRes.statusCode}). Vui lòng thử lại.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      // Bước 3: Báo Backend xác nhận tệp %PDF- và khởi chạy tách trang nền
+      await ApiClient.instance.post(
+        '/teacher/materials/$createdMaterialId/upload/confirm',
+        body: const {},
+        policy: ApiTimeoutPolicy.mutation,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Đã tải lên PDF trực tiếp lên Google Cloud Storage và khởi chạy tách trang!',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      await _loadData();
+    } catch (e) {
+      if (createdMaterialId != null) {
+        try {
+          await ApiClient.instance.delete(
+            '/teacher/materials/$createdMaterialId',
+            policy: ApiTimeoutPolicy.mutation,
+          );
+        } catch (_) {}
+      }
+      rethrow;
     }
   }
 

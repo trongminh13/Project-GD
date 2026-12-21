@@ -15,6 +15,7 @@ class StudentMaterialsTab extends StatelessWidget {
   final List<dynamic> materials;
   final String selectedSubjectFilter;
   final bool hasError;
+  final Object? error;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
   final ValueChanged<String> onSubjectFilterChanged;
@@ -25,6 +26,7 @@ class StudentMaterialsTab extends StatelessWidget {
     required this.materials,
     required this.selectedSubjectFilter,
     required this.hasError,
+    this.error,
     required this.onRefresh,
     required this.onRetry,
     required this.onSubjectFilterChanged,
@@ -129,6 +131,7 @@ class StudentMaterialsTab extends StatelessWidget {
             AppCardErrorWithRetry(
               title: 'Không thể tải sách học liệu',
               onRetry: onRetry,
+              error: error,
             )
           else if (filtered.isEmpty)
             const AppEmptyCard(

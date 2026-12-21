@@ -19,6 +19,27 @@
 - Chưa kiểm chứng: Render thực tế trên browser/thiết bị (không chạy web/device trong đợt này); Docker rebuild sau đổi base image Flutter ở đợt trước vẫn chưa hoàn tất (đã timeout 300s). Không migrate UI reader A1 theo khuyến nghị 8 (sẽ ở scope riêng).
 - Kết luận: Đạt
 
+## [2026-12-21 15:59] Direct-to-GCS V4 Signed PUT URL cho Giáo viên tải PDF + Nâng RAM Backend 2GiB
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/MaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialController.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialServiceDirectUploadTest.java`, `docker-compose.yml`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `QA.md`.
+- Môi trường: Linux local, Java 17 / Maven Wrapper, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, Docker (`project-gd-backend-1` 2GiB RAM, GCS `du-an-luu-tru-sach-giao-khoa-2026`), Cloudflare Tunnel `velvet-saving-respected-save.trycloudflare.com`.
+- Lệnh đã chạy và kết quả:
+  - `./mvnw -Dtest=MaterialServiceDirectUploadTest test` — Đạt — `Tests run: 5, Failures: 0, Errors: 0, BUILD SUCCESS (17.9s)`.
+  - `flutter analyze lib/features/teacher/screens/teacher_materials_screen.dart test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `No issues found! (ran in 8.4s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `00:13 +6: All tests passed!`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend frontend` — Đạt — build & start xong; `docker stats`: `project-gd-backend-1: MEM 537MiB / 2GiB (26.22%)`.
+  - Live E2E Direct-to-GCS qua Tunnel (`Origin: https://project-gd-frontend.vercel.app`):
+    - `POST /api/teacher/materials/upload/init` (`T001`) — Đạt (`HTTP 201`, `0.54s`).
+    - `PUT <signedPutUrl>` thẳng lên GCS — Đạt (`HTTP 200`, `0.36s`).
+    - `POST /api/teacher/materials/3/upload/confirm` — Đạt (`HTTP 200`, `3.71s`, `status=PUBLISHED`); log `[PreRender] Hoàn thành pre-render 1/1 trang cho fileId=3 (cloud=true)`.
+    - `student01` gọi `/api/student-portal/materials` (`HTTP 200`, `found_uploaded=True`) → `/pages/signed-urls` (`HTTP 200`) → `GET <signedUrl>` (`HTTP 200`, `image/jpeg`, `9107 bytes`).
+    - `DELETE /api/teacher/materials/3` — Đạt (`HTTP 200`).
+- Yêu cầu → test:
+  - Giáo viên đẩy PDF trực tiếp lên GCS bằng V4 Signed PUT URL (bỏ qua giới hạn 100MB/100s Cloudflare Tunnel) → `MaterialServiceDirectUploadTest` (5/5) + Live E2E (8/8) PASS.
+  - Từ chối file giả mạo không phải `%PDF-` và chặn giáo viên khác confirm → `MaterialServiceDirectUploadTest` PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thao tác `PUT` từ trình duyệt thật trên Vercel (`https://project-gd-frontend.vercel.app`) sau khi người dùng bật CORS `PUT` trên bucket `du-an-luu-tru-sach-giao-khoa-2026` bằng Google Cloud Shell và push code lên `main`.
+- Kết luận: Đạt
+
 ## [2026-12-21 15:14] Bổ sung đủ 15 môn học GDPT 2018 cho cả 3 cấp ở popup Tải lên tài liệu PDF (Flyway V20 + Frontend)
 - Phạm vi: `backend/school-backend/src/main/resources/db/migration/V20__seed_vietnamese_curriculum_subjects.sql`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, Docker (`project-gd-backend-1`, `project-gd-postgres-1`, `project-gd-frontend-1`) chạy chế độ GCS.

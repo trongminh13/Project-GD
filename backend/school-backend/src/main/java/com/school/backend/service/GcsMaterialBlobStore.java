@@ -18,10 +18,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -127,6 +130,50 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     @Override
     public Optional<String> generateRawPdfSignedUrl(Long fileId, String educationLevel, String safeFileName) {
         return resolveExistingRawPdfKey(fileId, educationLevel, safeFileName).map(this::signGetUrl);
+    }
+
+    @Override
+    public Optional<String> generateRawPdfUploadSignedUrl(
+            Long fileId, String educationLevel, String contentType, long ttlMinutes) {
+        if (fileId == null) return Optional.empty();
+        String key = rawPdfObjectKey(fileId, educationLevel);
+        String resolvedContentType = StringUtils.hasText(contentType) ? contentType.trim() : "application/pdf";
+        long effectiveTtl = ttlMinutes > 0 ? ttlMinutes : 15L;
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, key))
+                .setContentType(resolvedContentType)
+                .build();
+        URL signedUrl = storage.signUrl(
+                blobInfo,
+                effectiveTtl,
+                TimeUnit.MINUTES,
+                Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
+                Storage.SignUrlOption.withV4Signature(),
+                Storage.SignUrlOption.withContentType()
+        );
+        return Optional.of(signedUrl.toString());
+    }
+
+    @Override
+    public Optional<byte[]> readRawPdfHeaderBytes(
+            Long fileId, String educationLevel, String safeFileName, int maxBytes) throws IOException {
+        Optional<String> existingKey = resolveExistingRawPdfKey(fileId, educationLevel, safeFileName);
+        if (existingKey.isEmpty()) {
+            return Optional.empty();
+        }
+        Blob blob = storage.get(BlobId.of(privateBucket, existingKey.get()));
+        if (blob == null || !blob.exists()) {
+            return Optional.empty();
+        }
+        int limit = Math.max(1, maxBytes);
+        ByteBuffer buffer = ByteBuffer.allocate(limit);
+        try (com.google.cloud.ReadChannel reader = blob.reader()) {
+            while (buffer.hasRemaining()) {
+                int read = reader.read(buffer);
+                if (read <= 0) break;
+            }
+        }
+        int totalRead = buffer.position();
+        return Optional.of(Arrays.copyOf(buffer.array(), totalRead));
     }
 
     private Optional<String> resolveExistingRawPdfKey(Long fileId, String educationLevel, String safeFileName) {

@@ -59,6 +59,28 @@ public interface MaterialBlobStore {
     }
 
     /**
+     * Ký V4 Signed PUT URL cho phép client đẩy tệp PDF gốc trực tiếp lên kho lưu trữ (GCS).
+     */
+    default Optional<String> generateRawPdfUploadSignedUrl(
+            Long fileId, String educationLevel, String contentType, long ttlMinutes) {
+        return Optional.empty();
+    }
+
+    /**
+     * Đọc tối đa maxBytes byte đầu tiên của tệp PDF gốc để xác thực magic bytes (%PDF-) mà không tải cả tệp vào RAM.
+     */
+    default Optional<byte[]> readRawPdfHeaderBytes(
+            Long fileId, String educationLevel, String safeFileName, int maxBytes) throws IOException {
+        Optional<byte[]> all = loadRawPdf(fileId, educationLevel, safeFileName);
+        if (all.isEmpty()) return Optional.empty();
+        byte[] bytes = all.get();
+        int len = Math.min(bytes.length, Math.max(0, maxBytes));
+        byte[] head = new byte[len];
+        System.arraycopy(bytes, 0, head, 0, len);
+        return Optional.of(head);
+    }
+
+    /**
      * Xóa toàn bộ blob liên quan tới một MaterialFile (raw/{level}/{fileId}/ và pages/{level}/{fileId}/).
      */
     void deleteFileBlobs(Long fileId, String educationLevel);
