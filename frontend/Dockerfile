@@ -1,4 +1,4 @@
-FROM ghcr.io/cirruslabs/flutter:stable AS build
+FROM ghcr.io/adrianjagielak/flutter:3.50.3 AS build
 WORKDIR /app
 
 ARG DEMO_MODE=false

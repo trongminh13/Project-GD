@@ -12,8 +12,9 @@ import 'package:ashadeep/features/student/screens/student_book_reader_screen.dar
 
 class StudentBookDetailScreen extends StatefulWidget {
   final Map<String, dynamic> data;
+  final bool? demoMode;
 
-  const StudentBookDetailScreen({super.key, required this.data});
+  const StudentBookDetailScreen({super.key, required this.data, this.demoMode});
 
   @override
   State<StudentBookDetailScreen> createState() =>
@@ -218,8 +219,11 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
     final targetPage = page ?? _lastReadPage;
     final returnedPage = await Navigator.of(context).push<int>(
       MaterialPageRoute(
-        builder: (_) =>
-            StudentBookReaderScreen(data: widget.data, initialPage: targetPage),
+        builder: (_) => StudentBookReaderScreen(
+          data: widget.data,
+          initialPage: targetPage,
+          demoMode: widget.demoMode,
+        ),
       ),
     );
 

@@ -1,3 +1,25 @@
+## [2026-12-21 10:05] A1 reader: không fallback mock cho sách thật + lỗi trang có Thử lại
+- Phạm vi: `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/core/page_flip/page_image_window.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/core/widgets/material_card.dart`, `frontend/test/widgets/student_book_reader_a1_test.dart`, `frontend/test/widgets/student_book_reader_test.dart`, `frontend/test/widgets/material_card_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`, chạy tại `Project-GD/frontend` với `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost`.
+- Lệnh đã chạy và kết quả:
+  - `grep -RIn "useDemoFallback\|FeatureFlags" frontend/lib/features/student/screens/student_book_reader_screen.dart frontend/lib/core/page_flip/material_pdf_page_image_source.dart frontend/lib/features/student | head -30` — Đạt (kiểm tra) — không có `FeatureFlags.useDemoFallback` trong 2 file luồng đọc sách; chỉ còn ở các màn/tab student khác.
+  - `grep -RIn "DEMO_MODE" .github/workflows vercel.json frontend/vercel.json` + đọc `.github/workflows/deploy.yml` — Đạt (kiểm tra) — GH Pages build: `flutter build web --base-href "/Project-GD/" --release -O4 --dart-define=API_BASE_URL=${{ secrets.API_BASE_URL }}` (không truyền `DEMO_MODE=true`); không tìm thấy `vercel.json`/`frontend/vercel.json` trong repo.
+  - `flutter analyze` (sau sửa A1) — Đạt — `No issues found! (ran in 7.2s)` (log `/tmp/opencode/qa_a1_analyze2.log`).
+  - `flutter test test/widgets/student_book_reader_a1_test.dart` — Đạt — `00:01 +5: All tests passed!` (log `/tmp/opencode/qa_a1_newtest.log`).
+  - `flutter test test/core/page_flip` — Đạt — `00:03 +42: All tests passed!` (log `/tmp/opencode/qa_a1_pageflip.log`).
+  - `flutter analyze` (sau chỉnh test/plumbing theo scope duyệt) — Thất bại trung gian do lỗi cú pháp trong `test/widgets/material_card_test.dart` khi chỉnh sửa; đã sửa ngay trong cùng scope — sau đó PASS `No issues found! (ran in 6.0s)` (log `/tmp/opencode/qa_a1_fix_analyze2.log`).
+  - `flutter test test/widgets/student_book_reader_a1_test.dart test/widgets/student_book_reader_test.dart test/widgets/material_card_test.dart test/core/page_flip` — Đạt — `00:08 +59: All tests passed!` (log `/tmp/opencode/qa_a1_fix_related2.log`).
+  - `flutter test` (full) — Đạt — `01:49 +427: All tests passed!` (log `/tmp/opencode/qa_a1_fix_full.log`).
+- Yêu cầu → test:
+  - Sách thật (`demoMode=false`, mặc định `ApiConstants.isDemoMode`) không fallback mock khi lỗi/thiếu file → `student_book_reader_a1_test.dart` (“real book: thiếu fileId thì báo lỗi, không fallback mock”, “real book lỗi tải trang: không mock, retry gọi lại và thành công”).
+  - `Thử lại` gọi lại thật, không cache lỗi; lỗi network/CORS web log “network/CORS (không xác định)”, chỉ gán 401/403/404 khi có status → `MaterialPdfPageImageSource` ném `BookPageLoadException` phân loại; `PageImageWindow.retry()` + UI `Thử lại` (3D/zoom); test retry PASS.
+  - Thiếu metadata chương ở sách thật hiển thị `"Chưa có dữ liệu"` (không bịa) → `student_book_reader_a1_test.dart` PASS.
+  - `demoMode=true` vẫn render mock → `student_book_reader_a1_test.dart` PASS; test reader/material cũ được cập nhật truyền `demoMode:true` cho kịch bản fixture mock (không nới expectation nội dung/điều hướng).
+- Lỗi hoặc cảnh báo mới: Không (analyze cuối PASS). Lỗi cú pháp trung gian trong test đã sửa và xác nhận bằng analyze/test.
+- Chưa kiểm chứng: Repro “đẩy sách từ role giáo viên bị lỗi” (chưa có bước/status/log); Vercel production DEMO_MODE (không có config trong repo); CORS thực tế GCS bucket bằng `curl -I` + backup cors config (cần quyền/env); Cloudflare tunnel/rate limit/DB bind; runtime Android/iOS device QA; hành vi signed-url thật ngoài test (test env mock HTTP => 400).
+- Mục theo dõi (chưa xử lý, scope riêng): `frontend/test/widgets/student_tabs_consistency_test.dart:118` và `frontend/test/features/parent/parent_screens_test.dart:223,267` (rủi ro biên thời gian); đề xuất tiêm clock cho `StudentTimetableTab`.
+- Kết luận: Đạt (A1 + test regression theo scope duyệt). Không commit/push/merge.
+
 ## [2026-12-18 17:19] Luôn hiển thị nút điền nhanh tài khoản trên LoginScreen
 - Phạm vi: `frontend/lib/features/auth/screens/login_screen.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`.
