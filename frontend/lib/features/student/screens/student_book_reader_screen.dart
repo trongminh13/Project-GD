@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
+import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
+import 'package:ashadeep/core/widgets/app_error_presentation.dart';
+import 'package:ashadeep/core/widgets/app_status_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
@@ -9,6 +12,7 @@ import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:ashadeep/core/page_flip/page_flip_view.dart';
 import 'package:ashadeep/core/page_flip/material_pdf_page_image_source.dart';
 import 'package:ashadeep/core/page_flip/book_mock_content_provider.dart';
+import 'package:ashadeep/features/auth/screens/login_screen.dart';
 
 class StudentBookReaderScreen extends StatefulWidget {
   final Map<String, dynamic> data;
@@ -435,7 +439,45 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
     );
   }
 
-  Widget _buildPageError(int pageNum, {required VoidCallback onRetry}) {
+  Future<void> _reloginFromReader() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
+  Widget _buildPageError(
+    int pageNum, {
+    required VoidCallback onRetry,
+    Object? error,
+  }) {
+    final presentation = mapErrorPresentation(error);
+    if (presentation != null) {
+      // 401/423 là hộp thoại chặn; 403/404 dùng nút "Quay lại" đúng nghĩa.
+      final VoidCallback onAction = switch (errorStatusCode(error)) {
+        401 => () =>
+            showSessionExpiredDialog(context, onReLogin: _reloginFromReader),
+        423 => () => showAccountLockedDialog(context),
+        _ => () => Navigator.of(context).pop(),
+      };
+      return SizedBox(
+        height: 480,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: AppStatusCard(
+              title: presentation.title,
+              message: presentation.message,
+              tone: presentation.tone,
+              actionLabel: presentation.actionLabel,
+              actionIcon: errorActionIcon(presentation),
+              onRetry: onAction,
+            ),
+          ),
+        ),
+      );
+    }
     final textColor = _isDarkMode ? Colors.grey[300] : AppColors.textSub;
     return SizedBox(
       height: 480,
@@ -497,14 +539,14 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
           _zoomFailedPages.remove(pageNum);
           _zoomRetryVersion++;
         });
-      });
+      }, error: null);
     } else if (_zoomFailedPages.contains(pageNum)) {
       content = _buildPageError(pageNum, onRetry: () {
         setState(() {
           _zoomFailedPages.remove(pageNum);
           _zoomRetryVersion++;
         });
-      });
+      }, error: null);
     } else {
       final pageUrl =
           '${ApiConstants.baseUrl}/materials/files/$fileId/pages/$pageNum?dpi=115&_r=$_zoomRetryVersion';
@@ -820,8 +862,12 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         : const Color(0xFFF8F9FA),
                     shadow: true,
                     hintOnOpen: true,
-                    errorBuilder: (context, pageIndex, retry) {
-                      return _buildPageError(pageIndex + 1, onRetry: retry);
+                    detailedErrorBuilder: (context, pageIndex, error, retry) {
+                      return _buildPageError(
+                        pageIndex + 1,
+                        onRetry: retry,
+                        error: error,
+                      );
                     },
                     onPageChanged: (pageIndex) {
                       setState(() {

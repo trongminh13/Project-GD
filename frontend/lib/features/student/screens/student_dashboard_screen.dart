@@ -59,6 +59,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   bool _hasMaterialsError = false;
   bool _hasNoticesError = false;
 
+  /// Ngoại lệ gốc của từng vùng, dùng để hiện đúng 401/403/404/423.
+  /// Demo fallback vẫn giữ hành vi cũ: có dữ liệu giả thì không hiện lỗi.
+  Object? _homeworkError;
+  Object? _materialsError;
+  Object? _noticesError;
+  Object? _marksError;
+
   // Dữ liệu từ Backend
   Map<String, dynamic>? _profile;
   List<Map<String, dynamic>> _attendance = [];
@@ -246,7 +253,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['educationLevel'],
     );
     if (mounted) {
-      setState(() => _hasMarksError = false);
+      setState(() {
+        _hasMarksError = false;
+        _marksError = null;
+      });
     }
     try {
       final futures = await Future.wait([
@@ -269,18 +279,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     ? _getAdaptiveMockMarkbook()
                     : mb);
           _hasMarksError = false;
+          _marksError = null;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         if (FeatureFlags.useDemoFallback) {
           _marks = _getAdaptiveMockMarks(level);
           _markbook = _getAdaptiveMockMarkbook();
           _hasMarksError = false;
+          _marksError = null;
         } else {
           _markbook = null;
           _hasMarksError = true;
+          _marksError = e;
         }
       });
     }
@@ -291,7 +304,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['grade'],
       _profile?['educationLevel'],
     );
-    setState(() => _hasHomeworkError = false);
+    setState(() {
+      _hasHomeworkError = false;
+      _homeworkError = null;
+    });
     try {
       final hw = await _homeworkService.getStudentAssignments();
       if (mounted) {
@@ -304,17 +320,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             _homework = [];
           }
           _hasHomeworkError = false;
+          _homeworkError = null;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           if (FeatureFlags.useDemoFallback) {
             _homework = _getAdaptiveMockHomework(level);
             _hasHomeworkError = false;
+            _homeworkError = null;
           } else {
             _homework = [];
             _hasHomeworkError = true;
+            _homeworkError = e;
           }
         });
       }
@@ -326,7 +345,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['grade'],
       _profile?['educationLevel'],
     );
-    setState(() => _hasMaterialsError = false);
+    setState(() {
+      _hasMaterialsError = false;
+      _materialsError = null;
+    });
     try {
       final results = await Future.wait([
         _portalService.getMyMaterials(),
@@ -353,17 +375,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             _materials = [];
           }
           _hasMaterialsError = false;
+          _materialsError = null;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           if (FeatureFlags.useDemoFallback) {
             _materials = _getAdaptiveMockMaterials(level);
             _hasMaterialsError = false;
+            _materialsError = null;
           } else {
             _materials = [];
             _hasMaterialsError = true;
+            _materialsError = e;
           }
         });
       }
@@ -375,7 +400,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _profile?['grade'],
       _profile?['educationLevel'],
     );
-    setState(() => _hasNoticesError = false);
+    setState(() {
+      _hasNoticesError = false;
+      _noticesError = null;
+    });
     try {
       final list = await _portalService.getMyNotices();
       if (mounted) {
@@ -388,17 +416,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             _notices = [];
           }
           _hasNoticesError = false;
+          _noticesError = null;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           if (FeatureFlags.useDemoFallback) {
             _notices = _getAdaptiveMockNotices(level);
             _hasNoticesError = false;
+            _noticesError = null;
           } else {
             _notices = [];
             _hasNoticesError = true;
+            _noticesError = e;
           }
         });
       }
@@ -1536,6 +1567,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           materials: _materials,
           hasHomeworkError: _hasHomeworkError,
           hasMaterialsError: _hasMaterialsError,
+          homeworkError: _homeworkError,
+          materialsError: _materialsError,
           onRefresh: _loadAllData,
           onRetryHomework: _loadHomework,
           onRetryMaterials: _loadMaterials,
@@ -1569,6 +1602,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           materials: _materials,
           selectedSubjectFilter: _selectedSubjectFilter,
           hasError: _hasMaterialsError,
+          error: _materialsError,
           onRefresh: _loadAllData,
           onRetry: _loadMaterials,
           onSubjectFilterChanged: (subj) =>
@@ -1580,13 +1614,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           todoHomework: _todoHomework,
           submittedHomework: _submittedHomework,
           hasError: _hasHomeworkError,
+          error: _homeworkError,
           onRefresh: _loadAllData,
           onRetry: _loadHomework,
           onOpenTakeHomework: _onOpenTakeHomework,
           onOpenHomeworkResult: _onOpenHomeworkResult,
         );
       case 4:
-        return _buildMarksTab();
+        return _buildMarksTab(error: _marksError);
       case 5:
         return StudentNoticesTab(
           profile: _profile,
@@ -1594,6 +1629,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           unreadCount: _unreadNoticesCount,
           selectedAudience: _selectedNoticeAudience,
           hasError: _hasNoticesError,
+          error: _noticesError,
           onRefresh: _loadAllData,
           onRetry: _loadNotices,
           onAudienceChanged: (aud) =>
@@ -1636,9 +1672,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     }
   }
 
-  Widget _buildMarksTab() {
+  Widget _buildMarksTab({Object? error}) {
     final markbook = _markbook;
     if (markbook == null) {
+      // Nếu có error từ dashboard (401/403/404/423), hiện card lỗi ngay.
+      if (error != null) {
+        return Center(
+          child: AppCardErrorWithRetry(
+            title: 'Không thể tải học bạ',
+            onRetry: _loadMarks,
+            error: error,
+          ),
+        );
+      }
       // Không có học bạ thật: phân biệt lỗi request với chưa có dữ liệu, và
       // không dựng học bạ mô phỏng ngoài chế độ demo.
       return RefreshIndicator(

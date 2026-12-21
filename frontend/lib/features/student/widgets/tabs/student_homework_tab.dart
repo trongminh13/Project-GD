@@ -14,6 +14,7 @@ class StudentHomeworkTab extends StatelessWidget {
   final List<dynamic> todoHomework;
   final List<dynamic> submittedHomework;
   final bool hasError;
+  final Object? error;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
   final ValueChanged<dynamic> onOpenTakeHomework;
@@ -25,6 +26,7 @@ class StudentHomeworkTab extends StatelessWidget {
     required this.todoHomework,
     required this.submittedHomework,
     required this.hasError,
+    this.error,
     required this.onRefresh,
     required this.onRetry,
     required this.onOpenTakeHomework,
@@ -79,6 +81,7 @@ class StudentHomeworkTab extends StatelessWidget {
             AppCardErrorWithRetry(
               title: 'Không thể tải danh sách bài tập',
               onRetry: onRetry,
+              error: error,
             )
           else
             LayoutBuilder(

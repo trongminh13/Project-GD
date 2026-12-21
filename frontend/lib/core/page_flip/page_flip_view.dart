@@ -56,6 +56,7 @@ class PageFlipView extends StatefulWidget {
     this.semanticsLabel,
     this.loadingBuilder,
     this.errorBuilder,
+    this.detailedErrorBuilder,
   }) : assert(pageCount > 0);
 
   final int pageCount;
@@ -95,6 +96,14 @@ class PageFlipView extends StatefulWidget {
 
   /// Hiện khi tải trang thất bại. Nhận page index (0-based) và callback thử lại.
   final Widget Function(BuildContext context, int pageIndex, VoidCallback retry)? errorBuilder;
+
+  /// Hiện khi tải trang thất bại kèm đối tượng lỗi gốc (phân loại 401/403/404/423).
+  final Widget Function(
+    BuildContext context,
+    int pageIndex,
+    Object? error,
+    VoidCallback retry,
+  )? detailedErrorBuilder;
 
   @override
   State<PageFlipView> createState() => _PageFlipViewState();
@@ -483,6 +492,15 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
                           builder: (context, _) {
                             if (window.imageOf(_front) != null) return const SizedBox.shrink();
                             if (window.isFailed(_front)) {
+                              final detailed = widget.detailedErrorBuilder;
+                              if (detailed != null) {
+                                return detailed(
+                                  context,
+                                  _front,
+                                  window.errorOf(_front),
+                                  () => window.retry(_front),
+                                );
+                              }
                               final builder = widget.errorBuilder;
                               if (builder != null) {
                                 return builder(

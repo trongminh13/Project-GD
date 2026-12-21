@@ -33,6 +33,8 @@ class StudentHomeTab extends StatelessWidget {
   final List<dynamic> materials;
   final bool hasHomeworkError;
   final bool hasMaterialsError;
+  final Object? homeworkError;
+  final Object? materialsError;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetryHomework;
   final VoidCallback onRetryMaterials;
@@ -56,6 +58,8 @@ class StudentHomeTab extends StatelessWidget {
     required this.materials,
     required this.hasHomeworkError,
     required this.hasMaterialsError,
+    this.homeworkError,
+    this.materialsError,
     required this.onRefresh,
     required this.onRetryHomework,
     required this.onRetryMaterials,
@@ -394,6 +398,7 @@ class StudentHomeTab extends StatelessWidget {
                       AppCardErrorWithRetry(
                         title: 'Không thể tải sách đọc mới',
                         onRetry: onRetryMaterials,
+                        error: materialsError,
                       )
                     else if (materials.isEmpty)
                       const AppEmptyCard(
@@ -436,6 +441,7 @@ class StudentHomeTab extends StatelessWidget {
                       AppCardErrorWithRetry(
                         title: 'Không thể tải bài tập về nhà',
                         onRetry: onRetryHomework,
+                        error: homeworkError,
                       )
                     else if (todoHomework.isEmpty)
                       const AppEmptyCard(

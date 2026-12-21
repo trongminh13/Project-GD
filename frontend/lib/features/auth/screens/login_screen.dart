@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/widgets/app_brand_logo.dart';
+import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_portal_landing.dart';
@@ -148,6 +149,15 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } else {
       if (!mounted) return;
+      if (result['locked'] == true) {
+        // 423: hộp thoại chuyên biệt, không đổ vào inline banner dùng cho
+        // sai thông tin thường. CTA mở hotline có sẵn của sản phẩm.
+        showAccountLockedDialog(
+          context,
+          detailMessage: result['message']?.toString(),
+        );
+        return;
+      }
       _updateUi(() {
         _loginErrorMessage = result['message'] ?? 'Đăng nhập không thành công';
       });

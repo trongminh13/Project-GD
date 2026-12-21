@@ -22,6 +22,9 @@ class AppStatusCard extends StatelessWidget {
     this.palette,
     this.onRetry,
     this.retryLabel = 'Thử lại',
+    this.actionLabel,
+    this.actionIcon,
+    this.showMascot = true,
     this.mascotOnRight = false,
     this.level = EducationLevel.secondary,
   });
@@ -35,6 +38,15 @@ class AppStatusCard extends StatelessWidget {
 
   final VoidCallback? onRetry;
   final String retryLabel;
+
+  /// Nhãn nút hành động. Khi null dùng [retryLabel] để giữ caller/test cũ.
+  final String? actionLabel;
+
+  /// Biểu tượng nút hành động. Khi null dùng biểu tượng Thử lại.
+  final IconData? actionIcon;
+
+  /// Ẩn hẳn mascot trong hộp thoại chặn; inline vẫn giữ mặc định.
+  final bool showMascot;
   final bool mascotOnRight;
 
   /// Cấp học dùng cho [AppTypography]. Mặc định trung tính (Cấp 2).
@@ -85,7 +97,8 @@ class AppStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = _accentOf(context);
-    final mascot = _buildMascot(context);
+    final mascot = showMascot ? _buildMascot(context) : const SizedBox.shrink();
+    final buttonLabel = actionLabel ?? retryLabel;
 
     final textBlock = Column(
       mainAxisSize: MainAxisSize.min,
@@ -119,9 +132,9 @@ class AppStatusCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               minimumSize: const Size(88, 44),
             ),
-            icon: const Icon(Icons.refresh_rounded, size: 18),
+            icon: Icon(actionIcon ?? Icons.refresh_rounded, size: 18),
             label: Text(
-              retryLabel,
+              buttonLabel,
               style: AppTypography.button(
                 level,
                 fontSize: 14,
@@ -142,6 +155,9 @@ class AppStatusCard extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          if (!showMascot) {
+            return Center(child: textBlock);
+          }
           if (constraints.maxWidth < _compactWidth) {
             return Column(
               mainAxisSize: MainAxisSize.min,

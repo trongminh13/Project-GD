@@ -12,6 +12,7 @@ class StudentNoticesTab extends StatelessWidget {
   final int unreadCount;
   final String selectedAudience;
   final bool hasError;
+  final Object? error;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
   final ValueChanged<String> onAudienceChanged;
@@ -24,6 +25,7 @@ class StudentNoticesTab extends StatelessWidget {
     required this.unreadCount,
     required this.selectedAudience,
     required this.hasError,
+    this.error,
     required this.onRefresh,
     required this.onRetry,
     required this.onAudienceChanged,
@@ -157,6 +159,7 @@ class StudentNoticesTab extends StatelessWidget {
             AppCardErrorWithRetry(
               title: 'Không thể tải thông báo',
               onRetry: onRetry,
+              error: error,
             )
           else if (filtered.isEmpty)
             const AppEmptyCard(
