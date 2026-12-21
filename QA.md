@@ -1,3 +1,53 @@
+## [2026-12-21 17:05] Cập nhật README hướng dẫn kết nối lại Vercel với Backend qua Docker GCS + Cloudflare Tunnel
+- Phạm vi: `README.md`, `QA.md`.
+- Môi trường: Linux local (Tầng 1 — tài liệu).
+- Lệnh đã chạy và kết quả:
+  - `git diff --check README.md` — Đạt — không có lỗi khoảng trắng; rà soát thủ công không chứa mật khẩu, API key hay token.
+- Yêu cầu → test:
+  - Bổ sung hướng dẫn 4 bước chạy lại Docker GCS + `cloudflared` + cập nhật `API_BASE_URL` + Redeploy Vercel → kiểm tra trực tiếp nội dung và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Không áp dụng (chỉ sửa tài liệu).
+- Kết luận: Đạt
+
+## [2026-12-21 17:01] Cập nhật snippet tech_lab_game_view.dart theo material_ui và assetPath thật
+- Phạm vi: `game/game-tech/flutter_integration/tech_lab_game_view.dart`, `QA.md`.
+- Môi trường: Linux local.
+- Lệnh đã chạy và kết quả:
+  - Không chạy `flutter analyze` trên thư mục này vì `game/game-tech/flutter_integration/` là template snippet không có `pubspec.yaml` riêng; bản game thật đã nằm ở `frontend/assets/games/tech-lab/index.html`.
+- Yêu cầu → test:
+  - Đổi `package:flutter/material.dart` sang `package:material_ui/material_ui.dart` và `assetPath` sang `assets/games/tech-lab/index.html` → kiểm tra diff trực tiếp.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Biên dịch runtime snippet này ngoài `frontend/` (cần copy vào `frontend/lib/` nếu tích hợp chính thức).
+- Kết luận: Đạt (template snippet)
+
+## [2026-12-21 16:56] Sửa lỗi chặn build detailedErrorBuilder và lỗi gán null trong StudentDashboardScreen (Phase 1+2)
+- Phạm vi: `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze ...` (13 file Phase 1+2) — Chưa kiểm chứng — bị hủy do hệ thống/server restart giữa chừng (2 lần liên tiếp với cả lệnh rút gọn `--no-pub` 3 file).
+- Yêu cầu → test:
+  - Bổ sung `detailedErrorBuilder` vào `PageFlipView` (dùng `window.errorOf(_front)`, fallback về `errorBuilder`) → đã sửa mã nguồn, chờ chạy lại `flutter analyze` và `student_book_reader_a1_test.dart`.
+  - Truyền đúng exception `e` cho `_marksError`, `_homeworkError`, `_materialsError`, `_noticesError` trong các khối `catch` của `StudentDashboardScreen` → đã sửa mã nguồn, chờ chạy lại test.
+- Lỗi hoặc cảnh báo mới: Chưa xác định (do môi trường test bị restart).
+- Chưa kiểm chứng: `flutter analyze` và `flutter test` cho `api_client_test.dart`, `app_status_card_test.dart`, `student_book_reader_a1_test.dart`, `core/page_flip` do môi trường thực thi bị restart liên tục làm gián đoạn lệnh kiểm thử (Quy tắc 9 & 12).
+- Kết luận: Chưa đạt (chưa kiểm chứng đầy đủ do môi trường bị gián đoạn; mã nguồn đã sửa xong đúng phạm vi).
+
+## [2026-12-21 16:18] Sửa cache Nginx cho bundle Flutter Web (main.dart.js ETag revalidation) tránh dính API_BASE_URL cũ 7 ngày
+- Phạm vi: `frontend/nginx.conf`, `QA.md`.
+- Môi trường: Linux local, Docker `project-gd-frontend-1` (`nginx:alpine` trên cổng `8081`).
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build frontend` — Đạt — rebuild & recreate thành công trong 2m20s.
+  - `docker exec project-gd-frontend-1 nginx -t` — Đạt — `syntax is ok / test is successful`.
+  - `curl -s -I http://localhost:8081/main.dart.js` — Đạt — `HTTP/1.1 200 OK`, `ETag: "6b28ee90-480979"`, `Cache-Control: no-cache, must-revalidate`.
+  - `curl -s -I -H "If-None-Match: $ETAG" http://localhost:8081/main.dart.js` — Đạt — `HTTP/1.1 304 Not Modified` (không phải tải lại 1.3MB khi code chưa đổi).
+  - `curl -s -I http://localhost:8081/favicon.png` & `/manifest.json` — Đạt — `favicon.png` giữ `public, max-age=604800` (7 ngày); `manifest.json` trả `no-store, no-cache, must-revalidate`.
+  - `curl -X POST http://localhost:8081/api/auth/signin` (`T001`) — Đạt — `HTTP 200`.
+- Yêu cầu → test:
+  - Tránh trình duyệt giữ `main.dart.js` cũ (`API_BASE_URL=""`) 7 ngày gây lỗi `405 POST /auth/signin` trên `localhost:8081`, đồng thời không gây tải lại nặng khi chưa có bản build mới → kiểm chứng bằng `HEAD`, `If-None-Match` (`304 Not Modified`) và `nginx -t`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Trên tab Edge đã mở từ trước khi sửa (cần bấm `Ctrl + Shift + R` đúng 1 lần đầu tiên để hết hạn `max-age=604800` đã lưu từ lần trước).
+- Kết luận: Đạt
+
 ## [2026-12-21 15:19] Component cảnh báo kèm linh vật AppStatusCard (Hallmark, không migrate caller)
 - Phạm vi: `frontend/lib/core/intro/book_mascot_painter.dart`, `frontend/lib/core/widgets/app_status_card.dart` (mới), `frontend/lib/core/widgets/app_card_error_with_retry.dart`, `frontend/test/core/intro/book_mascot_painter_test.dart`, `frontend/test/core/widgets/app_status_card_test.dart` (mới), `QA.md`.
 - Môi trường: Linux local, Flutter 3.47.6 stable (Dart 3.13.5), target `frontend/`, không Docker/browser. Repo không có Section B `AGENTS.md`; dùng bộ lệnh `flutter analyze` + `flutter test` đã thiết lập ở các đợt trước.

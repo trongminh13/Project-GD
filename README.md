@@ -110,8 +110,29 @@ docker compose --env-file .env.docker down
 Chạy Docker + GCS:
 ```bash
 cd /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD
-docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.gcs.yml up --build
+docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build
 ```
+
+### Kết nối lại Vercel với Backend sau khi đóng hết Terminal (Docker GCS + Cloudflare Tunnel)
+
+Khi tắt hết các cửa sổ terminal, Docker vẫn có thể chạy ngầm (nếu chưa tắt máy), nhưng Cloudflare Quick Tunnel sẽ dừng và cấp URL mới ở lần chạy sau. Làm đúng 4 bước dưới đây để bản Web trên Vercel kết nối lại được Backend:
+
+1. **Đảm bảo Docker Backend (chế độ GCS) đang chạy:**
+   ```bash
+   cd /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD
+   docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d
+   ```
+2. **Mở lại Cloudflare Tunnel (giữ nguyên cửa sổ terminal này, không đóng):**
+   ```bash
+   cloudflared tunnel --url http://127.0.0.1:8080
+   ```
+   Copy URL dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`.
+   *(Hoặc chạy ngầm để đóng được terminal: `nohup cloudflared tunnel --url http://127.0.0.1:8080 > /tmp/cloudflared.log 2>&1 &` rồi xem URL trong `/tmp/cloudflared.log`).*
+3. **Cập nhật `API_BASE_URL` trên Vercel:**
+   - Vào **Vercel Dashboard** → project → **Settings** → **Environment Variables**.
+   - Sửa `API_BASE_URL` thành `https://<tên-ngẫu-nhiên>.trycloudflare.com/api` *(bắt buộc có `/api` ở cuối)*.
+4. **Redeploy trên Vercel:**
+   - Vào tab **Deployments** → `...` ở bản deploy mới nhất → **Redeploy** (hoặc `git push` lên nhánh `main` nếu có code mới) để `flutter build web` nạp URL mới.
 
 ## Chạy local (không Docker)
 
