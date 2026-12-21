@@ -54,7 +54,7 @@ jobs:
         working-directory: frontend
 
       - name: Build Flutter Web
-        run: flutter build web --base-href "/Project-GD/" --release -O4 --dart-define=API_BASE_URL=https://dis-camp-upgrades-contractors.trycloudflare.com/api
+        run: flutter build web --base-href "/Project-GD/" --release -O4 --dart-define=API_BASE_URL=${{ secrets.API_BASE_URL }}
         working-directory: frontend
 
       - name: Setup Pages

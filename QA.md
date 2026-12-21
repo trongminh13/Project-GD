@@ -54,6 +54,23 @@
 - Chưa kiểm chứng: Build thực tế qua Xcode (`flutter build ios`) do môi trường Linux không có macOS/Xcode, và hiển thị runtime trên thiết bị vật lý Android 12+ / iOS SpringBoard.
 - Kết luận: Đạt
 
+## [2026-12-21 09:21] Fix CI flake student_timetable_lesson_card_test (weekOffset)
+- Phạm vi: `frontend/test/widgets/student_timetable_lesson_card_test.dart` (thêm `int weekOffset = 0` cho `pumpTimetable`, truyền `weekOffset` vào `StudentTimetableTab`, test "desktop tách 2 vùng: giáo viên và phòng học luôn hiện" gọi `weekOffset: -1`); cập nhật `QA.md`. Không sửa production code, không sửa test khác.
+- Môi trường: Linux local (Fedora 45), Flutter `3.47.6` / Dart `3.13.5`, target test local.
+- Lệnh đã chạy và kết quả:
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter analyze` — Đạt — `No issues found! (ran in 7.7s)` (log `/tmp/opencode/qa_timetable_ci_analyze.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_timetable_lesson_card_test.dart` — Đạt — `00:02 +6: All tests passed!` (log `/tmp/opencode/qa_timetable_ci_target_test.log`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` — Đạt — `01:36 +422: All tests passed!` (log `/tmp/opencode/qa_timetable_ci_full_test.log`).
+- Yêu cầu → test:
+  - CI fail do `DateTime.now()` + `weekOffset: 0` làm status không còn "Đã hoàn thành" khi chạy Thứ Hai trước 09:35 UTC → cố định `weekOffset: -1` cho case này (`_lessonStatus` trả `completed` khi `weekOffset < 0`) → test file PASS, full suite PASS.
+- Lỗi hoặc cảnh báo mới: Không có.
+- Theo dõi/rủi ro còn lại:
+  - `frontend/test/widgets/student_tabs_consistency_test.dart:118` dùng `DateTime.now()` để tính Monday label với `weekOffset: 0` (rủi ro biên nhỏ quanh nửa đêm/đổi tuần).
+  - `frontend/test/features/parent/parent_screens_test.dart:223,267` dùng `DateTime.now()` dựng tháng mock (rủi ro biên nhỏ cuối/tháng).
+  - Đề xuất scope riêng: tiêm clock/`now` vào `StudentTimetableTab` để test deterministic cho cả trạng thái "Đang diễn ra"/"Sắp diễn ra" (cần phê duyệt vì chạm production code).
+- Chưa kiểm chứng: CI runner thực tế sau merge; runtime device iOS/Android như các entry trước.
+- Kết luận: Đạt. Chưa commit/push/merge.
+
 ## [2026-12-18 14:05] Dọn ảnh thừa trước commit
 - Phạm vi: di chuyển 2 file untracked `frontend/assets/branding/College Logo.jpg` (10.7K) và `images/milaoktasafitri-fireflies-9945302.jpg` (844K) sang `/tmp/opencode/trash/`; cập nhật `QA.md`. Không xóa thư mục `images/` (code còn trỏ `images/school.jpg`, `images/bg_*.jpg`); giữ `frontend/assets/branding/app_logo.png` (pubspec `image_path`) và 3 PNG branding mới. Rollback: move ngược 2 file từ `/tmp/opencode/trash/` về đường dẫn cũ.
 - Môi trường: Linux local (Fedora 45), Flutter `3.47.6` / Dart `3.13.5`, JDK 17, Gradle `9.3.1`, AGP `8.11.1`, KGP `2.2.20`.
