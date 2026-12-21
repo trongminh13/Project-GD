@@ -1,3 +1,16 @@
+## [2026-12-18 17:19] Luôn hiển thị nút điền nhanh tài khoản trên LoginScreen
+- Phạm vi: `frontend/lib/features/auth/screens/login_screen.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` — Đạt — `No issues found! (ran in 11.4s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart --reporter compact` — Đạt — `00:44 +23: All tests passed!`.
+  - `git diff --check` — Đạt — không có lỗi khoảng trắng.
+- Yêu cầu → test:
+  - Luôn hiển thị 4 nút điền nhanh tài khoản (`HS Cấp 1`, `HS Cấp 2`, `HS Cấp 3`, `Giáo viên`) trên `LoginScreen` ngay cả khi build Release với `API_BASE_URL` (không bật `DEMO_MODE`) → `flutter analyze` `0 issues` + `responsive_layout_test.dart` (`23/23 PASS`, có test tap nút `HS Cấp 1` & submit).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Build `flutter build web --release --dart-define=API_BASE_URL=...` trên Vercel và thao tác bấm nút điền nhanh trực tiếp trên trình duyệt sau khi deploy.
+- Kết luận: Đạt
+
 ## [2026-12-18 16:02] Cập nhật API_BASE_URL cho GitHub Pages deploy.yml
 - Phạm vi: `.github/workflows/deploy.yml`, `QA.md`.
 - Môi trường: Linux local, Python 3 (`yaml.safe_load`), Git.

@@ -13,8 +13,6 @@ import 'package:ashadeep/features/auth/widgets/web_portal_landing.dart';
 import 'package:ashadeep/features/admin/screens/dashboard_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_dashboard_screen.dart';
 import 'package:ashadeep/features/parent/screens/parent_dashboard_screen.dart';
-import 'package:ashadeep/utils/constants.dart';
-import 'package:ashadeep/core/config/feature_flags.dart';
 
 // Bảng màu đồng bộ thiết kế Canva DAHdA9QWnQw (White & Royal Purple #4B39B5)
 const Color _kPrimaryBlue = Color(0xFF4B39B5); // Tím hoàng gia chủ đạo
@@ -646,81 +644,77 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 18),
 
-            // Thanh chạm điền nhanh tài khoản Demo khi ở môi trường Demo/Web
-            if (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: _kPrimaryBlue.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.touch_app_outlined,
-                          size: 14,
-                          color: _kPrimaryBlue,
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Chạm để điền nhanh tài khoản Demo:',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _kPrimaryBlue,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildDemoChip(
-                          'HS Cấp 1',
-                          'student01',
-                          'student123',
-                          UserRole.student,
-                        ),
-                        _buildDemoChip(
-                          'HS Cấp 2',
-                          'student02',
-                          'student123',
-                          UserRole.student,
-                        ),
-                        _buildDemoChip(
-                          'HS Cấp 3',
-                          'student03',
-                          'student123',
-                          UserRole.student,
-                        ),
-                        _buildDemoChip(
-                          'Giáo viên',
-                          'T001',
-                          'teacher123',
-                          UserRole.teacher,
-                        ),
-                      ],
-                    ),
-                  ],
+            // Thanh chạm điền nhanh tài khoản để đăng nhập nhanh
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _kPrimaryBlue.withValues(alpha: 0.25),
                 ),
               ),
-              const SizedBox(height: 16),
-            ] else ...[
-              const SizedBox(height: 4),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.touch_app_outlined,
+                        size: 14,
+                        color: _kPrimaryBlue,
+                      ),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Chạm để điền nhanh tài khoản Demo:',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _kPrimaryBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _buildDemoChip(
+                        'HS Cấp 1',
+                        'student01',
+                        'student123',
+                        UserRole.student,
+                      ),
+                      _buildDemoChip(
+                        'HS Cấp 2',
+                        'student02',
+                        'student123',
+                        UserRole.student,
+                      ),
+                      _buildDemoChip(
+                        'HS Cấp 3',
+                        'student03',
+                        'student123',
+                        UserRole.student,
+                      ),
+                      _buildDemoChip(
+                        'Giáo viên',
+                        'T001',
+                        'teacher123',
+                        UserRole.teacher,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Inline Error Banner: hiển thị rõ ngay trên Modal và Mobile khi sai thông tin
             if (_loginErrorMessage != null) ...[
