@@ -13,11 +13,13 @@ import 'package:ashadeep/core/page_flip/book_mock_content_provider.dart';
 class StudentBookReaderScreen extends StatefulWidget {
   final Map<String, dynamic> data;
   final int initialPage;
+  final bool? demoMode;
 
   const StudentBookReaderScreen({
     super.key,
     required this.data,
     this.initialPage = 1,
+    this.demoMode,
   });
 
   @override
@@ -36,12 +38,39 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   final Map<int, int> _bookmarkedNoteIds = {};
   bool _isZoomMode = false;
   String? _jwtToken;
+  final Set<int> _zoomFailedPages = <int>{};
+  int _zoomRetryVersion = 0;
 
-  List<Map<String, dynamic>> get _chapters =>
-      BookMockContentProvider.getChapters(widget.data);
+  bool get _demoMode => widget.demoMode ?? ApiConstants.isDemoMode;
 
-  String get _currentChapterTitle =>
-      BookMockContentProvider.resolve(widget.data, _currentPage).chapterTitle;
+  List<Map<String, dynamic>> get _chapters {
+    if (_demoMode) return BookMockContentProvider.getChapters(widget.data);
+    final raw = widget.data['chapters'];
+    if (raw is List) {
+      final items = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((e) => e['title'] != null)
+          .toList();
+      if (items.isNotEmpty) return items;
+    }
+    return const [];
+  }
+
+  String get _currentChapterTitle {
+    if (_demoMode) {
+      return BookMockContentProvider.resolve(widget.data, _currentPage).chapterTitle;
+    }
+    for (final ch in _chapters) {
+      final start = (ch['startPage'] as num?)?.toInt();
+      final end = (ch['endPage'] as num?)?.toInt();
+      if (start != null && end != null && _currentPage >= start && _currentPage <= end) {
+        final title = ch['title']?.toString().trim();
+        if (title != null && title.isNotEmpty) return title;
+      }
+    }
+    return 'Chưa có dữ liệu';
+  }
 
   @override
   void initState() {
@@ -75,10 +104,11 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
 
   void _initPageSource() {
     _pageSource = MaterialPdfPageImageSource(
-      fileId: widget.data['fileId'] ?? (widget.data['id'] == 101 ? 1 : null),
+      fileId: widget.data['fileId'] ?? (_demoMode && widget.data['id'] == 101 ? 1 : null),
       jwtToken: _jwtToken,
       bookData: widget.data,
       isDarkMode: _isDarkMode,
+      demoMode: _demoMode,
     );
   }
 
@@ -174,12 +204,22 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
               ),
               const Divider(height: 1, thickness: 1, color: AppColors.border),
               Expanded(
-                child: ListView.separated(
-                  itemCount: _chapters.length,
-                  separatorBuilder: (context, index) =>
-                      const Divider(height: 1, color: AppColors.border),
-                  itemBuilder: (_, idx) {
-                    final ch = _chapters[idx];
+                child: _chapters.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                            'Chưa có dữ liệu',
+                            style: TextStyle(fontSize: 13, color: AppColors.textSub),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: _chapters.length,
+                        separatorBuilder: (context, index) =>
+                            const Divider(height: 1, color: AppColors.border),
+                        itemBuilder: (_, idx) {
+                          final ch = _chapters[idx];
                     final isCurrent =
                         _currentPage >= ch['startPage'] &&
                         _currentPage <= ch['endPage'];
@@ -395,19 +435,118 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
     );
   }
 
-  Widget _buildPageItem(int pageNum) {
-    final fileId =
-        widget.data['fileId'] ?? (widget.data['id'] == 101 ? 1 : null);
-    final pageUrl = fileId != null
-        ? '${ApiConstants.baseUrl}/materials/files/$fileId/pages/$pageNum?dpi=115'
-        : null;
+  Widget _buildPageError(int pageNum, {required VoidCallback onRetry}) {
+    final textColor = _isDarkMode ? Colors.grey[300] : AppColors.textSub;
+    return SizedBox(
+      height: 480,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_book_outlined, size: 40, color: textColor),
+              const SizedBox(height: 12),
+              Text(
+                'Không thể tải trang $pageNum',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: _isDarkMode ? Colors.white : AppColors.textMain,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Vui lòng kiểm tra kết nối hoặc thử lại.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: textColor),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Thử lại'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
+  void _logZoomPageError(int pageNum, Object error) {
+    debugPrint('[BookReader] zoom page load error page=$pageNum network/CORS (không xác định) error=${error.runtimeType}');
+  }
+
+  Widget _buildPageItem(int pageNum) {
+    final fileId = widget.data['fileId'] ?? (_demoMode && widget.data['id'] == 101 ? 1 : null);
     final paperBg = _isDarkMode
         ? const Color(0xFF1E1E1E)
         : const Color(0xFFFCFBF7);
     final paperBorder = _isDarkMode
         ? const Color(0xFF333333)
         : const Color(0xFFE8E5DD);
+
+    Widget content;
+    if (_demoMode) {
+      content = _buildDigitizedCanvas(pageNum);
+    } else if (fileId == null) {
+      content = _buildPageError(pageNum, onRetry: () {
+        setState(() {
+          _zoomFailedPages.remove(pageNum);
+          _zoomRetryVersion++;
+        });
+      });
+    } else if (_zoomFailedPages.contains(pageNum)) {
+      content = _buildPageError(pageNum, onRetry: () {
+        setState(() {
+          _zoomFailedPages.remove(pageNum);
+          _zoomRetryVersion++;
+        });
+      });
+    } else {
+      final pageUrl =
+          '${ApiConstants.baseUrl}/materials/files/$fileId/pages/$pageNum?dpi=115&_r=$_zoomRetryVersion';
+      content = Image.network(
+        pageUrl,
+        key: ValueKey('book-page-$fileId-$pageNum-$_zoomRetryVersion'),
+        headers: _jwtToken != null ? {'Authorization': 'Bearer $_jwtToken'} : null,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return SizedBox(
+            height: 480,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SpokesSpinner(size: 28, color: AppColors.primary),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Đang tải trang $pageNum...',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          _logZoomPageError(pageNum, error);
+          // Không cache lỗi: cho phép Thử lại gọi lại thật bằng cách đổi key/version.
+          return _buildPageError(pageNum, onRetry: () {
+            setState(() {
+              _zoomFailedPages.remove(pageNum);
+              _zoomRetryVersion++;
+            });
+          });
+        },
+      );
+    }
 
     return InteractiveViewer(
       minScale: 1.0,
@@ -432,45 +571,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                 ),
               ],
             ),
-            child: pageUrl != null
-                ? Image.network(
-                    pageUrl,
-                    headers: _jwtToken != null
-                        ? {'Authorization': 'Bearer $_jwtToken'}
-                        : null,
-                    fit: BoxFit.contain,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return SizedBox(
-                        height: 480,
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SpokesSpinner(
-                                size: 28,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Đang truyền trực tiếp trang $pageNum...',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _isDarkMode
-                                      ? Colors.grey[400]
-                                      : AppColors.textSub,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) {
-                      return _buildDigitizedCanvas(pageNum);
-                    },
-                  )
-                : _buildDigitizedCanvas(pageNum),
+            child: content,
           ),
         ),
       ),
@@ -719,6 +820,9 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         : const Color(0xFFF8F9FA),
                     shadow: true,
                     hintOnOpen: true,
+                    errorBuilder: (context, pageIndex, retry) {
+                      return _buildPageError(pageIndex + 1, onRetry: retry);
+                    },
                     onPageChanged: (pageIndex) {
                       setState(() {
                         _currentPage = pageIndex + 1;

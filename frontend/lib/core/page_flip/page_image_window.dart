@@ -62,6 +62,7 @@ class PageImageWindow extends ChangeNotifier {
   final Map<int, ui.Image> _images = <int, ui.Image>{};
   final Map<int, bool> _isFull = <int, bool>{};
   final Set<int> _failed = <int>{};
+  final Map<int, Object> _errors = <int, Object>{};
   List<int> _order = <int>[];
   int _center = 0;
   bool _running = false;
@@ -71,6 +72,8 @@ class PageImageWindow extends ChangeNotifier {
   ui.Image? imageOf(int index) => _images[index];
 
   bool hasFull(int index) => _isFull[index] == true;
+  bool isFailed(int index) => _failed.contains(index);
+  Object? errorOf(int index) => _errors[index];
 
   /// Số ảnh đang giữ trong RAM (để kiểm tra khi đo).
   int get heldCount => _images.length;
@@ -80,6 +83,7 @@ class PageImageWindow extends ChangeNotifier {
     if (_disposed) return;
     _center = index.clamp(0, pageCount - 1).toInt();
     _failed.clear();
+    _errors.clear();
 
     final order = <int>[_center];
     for (var k = 1; k <= radius; k++) {
@@ -92,6 +96,13 @@ class PageImageWindow extends ChangeNotifier {
       _release(_images.remove(i)!);
       _isFull.remove(i);
     }
+    _pump();
+  }
+
+  void retry(int index) {
+    if (_disposed) return;
+    _failed.remove(index);
+    _errors.remove(index);
     _pump();
   }
 
@@ -123,7 +134,9 @@ class PageImageWindow extends ChangeNotifier {
           _accept(job, image);
         } catch (e) {
           _failed.add(job.index);
+          _errors[job.index] = e;
           onError?.call(job.index, e);
+          notifyListeners();
         }
       }
     } finally {

@@ -18,6 +18,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: mockBookData,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
@@ -41,6 +42,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: mockBookData,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
@@ -73,6 +75,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: mockBookData,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
@@ -100,6 +103,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: mockBookData,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
@@ -129,6 +133,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: toan10Data,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
@@ -160,6 +165,7 @@ void main() {
           home: StudentBookReaderScreen(
             data: van10Data,
             initialPage: 1,
+            demoMode: true,
           ),
         ),
       );
