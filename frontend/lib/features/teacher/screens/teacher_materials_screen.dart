@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
@@ -39,6 +40,19 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
   List<Map<String, dynamic>> _subjects = [
     {'id': 1, 'name': 'Toán'},
     {'id': 2, 'name': 'Tiếng Việt'},
+    {'id': 3, 'name': 'Ngữ văn'},
+    {'id': 4, 'name': 'Tiếng Anh'},
+    {'id': 5, 'name': 'Tự nhiên & Xã hội'},
+    {'id': 6, 'name': 'Đạo đức'},
+    {'id': 7, 'name': 'Tin học'},
+    {'id': 8, 'name': 'KHTN'},
+    {'id': 9, 'name': 'Lịch sử & Địa lý'},
+    {'id': 10, 'name': 'GDCD'},
+    {'id': 11, 'name': 'Vật lý'},
+    {'id': 12, 'name': 'Hóa học'},
+    {'id': 13, 'name': 'Sinh học'},
+    {'id': 14, 'name': 'Lịch sử'},
+    {'id': 15, 'name': 'Địa lý'},
   ];
   List<Map<String, dynamic>> _classes = [
     {'id': 1, 'name': 'Lớp 3A', 'educationLevel': 'primary'},
@@ -55,6 +69,38 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return 'Môn học';
     return _subjectViLabels[trimmed.toLowerCase()] ?? trimmed;
+  }
+
+  static EducationLevel _toEducationLevelEnum(String level) {
+    switch (level) {
+      case 'secondary':
+        return EducationLevel.secondary;
+      case 'high_school':
+        return EducationLevel.highSchool;
+      default:
+        return EducationLevel.primary;
+    }
+  }
+
+  List<Map<String, dynamic>> _subjectsForLevel(String level) {
+    final allowedNames = EducationLevelHelper.getDefaultSubjects(
+      _toEducationLevelEnum(level),
+    ).where((s) => s != 'Tất cả').toList();
+    final byLower = <String, Map<String, dynamic>>{};
+    for (final s in _subjects) {
+      final name = s['name']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        byLower[name.toLowerCase()] = s;
+      }
+    }
+    final filtered = <Map<String, dynamic>>[];
+    for (final name in allowedNames) {
+      final match = byLower[name.toLowerCase()];
+      if (match != null) {
+        filtered.add(match);
+      }
+    }
+    return filtered.isNotEmpty ? filtered : _subjects;
   }
 
   static String _inferEducationLevelFromText(String? raw) {
@@ -237,21 +283,27 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           ? res.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
 
-      final seenSubjectNames = <String>{};
-      final loadedSubjects = <Map<String, dynamic>>[];
+      final subjectsByDisplay = <String, Map<String, dynamic>>{};
       if (subjRes is List) {
         for (final e in subjRes.whereType<Map>()) {
-          final displayName = _localizeSubjectName(
-            e['name']?.toString() ?? 'Môn học',
-          );
-          if (seenSubjectNames.add(displayName.toLowerCase())) {
-            loadedSubjects.add({
+          final rawName = e['name']?.toString().trim() ?? 'Môn học';
+          final displayName = _localizeSubjectName(rawName);
+          final key = displayName.toLowerCase();
+          final isExactVietnamese = rawName.toLowerCase() == key;
+          final existing = subjectsByDisplay[key];
+          if (existing == null ||
+              (isExactVietnamese && existing['_isExactVi'] != true)) {
+            subjectsByDisplay[key] = {
               'id': e['id'],
               'name': displayName,
-            });
+              '_isExactVi': isExactVietnamese,
+            };
           }
         }
       }
+      final loadedSubjects = subjectsByDisplay.values
+          .map((e) => {'id': e['id'], 'name': e['name']})
+          .toList();
 
       setState(() {
         _storageMode = detectedStorageMode;
@@ -277,9 +329,6 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
   Future<void> _openUploadDialog() async {
     final titleController = TextEditingController();
     final descController = TextEditingController();
-    int? selectedSubjectId = _subjects.isNotEmpty
-        ? int.tryParse(_subjects.first['id'].toString())
-        : null;
     const availableLevels = <String>['primary', 'secondary', 'high_school'];
     String selectedLevel = _classes.isNotEmpty
         ? (_classes.first['educationLevel']?.toString() ?? 'primary')
@@ -287,6 +336,10 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     if (!availableLevels.contains(selectedLevel)) {
       selectedLevel = 'primary';
     }
+    final initialSubjects = _subjectsForLevel(selectedLevel);
+    int? selectedSubjectId = initialSubjects.isNotEmpty
+        ? int.tryParse(initialSubjects.first['id'].toString())
+        : null;
     final initialFilteredClasses = _classes
         .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
         .toList();
@@ -299,6 +352,14 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final levelSubjects = _subjectsForLevel(selectedLevel);
+          final validSubjectIds = levelSubjects
+              .map((s) => int.tryParse(s['id'].toString()))
+              .whereType<int>()
+              .toList();
+          final currentSubjectId = validSubjectIds.contains(selectedSubjectId)
+              ? selectedSubjectId
+              : (validSubjectIds.isNotEmpty ? validSubjectIds.first : null);
           final filteredClasses = _classes
               .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
               .toList();
@@ -332,12 +393,13 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<int>(
-                      initialValue: selectedSubjectId,
+                      key: ValueKey('upload_subject_dropdown_$selectedLevel'),
+                      initialValue: currentSubjectId,
                       decoration: const InputDecoration(
                         labelText: 'Môn học',
                         border: OutlineInputBorder(),
                       ),
-                      items: _subjects
+                      items: levelSubjects
                           .map(
                             (s) => DropdownMenuItem<int>(
                               value: int.tryParse(s['id'].toString()),
@@ -367,6 +429,16 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                         if (lvl == null) return;
                         setDialogState(() {
                           selectedLevel = lvl;
+                          final nextSubjects = _subjectsForLevel(lvl);
+                          final nextSubjectIds = nextSubjects
+                              .map((s) => int.tryParse(s['id'].toString()))
+                              .whereType<int>()
+                              .toList();
+                          if (!nextSubjectIds.contains(selectedSubjectId)) {
+                            selectedSubjectId = nextSubjectIds.isNotEmpty
+                                ? nextSubjectIds.first
+                                : null;
+                          }
                           final nextClasses = _classes
                               .where((c) => (c['educationLevel']?.toString() ?? 'primary') == lvl)
                               .toList();
@@ -396,9 +468,22 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                         onChanged: (v) => setDialogState(() => selectedClassId = v),
                       )
                     else
-                      Text(
-                        'Chưa có lớp cấp ${_levelLabelVi(selectedLevel)} được phân công — tài liệu sẽ lưu vào thư mục $selectedLevel.',
-                        style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      Container(
+                        key: const ValueKey('upload_no_class_warning'),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Text(
+                          'Bạn chưa được phân công lớp ở cấp ${_levelLabelVi(selectedLevel)} ($selectedLevel) — không thể tải lên vì học sinh sẽ không nhìn thấy tài liệu.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF991B1B),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
                     const SizedBox(height: 8),
                     Text(
@@ -440,29 +525,35 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 child: const Text('Hủy'),
               ),
               ElevatedButton(
-                onPressed: () async {
-                  final title = titleController.text.trim();
-                  if (title.isEmpty ||
-                      selectedSubjectId == null ||
-                      pickedPdf == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Vui lòng nhập tiêu đề, chọn môn và tệp PDF.'),
-                        backgroundColor: AppColors.error,
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.of(ctx).pop();
-                  await _uploadPdf(
-                    title: title,
-                    description: descController.text.trim(),
-                    subjectId: selectedSubjectId!,
-                    classId: selectedClassId,
-                    educationLevel: selectedLevel,
-                    pickedPdf: pickedPdf!,
-                  );
-                },
+                key: const ValueKey('upload_submit_btn'),
+                onPressed: filteredClasses.isEmpty
+                    ? null
+                    : () async {
+                        final title = titleController.text.trim();
+                        if (title.isEmpty ||
+                            currentSubjectId == null ||
+                            selectedClassId == null ||
+                            pickedPdf == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Vui lòng nhập tiêu đề, chọn môn, lớp áp dụng và tệp PDF.',
+                              ),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                          return;
+                        }
+                        Navigator.of(ctx).pop();
+                        await _uploadPdf(
+                          title: title,
+                          description: descController.text.trim(),
+                          subjectId: currentSubjectId,
+                          classId: selectedClassId,
+                          educationLevel: selectedLevel,
+                          pickedPdf: pickedPdf!,
+                        );
+                      },
                 child: const Text('Tải lên'),
               ),
             ],
@@ -529,13 +620,14 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       }
       request.fields['educationLevel'] = educationLevel;
 
-      final maxBytes = _maxUploadMb * 1024 * 1024;
+      final effectiveMaxMb = kIsWeb && _maxUploadMb > 100 ? 100 : _maxUploadMb;
+      final maxBytes = effectiveMaxMb * 1024 * 1024;
       if (pickedPdf.size > maxBytes) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Tệp PDF vượt quá giới hạn ${_maxUploadMb}MB. Vui lòng nén tệp trước khi tải lên.',
+              'Tệp PDF vượt quá giới hạn ${effectiveMaxMb}MB${kIsWeb ? ' trên Web/Cloudflare' : ''}. Vui lòng nén tệp trước khi tải lên.',
             ),
             backgroundColor: AppColors.error,
           ),
@@ -585,6 +677,26 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           const SnackBar(
             content: Text(
               'Phiên đăng nhập đã hết hạn hoặc không hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      } else if (response.statusCode == 413) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tệp PDF vượt quá giới hạn dung lượng truyền tải của máy chủ/Cloudflare (tối đa 100MB). Vui lòng nén tệp nhỏ hơn.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      } else if (response.statusCode == 502 ||
+          response.statusCode == 504 ||
+          response.statusCode == 524) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Lỗi kết nối máy chủ lưu trữ hoặc quá thời gian phản hồi (${response.statusCode}). Vui lòng kiểm tra Backend/GCS và thử lại.',
             ),
             backgroundColor: AppColors.error,
           ),

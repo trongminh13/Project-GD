@@ -57,10 +57,23 @@ class BookMascotPainter extends CustomPainter {
   BookMascotPainter({
     required this.progress,
     this.palette = IntroPalette.standard,
+    this.handAngleDeg,
+    this.showWaveLines = true,
+    this.showGround = true,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
   final IntroPalette palette;
+
+  /// Override góc tay phải. `null` giữ nguyên nhịp vẫy chào của intro.
+  /// Dùng giá trị âm để hạ tay xuống trong trạng thái lỗi/cảnh báo.
+  final double? handAngleDeg;
+
+  /// Có vẽ các vạch sóng vẫy tay hay không. Mặc định giữ nguyên intro.
+  final bool showWaveLines;
+
+  /// Có vẽ mặt đất, gạch nền và bóng đổ hay không. Mặc định giữ nguyên intro.
+  final bool showGround;
 
   static const double tEnter = 0.4;
   static const double tWave = 0.7;
@@ -164,6 +177,13 @@ class BookMascotPainter extends CustomPainter {
       walking = true;
     }
 
+    // Trạng thái tĩnh (status card): giữ tư thế cố định, không vẫy/chớp.
+    final isStatic = handAngleDeg != null;
+    if (isStatic) {
+      wave = 0.0;
+      wavePhase = 0.0;
+    }
+
     // Chu kỳ bước chân và nhịp thở khi đứng yên
     final step = walking ? math.sin(2 * math.pi * cycles) : 0.0;
     final breathe = !walking ? math.sin(wavePhase * 2 * math.pi) * 1.5 : 0.0;
@@ -184,21 +204,23 @@ class BookMascotPainter extends CustomPainter {
     final oy = (top + bob * s).roundToDouble();
 
     // 1. Mặt đất & gạch nền trang trí chuyển động thị sai
-    canvas.drawRect(Rect.fromLTWH(0, groundY, size.width, 2), _line);
-    final brickW = 28 * s;
-    for (
-      double bx = (size.width / 2) % (brickW * 2) - brickW * 2;
-      bx < size.width;
-      bx += brickW * 2
-    ) {
-      canvas.drawRect(Rect.fromLTWH(bx, groundY + 5 * s, brickW, 2), _line);
-    }
+    if (showGround) {
+      canvas.drawRect(Rect.fromLTWH(0, groundY, size.width, 2), _line);
+      final brickW = 28 * s;
+      for (
+        double bx = (size.width / 2) % (brickW * 2) - brickW * 2;
+        bx < size.width;
+        bx += brickW * 2
+      ) {
+        canvas.drawRect(Rect.fromLTWH(bx, groundY + 5 * s, brickW, 2), _line);
+      }
 
-    // 2. Bóng đổ phẳng (Flat Shadow) trên mặt đất, co giãn theo độ cao khi nhảy
-    final shadowScale = 1.0 - (bob.abs() / 18.0);
-    final shadowW = 64 * s * shadowScale;
-    final shadowX = ox + (unitW * s - shadowW) / 2;
-    canvas.drawRect(Rect.fromLTWH(shadowX, groundY - 1, shadowW, 4), _line);
+      // 2. Bóng đổ phẳng (Flat Shadow) trên mặt đất, co giãn theo độ cao khi nhảy
+      final shadowScale = 1.0 - (bob.abs() / 18.0);
+      final shadowW = 64 * s * shadowScale;
+      final shadowX = ox + (unitW * s - shadowW) / 2;
+      canvas.drawRect(Rect.fromLTWH(shadowX, groundY - 1, shadowW, 4), _line);
+    }
 
     canvas.save();
     canvas.translate(ox, oy);
@@ -268,7 +290,9 @@ class BookMascotPainter extends CustomPainter {
     _r(canvas, _primaryDark, 57, 39 + browOffset, 14, 3);
 
     // Mắt (có hiệu ứng chớp mắt tự nhiên ở giữa chu kỳ vẫy tay)
-    final isBlinking = !walking && (wavePhase > 0.46 && wavePhase < 0.54);
+    final isBlinking = !walking &&
+        !isStatic &&
+        (wavePhase > 0.46 && wavePhase < 0.54);
     if (isBlinking) {
       _r(canvas, _pupil, 33, 51, 14, 3);
       _r(canvas, _pupil, 57, 51, 14, 3);
@@ -303,9 +327,15 @@ class BookMascotPainter extends CustomPainter {
     }
 
     // 8. Tay phải (Vẫy chào) & Tia hiệu ứng chuyển động (Action Lines)
-    _arm(canvas, 80, 78, 84, walking ? -swing : wave);
+    _arm(
+      canvas,
+      80,
+      78,
+      84,
+      isStatic ? handAngleDeg! : (walking ? -swing : wave),
+    );
 
-    if (!walking && wave < -115) {
+    if (showWaveLines && !walking && !isStatic && wave < -115) {
       // Các vạch sóng vẫy tay vui nhộn phía trên
       _r(canvas, _muted, 92, 6, 3, 7);
       _r(canvas, _muted, 98, 12, 7, 3);
@@ -317,5 +347,9 @@ class BookMascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BookMascotPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.palette != palette;
+      oldDelegate.progress != progress ||
+      oldDelegate.palette != palette ||
+      oldDelegate.handAngleDeg != handAngleDeg ||
+      oldDelegate.showWaveLines != showWaveLines ||
+      oldDelegate.showGround != showGround;
 }

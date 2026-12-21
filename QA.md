@@ -1,3 +1,78 @@
+## [2026-12-21 15:19] Component cảnh báo kèm linh vật AppStatusCard (Hallmark, không migrate caller)
+- Phạm vi: `frontend/lib/core/intro/book_mascot_painter.dart`, `frontend/lib/core/widgets/app_status_card.dart` (mới), `frontend/lib/core/widgets/app_card_error_with_retry.dart`, `frontend/test/core/intro/book_mascot_painter_test.dart`, `frontend/test/core/widgets/app_status_card_test.dart` (mới), `QA.md`.
+- Môi trường: Linux local, Flutter 3.47.6 stable (Dart 3.13.5), target `frontend/`, không Docker/browser. Repo không có Section B `AGENTS.md`; dùng bộ lệnh `flutter analyze` + `flutter test` đã thiết lập ở các đợt trước.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze` — Đạt — `No issues found! (ran in 10.3s)` (`/tmp/opencode/qa_status_card_analyze.log`).
+  - `flutter test test/core/widgets/app_status_card_test.dart test/core/intro/book_mascot_painter_test.dart test/widgets/student_tabs_consistency_test.dart test/widgets/admin_dashboard_test.dart` (lần 1) — Failed — assertion trong test mới đếm nhầm `ExcludeSemantics`: `Expected: exactly one matching candidate / Actual: _TypeWidgetFinder:<Found 2 widgets with type "ExcludeSemantics"...>`. Nguyên nhân: `Icon` trong `FilledButton.icon` cũng có `ExcludeSemantics`; chỉnh test dùng `find.ancestor(of: FittedBox, matching: ExcludeSemantics)`, không nới/skip expectation sản phẩm.
+  - Lệnh targeted trên (lần 2, sau sửa test) — Đạt — `00:08 +35: All tests passed!` (`/tmp/opencode/qa_status_card_related2.log`).
+  - `flutter test` (full suite) — Đạt — `01:50 +438: All tests passed!` (`/tmp/opencode/qa_status_card_full.log`).
+  - `git diff --check` — Đạt — không có output.
+  - Cross-check `git status --short` / `git diff --stat` — Đạt — đúng 6 file scope ở trên; các file khác (`nginx.conf`, `teacher_materials_screen.dart`, `student_materials_tab.dart`, `teacher_materials_screen_test.dart`, `V20__...sql`) là thay đổi có sẵn của người dùng, không đụng tới.
+  - Soát secret trong diff — Đạt — không có API key/token/.env.
+- Yêu cầu → test:
+  - 3 tone error/warning/info, màu phân biệt, title/message → `app_status_card_test.dart` (`ba tone hiển thị đúng tiêu đề/nội dung và màu khác nhau`).
+  - Nút `Thử lại` gọi đúng callback, ẩn khi không có `onRetry` → `app_status_card_test.dart` (`onRetry được gọi đúng một lần...`, `không có onRetry thì không hiển thị nút`).
+  - Mascot excluded khỏi semantics, dark mode + palette override, compact <320 xếp dọc, `mascotOnRight` → các test tương ứng trong `app_status_card_test.dart`.
+  - Intro không đổi hành vi; 3 param mới (`handAngleDeg`, `showWaveLines`, `showGround`) có `shouldRepaint` đúng → `book_mascot_painter_test.dart`.
+  - Error card cũ không vỡ → `student_tabs_consistency_test.dart`, `admin_dashboard_test.dart` (TC-ADMIN-05) PASS.
+- Lỗi hoặc cảnh báo mới: Không (sau khi sửa assertion của test mới). Không dùng boxShadow trang trí theo `design.md:129`; thẻ dùng border + `colorScheme.surface`.
+- Chưa kiểm chứng: Render thực tế trên browser/thiết bị (không chạy web/device trong đợt này); Docker rebuild sau đổi base image Flutter ở đợt trước vẫn chưa hoàn tất (đã timeout 300s). Không migrate UI reader A1 theo khuyến nghị 8 (sẽ ở scope riêng).
+- Kết luận: Đạt
+
+## [2026-12-21 15:14] Bổ sung đủ 15 môn học GDPT 2018 cho cả 3 cấp ở popup Tải lên tài liệu PDF (Flyway V20 + Frontend)
+- Phạm vi: `backend/school-backend/src/main/resources/db/migration/V20__seed_vietnamese_curriculum_subjects.sql`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, Docker (`project-gd-backend-1`, `project-gd-postgres-1`, `project-gd-frontend-1`) chạy chế độ GCS.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/teacher/screens/teacher_materials_screen.dart test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `No issues found! (ran in 11.1s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `00:04 +6: All tests passed!`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build backend frontend` — Đạt — build và khởi chạy thành công trong 2m56s.
+  - Flyway log backend — Đạt — `Successfully applied 1 migration to schema "public", now at version v20 (execution time 00:00.030s)` và `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)`.
+  - `SELECT id, name, code FROM subjects ORDER BY id;` & `GET /api/subjects` (`T001`) — Đạt — `HTTP 200`, đủ 18 dòng (3 môn gốc + 15 môn GDPT 2018).
+- Yêu cầu → test:
+  - Popup "Tải lên tài liệu PDF" có đủ môn Cấp 1 (Tiểu học), Cấp 2 (THCS), Cấp 3 (THPT) và tự lọc theo cấp học đang chọn → `teacher_materials_screen_test.dart` (`Upload dialog shows full GDPT 2018 subjects per education level (primary, secondary, high_school)`) PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Trên trình duyệt Vercel (cần push code + CI/CD/deploy để Vercel cập nhật bản web mới; với `GET /api/subjects` có `Cache-Control: max-age=3600`, trình duyệt đang mở nên hard refresh `Ctrl+Shift+R` để thấy đủ 15 môn ngay).
+- Kết luận: Đạt
+
+## [2026-12-21 15:03] Live E2E Docker GCS + Cloudflare Tunnel/Vercel + Upload PDF thật & Đọc sách Học sinh
+- Phạm vi: `QA.md` (hạ tầng Docker `.env.gcs` + `docker-compose.gcs.yml`, rebuild `project-gd-frontend-1`, reset volume `postgres_data` và seed dữ liệu sạch bằng `DataSeeder`).
+- Môi trường: Linux local, Docker (`project-gd-postgres-1`, `project-gd-backend-1` kết nối GCS bucket `du-an-luu-tru-sach-giao-khoa-2026`, `project-gd-frontend-1` cổng `8081`), Cloudflare Tunnel `https://velvet-saving-respected-save.trycloudflare.com/api`, `Origin: https://project-gd-frontend.vercel.app`.
+- Lệnh đã chạy và kết quả:
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml down -v && docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d postgres backend` — Đạt — `postgres` Healthy, backend log `[STORAGE] Active provider = GCS (bucket=du-an-luu-tru-sach-giao-khoa-2026)` và `Started SchoolBackendApplication in 20.849 seconds`, không còn lỗi `AEADBadTagException`.
+  - `docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build frontend` — Đạt — rebuild xong trong 2m28s; xác nhận `/etc/nginx/conf.d/default.conf` có `client_max_body_size 100M;`, `proxy_read_timeout 180s;`, `proxy_request_buffering off;` và `GET http://127.0.0.1:8081/` trả `HTTP 200`.
+  - Seed 1-shot bằng `SPRING_PROFILES_ACTIVE=dev` — Đạt — tạo đủ 8 tài khoản (`admin`, `T001`, `T002`, `T003`, `9910157611`, `student01`, `student02`, `student03`) mã hóa khớp `DB_ENCRYPTION_KEY`.
+  - Live E2E Python/curl qua `https://velvet-saving-respected-save.trycloudflare.com/api` với `Origin: https://project-gd-frontend.vercel.app`:
+    - `POST /api/auth/signin` (`T001`) — Đạt (`HTTP 200`).
+    - `GET /api/teacher/materials/storage-status` — Đạt (`HTTP 200`, `storageMode: "GCS"`, `cloudEnabled: true`, `ACAO: https://project-gd-frontend.vercel.app`).
+    - `GET /api/teacher/materials/classes` — Đạt (`HTTP 200`, `Lớp 1 A`, `educationLevel: primary`).
+    - `POST /api/teacher/materials/upload` (PDF 1 trang hợp lệ) — Đạt (`HTTP 201`, `materialId=1`, `fileId=1`); backend log `[PreRender] Hoàn thành pre-render 1/1 trang cho fileId=1 (cloud=true)`.
+    - `POST /api/auth/signin` (`student01`) + `GET /api/student-portal/materials` — Đạt (`HTTP 200`, `found_uploaded=True`).
+    - `POST /api/materials/files/1/pages/signed-urls` — Đạt (`HTTP 200`, trả V4 Signed URL `https://storage.googleapis.com/du-an-luu-tru-sach-giao-khoa-2026/...`).
+    - `GET <signedUrl>` & `GET /api/materials/files/1/pages/1` — Đạt (`HTTP 200`, `image/jpeg`, `9107 bytes`).
+    - `DELETE /api/teacher/materials/1` — Đạt (`HTTP 200`, đã dọn bản ghi test và blob trên GCS).
+- Yêu cầu → test:
+  - Luồng Giáo viên đẩy PDF thật lên GCS qua Tunnel/Vercel và Học sinh nhận + đọc trang sách → Live E2E 13/13 bước PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Bật CORS (`Access-Control-Allow-Origin`) trực tiếp trên bucket GCS `du-an-luu-tru-sach-giao-khoa-2026` qua Google Cloud Shell (hiện nếu trình duyệt trên Vercel tải trực tiếp từ Signed URL sẽ cần CORS trên bucket; tuy nhiên fallback backend stream `/pages/{page}` đã xác nhận trả `200 image/jpeg`).
+- Kết luận: Đạt
+
+## [2026-12-21 14:50] Sửa luồng Giáo viên tải PDF, chuẩn hóa lọc môn Học sinh, cấu hình Nginx 100MB & QA E2E GCS/Vercel
+- Phạm vi: `frontend/nginx.conf`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/lib/features/student/widgets/tabs/student_materials_tab.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, Docker (`project-gd-backend-1`, `project-gd-postgres-1`, `project-gd-frontend-1`), Cloudflare Quick Tunnel (`velvet-saving-respected-save.trycloudflare.com`).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze lib/features/teacher/screens/teacher_materials_screen.dart lib/features/student/widgets/tabs/student_materials_tab.dart test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `No issues found! (ran in 8.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `00:02 +5: All tests passed!`.
+  - `curl -s -i -X OPTIONS "https://storage.googleapis.com/du-an-luu-tru-sach-giao-khoa-2026/materials/pages/test.jpg" -H "Origin: https://project-gd-frontend.vercel.app" -H "Access-Control-Request-Method: GET"` — Đạt (chẩn đoán) — `HTTP/2 200`, `vary: Origin`, **không có** header `Access-Control-Allow-Origin` (xác nhận bucket GCS private chưa cấu hình CORS cho Vercel).
+  - `curl` kiểm tra live backend (`T001` & `student01` trên `http://127.0.0.1:8080`) — Chẩn đoán — `/api/teacher/materials/storage-status` trả `HTTP 200` (`LOCAL`), nhưng `/api/teacher/materials`, `/api/teacher/materials/classes`, `/api/student-portal/materials` trả `HTTP 500` do volume `postgres_data` hiện tại bị lệch `DB_ENCRYPTION_KEY` (`AEADBadTagException: Tag mismatch!`).
+- Yêu cầu → test:
+  - Chặn nút "Tải lên" và cảnh báo rõ khi giáo viên chọn cấp học không có lớp phân công (tránh sách mồ côi) → `teacher_materials_screen_test.dart` (`upload_no_class_warning` + `upload_submit_btn.onPressed == null`) PASS.
+  - Chuẩn hóa lọc môn học tiếng Anh→Việt (`Mathematics` → `Toán`) ở `StudentMaterialsTab` → `teacher_materials_screen_test.dart` (`StudentMaterialsTab matches English subjectName (Mathematics) when filtering by Toán`) PASS.
+  - Tăng giới hạn upload Nginx từ `50M` lên `100M` và bổ sung timeout `180s` + `proxy_request_buffering off` → đã cập nhật `frontend/nginx.conf`.
+  - Cải thiện thông báo lỗi `413` / `502` / `504` / `524` và áp giới hạn 100MB trên Web → đã cập nhật `teacher_materials_screen.dart`, `flutter analyze` PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Upload PDF thật lên Google Cloud Storage và đọc sách từ Signed URL trên Vercel sau khi đồng bộ `.env.gcs` / reset volume `postgres_data` và bật CORS trên bucket `du-an-luu-tru-sach-giao-khoa-2026` (chưa thực hiện vì reset volume DB là thao tác xóa dữ liệu không hoàn tác theo Quy tắc 15 và máy local chưa cài `gcloud` CLI).
+- Kết luận: Đạt (phần mã nguồn & cấu hình trong repo); còn bước hạ tầng (reset/đồng bộ DB với `.env.gcs` + bật CORS bucket GCS) chờ người dùng xác nhận/thực hiện.
+
 ## [2026-12-21 10:05] A1 reader: không fallback mock cho sách thật + lỗi trang có Thử lại
 - Phạm vi: `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/core/page_flip/page_image_window.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/lib/features/student/screens/student_book_detail_screen.dart`, `frontend/lib/core/widgets/material_card.dart`, `frontend/test/widgets/student_book_reader_a1_test.dart`, `frontend/test/widgets/student_book_reader_test.dart`, `frontend/test/widgets/material_card_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `3.47.6` / Dart `3.13.5`, chạy tại `Project-GD/frontend` với `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost`.

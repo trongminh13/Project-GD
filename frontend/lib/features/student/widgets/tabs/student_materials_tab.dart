@@ -30,6 +30,20 @@ class StudentMaterialsTab extends StatelessWidget {
     required this.onSubjectFilterChanged,
   });
 
+  static const Map<String, String> _subjectViLabels = {
+    'mathematics': 'Toán',
+    'math': 'Toán',
+    'toán học': 'Toán',
+    'english': 'Tiếng Anh',
+    'science': 'Khoa học',
+  };
+
+  static String normalizeSubjectName(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    return _subjectViLabels[trimmed.toLowerCase()] ?? trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     final educationLevel = EducationLevelHelper.fromGrade(
@@ -47,7 +61,11 @@ class StudentMaterialsTab extends StatelessWidget {
     final filtered = activeFilter == 'Tất cả'
         ? materials
         : materials
-              .where((m) => (m['subjectName'] ?? '').toString() == activeFilter)
+              .where(
+                (m) =>
+                    normalizeSubjectName(m['subjectName']?.toString()) ==
+                    activeFilter,
+              )
               .toList();
 
     final content = RefreshIndicator(
