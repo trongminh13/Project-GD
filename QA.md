@@ -1,3 +1,16 @@
+## [2026-12-22 14:43] Dọn tham số thừa holdLimit khỏi PostLoginSplash và PostLoginSplashGate
+- Phạm vi: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/intro/post_login_splash.dart lib/core/intro/post_login_splash_gate.dart` — Đạt — `Analyzing 2 items... No issues found! (ran in 6.5s)`.
+  - `flutter test test/core/intro/ test/widgets/responsive_layout_test.dart` — Đạt — `00:31 +48: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Xóa tham số thừa `holdLimit` khỏi `PostLoginSplash` và `PostLoginSplashGate` (giữ nguyên `IntroGate` vì vẫn đang dùng) → xác nhận không còn lỗi tham chiếu qua `flutter analyze` và pass 48/48 test trong `test/core/intro/` + `test/widgets/responsive_layout_test.dart`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy lại toàn bộ full test suite (chỉ chạy Tầng 2 phạm vi intro/splash + responsive_layout_test).
+- Kết luận: Đạt
+
 ## [2026-12-22 10:55] Fix splash post-login đứng nền + xác nhận app_shell C
 - Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`. (Scope C app_shell đã duyệt nhưng không cần chỉnh thêm: file hiện tại đã render `desktopSidebar!` custom trong layout header pinned; xác nhận bằng test.)
 - Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

@@ -13,13 +13,11 @@ class PostLoginSplashGate extends StatefulWidget {
     required this.next,
     this.policy,
     this.lite = false,
-    this.holdLimit = const Duration(seconds: 2),
   });
 
   final Widget next;
   final PostLoginSplashPolicy? policy;
   final bool lite;
-  final Duration holdLimit;
 
   @override
   State<PostLoginSplashGate> createState() => _PostLoginSplashGateState();
@@ -63,7 +61,6 @@ class _PostLoginSplashGateState extends State<PostLoginSplashGate> {
       next: widget.next,
       speed: speed,
       lite: widget.lite,
-      holdLimit: widget.holdLimit,
     );
   }
 }

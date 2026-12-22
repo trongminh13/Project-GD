@@ -17,7 +17,6 @@ class PostLoginSplash extends StatefulWidget {
     super.key,
     required this.next,
     this.speed = 1.0,
-    this.holdLimit = const Duration(seconds: 2),
     this.lite = false,
     this.reducedMotionDuration = const Duration(milliseconds: 1200),
     this.onFinished,
@@ -28,9 +27,6 @@ class PostLoginSplash extends StatefulWidget {
 
   /// 1.0 = Mượt (~5s), 5/3 = Nhanh (~3s).
   final double speed;
-
-  /// Chờ tối đa khi dừng ở mốc 4.3s mà chưa sẵn sàng (B).
-  final Duration holdLimit;
 
   /// Chế độ nhẹ: tắt blur/bụi, giảm tia sáng 9->4.
   final bool lite;
