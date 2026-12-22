@@ -7,7 +7,15 @@ class HomeworkMockContentProvider {
   HomeworkMockContentProvider._();
 
   /// Trả về đề bài tập để học sinh làm bài (StudentTakeHomeworkScreen).
+  /// Gắn cờ tường minh `isMockData: true` để phân biệt tuyệt đối với bản ghi thật từ PostgreSQL.
   static Map<String, dynamic> getAssignmentForTaking(int assignmentId) {
+    return {
+      ..._buildAssignmentForTaking(assignmentId),
+      'isMockData': true,
+    };
+  }
+
+  static Map<String, dynamic> _buildAssignmentForTaking(int assignmentId) {
     switch (assignmentId) {
       // ==========================================
       // CẤP 1 (TIỂU HỌC - LỚP 1)

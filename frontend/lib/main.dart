@@ -66,7 +66,7 @@ class _AdminAppState extends State<AdminApp> {
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
               return WebChristmasSnowOverlay(
-                enabled: kIsWeb,
+                enabled: WebChristmasSnowOverlay.shouldEnableByDefault(),
                 child: child ?? const SizedBox.shrink(),
               );
             },

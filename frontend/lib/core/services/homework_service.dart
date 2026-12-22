@@ -1,7 +1,9 @@
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/network/api_client.dart';
+import 'package:ashadeep/core/network/api_exceptions.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/utils/constants.dart';
+import 'package:flutter/foundation.dart';
 
 class HomeworkService {
   static final HomeworkService _instance = HomeworkService._internal();
@@ -14,6 +16,10 @@ class HomeworkService {
   HomeworkService._internal() : _apiClient = ApiClient.instance {
     _ensureDemoInitialized();
   }
+
+  /// Tạo instance độc lập cho kiểm thử (không ghi đè singleton toàn cục).
+  @visibleForTesting
+  HomeworkService.forTesting(this._apiClient);
 
   ApiClient _apiClient;
 
@@ -523,8 +529,29 @@ class HomeworkService {
         policy: ApiTimeoutPolicy.mutation,
       );
       return {'success': true, 'data': res};
+    } on NetworkException catch (e) {
+      return {
+        'success': false,
+        'statusCode': 0,
+        'error': e,
+        'message':
+            'Không thể kết nối đến máy chủ. Bài làm của em vẫn được giữ nguyên trên màn hình, vui lòng kiểm tra mạng và bấm Nộp bài lại.',
+      };
+    } on ApiException catch (e) {
+      return {
+        'success': false,
+        'statusCode': e.statusCode,
+        'error': e,
+        'message': e.message,
+      };
     } catch (e) {
-      return {'success': false, 'message': 'Không thể kết nối máy chủ: $e'};
+      return {
+        'success': false,
+        'statusCode': 0,
+        'error': e,
+        'message':
+            'Không thể nộp bài lúc này. Bài làm của em vẫn được giữ nguyên, vui lòng thử lại.',
+      };
     }
   }
 
