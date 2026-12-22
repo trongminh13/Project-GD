@@ -1,3 +1,39 @@
+## [2026-12-22 15:20] Sửa _preload() trần timeout 800ms + hủy Timer + 6/6 widget test PostLoginSplash xanh
+- Phạm vi: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/test/core/intro/post_login_splash_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/intro/post_login_splash.dart lib/core/intro/post_login_splash_gate.dart test/core/intro/post_login_splash_test.dart` — Đạt — `Analyzing 3 items... No issues found! (ran in 7.4s)`.
+  - `flutter test --no-pub test/core/intro/ test/widgets/responsive_layout_test.dart` — Đạt — `00:39 +54: All tests passed!` (gồm toàn bộ 6/6 test trong `post_login_splash_test.dart`, `intro_policy_test.dart`, `intro_gate_test.dart`, và `responsive_layout_test.dart`).
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Sửa `Stack` bị co về `0x0` trên Web/Desktop (`bottomInset = 0`) → `Web/Desktop (bottomInset = 0) giữ Stack full viewport và hiện nút Bỏ qua` (Đạt).
+  - Timeline hiển thị lần lượt sách → chữ `"GIÁO DỤC ĐẠI VIỆT"` + bút chì → đủ 5 SVG → `NEXT` → Đạt.
+  - Bấm `"Bỏ qua"` sớm ở `100ms` không rò rỉ `Timer` và chuyển `NEXT` ngay → Đạt.
+  - Chế độ giảm chuyển động hiện sách + thương hiệu rồi chuyển `NEXT` → Đạt.
+  - `PostLoginSplashGate` resolve policy và render `PostLoginSplash` → Đạt.
+  - Khi `AssetBundle` treo vô hạn vẫn vượt trần preload `800ms` và chuyển `NEXT` → Đạt (`_HangingAssetBundle`).
+- Lỗi hoặc cảnh báo mới: Không (đã xóa import thừa `package:flutter/services.dart` theo gợi ý của analyzer).
+- Chưa kiểm chứng: Chưa deploy lên Vercel và test lại trực tiếp trên trình duyệt production (`main`/`origin/main`).
+- Kết luận: Đạt
+
+## [2026-12-22 15:10] Fix PostLoginSplash Zero-Size Stack + dọn code thừa + thêm widget test
+- Phạm vi: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/test/core/intro/post_login_splash_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter test --no-pub test/core/intro/post_login_splash_test.dart` (trước khi sửa) — Không đạt (tái hiện đúng lỗi) — `00:02 +0 -5`: `Expected: Size:<Size(1280.0, 800.0)>, Actual: _DebugSize:<Size(0.0, 0.0)>`, nút `"Bỏ qua"` bị đẩy ra `Offset(-60.3, 32.0)`.
+  - `flutter analyze --no-pub lib/core/intro/post_login_splash.dart lib/core/intro/post_login_splash_gate.dart test/core/intro/post_login_splash_test.dart` (sau khi sửa) — Đạt — `No issues found! (ran in 8.9s)`.
+  - `flutter test --no-pub test/core/intro/ test/widgets/responsive_layout_test.dart` (lần chạy gộp) — Không đạt — `00:40 +49 -4` (tất cả test cũ trong `intro_policy_test.dart`, `intro_gate_test.dart`, `responsive_layout_test.dart` và test `Stack 1280x800` mới đều Đạt; 4 test mới trong `post_login_splash_test.dart` vướng timer timeout `800ms` trong `_preload()`).
+  - `flutter test --no-pub -r expanded test/core/intro/post_login_splash_test.dart` (sau khi thêm `pumpFor`/`runAsync` cho test) — Không đạt — `00:04 +3 -2`: Đạt 3/5 (`Stack 1280x800`, nút `"Bỏ qua"`, `PostLoginSplashGate`); còn 2/5 fail (`Hiển thị lần lượt sách, chữ thương hiệu và 4 dụng cụ theo timeline` tìm `SvgPicture` ra `0`; `Chế độ giảm chuyển động` tìm `NEXT` ra `0`) do `_preload()` dùng `Future.wait([Future.wait(svgLoads), fontLoad.timeout(800ms)])` với `eagerError: false` và `svgLoads` không có timeout trong `FakeAsync`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Sửa `Stack` bị co về `0x0` trên Web/Desktop (`bottomInset = 0`) → `Web/Desktop (bottomInset = 0) giữ Stack full viewport và hiện nút Bỏ qua` (từ fail `Size(0, 0)` sang Đạt `Size(1280, 800)`).
+  - Bấm `"Bỏ qua"` chuyển màn đích → Đạt.
+  - `PostLoginSplashGate` resolve policy & render `PostLoginSplash` → Đạt.
+  - Timeline & chế độ giảm chuyển động → Chưa đạt trong `FakeAsync` (cần quyết định hướng xử lý `_preload()` theo Quy tắc 14).
+- Lỗi hoặc cảnh báo mới: Chưa có cảnh báo analyze mới; 2 test mới chờ `_preload()` còn fail trong `FakeAsync`.
+- Chưa kiểm chứng: Kiểm thử trực tiếp trên trình duyệt Chrome local / sau khi deploy lại lên Vercel.
+- Kết luận: Chưa đạt (phần sửa layout `Stack 1280x800` đã xác nhận qua test; đang chờ chốt cách xử lý `_preload()` cho 2 test còn lại).
+
 ## [2026-12-22 14:43] Dọn tham số thừa holdLimit khỏi PostLoginSplash và PostLoginSplashGate
 - Phạm vi: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
