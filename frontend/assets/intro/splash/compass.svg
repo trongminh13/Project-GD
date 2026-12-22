@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="steel" x1="0" x2="1">
+      <stop offset="0" stop-color="#6c7d89"/>
+      <stop offset=".45" stop-color="#e2e9ee"/>
+      <stop offset="1" stop-color="#5f707c"/>
+    </linearGradient>
+  </defs>
+  <path d="M50 22L24 88" stroke="url(#steel)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M50 22L76 88" stroke="url(#steel)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M34 62Q50 72 66 62" stroke="#8fa0ad" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M20 82l9 4-6 11z" fill="#2c2c36"/>
+  <path d="M71 82l9-4 3 12z" fill="#e6edf2"/>
+  <circle cx="50" cy="18" r="10" fill="url(#steel)" stroke="#5f707c" stroke-width="2"/>
+  <circle cx="50" cy="18" r="3.5" fill="#d4a017"/>
+  <rect x="46.5" y="1" width="7" height="9" rx="3" fill="#2b4cb3"/>
+</svg>

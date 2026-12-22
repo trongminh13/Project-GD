@@ -236,7 +236,15 @@ void main() {
         await tester.tap(find.text('Đăng nhập').last);
         await tester.pumpAndSettle();
 
+        // Splash sau đăng nhập mới hiển thị gate; bấm Bỏ qua để vào dashboard.
         expect(find.byType(Dialog), findsNothing);
+        final skipFinder = find.text('Bỏ qua');
+        expect(skipFinder, findsOneWidget);
+        await tester.tapAt(tester.getCenter(skipFinder));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
         _expectNoException(tester);
       },
@@ -626,21 +634,14 @@ void main() {
         );
         tester.view.physicalSize = const Size(1440, 900);
         await tester.pumpAndSettle();
-        final studentSidebar = find.byKey(
-          const Key('app_shell_pinned_sidebar'),
-        );
+        // Web ≥ 1200px dùng cùng CollapsiblePortalSidebar với Giáo viên.
+        final studentSidebar = find.byKey(const Key('student_pinned_sidebar'));
         expect(studentSidebar, findsOneWidget);
+        expect(find.byKey(const Key('app_shell_pinned_sidebar')), findsNothing);
         expect(
           find.descendant(
             of: studentSidebar,
-            matching: find.text('THÔNG TIN LỚP HỌC'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: studentSidebar,
-            matching: find.text('Xem bảng điểm chi tiết'),
+            matching: find.text('Bảng điểm'),
           ),
           findsOneWidget,
         );
@@ -1109,14 +1110,14 @@ void main() {
         await tester.pumpAndSettle();
         _expectNoException(tester);
 
-        final sidebarFinder = find.byKey(const Key('app_shell_pinned_sidebar'));
+        final sidebarFinder = find.byKey(const Key('student_pinned_sidebar'));
         final rightBannerFinder = find.byKey(
           const Key('student_web_right_ad_banner'),
         );
         final desktopNavFinder = find.byKey(const Key('app_shell_desktop_nav'));
         expect(sidebarFinder, findsOneWidget);
         expect(rightBannerFinder, findsNothing);
-        expect(tester.getSize(sidebarFinder).width, 256.0);
+        expect(tester.getSize(sidebarFinder).width, 220.0);
         expect(tester.getTopLeft(sidebarFinder).dy, 72.0);
         expect(tester.getSize(sidebarFinder).height, 728.0);
         expect(tester.getTopLeft(desktopNavFinder).dy, 84.0);
@@ -1179,7 +1180,7 @@ void main() {
 
         expect(sidebarFinder, findsOneWidget);
         expect(rightBannerFinder, findsOneWidget);
-        expect(tester.getSize(sidebarFinder).width, 256.0);
+        expect(tester.getSize(sidebarFinder).width, 220.0);
         expect(tester.getSize(sidebarFinder).height, 828.0);
         expect(tester.getTopLeft(sidebarFinder).dx, 0.0);
         expect(tester.getTopLeft(sidebarFinder).dy, 72.0);
@@ -1355,7 +1356,7 @@ void main() {
         tester.view.physicalSize = const Size(1920, 1080);
         await tester.pumpAndSettle();
         _expectNoException(tester);
-        expect(tester.getSize(sidebarFinder).width, 256.0);
+        expect(tester.getSize(sidebarFinder).width, 220.0);
         expect(tester.getTopLeft(sidebarFinder).dy, 72.0);
         expect(tester.getSize(sidebarFinder).height, 1008.0);
         expect(
@@ -1525,7 +1526,7 @@ void main() {
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(
-          find.byKey(const Key('app_shell_pinned_sidebar')),
+          find.byKey(const Key('student_pinned_sidebar')),
           findsOneWidget,
         );
         expect(

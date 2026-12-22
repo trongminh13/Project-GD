@@ -1288,7 +1288,7 @@ class AppShell extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: !pinnedSidebar && dockedCustomSidebar
+        child: dockedCustomSidebar
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

@@ -8,6 +8,7 @@ import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
+import 'package:ashadeep/core/intro/post_login_splash_gate.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_portal_landing.dart';
@@ -117,36 +118,29 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
+      Widget destination;
       if (user.role == UserRole.student) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => const StudentDashboardScreen(),
-          ),
-        );
-        return;
+        destination = const StudentDashboardScreen();
       } else if (user.role == UserRole.admin) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const DashboardScreen()),
-        );
-        return;
+        destination = const DashboardScreen();
       } else if (user.role == UserRole.teacher) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => TeacherDashboardScreen(
-              teacherId: user.id,
-              teacherName: user.name,
-            ),
-          ),
+        destination = TeacherDashboardScreen(
+          teacherId: user.id,
+          teacherName: user.name,
         );
-        return;
       } else if (user.role == UserRole.parent) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => const ParentDashboardScreen(),
-          ),
-        );
+        destination = const ParentDashboardScreen();
+      } else {
         return;
       }
+
+      // Splash chỉ chạy sau đăng nhập mới (không chạy khi khôi phục phiên).
+      // Lần đầu Mượt, các lần sau Nhanh (policy lưu local).
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => PostLoginSplashGate(next: destination),
+        ),
+      );
     } else {
       if (!mounted) return;
       if (result['locked'] == true) {

@@ -1,3 +1,37 @@
+## [2026-12-22 10:10] Fix QA: bỏ pause cứng splash 4.3s + cập nhật test login sau splash
+- Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Commands run and results:
+  - `flutter analyze` — Đạt — `No issues found! (ran in 6.7s)`.
+  - `flutter test test/core/intro/` — Đạt — `+25: All tests passed!`.
+  - `flutter test test/widgets/responsive_layout_test.dart --name "LoginScreen Modal handles inline error"` — Đạt — `+1: All tests passed!` (sau khi cập nhật test để bấm "Bỏ qua" splash gate rồi mới expect dashboard).
+  - `flutter test` (full suite) — Chưa đạt toàn bộ — `436 passed, 4 failed` (4 fail đều trong `test/widgets/responsive_layout_test.dart`: 1 fail login đã sửa/cập nhật test; 3 fail còn lại `TC-PORTAL-QA-01`, `TC-WEB-3COL-01`, `TC-WEB-3COL-02` chưa kết luận do thay đổi này hay pre-existing, mình không đụng layout/portal).
+  - `git diff --check` — Đạt.
+- Requirement → test mapping:
+  - Không pause cứng 2s ở mốc 4.3s khi không có `ready` — review code `_boot()` (animateTo 1.0 liền mạch) + analyze PASS.
+  - Login flow vẫn vào dashboard sau splash — test responsive_layout login case PASS.
+- New errors or warnings: Không.
+- Unverified: 3 fail còn lại trong `responsive_layout_test.dart` chưa đối chiếu baseline; chưa chạy visual runtime thật.
+- Conclusion: Đạt cho 2 điểm đã xin phép sửa; full suite còn 3 fail chưa kết luận.
+
+## [2026-12-22 09:55] Splash sau đăng nhập (v1, Flutter/Dart)
+- Scope: `frontend/assets/intro/splash/book.svg`, `frontend/assets/intro/splash/pencil.svg`, `frontend/assets/intro/splash/eraser.svg`, `frontend/assets/intro/splash/ruler.svg`, `frontend/assets/intro/splash/compass.svg`, `frontend/assets/intro/splash/logo.svg`, `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_policy.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/pubspec.yaml`, `frontend/pubspec.lock`, `frontend/test/core/intro/post_login_splash_policy_test.dart`, `QA.md`.
+- Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (Dart 3.13), chạy tại `Project-GD/frontend`.
+- Commands run and results:
+  - `mkdir -p assets/intro/splash` — Đạt — tạo thư mục asset splash.
+  - `flutter pub get` — Đạt — `Changed 5 dependencies!` (thêm `flutter_svg ^2.0.10+1`).
+  - `flutter analyze` — Đạt — `No issues found! (ran in 7.9s)`.
+  - `flutter test test/core/intro/` — Đạt — `00:03 +25: All tests passed!` (gồm test intro cũ + 2 test mới `post_login_splash_policy_test.dart`).
+  - `git diff --check` (tại `Project-GD/`) — Đạt — không có output lỗi whitespace.
+- Requirement → test mapping:
+  - Lần đầu sau đăng nhập Mượt (1.0), lần sau Nhanh (5/3), lưu cờ local — `post_login_splash_policy_test.dart` (2 case) PASS.
+  - Không đổi hành vi intro cũ / IntroGate — `test/core/intro/intro_gate_test.dart`, `intro_policy_test.dart`, `book_mascot_painter_test.dart` PASS.
+  - Hook chỉ sau đăng nhập mới, bỏ qua khi `mustChangePassword`, không chạy khi khôi phục phiên — kiểm tra code `login_screen.dart` (chỉ nhánh login success -> dashboard đi qua `PostLoginSplashGate`; nhánh force-change-password giữ nguyên; bootstrap/main.dart không gọi gate mới) + review diff.
+  - SVG tách từ demo, bỏ 2 rect sweep khỏi `book.svg` — kiểm tra file SVG tạo mới.
+- New errors or warnings: Không (analyze clean).
+- Unverified: Full `flutter test` toàn bộ suite chưa chạy (chỉ chạy targeted `test/core/intro/`). Chưa chạy trên thiết bị thật/emulator để xác nhận FPS/visual khớp demo (gradient/clipPath flutter_svg), reduced-motion OS thực tế, và hành vi web Flutter runtime. Không đo FPS auto-degrade (đúng quyết định v1: chỉ có `lite` param).
+- Conclusion: Đạt (theo targeted checks); full suite/runtime visual chưa kiểm chứng.
+
 ## [2026-12-22 08:51] Xóa file mẫu dư thừa game/game-tech/flutter_integration/tech_lab_game_view.dart
 - Phạm vi: `game/game-tech/flutter_integration/tech_lab_game_view.dart` (Xóa), `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.

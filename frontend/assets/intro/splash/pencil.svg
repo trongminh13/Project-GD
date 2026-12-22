@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="pencilY" x1="0" x2="1">
+      <stop offset="0" stop-color="#e8a817"/>
+      <stop offset=".35" stop-color="#ffd54a"/>
+      <stop offset=".65" stop-color="#ffc21f"/>
+      <stop offset="1" stop-color="#d9930c"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" x2="1">
+      <stop offset="0" stop-color="#8d9aa6"/>
+      <stop offset=".4" stop-color="#eef3f7"/>
+      <stop offset="1" stop-color="#7d8a96"/>
+    </linearGradient>
+  </defs>
+  <rect x="40" y="10" width="20" height="58" fill="url(#pencilY)"/>
+  <rect x="49" y="10" width="2" height="58" fill="#b27400" opacity=".35"/>
+  <rect x="40" y="4" width="20" height="9" rx="2" fill="#2b4cb3"/>
+  <rect x="40" y="13" width="20" height="7" fill="url(#metal)"/>
+  <path d="M40 68h20l-10 22z" fill="#f2d3a1"/>
+  <path d="M40 68h8l2 22z" fill="#d9b27a" opacity=".6"/>
+  <path d="M45.5 82h9L50 92z" fill="#2c2c36"/>
+</svg>
