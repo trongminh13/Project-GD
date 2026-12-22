@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -37,8 +36,6 @@ class PostLoginSplash extends StatefulWidget {
   final VoidCallback? onFinished;
 
   static const double totalSeconds = 5.9;
-  static const double holdAtSeconds = 4.3; // dừng trước pha rơi
-  static const double handoffSeconds = 5.0; // bắt đầu chuyển màn
 
   @override
   State<PostLoginSplash> createState() => _PostLoginSplashState();
@@ -46,6 +43,7 @@ class PostLoginSplash extends StatefulWidget {
 class _PostLoginSplashState extends State<PostLoginSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c;
+  Timer? _preloadTimer;
   bool _started = false;
   bool _reduced = false;
   bool _finishing = false;
@@ -65,7 +63,6 @@ class _PostLoginSplashState extends State<PostLoginSplash>
   static const _assetEraser = 'assets/intro/splash/eraser.svg';
   static const _assetRuler = 'assets/intro/splash/ruler.svg';
   static const _assetCompass = 'assets/intro/splash/compass.svg';
-  static const _assetLogo = 'assets/intro/splash/logo.svg';
 
   @override
   void initState() {
@@ -80,11 +77,11 @@ class _PostLoginSplashState extends State<PostLoginSplash>
     if (_started) return;
     _started = true;
     _reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    _boot();
+    _boot(DefaultAssetBundle.of(context));
   }
 
-  Future<void> _boot() async {
-    await _preload();
+  Future<void> _boot(AssetBundle bundle) async {
+    await _preload(bundle);
     if (!mounted || _finishing) return;
     if (_reduced) {
       // Giảm chuyển động: logo + chữ mờ vào 0.3s, giữ 0.6s, mờ chéo 0.3s.
@@ -103,27 +100,29 @@ class _PostLoginSplashState extends State<PostLoginSplash>
     _goNext(fadeMs: 900);
   }
 
-  Future<void> _preload() async {
-    // Nạp SVG text vào asset bundle; chờ font tối đa 800ms.
-    final svgLoads = <Future<void>>[
-      rootBundle.loadString(_assetBook),
-      rootBundle.loadString(_assetPencil),
-      rootBundle.loadString(_assetEraser),
-      rootBundle.loadString(_assetRuler),
-      rootBundle.loadString(_assetCompass),
-      rootBundle.loadString(_assetLogo),
-    ];
-    final fontLoad = GoogleFonts.pendingFonts([
-      GoogleFonts.playfairDisplay(fontWeight: FontWeight.w600),
-    ]);
-    try {
-      await Future.wait([
-        Future.wait(svgLoads),
-        fontLoad.timeout(const Duration(milliseconds: 800)),
-      ]);
-    } catch (_) {
-      // Font/SVG preload lỗi: vẫn chạy tiếp với fallback.
-    }
+  Future<void> _preload(AssetBundle bundle) async {
+    final done = Completer<void>();
+    _preloadTimer = Timer(const Duration(milliseconds: 800), () {
+      if (!done.isCompleted) done.complete();
+    });
+    Future.wait<void>([
+      for (final asset in const [
+        _assetBook,
+        _assetPencil,
+        _assetEraser,
+        _assetRuler,
+        _assetCompass,
+      ])
+        bundle.loadString(asset).then<void>((_) {}, onError: (_) {}),
+      GoogleFonts.pendingFonts([
+        GoogleFonts.playfairDisplay(fontWeight: FontWeight.w600),
+      ]).then<void>((_) {}, onError: (_) {}),
+    ]).then((_) {
+      if (!done.isCompleted) done.complete();
+    });
+    await done.future;
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
   }
 
   void _skip() {
@@ -150,6 +149,8 @@ class _PostLoginSplashState extends State<PostLoginSplash>
 
   @override
   void dispose() {
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
     _c.dispose();
     super.dispose();
   }
@@ -203,7 +204,6 @@ class _PostLoginSplashState extends State<PostLoginSplash>
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final size = mq.size;
-    final bottomInset = mq.padding.bottom;
     final topInset = mq.padding.top;
     final s = (math.min(size.width / 360, size.height / 640)).clamp(0.8, 1.3);
     final center = Offset(size.width / 2, size.height * 0.44);
@@ -217,6 +217,7 @@ class _PostLoginSplashState extends State<PostLoginSplash>
           animation: _c,
           builder: (context, _) {
             return Stack(
+              fit: StackFit.expand,
               children: [
                 Positioned.fill(child: _buildBackground(size, center, s)),
                 if (!_reduced) ...[
@@ -266,8 +267,6 @@ class _PostLoginSplashState extends State<PostLoginSplash>
                   right: 12,
                   child: _buildSkipButton(),
                 ),
-                // bottom safe area spacer not needed
-                SizedBox(height: bottomInset),
               ],
             );
           },
@@ -364,13 +363,13 @@ class _PostLoginSplashState extends State<PostLoginSplash>
       return Positioned.fill(
         child: IgnorePointer(
           child: Transform(
-            alignment: Alignment.center,
+            alignment: Alignment.topLeft,
             transform: Matrix4.identity()
               ..translateByDouble(center.dx, center.dy, 0.0, 1.0)
               ..rotateZ(groupRot * math.pi / 180)
               ..scaleByDouble(groupScale, groupScale, 1.0, 1.0)
               ..translateByDouble(-center.dx, -center.dy, 0.0, 1.0),
-            child: Stack(children: [child]),
+            child: Stack(fit: StackFit.expand, children: [child]),
           ),
         ),
       );
@@ -700,7 +699,7 @@ class _PostLoginSplashState extends State<PostLoginSplash>
     final delay = start + 0.38;
     final ringP = ((t - delay) / 0.6).clamp(0.0, 1.0);
     final sparkP = ((t - delay) / 0.75).clamp(0.0, 1.0);
-    if (t < delay) return const SizedBox.shrink();
+    if (t < delay) return const Positioned.fill(child: SizedBox.shrink());
     final cx = center.dx + dx * s;
     final cy = center.dy + dy * s;
 

@@ -519,7 +519,7 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
                             return widget.loadingBuilder?.call(context) ??
                                 Center(
                                   child: SpokesSpinner(
-                                    size: 26,
+                                    size: 40,
                                     color: Theme.of(context).colorScheme.primary,
                                   ),
                                 );
