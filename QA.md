@@ -1,3 +1,15 @@
+## [2026-12-22 08:51] Xóa file mẫu dư thừa game/game-tech/flutter_integration/tech_lab_game_view.dart
+- Phạm vi: `game/game-tech/flutter_integration/tech_lab_game_view.dart` (Xóa), `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/tech_lab_game_view.dart lib/features/student/screens/student_tech_lab_game_screen.dart` (trong `frontend/`) — Đạt — `No issues found! (ran in 7.6s)`.
+  - `rm .../game/game-tech/flutter_integration/tech_lab_game_view.dart` — Đạt — đã xóa file mẫu dư thừa ngoài `frontend/`.
+- Yêu cầu → test:
+  - Xóa file mẫu dư thừa gây báo đỏ IDE, giữ bản chính thức tại `frontend/lib/tech_lab_game_view.dart` → `flutter analyze` trên bản chính thức PASS (`0 issues`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Không.
+- Kết luận: Đạt
+
 ## [2026-12-21 17:05] Cập nhật README hướng dẫn kết nối lại Vercel với Backend qua Docker GCS + Cloudflare Tunnel
 - Phạm vi: `README.md`, `QA.md`.
 - Môi trường: Linux local (Tầng 1 — tài liệu).
