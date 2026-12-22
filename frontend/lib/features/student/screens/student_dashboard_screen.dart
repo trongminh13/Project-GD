@@ -14,7 +14,6 @@ import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
 import 'package:ashadeep/core/widgets/collapsible_portal_sidebar.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
-import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/format_utils.dart';
@@ -1685,28 +1684,75 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
         );
       }
-      // Không có học bạ thật: phân biệt lỗi request với chưa có dữ liệu, và
-      // không dựng học bạ mô phỏng ngoài chế độ demo.
-      return RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: _loadAllData,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          children: [
-            if (_hasMarksError)
+      // Không có học bạ thật: phân biệt lỗi request với chưa có dữ liệu.
+      // Lỗi tải giữ nguyên thẻ lỗi + thử lại; chưa có dữ liệu thì vẫn hiển thị
+      // sổ điểm (lưới mặc định) với dữ liệu rỗng để không mất khung bảng.
+      if (_hasMarksError) {
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _loadAllData,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            children: [
               AppCardErrorWithRetry(
                 title: 'Không thể tải học bạ',
                 message: 'Không thể kết nối máy chủ để tải học bạ của em.',
                 onRetry: _loadMarks,
-              )
-            else
-              const AppEmptyCard(
-                title: 'Chưa có dữ liệu học bạ',
-                message: 'Học bạ của em chưa được nhà trường cập nhật.',
-                icon: Icons.school_outlined,
               ),
-          ],
-        ),
+            ],
+          ),
+        );
+      }
+
+      final profile = _profile;
+      final emptyMarkbook = StudentMarkbook(
+        studentId: (profile?['studentId'] as num?)?.toInt() ?? 0,
+        studentName: profile?['fullName']?.toString() ?? 'Học sinh',
+        educationLevel: profile?['educationLevel']?.toString() ?? 'PRIMARY',
+        educationLevelDisplayName:
+            profile?['educationLevelDisplayName']?.toString() ?? 'Tiểu học',
+        className: profile?['className']?.toString(),
+        schoolName: profile?['schoolName']?.toString(),
+        subjects: const [],
+      );
+      final classTeacher = profile?['classTeacher']?.toString() ?? '';
+
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Chưa có dữ liệu học bạ. Nhà trường chưa cập nhật điểm.',
+                      style: TextStyle(fontSize: 12, color: AppColors.textSub),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: StudentMarksTab(
+              markbook: emptyMarkbook,
+              level: emptyMarkbook.educationLevel,
+              classTeacher: classTeacher,
+              rawMarks: _marks,
+              onRefresh: _loadAllData,
+            ),
+          ),
+        ],
       );
     }
     final classTeacher = _profile?['classTeacher']?.toString() ?? '';
