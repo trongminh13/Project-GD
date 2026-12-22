@@ -317,7 +317,16 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
     if (_anim.isAnimating || _drag != null) return;
     final target = forward ? _front + 1 : _front - 1;
     if (target < 0 || target >= widget.pageCount) return;
-    if (!_ready(target) || !_ready(_front)) return;
+    if (!_ready(target)) {
+      if (_window?.isFailed(target) == true) {
+        _jumpTo(target);
+      }
+      return;
+    }
+    if (!_ready(_front)) {
+      _jumpTo(target);
+      return;
+    }
     if (_reduced) {
       _startFade(target);
       return;

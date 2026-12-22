@@ -42,6 +42,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   final Map<int, int> _bookmarkedNoteIds = {};
   bool _isZoomMode = false;
   String? _jwtToken;
+  bool _tokenReady = false;
   final Set<int> _zoomFailedPages = <int>{};
   int _zoomRetryVersion = 0;
 
@@ -84,6 +85,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
     _currentPage = widget.initialPage.clamp(1, _totalPages);
     _pageController = PageController(initialPage: _currentPage - 1);
     _flipController = PageFlipController();
+    _tokenReady = _demoMode;
     _initPageSource();
     _loadToken();
     _loadBookNotes();
@@ -109,23 +111,25 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   void _initPageSource() {
     _pageSource = MaterialPdfPageImageSource(
       fileId: widget.data['fileId'] ?? (_demoMode && widget.data['id'] == 101 ? 1 : null),
-      jwtToken: _jwtToken,
+      tokenProvider: () => AuthService().getToken(),
       bookData: widget.data,
       isDarkMode: _isDarkMode,
       demoMode: _demoMode,
     );
   }
 
-  void _loadToken() async {
+  Future<void> _loadToken() async {
+    String? token;
     try {
-      final token = await AuthService().getToken();
-      if (mounted) {
-        setState(() {
-          _jwtToken = token;
-          _initPageSource();
-        });
-      }
-    } catch (_) {}
+      token = await AuthService().getToken();
+    } catch (_) {
+      token = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _jwtToken = token;
+      _tokenReady = true;
+    });
   }
 
   @override
@@ -727,7 +731,10 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             onPressed: () {
               setState(() {
                 _isDarkMode = !_isDarkMode;
-                _initPageSource();
+                // Sách thật không đổi ảnh theo theme: giữ nguyên _pageSource để không mất cache byte & Signed URL.
+                if (_demoMode) {
+                  _initPageSource();
+                }
               });
             },
           ),
@@ -833,7 +840,24 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             color: _isDarkMode ? const Color(0xFF333333) : AppColors.border,
           ),
           Expanded(
-            child: _isZoomMode
+            child: !_tokenReady
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SpokesSpinner(size: 40, color: AppColors.primary),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Đang chuẩn bị phiên đọc...',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : _isZoomMode
                 ? PageView.builder(
                     controller: _pageController,
                     physics: const BouncingScrollPhysics(),

@@ -34,26 +34,50 @@ void main() {
     });
   });
 
-  testWidgets('một trang lỗi không chặn các trang khác và được thử lại ở lần đặt trung tâm kế tiếp', (tester) async {
+  testWidgets('một trang lỗi giữ nguyên trong cooldown 10s; retry() xóa ngay và quá 10s setCenter tự thử lại', (tester) async {
     await tester.runAsync(() async {
+      var now = DateTime(2026, 12, 22, 15, 0, 0);
       final src = FakeSource()..failing.add(1);
       final errors = <int>[];
       final w = PageImageWindow(
         source: src,
         pageCount: 10,
         targetWidth: 1080,
+        retryCooldown: const Duration(seconds: 10),
+        clock: () => now,
         onError: (i, e) => errors.add(i),
       );
       w.setCenter(0);
-      await waitUntil(() => w.hasFull(0));
+      await waitUntil(() => w.hasFull(0) && w.isFailed(1));
 
       expect(w.imageOf(1), isNull);
       expect(errors, contains(1));
 
+      // Trong cooldown (mới qua 5s): setCenter KHÔNG tự tải lại trang lỗi 1.
       src.failing.clear();
+      now = now.add(const Duration(seconds: 5));
       w.setCenter(0);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(w.isFailed(1), isTrue);
+      expect(w.imageOf(1), isNull);
+
+      // Bấm Thử lại (retry): bỏ ngay cooldown + failed và tải thành công.
+      w.retry(1);
       await waitUntil(() => w.hasFull(1));
+      expect(w.isFailed(1), isFalse);
       expect(w.imageOf(1), isNotNull);
+
+      // Kiểm chứng quá cooldown 10s: setCenter cho phép tự thử lại trang lỗi khác (trang 2).
+      src.failing.add(2);
+      w.setCenter(1);
+      await waitUntil(() => w.isFailed(2));
+      src.failing.clear();
+      now = now.add(const Duration(seconds: 10));
+      w.setCenter(1);
+      await waitUntil(() => w.hasFull(2));
+      expect(w.isFailed(2), isFalse);
+      expect(w.imageOf(2), isNotNull);
+
       w.dispose();
     });
   });

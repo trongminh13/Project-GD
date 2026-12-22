@@ -1,3 +1,20 @@
+## [2026-12-22 15:43] Bước 1a — Hardening luồng tải sách điện tử (tokenProvider, LRU byte cache, timeout/backoff/cooldown)
+- Phạm vi: `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/core/page_flip/page_image_window.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/core/page_flip/material_pdf_page_image_source_test.dart`, `frontend/test/core/page_flip/page_image_window_test.dart`, `frontend/test/widgets/student_book_reader_a1_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/page_flip/ lib/features/student/screens/student_book_reader_screen.dart test/core/page_flip/ test/widgets/student_book_reader_a1_test.dart` — Đạt — `Analyzing 4 items... No issues found! (ran in 16.4s)`.
+  - `flutter test --no-pub test/core/page_flip/ test/widgets/student_book_reader_a1_test.dart test/widgets/student_book_reader_page1_test.dart test/widgets/student_book_reader_test.dart` — Đạt — `00:09 +61: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - `tokenProvider` gọi theo từng request, không gửi Authorization tới GCS Signed URL, và `thumb + full` chỉ 1 lần tải byte → `material_pdf_page_image_source_test.dart` (Đạt).
+  - LRU byte cache giới hạn `<= 6` trang và `<= 8MB` → `material_pdf_page_image_source_test.dart` (Đạt).
+  - Timeout `8s / 15s / 12s`, retry + backoff `1s/3s` cho `5xx`/mạng, fallback stream 1 lần duy nhất; `401/403/404` không retry; `ALLOW_STREAM_FALLBACK=false` chặn fallback → `material_pdf_page_image_source_test.dart` (Đạt).
+  - Cooldown `10s` trên `PageImageWindow.setCenter()` + `retry()` bỏ ngay cooldown/lỗi → `page_image_window_test.dart` (Đạt).
+  - Chờ `_loadToken()` trước khi dựng `PageFlipView`/Zoom Mode ở sách thật → `student_book_reader_a1_test.dart` (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa đo E2E mạng chậm giả lập 57 trang thực tế trên trình duyệt/thiết bị thật (môi trường sandbox).
+- Kết luận: Đạt
+
 ## [2026-12-22 15:40] Hiển thị object key lưu trữ + material_id/file_id trên từng item "Tài liệu & Sách PDF"
 - Phạm vi: `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
