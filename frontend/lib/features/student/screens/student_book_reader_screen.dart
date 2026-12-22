@@ -563,7 +563,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SpokesSpinner(size: 28, color: AppColors.primary),
+                  const SpokesSpinner(size: 40, color: AppColors.primary),
                   const SizedBox(height: 12),
                   Text(
                     'Đang tải trang $pageNum...',
