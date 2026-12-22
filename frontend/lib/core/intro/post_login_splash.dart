@@ -217,59 +217,64 @@ class _PostLoginSplashState extends State<PostLoginSplash>
       body: Semantics(
         container: true,
         label: 'Màn chào. Chạm nút Bỏ qua để vào ứng dụng.',
-        child: Stack(
-          children: [
-            Positioned.fill(child: _buildBackground(size, center, s)),
-            if (!_reduced) ...[
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _DustPainter(
-                      t: _t,
-                      lite: widget.lite,
-                      color: const Color(0xFFBCD3FF),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            return Stack(
+              children: [
+                Positioned.fill(child: _buildBackground(size, center, s)),
+                if (!_reduced) ...[
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _DustPainter(
+                          t: _t,
+                          lite: widget.lite,
+                          color: const Color(0xFFBCD3FF),
+                        ),
+                      ),
                     ),
                   ),
+                  // glow
+                  Positioned(
+                    left: center.dx - 210 * s,
+                    top: center.dy - 210 * s,
+                    width: 420 * s,
+                    height: 420 * s,
+                    child: IgnorePointer(child: _buildGlow(s)),
+                  ),
+                  // shadow
+                  Positioned(
+                    left: center.dx - 60 * s,
+                    top: center.dy + 84 * s,
+                    width: 120 * s,
+                    height: 20 * s,
+                    child: IgnorePointer(child: _buildShadow()),
+                  ),
+                  // items + book
+                  ..._buildScene(center, s),
+                  // brand
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: center.dy + 186 * s,
+                    child: IgnorePointer(child: _buildBrand(s)),
+                  ),
+                ] else ...[
+                  // Reduced motion: chỉ logo + chữ, fade in/out đơn giản.
+                  Positioned.fill(child: _buildReduced(center, s)),
+                ],
+                // Skip button
+                Positioned(
+                  top: topInset + 8,
+                  right: 12,
+                  child: _buildSkipButton(),
                 ),
-              ),
-              // glow
-              Positioned(
-                left: center.dx - 210 * s,
-                top: center.dy - 210 * s,
-                width: 420 * s,
-                height: 420 * s,
-                child: IgnorePointer(child: _buildGlow(s)),
-              ),
-              // shadow
-              Positioned(
-                left: center.dx - 60 * s,
-                top: center.dy + 84 * s,
-                width: 120 * s,
-                height: 20 * s,
-                child: IgnorePointer(child: _buildShadow()),
-              ),
-              // items + book
-              ..._buildScene(center, s),
-              // brand
-              Positioned(
-                left: 0,
-                right: 0,
-                top: center.dy + 186 * s,
-                child: IgnorePointer(child: _buildBrand(s)),
-              ),
-            ] else ...[
-              // Reduced motion: chỉ logo + chữ, fade in/out đơn giản.
-              Positioned.fill(child: _buildReduced(center, s)),
-            ],
-            // Skip button
-            Positioned(
-              top: topInset + 8,
-              right: 12,
-              child: _buildSkipButton(),
-            ),
-            // bottom safe area spacer not needed
-            SizedBox(height: bottomInset),
-          ],
+                // bottom safe area spacer not needed
+                SizedBox(height: bottomInset),
+              ],
+            );
+          },
         ),
       ),
     );

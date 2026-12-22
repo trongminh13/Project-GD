@@ -1,3 +1,19 @@
+## [2026-12-22 10:55] Fix splash post-login đứng nền + xác nhận app_shell C
+- Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`. (Scope C app_shell đã duyệt nhưng không cần chỉnh thêm: file hiện tại đã render `desktopSidebar!` custom trong layout header pinned; xác nhận bằng test.)
+- Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Commands run and results:
+  - `flutter test test/widgets/responsive_layout_test.dart` — Đạt — `00:23 +23: All tests passed!` (gồm TC-WEB-3COL-01, TC-WEB-3COL-02 cả Student và Admin, và case login splash).
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.0s)`.
+  - `flutter test` (full suite) — Đạt — `02:28 +440: All tests passed!`
+  - `git diff --check` — Đạt (không output).
+- Requirement → test mapping:
+  - Splash không đứng nền do animation không repaint — fix bằng `AnimatedBuilder(animation: _c, ...)` bao toàn bộ scene; verify bằng `flutter analyze` + full suite pass (không có test widget animation timeline riêng; hành vi sửa đúng nguyên nhân đã xác nhận bằng đọc code).
+  - Gate không nháy nền trống khi resolve policy — đổi placeholder sang gradient nền giống splash.
+  - C (app_shell else branch dùng custom desktopSidebar khi có) — xác nhận trên code hiện tại (`dockedCustomSidebar => desktopSidebar!` trong nhánh pinned/header) và `responsive_layout_test.dart` PASS (TC-WEB-3COL-01/02/StudentDashboard case).
+- New errors or warnings: Không.
+- Unverified: Chưa chạy runtime thực tế trên thiết bị/emulator để xác nhận mắt thường splash animation hiển thị mượt sau fix (chỉ xác nhận bằng code + analyze/test). 3 test responsive_layout trước đó fail đã pass lại ở lần chạy này.
+- Conclusion: Đạt.
+
 ## [2026-12-22 14:21] Nâng cấp Web Utility Bar, Search dài bên trái & Pill Chuông thông báo bằng thẻ tên
 - Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
