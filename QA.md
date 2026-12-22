@@ -1,3 +1,15 @@
+## [2026-12-22 10:20] Fix CI: đổi import material_ui cho splash mới
+- Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`.
+- Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Commands run and results:
+  - `flutter analyze` — Đạt — `No issues found! (ran in 9.2s)`.
+  - `flutter test` — Chưa đạt toàn bộ — `437 passed, 3 failed` (3 fail đã biết trước, không liên quan: `responsive_layout_test.dart` TC-PORTAL-QA-01, TC-WEB-3COL-01, TC-WEB-3COL-02).
+- Requirement → test mapping:
+  - Bỏ `package:flutter/material.dart` deprecated trong 2 file mới, dùng `package:material_ui/material_ui.dart` — `flutter analyze` PASS.
+- New errors or warnings: Không.
+- Unverified: 3 fail cũ chưa đối chiếu baseline.
+- Conclusion: Đạt cho mục tiêu fix CI import.
+
 ## [2026-12-22 10:10] Fix QA: bỏ pause cứng splash 4.3s + cập nhật test login sau splash
 - Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
 - Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

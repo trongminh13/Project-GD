@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/intro/post_login_splash.dart';
 import 'package:ashadeep/core/intro/post_login_splash_policy.dart';
 
