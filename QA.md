@@ -1,3 +1,17 @@
+## [2026-12-22 15:40] Hiển thị object key lưu trữ + material_id/file_id trên từng item "Tài liệu & Sách PDF"
+- Phạm vi: `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/features/teacher/teacher_materials_screen_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/teacher/screens/teacher_materials_screen.dart test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `No issues found! (ran in 11.7s)`.
+  - `flutter test test/features/teacher/teacher_materials_screen_test.dart` — Đạt — `01:18 +7: All tests passed!` (có test mới kiểm tra `material_id`, `file_id`, key `raw/` và `pages/`).
+- Yêu cầu → test:
+  - Mỗi item hiện dòng chữ luôn hiện (chọn được để copy) gồm `material_id`, `file_id`, PDF gốc `.../raw/{level}/{fileId}/source.pdf`, ảnh trang `.../pages/{level}/{fileId}/` → test `shows storage path with material_id and file_id on each item` PASS.
+  - Chỉ Admin và Giáo viên thấy → màn này chỉ dành cho hai vai trò này (học sinh dùng `MaterialCard`, không đổi).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thực tế với dữ liệu API thật (`LOCAL`/`GCS`) trên trình duyệt; chưa chạy full suite.
+- Ghi chú: `app_shell.dart` và `responsive_layout_test.dart` đang có thay đổi dở dang từ việc đồng bộ sidebar học sinh, nằm ngoài phạm vi mục này, chưa kiểm chứng.
+- Kết luận: Đạt (phạm vi màn tài liệu giáo viên)
+
 ## [2026-12-22 15:20] Sửa _preload() trần timeout 800ms + hủy Timer + 6/6 widget test PostLoginSplash xanh
 - Phạm vi: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/test/core/intro/post_login_splash_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
