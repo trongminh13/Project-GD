@@ -1,9 +1,27 @@
+import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Quản lý tập trung các Feature Flags và Boolean Flags của ứng dụng
 class FeatureFlags {
   FeatureFlags._();
+
+  static bool? _demoControlsOverride;
+
+  /// Chỉ hiển thị các nút/công tắc Demo (Quick-login chips ở màn Đăng nhập và
+  /// Switch Demo Mode ở Tiện ích Học sinh) khi chạy Debug hoặc build có
+  /// `--dart-define=DEMO_MODE=true`. Bản Release mặc định ẩn hoàn toàn.
+  static bool get canShowDemoControls =>
+      _demoControlsOverride ?? (kDebugMode || ApiConstants.isDemoMode);
+
+  /// Cho phép Widget Test mô phỏng trạng thái bản Release (`false`) hoặc Demo (`true`).
+  @visibleForTesting
+  static void setDemoControlsOverrideForTesting(bool? value) {
+    _demoControlsOverride = value;
+    if (value == false) {
+      useDemoFallback = false;
+    }
+  }
 
   /// Boolean flag: Cho phép nạp dữ liệu mẫu (Mock data) khi demo trình chiếu
   /// Nếu false: Tuân thủ 100% dữ liệu thực từ API, hiển thị AppEmptyCard khi rỗng
@@ -12,8 +30,7 @@ class FeatureFlags {
 
   static bool _initDemoFallback() {
     // 1. Ưu tiên cờ biên dịch chính thức --dart-define=DEMO_MODE=true (hoạt động cả trên bản release trình chiếu)
-    const isDemo = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
-    if (isDemo) return true;
+    if (ApiConstants.isDemoMode) return true;
 
     if (!kDebugMode) return false;
 
@@ -30,6 +47,7 @@ class FeatureFlags {
 
   /// Khôi phục trạng thái cờ về mặc định
   static void reset() {
+    _demoControlsOverride = null;
     useDemoFallback = _initDemoFallback();
   }
 

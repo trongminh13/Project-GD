@@ -1,3 +1,50 @@
+## [2026-12-22 16:22] Kéo dài khung ngày mặc định WebChristmasSnowOverlay đến hết 31/03/2027
+- Phạm vi: `frontend/lib/core/widgets/web_christmas_snow_overlay.dart`, `frontend/test/widgets/web_christmas_snow_overlay_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/widgets/web_christmas_snow_overlay.dart test/widgets/web_christmas_snow_overlay_test.dart` — Đạt — `Analyzing 2 items... No issues found! (ran in 6.2s)`.
+  - `flutter test --no-pub test/widgets/web_christmas_snow_overlay_test.dart` — Đạt — `00:01 +4: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Tự bật 1 đợt trên Web từ `20/12/2026` đến hết `31/03/2027`, tắt từ `01/04/2027` và không lặp sang năm sau (`2027-12-24`) → `chỉ tự bật trên Web trong đợt 20/12/2026 – hết 31/03/2027` (Đạt).
+  - Tắt trên Mobile/Desktop native và tôn trọng `ENABLE_SNOW_OVERLAY` (`false` trong đợt -> tắt, `true` ngày `2027-07-15` -> bật) → `tắt hoàn toàn trên Mobile/Desktop native và tôn trọng ENABLE_SNOW_OVERLAY` (Đạt).
+  - Lớp tuyết không chặn thao tác bấm và không render khi `enabled=false` → 2 widget test có sẵn (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa build & kiểm tra trực tiếp bản `flutter build web --release` trên trình duyệt/Vercel.
+- Kết luận: Đạt
+
+## [2026-12-22 16:19] Vá 3 điểm QA (chặn auto-save đua submit, bỏ khôi phục nháp khi bài đã nộp, cô lập singleton trong test)
+- Phạm vi: `frontend/lib/features/student/screens/student_take_homework_screen.dart`, `frontend/test/widgets/release_hygiene_and_homework_submit_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/student/screens/student_take_homework_screen.dart test/widgets/release_hygiene_and_homework_submit_test.dart` — Đạt — `Analyzing 2 items... No issues found! (ran in 7.1s)`.
+  - `flutter test --no-pub test/widgets/release_hygiene_and_homework_submit_test.dart test/widgets/student_homework_flow_test.dart` — Đạt — `00:05 +11: All tests passed!` (không còn cảnh báo `HttpClient`).
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - `_executeAutoSave()` bỏ qua khi `_isSubmitting == true` → code guard tại `student_take_homework_screen.dart`.
+  - `_fetchAssignment()` bỏ qua `_restoreLocalDraftBackupIfPresent(subId)` khi `submissionStatus` là `SUBMITTED` hoặc `GRADED` → code guard tại `student_take_homework_screen.dart`.
+  - Cô lập singleton `HomeworkService`: chỉ bind tạm `bindSingletonForNavigation: true` ở đúng 1 test điều hướng sang `StudentHomeworkResultScreen` (tự khôi phục qua `addTearDown`) → `release_hygiene_and_homework_submit_test.dart` (Đạt, 0 cảnh báo `HttpClient`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Build `flutter build web --release` thực tế trên trình duyệt/Vercel.
+- Kết luận: Đạt
+
+## [2026-12-22 16:14] Dọn vệ sinh Release Frontend (khóa Demo UI, gắn cờ ngày WebChristmasSnowOverlay) & Sửa lỗi mất dữ liệu nộp bài tập
+- Phạm vi: `frontend/lib/core/config/feature_flags.dart`, `frontend/lib/core/widgets/web_christmas_snow_overlay.dart`, `frontend/lib/main.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/student/widgets/sheets/student_more_sheet.dart`, `frontend/lib/core/services/homework_mock_content_provider.dart`, `frontend/lib/core/services/homework_service.dart`, `frontend/lib/features/student/screens/student_take_homework_screen.dart`, `frontend/test/widgets/web_christmas_snow_overlay_test.dart`, `frontend/test/widgets/release_hygiene_and_homework_submit_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub` (toàn bộ `frontend/`) — Đạt — `Analyzing frontend... No issues found! (ran in 8.3s)`.
+  - `flutter analyze --no-pub test/widgets/release_hygiene_and_homework_submit_test.dart test/widgets/web_christmas_snow_overlay_test.dart lib/core/config/feature_flags.dart lib/core/widgets/web_christmas_snow_overlay.dart lib/main.dart lib/features/auth/screens/login_screen.dart lib/features/student/widgets/sheets/student_more_sheet.dart lib/core/services/homework_mock_content_provider.dart lib/core/services/homework_service.dart lib/features/student/screens/student_take_homework_screen.dart` — Đạt — `Analyzing 10 items... No issues found! (ran in 7.5s)`.
+  - `flutter test --no-pub test/widgets/release_hygiene_and_homework_submit_test.dart test/widgets/web_christmas_snow_overlay_test.dart test/widgets/student_homework_flow_test.dart test/core/services/homework_mock_content_provider_test.dart test/widgets/student_dashboard_nav_test.dart test/widgets/responsive_layout_test.dart` — Đạt — `00:36 +71: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Khóa thanh chip điền nhanh tài khoản Demo ở `login_screen.dart` (Mobile & Desktop Modal) theo `kDebugMode || ApiConstants.isDemoMode` (`FeatureFlags.canShowDemoControls`) → `release_hygiene_and_homework_submit_test.dart` (Đạt).
+  - Khóa công tắc `Chế độ Dữ liệu Demo (Demo Mode)` ở `student_more_sheet.dart` theo `kDebugMode || ApiConstants.isDemoMode` → `release_hygiene_and_homework_submit_test.dart` + `TC-NAV-04` trong `student_dashboard_nav_test.dart` (Đạt).
+  - Gắn cờ biên dịch `ENABLE_SNOW_OVERLAY` và khung ngày lễ Giáng sinh `20/12 – 26/12` cho `WebChristmasSnowOverlay.shouldEnableByDefault(...)` → `web_christmas_snow_overlay_test.dart` (Đạt).
+  - Loại bỏ hoàn toàn điều kiện nộp bài giả `catch (_) -> success: true` và `subId >= 100` ở `student_take_homework_screen.dart`; bảo toàn 100% đáp án trên màn hình + sao lưu/khôi phục từ `SharedPreferences` khi lỗi mạng/401/400/500 và báo trung thực trạng thái đồng bộ nháp → `release_hygiene_and_homework_submit_test.dart` (4 kịch bản: lỗi mạng với `subId=250`, lỗi HTTP 400 rồi thử lại HTTP 200 thành công, HTTP 401 hết phiên + tự khôi phục bài làm khi mở lại, và lưu nháp HTTP 500) (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa build & mở trực tiếp bản `--release` trên trình duyệt thực tế (chờ người dùng merge/deploy Vercel hoặc chạy build web release).
+- Kết luận: Đạt
+
 ## [2026-12-22 15:43] Bước 1a — Hardening luồng tải sách điện tử (tokenProvider, LRU byte cache, timeout/backoff/cooldown)
 - Phạm vi: `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/core/page_flip/page_image_window.dart`, `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/core/page_flip/material_pdf_page_image_source_test.dart`, `frontend/test/core/page_flip/page_image_window_test.dart`, `frontend/test/widgets/student_book_reader_a1_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

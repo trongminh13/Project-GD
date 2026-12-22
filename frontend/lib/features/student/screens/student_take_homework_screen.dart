@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/services/homework_mock_content_provider.dart';
+import 'package:ashadeep/features/auth/screens/login_screen.dart';
 import 'package:ashadeep/features/student/screens/student_homework_result_screen.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
+import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 
@@ -17,11 +22,13 @@ import 'package:ashadeep/core/enums/education_level.dart';
 class StudentTakeHomeworkScreen extends StatefulWidget {
   final int assignmentId;
   final Map<String, dynamic>? initialData;
+  final HomeworkService? homeworkService;
 
   const StudentTakeHomeworkScreen({
     super.key,
     required this.assignmentId,
     this.initialData,
+    this.homeworkService,
   });
 
   @override
@@ -38,14 +45,17 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
   static const Color _kBgColor = AppColors.bgColor;
   static const Color _kOkGreen = AppColors.okGreen;
   static const Color _kWarningAmber = AppColors.warningAmber;
+  static const Color _kDangerRed = AppColors.dangerRed;
 
-  final _service = HomeworkService();
+  late final HomeworkService _service =
+      widget.homeworkService ?? HomeworkService();
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _questionKeys = {};
 
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _isAutoSaving = false;
+  bool _hasUnsyncedLocalBackup = false;
   DateTime? _lastSavedAt;
   Timer? _debounceTimer;
 
@@ -126,7 +136,88 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
       }
     }
 
+    // Khôi phục bản nháp lưu cục bộ trên thiết bị (nếu trước đó rớt mạng/F5 khi làm bài thật)
+    final subId = res['submissionId'];
+    final subStatus = res['submissionStatus'] as String?;
+    if (res['isMockData'] != true &&
+        subId is int &&
+        subStatus != 'SUBMITTED' &&
+        subStatus != 'GRADED') {
+      await _restoreLocalDraftBackupIfPresent(subId);
+    }
+
+    if (!mounted) return;
     setState(() => _isLoading = false);
+  }
+
+  /// Chỉ coi là bản ghi Mock khi dữ liệu có gắn cờ `isMockData == true`
+  /// VÀ ứng dụng đang cho phép chế độ Demo. Tuyệt đối không đoán theo `subId >= 100`.
+  bool get _isMockSubmission =>
+      _data?['isMockData'] == true &&
+      (ApiConstants.isDemoMode || FeatureFlags.useDemoFallback);
+
+  static String _localDraftKey(int subId) => 'hw_draft_backup_sub_$subId';
+
+  Future<bool> _saveLocalDraftBackup(
+    int subId,
+    List<Map<String, dynamic>> answers,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_localDraftKey(subId), jsonEncode(answers));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _clearLocalDraftBackup(int subId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_localDraftKey(subId));
+    } catch (_) {}
+  }
+
+  Future<void> _restoreLocalDraftBackupIfPresent(int subId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localDraftKey(subId));
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      bool restoredAny = false;
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final qId = item['questionId'];
+        if (qId is! int) continue;
+        final selectedRaw = item['selectedOptionIds'];
+        if (selectedRaw is List && selectedRaw.isNotEmpty) {
+          _selectedOptions[qId] = selectedRaw.whereType<int>().toList();
+          restoredAny = true;
+        }
+        final text = item['answerText'];
+        if (text is String && text.trim().isNotEmpty) {
+          if (_textControllers.containsKey(qId)) {
+            _textControllers[qId]!.text = text;
+          } else {
+            _textControllers[qId] = TextEditingController(text: text);
+          }
+          restoredAny = true;
+        }
+      }
+      if (restoredAny) {
+        _hasUnsyncedLocalBackup = true;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _reloginFromHomework() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
   }
 
   Map<String, dynamic> _buildFallbackMockAssignment(int id) {
@@ -188,16 +279,41 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
 
   Future<void> _executeAutoSave() async {
     final subId = _data?['submissionId'] as int?;
-    if (subId == null || !mounted) return;
+    if (subId == null || !mounted || _isSubmitting) return;
 
+    if (_isMockSubmission) {
+      setState(() {
+        _isAutoSaving = false;
+        _hasUnsyncedLocalBackup = false;
+        _lastSavedAt = DateTime.now();
+      });
+      return;
+    }
+
+    final answers = _collectAnswers();
     setState(() => _isAutoSaving = true);
+    bool ok = false;
     try {
-      await _service.saveDraft(subId, _collectAnswers());
-    } catch (_) {}
+      ok = await _service.saveDraft(subId, answers);
+    } catch (_) {
+      ok = false;
+    }
+
+    if (ok) {
+      await _clearLocalDraftBackup(subId);
+    } else {
+      await _saveLocalDraftBackup(subId, answers);
+    }
+
     if (mounted) {
       setState(() {
         _isAutoSaving = false;
-        _lastSavedAt = DateTime.now();
+        if (ok) {
+          _hasUnsyncedLocalBackup = false;
+          _lastSavedAt = DateTime.now();
+        } else {
+          _hasUnsyncedLocalBackup = true;
+        }
       });
     }
   }
@@ -206,21 +322,54 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
     final subId = _data?['submissionId'] as int?;
     if (subId == null) return;
 
+    _debounceTimer?.cancel();
+
+    if (_isMockSubmission) {
+      setState(() {
+        _hasUnsyncedLocalBackup = false;
+        _lastSavedAt = DateTime.now();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã lưu tạm câu trả lời (Chế độ Demo).'),
+          backgroundColor: _kPrimaryBlue,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final answers = _collectAnswers();
     setState(() => _isSubmitting = true);
-    final ok = await _service.saveDraft(subId, _collectAnswers());
+    final ok = await _service.saveDraft(subId, answers);
+    bool backedUp = false;
+    if (ok) {
+      await _clearLocalDraftBackup(subId);
+    } else {
+      backedUp = await _saveLocalDraftBackup(subId, answers);
+    }
     if (!mounted) return;
     setState(() {
       _isSubmitting = false;
-      _lastSavedAt = DateTime.now();
+      if (ok) {
+        _hasUnsyncedLocalBackup = false;
+        _lastSavedAt = DateTime.now();
+      } else {
+        _hasUnsyncedLocalBackup = true;
+      }
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          ok ? 'Đã lưu nháp câu trả lời.' : 'Đã lưu cục bộ bản làm.',
+          ok
+              ? 'Đã lưu nháp câu trả lời.'
+              : (backedUp
+                    ? 'Chưa kết nối được máy chủ. Đã lưu tạm bản làm trên thiết bị.'
+                    : 'Không thể lưu nháp lên máy chủ. Vui lòng kiểm tra kết nối mạng.'),
         ),
-        backgroundColor: ok ? _kOkGreen : _kPrimaryBlue,
-        duration: const Duration(seconds: 2),
+        backgroundColor: ok ? _kOkGreen : _kWarningAmber,
+        duration: Duration(seconds: ok ? 2 : 4),
       ),
     );
   }
@@ -319,32 +468,12 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
-    setState(() => _isSubmitting = true);
-    Map<String, dynamic> res;
-    try {
-      res = await _service.submitHomework(subId, _collectAnswers());
-    } catch (_) {
-      res = {
-        'success': true,
-        'message': 'Đã hoàn thành bài tập (Offline Mock)',
-      };
-    }
+    _debounceTimer?.cancel();
 
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-
-    // Nếu backend trả về lỗi do bản ghi mock/chưa có trong CSDL nhưng đang ở chế độ Demo
-    if (res['success'] != true &&
-        (FeatureFlags.useDemoFallback || subId >= 100)) {
-      res = {
-        'success': true,
-        'message': 'Đã nộp bài thành công (Mô phỏng Demo)',
-      };
-    }
-
-    if (res['success'] == true) {
+    // Chỉ mô phỏng nộp bài khi đây là bản ghi Mock Demo tường minh
+    if (_isMockSubmission) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Nộp bài thành công!'),
@@ -359,14 +488,81 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
               StudentHomeworkResultScreen(assignmentId: widget.assignmentId),
         ),
       );
-    } else {
+      return;
+    }
+
+    final answers = _collectAnswers();
+    setState(() => _isSubmitting = true);
+    Map<String, dynamic> res;
+    try {
+      res = await _service.submitHomework(subId, answers);
+    } catch (e) {
+      res = {
+        'success': false,
+        'statusCode': 0,
+        'error': e,
+        'message':
+            'Không thể kết nối đến máy chủ. Bài làm của em vẫn được giữ nguyên trên màn hình, vui lòng kiểm tra mạng và bấm Nộp bài lại.',
+      };
+    }
+
+    if (res['success'] == true) {
+      await _clearLocalDraftBackup(subId);
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _hasUnsyncedLocalBackup = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['message'] ?? 'Lỗi khi nộp bài.'),
-          backgroundColor: Colors.red,
+        const SnackBar(
+          content: Text('Nộp bài thành công!'),
+          backgroundColor: _kOkGreen,
+          duration: Duration(seconds: 2),
         ),
       );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              StudentHomeworkResultScreen(assignmentId: widget.assignmentId),
+        ),
+      );
+      return;
     }
+
+    // Lỗi mạng / hết phiên / quá hạn nộp: sao lưu cục bộ và GIỮ NGUYÊN toàn bộ bài làm trên màn hình
+    await _saveLocalDraftBackup(subId, answers);
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+      _hasUnsyncedLocalBackup = true;
+    });
+
+    final statusCode = res['statusCode'] as int?;
+    if (statusCode == 401) {
+      await showSessionExpiredDialog(
+        context,
+        onReLogin: _reloginFromHomework,
+      );
+      return;
+    }
+    if (statusCode == 423) {
+      await showAccountLockedDialog(
+        context,
+        detailMessage: res['message']?.toString(),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          res['message']?.toString() ?? 'Lỗi khi nộp bài. Vui lòng thử lại.',
+        ),
+        backgroundColor: _kDangerRed,
+        duration: const Duration(seconds: 5),
+      ),
+    );
   }
 
   void _scrollToQuestion(int qId) {
@@ -580,6 +776,25 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: _kTextMuted,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else if (_hasUnsyncedLocalBackup)
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.cloud_off_outlined,
+                                  size: 14,
+                                  color: _kWarningAmber,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Chưa đồng bộ máy chủ',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _kWarningAmber,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
