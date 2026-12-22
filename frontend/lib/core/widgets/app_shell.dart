@@ -94,6 +94,7 @@ class AppShell extends StatelessWidget {
     this.bottomActiveFgColor,
     this.floatingMobileHeader = false,
     this.mobileBackdrop,
+    this.hidePinnedSidebar = false,
   });
 
   final String title;
@@ -135,6 +136,7 @@ class AppShell extends StatelessWidget {
   final Color? bottomActiveFgColor;
   final bool floatingMobileHeader;
   final Widget? mobileBackdrop;
+  final bool hidePinnedSidebar;
 
   static const double desktopTopBarHeight = 56;
   static const double desktopContentMaxWidth = 1440;
@@ -1336,7 +1338,8 @@ class AppShell extends StatelessWidget {
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (pinnedSidebar) _buildDrawer(docked: true),
+                              if (pinnedSidebar && !hidePinnedSidebar)
+                                _buildDrawer(docked: true),
                               Expanded(
                                 child: pinnedSidebar
                                     ? Padding(
@@ -1357,7 +1360,7 @@ class AppShell extends StatelessWidget {
       return Scaffold(
         key: scaffoldKey,
         backgroundColor: desktopBg,
-        drawer: pinnedSidebar ? null : _buildDrawer(),
+        drawer: (pinnedSidebar && !hidePinnedSidebar) ? null : _buildDrawer(),
         body: (usePaperBackdrop || floatingOverlay != null)
             ? Stack(
                 children: [

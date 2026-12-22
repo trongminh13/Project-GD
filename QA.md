@@ -1,3 +1,18 @@
+## [2026-12-22 09:20] Thêm nút điền nhanh Admin trên LoginScreen & áp dụng CollapsiblePortalSidebar cho Admin
+- Phạm vi: `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/admin/widgets/admin_collapsible_sidebar.dart` (Mới), `frontend/lib/core/widgets/app_shell.dart`, `frontend/lib/features/admin/screens/dashboard_screen.dart`, `frontend/test/widgets/admin_dashboard_test.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/auth/screens/login_screen.dart lib/core/widgets/app_shell.dart lib/features/admin/widgets/admin_collapsible_sidebar.dart lib/features/admin/screens/dashboard_screen.dart test/widgets/admin_dashboard_test.dart test/widgets/responsive_layout_test.dart` — Đạt — `No issues found! (ran in 7.7s)`.
+  - `flutter test test/widgets/admin_dashboard_test.dart test/widgets/responsive_layout_test.dart --reporter compact` — Chạy 1: `27 passed, 1 failed` (`TC-ADMIN-03` do `Scrollable` đầu tiên trong Drawer là horizontal). Sau khi chỉnh `TC-ADMIN-03` dùng `AxisDirection.down`:
+  - `flutter test test/widgets/admin_dashboard_test.dart --reporter compact` — Đạt — `00:10 +5: All tests passed!`.
+- Yêu cầu → test:
+  - Nút điền nhanh `Admin` (`admin` / `admin123`, `UserRole.admin`) trên `LoginScreen` → `flutter analyze` PASS.
+  - Giữ nguyên màu active xanh ngọc riêng (`0xFFCCFFFF`) của Học sinh → không sửa `student_dashboard_screen.dart`; toàn bộ test Student trong `responsive_layout_test.dart` PASS.
+  - Sidebar Admin dùng `CollapsiblePortalSidebar` (9 mục chính + 4 mục tiện ích, thu gọn `220px ↔ 68px`, `Navigator.push` màn con) → `responsive_layout_test.dart` (`TC-SHELL-08`, `TC-WEB-3COL-02`) + `admin_dashboard_test.dart` (`TC-ADMIN-03`) PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Build `flutter build web` và kiểm tra trực quan trên trình duyệt Vercel/Local sau khi rebuild Docker `frontend`.
+- Kết luận: Đạt
+
 ## [2026-12-22 08:51] Xóa file mẫu dư thừa game/game-tech/flutter_integration/tech_lab_game_view.dart
 - Phạm vi: `game/game-tech/flutter_integration/tech_lab_game_view.dart` (Xóa), `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.

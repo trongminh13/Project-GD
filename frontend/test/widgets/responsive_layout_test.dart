@@ -913,8 +913,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final adminSidebarAt1920 = find.byKey(const Key('admin_pinned_sidebar'));
+        expect(adminSidebarAt1920, findsOneWidget);
         expect(
-          tester.getSize(find.byType(Scaffold).first).width,
+          tester.getSize(adminSidebarAt1920).width +
+              tester.getSize(find.byType(Scaffold).first).width,
           equals(1920.0),
         );
         _expectNoException(tester);
@@ -1547,9 +1550,17 @@ void main() {
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(
-          find.byKey(const Key('app_shell_pinned_sidebar')),
+          find.byKey(const Key('admin_pinned_sidebar')),
           findsOneWidget,
         );
+        final adminSidebarFinder = find.byKey(const Key('admin_pinned_sidebar'));
+        expect(tester.getSize(adminSidebarFinder).width, 220.0);
+        await tester.tap(find.byKey(const Key('admin_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(adminSidebarFinder).width, 68.0);
+        await tester.tap(find.byKey(const Key('admin_sidebar_toggle_btn')));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(adminSidebarFinder).width, 220.0);
         final adminIdentityFinder = find.byKey(
           const Key('app_shell_header_identity_card'),
         );
@@ -1572,7 +1583,12 @@ void main() {
         expect(find.byIcon(Icons.menu), findsNothing);
 
         // Tapping Admin pinned sidebar item pushes StudentListScreen without popping DashboardScreen.
-        await tester.tap(find.text('Danh sách và hồ sơ học sinh'));
+        await tester.tap(
+          find.descendant(
+            of: adminSidebarFinder,
+            matching: find.text('Học sinh'),
+          ),
+        );
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(find.byType(DashboardScreen), findsNothing);
