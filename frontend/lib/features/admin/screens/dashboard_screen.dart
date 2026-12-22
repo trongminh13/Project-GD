@@ -24,6 +24,10 @@ import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/features/admin/screens/bulk_import_screen.dart';
 import 'package:ashadeep/features/admin/screens/academic_management_screen.dart';
+import 'package:ashadeep/features/admin/screens/audit_log_screen.dart';
+import 'package:ashadeep/features/admin/widgets/admin_collapsible_sidebar.dart';
+import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -191,6 +195,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (_shellScaffoldKey.currentState?.isDrawerOpen ?? false) {
       Navigator.pop(context);
     }
+  }
+
+  ThemeManager? _tryReadThemeManager({bool listen = true}) {
+    try {
+      return Provider.of<ThemeManager>(context, listen: listen);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _pushFromSidebar(Widget page, {bool isDrawerMode = false}) {
+    if (isDrawerMode) _closeDrawerIfOpen();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget _buildAdminSidebar(
+    ThemeManager? themeManager, {
+    bool isDrawerMode = false,
+  }) {
+    return AdminCollapsibleSidebar(
+      isDrawerMode: isDrawerMode,
+      adminName: _adminName,
+      adminSubtitle: 'admin@school.edu',
+      themeManager: themeManager,
+      onOpenDashboard: () {
+        if (isDrawerMode) _closeDrawerIfOpen();
+      },
+      onOpenStudents: () =>
+          _pushFromSidebar(const StudentListScreen(), isDrawerMode: isDrawerMode),
+      onOpenTeachers: () =>
+          _pushFromSidebar(const TeacherListScreen(), isDrawerMode: isDrawerMode),
+      onOpenClasses: () =>
+          _pushFromSidebar(const ClassManagementScreen(), isDrawerMode: isDrawerMode),
+      onOpenAcademic: () =>
+          _pushFromSidebar(const AcademicManagementScreen(), isDrawerMode: isDrawerMode),
+      onOpenTimetable: () =>
+          _pushFromSidebar(const EditTimetableScreen(), isDrawerMode: isDrawerMode),
+      onOpenTeacherAttendance: () =>
+          _pushFromSidebar(const TeacherAttendanceScreen(), isDrawerMode: isDrawerMode),
+      onOpenReports: () =>
+          _pushFromSidebar(const ReportsDashboardScreen(), isDrawerMode: isDrawerMode),
+      onOpenNotices: () =>
+          _pushFromSidebar(const SendNoticesScreen(), isDrawerMode: isDrawerMode),
+      onOpenBulkImport: () =>
+          _pushFromSidebar(const BulkImportScreen(), isDrawerMode: isDrawerMode),
+      onOpenProfile: () =>
+          _pushFromSidebar(const ProfileScreen(), isDrawerMode: isDrawerMode),
+      onOpenAuditLog: () =>
+          _pushFromSidebar(const AuditLogScreen(), isDrawerMode: isDrawerMode),
+      onSyncData: () {
+        if (isDrawerMode) _closeDrawerIfOpen();
+        _handleRefresh();
+      },
+      onLogout: () {
+        if (isDrawerMode) _closeDrawerIfOpen();
+        _handleLogout();
+      },
+    );
   }
 
   @override
@@ -544,43 +606,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
             }
           }
         },
-        child: AppShell(
-          scaffoldKey: _shellScaffoldKey,
-          title: 'Bảng điều khiển Quản trị',
-          body: body,
-          destinations: const [
-            AppShellDestination(
-              icon: Icons.dashboard_outlined,
-              selectedIcon: Icons.dashboard,
-              label: 'Tổng quan',
-            ),
-          ],
-          selectedIndex: 0,
-          onDestinationSelected: (_) {},
-          accountName: _adminName,
-          accountSubtitle: 'admin@school.edu',
-          avatarIcon: Icons.person,
-          drawerItems: drawerItems,
-          onLogout: _handleLogout,
-          onAccountTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+        child: Builder(
+          builder: (context) {
+            final themeManager = _tryReadThemeManager(listen: true);
+            final dockedSidebar =
+                ResponsiveWebFrame.isDesktop(context) &&
+                MediaQuery.sizeOf(context).width >=
+                    ResponsiveWebFrame.webPinnedSidebarBreakpoint;
+            final appShell = AppShell(
+              scaffoldKey: _shellScaffoldKey,
+              title: 'Bảng điều khiển Quản trị',
+              body: body,
+              destinations: const [
+                AppShellDestination(
+                  icon: Icons.dashboard_outlined,
+                  selectedIcon: Icons.dashboard,
+                  label: 'Tổng quan',
+                ),
+              ],
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              accountName: _adminName,
+              accountSubtitle: 'admin@school.edu',
+              avatarIcon: Icons.person,
+              drawerItems: drawerItems,
+              mobileDrawer: Drawer(
+                width: 264,
+                child: _buildAdminSidebar(themeManager, isDrawerMode: true),
+              ),
+              hidePinnedSidebar: dockedSidebar,
+              onLogout: _handleLogout,
+              onAccountTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const ProfileScreen(),
+                  ),
+                );
+              },
+              topBarActions: [
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Làm mới dữ liệu',
+                  onPressed: _handleRefresh,
+                ),
+                if (!ResponsiveWebFrame.isWebPinnedSidebar(context) &&
+                    !dockedSidebar)
+                  IconButton(
+                    icon: const Icon(Icons.logout),
+                    tooltip: 'Đăng xuất',
+                    onPressed: _handleLogout,
+                  ),
+              ],
+              showMobileBottomNavigation: false,
+            );
+            if (!dockedSidebar) return appShell;
+            return Row(
+              children: [
+                _buildAdminSidebar(themeManager),
+                Expanded(child: appShell),
+              ],
             );
           },
-          topBarActions: [
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Làm mới dữ liệu',
-              onPressed: _handleRefresh,
-            ),
-            if (!ResponsiveWebFrame.isWebPinnedSidebar(context))
-              IconButton(
-                icon: const Icon(Icons.logout),
-                tooltip: 'Đăng xuất',
-                onPressed: _handleLogout,
-              ),
-          ],
-          showMobileBottomNavigation: false,
         ),
       ),
     );

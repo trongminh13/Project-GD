@@ -713,6 +713,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         'teacher123',
                         UserRole.teacher,
                       ),
+                      _buildDemoChip(
+                        'Admin',
+                        'admin',
+                        'admin123',
+                        UserRole.admin,
+                      ),
                     ],
                   ),
                 ],
