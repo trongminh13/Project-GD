@@ -48,8 +48,12 @@ class PageImageWindow extends ChangeNotifier {
     this.thumbWidth = 360,
     this.radius = 1,
     this.useThumbnails = true,
+    this.retryCooldown = const Duration(seconds: 10),
+    DateTime Function()? clock,
     this.onError,
-  }) : assert(pageCount > 0), assert(radius >= 0);
+  }) : assert(pageCount > 0),
+       assert(radius >= 0),
+       _clock = clock ?? DateTime.now;
 
   final PageImageSource source;
   final int pageCount;
@@ -57,12 +61,15 @@ class PageImageWindow extends ChangeNotifier {
   final int thumbWidth;
   final int radius;
   final bool useThumbnails;
+  final Duration retryCooldown;
+  final DateTime Function() _clock;
   final void Function(int pageIndex, Object error)? onError;
 
   final Map<int, ui.Image> _images = <int, ui.Image>{};
   final Map<int, bool> _isFull = <int, bool>{};
   final Set<int> _failed = <int>{};
   final Map<int, Object> _errors = <int, Object>{};
+  final Map<int, DateTime> _failedAt = <int, DateTime>{};
   List<int> _order = <int>[];
   int _center = 0;
   bool _running = false;
@@ -79,11 +86,21 @@ class PageImageWindow extends ChangeNotifier {
   int get heldCount => _images.length;
 
   /// Đặt trang trung tâm. Gọi mỗi khi người dùng sang trang xong.
+  /// Không xóa lỗi vô điều kiện: chỉ cho phép tự thử lại trang lỗi sau khi hết [retryCooldown].
   void setCenter(int index) {
     if (_disposed) return;
     _center = index.clamp(0, pageCount - 1).toInt();
-    _failed.clear();
-    _errors.clear();
+    final now = _clock();
+    final expiredFailures = _failed.where((i) {
+      final failedAt = _failedAt[i];
+      if (failedAt == null) return false;
+      return now.difference(failedAt) >= retryCooldown;
+    }).toList();
+    for (final i in expiredFailures) {
+      _failed.remove(i);
+      _errors.remove(i);
+      _failedAt.remove(i);
+    }
 
     final order = <int>[_center];
     for (var k = 1; k <= radius; k++) {
@@ -103,6 +120,8 @@ class PageImageWindow extends ChangeNotifier {
     if (_disposed) return;
     _failed.remove(index);
     _errors.remove(index);
+    _failedAt.remove(index);
+    notifyListeners();
     _pump();
   }
 
@@ -135,6 +154,7 @@ class PageImageWindow extends ChangeNotifier {
         } catch (e) {
           _failed.add(job.index);
           _errors[job.index] = e;
+          _failedAt[job.index] = _clock();
           onError?.call(job.index, e);
           notifyListeners();
         }
@@ -179,6 +199,9 @@ class PageImageWindow extends ChangeNotifier {
     }
     _images.clear();
     _isFull.clear();
+    _failed.clear();
+    _errors.clear();
+    _failedAt.clear();
     super.dispose();
   }
 }

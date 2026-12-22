@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:ashadeep/core/page_flip/material_pdf_page_image_source.dart';
+import 'package:ashadeep/core/page_flip/page_flip_view.dart';
 import 'package:ashadeep/core/page_flip/page_image_window.dart';
 import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +105,9 @@ void main() {
 
     expect(find.text('Chưa có dữ liệu'), findsOneWidget);
     expect(find.textContaining('Mục lục đang cập nhật'), findsNothing);
+    // Trước khi _loadToken() hoàn tất: chưa dựng PageFlipView để tránh gọi API không kèm token.
+    expect(find.byType(PageFlipView), findsNothing);
+    expect(find.text('Đang chuẩn bị phiên đọc...'), findsOneWidget);
   });
 
   testWidgets('demo mode vẫn hiển thị chapter mock', (tester) async {

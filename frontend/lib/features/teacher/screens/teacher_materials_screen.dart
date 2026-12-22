@@ -126,6 +126,27 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     }
   }
 
+  /// Dòng thông tin vị trí lưu trữ (object key GCS hoặc đường dẫn local) + file_id, material_id.
+  /// Quy ước khớp `GcsMaterialBlobStore`: materials/raw/{level}/{fileId}/source.pdf
+  /// và materials/pages/{level}/{fileId}/p0001.jpg. Trả về null nếu chưa có file_id.
+  String? _buildStorageInfo(
+    Map<String, dynamic> item,
+    Map? firstFile,
+    dynamic pageCount,
+  ) {
+    final fileId = int.tryParse(firstFile?['id']?.toString() ?? '');
+    if (fileId == null) return null;
+    final materialId = item['id']?.toString() ?? '?';
+    final level = firstFile?['educationLevel']?.toString().trim() ?? '';
+    final levelPart = level.isNotEmpty ? '$level/' : '';
+    final prefix = _storageMode == 'GCS' ? 'materials' : 'uploads/materials';
+    final label = _storageMode == 'GCS' ? 'GCS' : 'Local';
+    final pages = pageCount != null ? ' ($pageCount trang)' : '';
+    return 'material_id: $materialId · file_id: $fileId\n'
+        '$label PDF gốc: $prefix/raw/$levelPart$fileId/source.pdf\n'
+        '$label ảnh trang: $prefix/pages/$levelPart$fileId/$pages';
+  }
+
   static String? _resolveMaterialLevel(Map<String, dynamic> item) {
     final files = item['files'];
     if (files is List && files.isNotEmpty && files.first is Map) {
@@ -177,7 +198,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'subject': {'id': 1, 'name': 'Toán'},
             'createdAt': '2026-12-14',
             'files': [
-              {'educationLevel': 'primary', 'pageCount': 118, 'renderStatus': 'READY'},
+              {'id': 1101, 'educationLevel': 'primary', 'pageCount': 118, 'renderStatus': 'READY'},
             ],
           },
           {
@@ -187,7 +208,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'subject': {'id': 2, 'name': 'Tiếng Việt'},
             'createdAt': '2026-12-12',
             'files': [
-              {'educationLevel': 'secondary', 'pageCount': 40, 'renderStatus': 'READY'},
+              {'id': 1102, 'educationLevel': 'secondary', 'pageCount': 40, 'renderStatus': 'READY'},
             ],
           },
         ];
@@ -1068,6 +1089,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     : ' • ${pageCount != null ? '$pageCount trang · ' : ''}Đang tách trang...'))
             : '';
         final primary = AppColors.primaryOf(context);
+        final storageInfo = _buildStorageInfo(item, firstFile, pageCount);
         return FadeInListItem(
           index: (index + 1).clamp(1, 6),
           duration: const Duration(milliseconds: 400),
@@ -1088,8 +1110,27 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 item['title']?.toString() ?? 'Tài liệu',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(
-                '$subjName${levelBadge.isNotEmpty ? ' · $levelBadge' : ''}${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$subjName${levelBadge.isNotEmpty ? ' · $levelBadge' : ''}${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
+                  ),
+                  if (storageInfo != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: SelectableText(
+                        storageInfo,
+                        key: ValueKey('material_storage_info_${item['id']}'),
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          height: 1.35,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

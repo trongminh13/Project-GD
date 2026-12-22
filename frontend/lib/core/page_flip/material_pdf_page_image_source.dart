@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -9,6 +11,8 @@ import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'page_image_window.dart';
 
 import 'book_mock_content_provider.dart';
+
+typedef TokenProvider = Future<String?> Function();
 
 enum BookPageLoadFailureKind {
   networkCors,
@@ -34,52 +38,170 @@ class BookPageLoadException implements Exception {
   final int? statusCode;
 
   @override
-  String toString() => 'BookPageLoadException($kind, status=$statusCode, $logMessage)';
+  String toString() =>
+      'BookPageLoadException($kind, status=$statusCode, $logMessage)';
 }
 
 /// Nguồn ảnh Hybrid cho sách điện tử:
-/// - Khi có `fileId` và kết nối mạng: Ưu tiên xin batch V4 Signed URLs (cache RAM 55 phút,
-///   Mobile dùng `flutter_cache_manager` theo key tĩnh, Web dùng Browser HTTP Cache),
-///   hoặc fallback sang API Streaming (`/pages/{pageNum}?dpi=...`).
-/// - Khi chạy Demo (demoMode=true): Tự động dùng `ui.PictureRecorder` vẽ trang bài học số hóa chuẩn đẹp.
-/// - Sách thật (demoMode=false): lỗi tải trang phải ném lỗi để UI hiển thị "Thử lại", KHÔNG fallback mock.
+/// - Gọi `tokenProvider` cho mỗi request cần xác thực (tránh JWT tĩnh hết hạn giữa phiên).
+/// - Cache byte nén LRU trong RAM (`<= 6` trang và `<= 8MB`) theo `fileId:version:page`
+///   để thumbnail và full dùng chung 1 lần tải byte, chỉ khác kích thước decode.
+/// - Ưu tiên batch V4 Signed URLs (cache RAM 55 phút, timeout 8s + 1 retry),
+///   tải byte ảnh (timeout 15s + tối đa 2 retry backoff 1s/3s), fallback stream
+///   `/pages/{pageNum}` (1 lần, timeout 12s, bật/tắt qua `--dart-define=ALLOW_STREAM_FALLBACK`).
+/// - Sách thật (`demoMode=false`): lỗi tải trang phải ném lỗi để UI hiển thị "Thử lại", KHÔNG fallback mock.
 class MaterialPdfPageImageSource implements PageImageSource {
+  static const bool defaultAllowStreamFallback = bool.fromEnvironment(
+    'ALLOW_STREAM_FALLBACK',
+    defaultValue: true,
+  );
+
+  static const int maxCachedPages = 6;
+  static const int maxCachedBytes = 8 * 1024 * 1024; // 8 MB
+
+  static const Duration signedUrlsTimeout = Duration(seconds: 8);
+  static const Duration imageBytesTimeout = Duration(seconds: 15);
+  static const Duration streamFallbackTimeout = Duration(seconds: 12);
+
+  static const List<Duration> signedUrlsBackoffs = <Duration>[
+    Duration(seconds: 1),
+  ];
+  static const List<Duration> imageBytesBackoffs = <Duration>[
+    Duration(seconds: 1),
+    Duration(seconds: 3),
+  ];
+
   final int? fileId;
-  final String? jwtToken;
+  final TokenProvider? tokenProvider;
+  final String? _staticJwtToken;
   final String baseUrl;
   final Map<String, dynamic> bookData;
   final bool isDarkMode;
   final bool demoMode;
+  final bool allowStreamFallback;
+  final http.Client? _customHttpClient;
+  final DateTime Function() _clock;
+  final Future<void> Function(Duration) _delay;
 
-  // Cache batch Signed URLs trong phiên đọc (TTL 55 phút) để tránh gọi lại khi lật tới lật lui
+  // Cache batch Signed URLs trong phiên đọc (TTL 55 phút) để tránh gọi lại khi lật tới lật lui.
   final Map<int, String> _signedUrlCache = {};
   DateTime? _signedUrlCacheExpiry;
   int _cachedVersion = 1;
   final Map<String, Future<void>> _inflightSignedUrlBatches = {};
 
+  // LRU byte cache (fileId:version:page -> compressed image bytes).
+  final LinkedHashMap<String, Uint8List> _byteCache =
+      LinkedHashMap<String, Uint8List>();
+  int _cachedBytesTotal = 0;
+  final Map<int, Future<Uint8List>> _inflightPageBytes = {};
+
   MaterialPdfPageImageSource({
     this.fileId,
-    this.jwtToken,
+    this.tokenProvider,
+    String? jwtToken,
     String? baseUrl,
     required this.bookData,
     this.isDarkMode = false,
     bool? demoMode,
-  })  : baseUrl = baseUrl ?? ApiConstants.baseUrl,
-        demoMode = demoMode ?? ApiConstants.isDemoMode;
+    bool? allowStreamFallback,
+    http.Client? httpClient,
+    DateTime Function()? clock,
+    Future<void> Function(Duration)? delayFn,
+  })  : _staticJwtToken = jwtToken,
+        baseUrl = baseUrl ?? ApiConstants.baseUrl,
+        demoMode = demoMode ?? ApiConstants.isDemoMode,
+        allowStreamFallback = allowStreamFallback ?? defaultAllowStreamFallback,
+        _customHttpClient = httpClient,
+        _clock = clock ?? DateTime.now,
+        _delay = delayFn ?? Future<void>.delayed;
 
-  Map<String, String> _authHeaders({bool json = false}) {
+  int get cachedPageCount => _byteCache.length;
+  int get cachedByteTotal => _cachedBytesTotal;
+
+  Future<String?> _resolveToken() async {
+    if (tokenProvider != null) {
+      return await tokenProvider!();
+    }
+    return _staticJwtToken;
+  }
+
+  Future<Map<String, String>> _authHeaders({bool json = false}) async {
     final headers = <String, String>{};
     if (json) {
       headers['Content-Type'] = 'application/json';
     }
-    if (jwtToken != null && jwtToken!.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $jwtToken';
+    final token = await _resolveToken();
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
     }
     return headers;
   }
 
-  void _logPageError(String message) {
-    debugPrint('[BookReader] $message');
+  Future<http.Response> _httpPost(
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+  }) {
+    final client = _customHttpClient;
+    if (client != null) {
+      return client.post(uri, headers: headers, body: body);
+    }
+    return http.post(uri, headers: headers, body: body);
+  }
+
+  Future<http.Response> _httpGet(Uri uri, {Map<String, String>? headers}) {
+    final client = _customHttpClient;
+    if (client != null) {
+      return client.get(uri, headers: headers);
+    }
+    return http.get(uri, headers: headers);
+  }
+
+  void _logPageEvent({
+    required int pageNum,
+    required String path,
+    required Object status,
+    required int elapsedMs,
+  }) {
+    debugPrint(
+      '[BookReader] fileId=$fileId page=$pageNum path=$path status=$status elapsedMs=$elapsedMs',
+    );
+  }
+
+  int _elapsedMsSince(DateTime startedAt) {
+    final diff = _clock().difference(startedAt).inMilliseconds;
+    return diff < 0 ? 0 : diff;
+  }
+
+  String _byteCacheKey(int pageNum) => '$fileId:$_cachedVersion:$pageNum';
+
+  Uint8List? _getCachedBytes(int pageNum) {
+    final key = _byteCacheKey(pageNum);
+    final hit = _byteCache.remove(key);
+    if (hit != null) {
+      _byteCache[key] = hit;
+    }
+    return hit;
+  }
+
+  void _putCachedBytes(int pageNum, Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > maxCachedBytes) return;
+    final key = _byteCacheKey(pageNum);
+    final existing = _byteCache.remove(key);
+    if (existing != null) {
+      _cachedBytesTotal -= existing.length;
+    }
+    _byteCache[key] = bytes;
+    _cachedBytesTotal += bytes.length;
+
+    while (_byteCache.length > maxCachedPages ||
+        _cachedBytesTotal > maxCachedBytes) {
+      final oldestKey = _byteCache.keys.first;
+      final removed = _byteCache.remove(oldestKey);
+      if (removed != null) {
+        _cachedBytesTotal -= removed.length;
+      }
+    }
   }
 
   BookPageLoadException _httpStatusException({
@@ -117,10 +239,41 @@ class MaterialPdfPageImageSource implements PageImageSource {
   }) {
     return BookPageLoadException(
       kind: BookPageLoadFailureKind.networkCors,
-      userMessage: 'Không thể tải trang sách. Vui lòng kiểm tra kết nối và thử lại.',
+      userMessage:
+          'Không thể tải trang sách. Vui lòng kiểm tra kết nối và thử lại.',
       logMessage:
-          '$source network/CORS (không xác định) page=$pageNum error=${error.runtimeType}',
+          '$source network/timeout page=$pageNum error=${error.runtimeType}',
     );
+  }
+
+  bool _isRetryableError(Object error) {
+    if (error is TimeoutException) return true;
+    if (error is BookPageLoadException) {
+      if (error.kind == BookPageLoadFailureKind.networkCors) return true;
+      final code = error.statusCode;
+      if (code != null && code >= 500) return true;
+      return false;
+    }
+    return true;
+  }
+
+  Future<T> _runWithRetry<T>(
+    Future<T> Function() action, {
+    required List<Duration> backoffs,
+  }) async {
+    Object? lastError;
+    for (var attempt = 0; attempt <= backoffs.length; attempt++) {
+      try {
+        return await action();
+      } catch (e) {
+        lastError = e;
+        if (attempt >= backoffs.length || !_isRetryableError(e)) {
+          rethrow;
+        }
+        await _delay(backoffs[attempt]);
+      }
+    }
+    throw lastError!;
   }
 
   List<int> _batchPagesFor(int pageNum) => <int>[
@@ -134,70 +287,101 @@ class MaterialPdfPageImageSource implements PageImageSource {
 
   Future<void> _fetchSignedUrlBatch(List<int> pages, int pageNum) async {
     if (fileId == null || baseUrl.isEmpty) return;
-    final now = DateTime.now();
+    final now = _clock();
     if (_signedUrlCacheExpiry != null && now.isAfter(_signedUrlCacheExpiry!)) {
       _signedUrlCache.clear();
       _signedUrlCacheExpiry = null;
     }
-    final res = await http
-        .post(
-          Uri.parse('$baseUrl/materials/files/$fileId/pages/signed-urls'),
-          headers: _authHeaders(json: true),
-          body: jsonEncode({'pages': pages}),
-        )
-        .timeout(const Duration(seconds: 6));
-    if (res.statusCode != 200) {
-      throw _httpStatusException(
-        statusCode: res.statusCode,
-        source: 'signed-urls',
-        pageNum: pageNum,
-      );
-    }
-    if (res.body.isEmpty) {
-      throw BookPageLoadException(
-        kind: BookPageLoadFailureKind.unknown,
-        userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
-        logMessage: 'signed-urls empty body page=$pageNum',
-      );
-    }
-    final parsed = jsonDecode(res.body);
-    if (parsed is! Map<String, dynamic>) {
-      throw BookPageLoadException(
-        kind: BookPageLoadFailureKind.unknown,
-        userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
-        logMessage: 'signed-urls invalid payload page=$pageNum',
-      );
-    }
-    final ver = parsed['version'];
-    if (ver is int) _cachedVersion = ver;
-    final urls = parsed['urls'];
-    if (urls is! Map) {
-      throw BookPageLoadException(
-        kind: BookPageLoadFailureKind.unknown,
-        userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
-        logMessage: 'signed-urls missing urls page=$pageNum',
-      );
-    }
-    urls.forEach((k, v) {
-      final p = int.tryParse(k.toString());
-      if (p != null && v != null && v.toString().isNotEmpty) {
-        _signedUrlCache[p] = v.toString();
-      }
-    });
-    _signedUrlCacheExpiry = now.add(const Duration(minutes: 55));
+
+    await _runWithRetry<void>(
+      () async {
+        final startedAt = _clock();
+        final headers = await _authHeaders(json: true);
+        try {
+          final res = await _httpPost(
+            Uri.parse('$baseUrl/materials/files/$fileId/pages/signed-urls'),
+            headers: headers,
+            body: jsonEncode({'pages': pages}),
+          ).timeout(signedUrlsTimeout);
+
+          _logPageEvent(
+            pageNum: pageNum,
+            path: 'signed-urls',
+            status: res.statusCode,
+            elapsedMs: _elapsedMsSince(startedAt),
+          );
+
+          if (res.statusCode != 200) {
+            throw _httpStatusException(
+              statusCode: res.statusCode,
+              source: 'signed-urls',
+              pageNum: pageNum,
+            );
+          }
+          if (res.body.isEmpty) {
+            throw BookPageLoadException(
+              kind: BookPageLoadFailureKind.unknown,
+              userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+              logMessage: 'signed-urls empty body page=$pageNum',
+            );
+          }
+          final parsed = jsonDecode(res.body);
+          if (parsed is! Map<String, dynamic>) {
+            throw BookPageLoadException(
+              kind: BookPageLoadFailureKind.unknown,
+              userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+              logMessage: 'signed-urls invalid payload page=$pageNum',
+            );
+          }
+          final ver = parsed['version'];
+          if (ver is int) _cachedVersion = ver;
+          final urls = parsed['urls'];
+          if (urls is! Map) {
+            throw BookPageLoadException(
+              kind: BookPageLoadFailureKind.unknown,
+              userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+              logMessage: 'signed-urls missing urls page=$pageNum',
+            );
+          }
+          urls.forEach((k, v) {
+            final p = int.tryParse(k.toString());
+            if (p != null && v != null && v.toString().isNotEmpty) {
+              _signedUrlCache[p] = v.toString();
+            }
+          });
+          _signedUrlCacheExpiry = _clock().add(const Duration(minutes: 55));
+        } catch (e) {
+          if (e is BookPageLoadException) rethrow;
+          _logPageEvent(
+            pageNum: pageNum,
+            path: 'signed-urls',
+            status: e.runtimeType,
+            elapsedMs: _elapsedMsSince(startedAt),
+          );
+          throw _networkException(
+            error: e,
+            source: 'signed-urls',
+            pageNum: pageNum,
+          );
+        }
+      },
+      backoffs: signedUrlsBackoffs,
+    );
   }
 
-  Future<String?> _resolveSignedUrl(int pageNum, {bool forceRefresh = false}) async {
+  Future<String?> _resolveSignedUrl(
+    int pageNum, {
+    bool forceRefresh = false,
+  }) async {
     if (fileId == null || baseUrl.isEmpty) return null;
 
-    final now = DateTime.now();
+    final now = _clock();
     if (forceRefresh ||
         (_signedUrlCacheExpiry != null && now.isAfter(_signedUrlCacheExpiry!))) {
       _signedUrlCache.clear();
       _signedUrlCacheExpiry = null;
     } else if (_signedUrlCacheExpiry != null &&
         _signedUrlCacheExpiry!.difference(now) < const Duration(minutes: 2)) {
-      // Gần hết hạn: làm mới cụm hiện tại (best-effort, không xóa cache đang dùng).
       _signedUrlCacheExpiry = null;
     }
 
@@ -224,63 +408,106 @@ class MaterialPdfPageImageSource implements PageImageSource {
     return _signedUrlCache[pageNum];
   }
 
-  Future<Uint8List?> _fetchBytesFromSignedUrl(String signedUrl, int pageNum) async {
-    try {
-      if (kIsWeb) {
-        // Trên Web: không gửi Authorization header để tránh CORS preflight với GCS
-        final res = await http
-            .get(Uri.parse(signedUrl))
-            .timeout(const Duration(seconds: 8));
-        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-          return res.bodyBytes;
-        }
-        if (res.statusCode == 403 || res.statusCode == 404) {
-          _signedUrlCache.remove(pageNum);
-          throw BookPageLoadException(
-            kind: BookPageLoadFailureKind.expiredUrl,
-            statusCode: res.statusCode,
-            userMessage: 'Liên kết trang đã hết hạn. Vui lòng thử lại.',
-            logMessage:
-                'signed-url status=${res.statusCode} page=$pageNum (có thể URL hết hạn)',
+  Future<Uint8List?> _fetchBytesFromSignedUrl(
+    String signedUrl,
+    int pageNum,
+  ) async {
+    return _runWithRetry<Uint8List?>(
+      () async {
+        final startedAt = _clock();
+        try {
+          if (kIsWeb || _customHttpClient != null) {
+            // Trên Web: không gửi Authorization header để tránh CORS preflight với GCS.
+            final res = await _httpGet(
+              Uri.parse(signedUrl),
+            ).timeout(imageBytesTimeout);
+
+            _logPageEvent(
+              pageNum: pageNum,
+              path: 'signed-url',
+              status: res.statusCode,
+              elapsedMs: _elapsedMsSince(startedAt),
+            );
+
+            if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+              return res.bodyBytes;
+            }
+            if (res.statusCode == 403 || res.statusCode == 404) {
+              _signedUrlCache.remove(pageNum);
+              throw BookPageLoadException(
+                kind: BookPageLoadFailureKind.expiredUrl,
+                statusCode: res.statusCode,
+                userMessage: 'Liên kết trang đã hết hạn. Vui lòng thử lại.',
+                logMessage:
+                    'signed-url status=${res.statusCode} page=$pageNum (có thể URL hết hạn)',
+              );
+            }
+            if (res.statusCode == 401) {
+              throw _httpStatusException(
+                statusCode: 401,
+                source: 'signed-url',
+                pageNum: pageNum,
+              );
+            }
+            throw BookPageLoadException(
+              kind: BookPageLoadFailureKind.unknown,
+              statusCode: res.statusCode,
+              userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+              logMessage: 'signed-url status=${res.statusCode} page=$pageNum',
+            );
+          } else {
+            final cacheKey = 'astra_mat_${fileId}_v${_cachedVersion}_p$pageNum';
+            final file = await DefaultCacheManager()
+                .getSingleFile(signedUrl, key: cacheKey)
+                .timeout(imageBytesTimeout);
+            final bytes = await file.readAsBytes();
+            _logPageEvent(
+              pageNum: pageNum,
+              path: 'signed-url-cache',
+              status: bytes.isNotEmpty ? 200 : 'empty',
+              elapsedMs: _elapsedMsSince(startedAt),
+            );
+            if (bytes.isNotEmpty) return bytes;
+            _signedUrlCache.remove(pageNum);
+            return null;
+          }
+        } catch (e) {
+          if (e is BookPageLoadException) rethrow;
+          _logPageEvent(
+            pageNum: pageNum,
+            path: 'signed-url',
+            status: e.runtimeType,
+            elapsedMs: _elapsedMsSince(startedAt),
           );
-        }
-        if (res.statusCode == 401) {
-          throw _httpStatusException(
-            statusCode: 401,
+          _signedUrlCache.remove(pageNum);
+          throw _networkException(
+            error: e,
             source: 'signed-url',
             pageNum: pageNum,
           );
         }
-        throw BookPageLoadException(
-          kind: BookPageLoadFailureKind.unknown,
-          statusCode: res.statusCode,
-          userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
-          logMessage: 'signed-url status=${res.statusCode} page=$pageNum',
-        );
-      } else {
-        final cacheKey = 'astra_mat_${fileId}_v${_cachedVersion}_p$pageNum';
-        final file = await DefaultCacheManager().getSingleFile(
-          signedUrl,
-          key: cacheKey,
-        );
-        final bytes = await file.readAsBytes();
-        if (bytes.isNotEmpty) return bytes;
-        _signedUrlCache.remove(pageNum);
-        return null;
-      }
-    } catch (e) {
-      if (e is BookPageLoadException) rethrow;
-      _signedUrlCache.remove(pageNum);
-      throw _networkException(error: e, source: 'signed-url', pageNum: pageNum);
-    }
+      },
+      backoffs: imageBytesBackoffs,
+    );
   }
 
   Future<Uint8List?> _fetchBytesFromBackend(int pageNum, int dpi) async {
     final url = '$baseUrl/materials/files/$fileId/pages/$pageNum?dpi=$dpi';
+    final startedAt = _clock();
+    final headers = await _authHeaders();
     try {
-      final res = await http
-          .get(Uri.parse(url), headers: _authHeaders())
-          .timeout(const Duration(seconds: 8));
+      final res = await _httpGet(
+        Uri.parse(url),
+        headers: headers,
+      ).timeout(streamFallbackTimeout);
+
+      _logPageEvent(
+        pageNum: pageNum,
+        path: 'stream-fallback',
+        status: res.statusCode,
+        elapsedMs: _elapsedMsSince(startedAt),
+      );
+
       if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
         return res.bodyBytes;
       }
@@ -291,64 +518,112 @@ class MaterialPdfPageImageSource implements PageImageSource {
       );
     } catch (e) {
       if (e is BookPageLoadException) rethrow;
-      throw _networkException(error: e, source: 'backend-page', pageNum: pageNum);
+      _logPageEvent(
+        pageNum: pageNum,
+        path: 'stream-fallback',
+        status: e.runtimeType,
+        elapsedMs: _elapsedMsSince(startedAt),
+      );
+      throw _networkException(
+        error: e,
+        source: 'backend-page',
+        pageNum: pageNum,
+      );
     }
   }
 
+  /// Lấy byte ảnh nén của 1 trang (dùng chung cho PageFlipView ở 1a và Zoom Mode ở 1b).
+  /// - Ưu tiên cache byte LRU trong RAM (`fileId:version:page`).
+  /// - Gộp các lượt gọi trùng trang đang inflight (thumb + full chỉ 1 lần tải byte).
+  Future<Uint8List> loadPageBytes(int pageNum, {int fallbackDpi = 115}) async {
+    if (fileId == null) {
+      throw BookPageLoadException(
+        kind: BookPageLoadFailureKind.unknown,
+        userMessage: 'Sách chưa có tệp để hiển thị. Vui lòng thử lại sau.',
+        logMessage: 'missing fileId page=$pageNum bookId=${bookData['id']}',
+      );
+    }
+
+    final cached = _getCachedBytes(pageNum);
+    if (cached != null) return cached;
+
+    final inflight = _inflightPageBytes[pageNum];
+    if (inflight != null) return inflight;
+
+    final future = _fetchPageBytesNetwork(pageNum, fallbackDpi: fallbackDpi);
+    _inflightPageBytes[pageNum] = future;
+    try {
+      final bytes = await future;
+      _putCachedBytes(pageNum, bytes);
+      return bytes;
+    } finally {
+      if (identical(_inflightPageBytes[pageNum], future)) {
+        _inflightPageBytes.remove(pageNum);
+      }
+    }
+  }
+
+  Future<Uint8List> _fetchPageBytesNetwork(
+    int pageNum, {
+    required int fallbackDpi,
+  }) async {
+    BookPageLoadException? lastError;
+
+    try {
+      final signedUrl = await _resolveSignedUrl(pageNum);
+      if (signedUrl != null) {
+        final bytes = await _fetchBytesFromSignedUrl(signedUrl, pageNum);
+        if (bytes != null && bytes.isNotEmpty) {
+          return bytes;
+        }
+      }
+    } catch (e) {
+      if (e is BookPageLoadException) {
+        lastError = e;
+        // Với 401/403 từ backend signed-urls, không fallback stream để tránh che lỗi quyền.
+        if (e.kind == BookPageLoadFailureKind.unauthorized ||
+            e.kind == BookPageLoadFailureKind.forbidden) {
+          rethrow;
+        }
+      } else {
+        lastError = _networkException(
+          error: e,
+          source: 'signed-url',
+          pageNum: pageNum,
+        );
+      }
+    }
+
+    if (allowStreamFallback && baseUrl.isNotEmpty) {
+      final bytes = await _fetchBytesFromBackend(pageNum, fallbackDpi);
+      if (bytes != null && bytes.isNotEmpty) {
+        return bytes;
+      }
+    }
+
+    throw lastError ??
+        BookPageLoadException(
+          kind: BookPageLoadFailureKind.unknown,
+          userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+          logMessage: 'no-bytes page=$pageNum',
+        );
+  }
+
   @override
-  Future<ui.Image> load(int index, {required int targetWidth, bool thumbnail = false}) async {
+  Future<ui.Image> load(
+    int index, {
+    required int targetWidth,
+    bool thumbnail = false,
+  }) async {
     final pageNum = index + 1;
     final isRealBook = !demoMode;
 
     if (isRealBook) {
-      if (fileId == null) {
-        throw BookPageLoadException(
-          kind: BookPageLoadFailureKind.unknown,
-          userMessage: 'Sách chưa có tệp để hiển thị. Vui lòng thử lại sau.',
-          logMessage: 'missing fileId page=$pageNum bookId=${bookData['id']}',
-        );
-      }
       final dpi = thumbnail
-          ? 72
-          : ((targetWidth * 72 / 595).clamp(72.0, 150.0)).round();
-      BookPageLoadException? lastError;
-
-      try {
-        final signedUrl = await _resolveSignedUrl(pageNum);
-        if (signedUrl != null) {
-          final bytes = await _fetchBytesFromSignedUrl(signedUrl, pageNum);
-          if (bytes != null && bytes.isNotEmpty) {
-            return await _decodeImage(bytes, targetWidth, pageNum);
-          }
-        }
-      } catch (e) {
-        if (e is BookPageLoadException) {
-          lastError = e;
-          _logPageError(e.toString());
-          // Với 401/403 từ backend signed-urls, không fallback stream để tránh che lỗi quyền.
-          if (e.kind == BookPageLoadFailureKind.unauthorized ||
-              e.kind == BookPageLoadFailureKind.forbidden) {
-            rethrow;
-          }
-        } else {
-          lastError = _networkException(error: e, source: 'signed-url', pageNum: pageNum);
-          _logPageError(lastError.toString());
-        }
-      }
-
-      if (baseUrl.isNotEmpty) {
-        final bytes = await _fetchBytesFromBackend(pageNum, dpi);
-        if (bytes != null && bytes.isNotEmpty) {
-          return await _decodeImage(bytes, targetWidth, pageNum);
-        }
-      }
-
-      throw lastError ??
-          BookPageLoadException(
-            kind: BookPageLoadFailureKind.unknown,
-            userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
-            logMessage: 'no-bytes page=$pageNum',
-          );
+          ? 115
+          : ((targetWidth * 72 / 595).clamp(96.0, 150.0)).round();
+      final bytes = await loadPageBytes(pageNum, fallbackDpi: dpi);
+      return _decodeImage(bytes, targetWidth, pageNum);
     }
 
     // Demo mode/offline path: cho phép render procedural mock.

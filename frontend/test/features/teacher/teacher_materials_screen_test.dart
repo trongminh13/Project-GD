@@ -13,6 +13,35 @@ void main() {
   });
 
   testWidgets(
+    'TeacherMaterialsScreen shows storage path with material_id and file_id on each item',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TeacherMaterialsScreen(demoModeOverride: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final info101 = tester.widget<SelectableText>(
+        find.byKey(const ValueKey('material_storage_info_101')),
+      );
+      expect(info101.data, contains('material_id: 101 · file_id: 1101'));
+      expect(info101.data, contains('uploads/materials/raw/primary/1101/source.pdf'));
+      expect(info101.data, contains('uploads/materials/pages/primary/1101/ (118 trang)'));
+
+      final info102 = tester.widget<SelectableText>(
+        find.byKey(const ValueKey('material_storage_info_102')),
+      );
+      expect(info102.data, contains('file_id: 1102'));
+      expect(info102.data, contains('raw/secondary/1102/source.pdf'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'TeacherMaterialsScreen renders cleanly on 360px & 1280px and deletes item in Demo Mode',
     (WidgetTester tester) async {
       for (final size in const [Size(360, 780), Size(1280, 800)]) {
