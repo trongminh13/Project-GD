@@ -1,3 +1,59 @@
+## [2026-12-22 14:21] Nâng cấp Web Utility Bar, Search dài bên trái & Pill Chuông thông báo bằng thẻ tên
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/widgets/app_shell.dart test/widgets/responsive_layout_test.dart` — Đạt — `No issues found! (ran in 6.4s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart --reporter compact` — Đạt — `00:36 +43: All tests passed!`.
+- Yêu cầu → test:
+  - `_buildWebUtilityBar` bổ sung `Năm học 2026–2027`, `Hotline: 1900 8888`, `hotro@daiviet.edu.vn` (ẩn bớt khi màn hẹp để không overflow) → `responsive_layout_test.dart` (960/1280/1440/1920) PASS.
+  - Thanh Search dài hơn (`maxWidth: 640`, cao `46px`) căn trái (`Alignment.centerLeft`) → `responsive_layout_test.dart` (`app_shell_header_search` == `46.0`) PASS.
+  - Pill Chuông thông báo (`app_shell_header_bell`) cao bằng thẻ tên bên phải (`54–55px`, có chữ `Thông báo` + badge số chưa đọc) → `responsive_layout_test.dart` (`app_shell_header_bell.height ≈ app_shell_header_identity_card.height`) PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm tra trực quan trên trình duyệt Vercel/Local sau khi rebuild web.
+- Kết luận: Đạt
+
+## [2026-12-22 14:15] Khôi phục Utility Bar + Full-Width Header 100% + Thanh điều hướng dưới Header trong AppShell
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/widgets/app_shell.dart test/widgets/responsive_layout_test.dart` — Đạt — `No issues found! (ran in 7.3s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart --reporter compact` — Đạt — `00:42 +43: All tests passed!`.
+- Yêu cầu → test:
+  - Thanh utility bar (`_buildWebUtilityBar`) ở trên cùng 100%, Header tìm kiếm (`_buildFullWidthPinnedHeader`, `72px`, `CỔNG HỌC SINH`, thẻ tài khoản, chuông thông báo) rộng 100% ở ngay dưới, thanh điều hướng `Trang chủ / Lịch học...` (`50px`, `dy=84.0`) nằm dưới Header và bên phải `student_pinned_sidebar` (`CollapsiblePortalSidebar`, `220px`, `dy=72.0`, giữ màu `0xFFCCFFFF`) → `responsive_layout_test.dart` (`TC-PORTAL-QA-01`, `TC-WEB-3COL-01`, `TC-WEB-3COL-02`) + `student_dashboard_nav_test.dart` (`43/43 PASS`).
+- Lỗi hoặc cảnh báo mới: Không (đã xóa `_buildSidebarDesktopHeader` thừa).
+- Chưa kiểm chứng: Chạy toàn bộ `flutter test` (full suite) và kiểm tra trực quan trên trình duyệt Vercel/Local sau khi rebuild web; lưu ý `TeacherDashboardScreen` dùng `Scaffold` riêng (không qua `AppShell`), còn `Admin` sẽ nhận đồng bộ khi merge `AdminCollapsibleSidebar` từ `dev`.
+- Kết luận: Đạt
+
+## [2026-12-22 14:00] Đồng bộ Học sinh dùng CollapsiblePortalSidebar trên Web >= 1200px (nhánh main)
+- Phạm vi: `frontend/lib/core/widgets/app_shell.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, nhánh `main`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/widgets/app_shell.dart test/widgets/responsive_layout_test.dart` — Đạt — `No issues found! (ran in 5.7s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart --reporter compact` — Đạt — `00:34 +43: All tests passed!`.
+- Yêu cầu → test:
+  - Học sinh trên Web `>= 1200px` dùng `CollapsiblePortalSidebar` (`student_pinned_sidebar`, `220px ↔ 68px`, giữ màu active `0xFFCCFFFF`) giống Giáo viên, thay cho sidebar cũ `app_shell_pinned_sidebar` (`256px`) → `responsive_layout_test.dart` (`TC-PORTAL-QA-01`, `TC-WEB-3COL-01`, `TC-WEB-3COL-02`) + `student_dashboard_nav_test.dart` (`43/43 PASS`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy toàn bộ `flutter test` (full suite) và kiểm tra trực quan trên trình duyệt Vercel/Local sau khi build web.
+- Kết luận: Đạt
+
+## [2026-12-22 10:35] Fix regression app_shell.dart (79425c1) - 1 dòng
+- Scope: `frontend/lib/core/widgets/app_shell.dart`, `QA.md`.
+- Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Commands run and results:
+  - `grep -rn "hidePinnedSidebar" lib` (frontend) — Đạt (kiểm tra tác dụng phụ) — chỉ thấy định nghĩa/sử dụng trong `lib/core/widgets/app_shell.dart` (5 chỗ) và truyền `hidePinnedSidebar: dockedSidebar` tại `lib/features/admin/screens/dashboard_screen.dart:637`. Không có nơi nào khác.
+  - `flutter analyze` — Đạt — `No issues found! (ran in 8.7s)`.
+  - `flutter test` (full suite) — **Không đạt** — `+437 -3: Some tests failed.`
+  - `git diff --check` — Đạt (không output).
+- Requirement → test mapping:
+  - Student web pinned (hidePinnedSidebar=false mặc định) phải rơi về nhánh header/top identity card cũ; Admin (hidePinnedSidebar=true) giữ nhánh docked collapsible 79425c1 — code review + grep xác nhận; nhưng TC-WEB-3COL-02 thất bại ở phần Student (không tới phần Admin).
+- Failing tests (thực tế):
+  - `test/widgets/responsive_layout_test.dart`: `StudentDashboardScreen renders cleanly on Mobile (360x780) and 2-col Desktop (1280x800) without duplicate demo banner` — FAIL tại line 639: `Expected: exactly one matching candidate` / `Actual: ... Found 0 widgets with key [<'student_pinned_sidebar'>]`.
+  - `test/widgets/responsive_layout_test.dart`: `TC-WEB-3COL-01 Web 3-column layout pins left sidebar & right promo banner without popping dashboard` — FAIL tại line 1121: không tìm thấy `student_pinned_sidebar` (0 found).
+  - `test/widgets/responsive_layout_test.dart`: `TC-WEB-3COL-02 Dark Mode Student & Admin Dashboard render cleanly with pinned Web sidebar` — FAIL tại line 1531: không tìm thấy `student_pinned_sidebar` (0 found). **Fail ở nhánh Student => phần kiểm tra Admin (identity card / topBarActions Refresh) trong cùng test chưa được chạy tới.**
+- New errors or warnings: Không.
+- Unverified: Không xác nhận được nhánh Admin của TC-WEB-3COL-02 (test dừng ở phần Student). Chưa chạy runtime thực tế.
+- Conclusion: **QA failed**. Fix 1 dòng đã áp dụng đúng theo chẩn đoán được duyệt, nhưng full suite còn 3 fail (cùng triệu chứng: `student_pinned_sidebar` không render khi student web pinned đi nhánh else). Cần quyết định: cập nhật test cho khớp hành vi mong muốn hay điều chỉnh logic render sidebar.
+
 ## [2026-12-22 10:20] Fix CI: đổi import material_ui cho splash mới
 - Scope: `frontend/lib/core/intro/post_login_splash.dart`, `frontend/lib/core/intro/post_login_splash_gate.dart`, `QA.md`.
 - Environment: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

@@ -142,138 +142,6 @@ class AppShell extends StatelessWidget {
   static const double desktopContentMaxWidth = 1440;
   static const double desktopNavMaxWidth = 1240;
 
-  Widget _buildSidebarDesktopHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final primary = AppColors.primaryOf(context);
-    final headerBg = isDark
-        ? theme.colorScheme.surface
-        : Colors.white.withValues(alpha: 0.92);
-    final borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
-    final activeDest = (selectedIndex >= 0 && selectedIndex < destinations.length)
-        ? destinations[selectedIndex]
-        : null;
-    final currentLabel = activeDest?.label ?? title;
-    final unread = _resolvedUnreadCount;
-    final hasSearch = onSearchChanged != null || onSearchSubmitted != null;
-
-    return Material(
-      key: const Key('app_shell_desktop_header_inner'),
-      color: headerBg,
-      child: Container(
-        height: 60,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: borderColor, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: primary,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                activeDest?.selectedIcon ?? activeDest?.icon ?? Icons.home_rounded,
-                size: 20,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Text(
-              currentLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(width: 20),
-            if (hasSearch)
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: SizedBox(
-                      height: 38,
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: onSearchChanged,
-                        onSubmitted: onSearchSubmitted,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          hintText: searchHint ?? 'Tìm kiếm...',
-                          hintStyle: TextStyle(
-                            fontSize: 13,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                          suffixIcon: (searchController?.text.isNotEmpty ?? false)
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 16),
-                                  onPressed: onClearSearch,
-                                )
-                              : null,
-                          filled: true,
-                          fillColor: isDark
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : const Color(0xFFF1F5F9),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            else
-              const Spacer(),
-            if (navContextLabel != null && navContextLabel!.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  navContextLabel!,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: primary,
-                  ),
-                ),
-              ),
-            ],
-            if (onNotificationTap != null) ...[
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Thông báo',
-                onPressed: onNotificationTap,
-                icon: unread > 0
-                    ? Badge.count(
-                        count: unread,
-                        backgroundColor: AppColors.error,
-                        child: const Icon(Icons.notifications_none_rounded),
-                      )
-                    : const Icon(Icons.notifications_none_rounded),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   AppPortalDrawer _buildDrawer({bool docked = false}) {
     return AppPortalDrawer(
       key: docked ? const Key('app_shell_pinned_sidebar') : null,
@@ -313,6 +181,12 @@ class AppShell extends StatelessWidget {
   Widget _buildWebUtilityBar(BuildContext context) {
     final theme = Theme.of(context);
     final textColor = AppColors.textSecondaryOf(context);
+    final divider = Container(
+      width: 1,
+      height: 12,
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      color: theme.dividerColor,
+    );
     return Container(
       key: const Key('app_shell_web_utility_bar'),
       height: 34,
@@ -324,44 +198,90 @@ class AppShell extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: desktopContentMaxWidth),
-          child: Row(
-            children: [
-              Text(
-                'CỔNG THÔNG TIN ĐẠI VIỆT',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              const Spacer(),
-              if (onNotificationTap != null)
-                _UtilityBarAction(
-                  icon: Icons.notifications_none_rounded,
-                  label: 'Thông báo',
-                  onTap: onNotificationTap!,
-                ),
-              if (onUtilityHelpTap != null) ...[
-                const SizedBox(width: 20),
-                _UtilityBarAction(
-                  icon: Icons.help_outline_rounded,
-                  label: 'Trợ giúp',
-                  onTap: onUtilityHelpTap!,
-                ),
-              ],
-              const SizedBox(width: 20),
-              Icon(Icons.language_rounded, size: 14, color: textColor),
-              const SizedBox(width: 5),
-              Text(
-                'VI',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showYear = constraints.maxWidth >= 780;
+              final showHotline = constraints.maxWidth >= 960;
+              final showEmail = constraints.maxWidth >= 1160;
+              return Row(
+                children: [
+                  Text(
+                    'CỔNG THÔNG TIN ĐẠI VIỆT',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  if (showYear) ...[
+                    divider,
+                    Icon(Icons.school_outlined, size: 13, color: textColor),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Năm học 2026–2027',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  if (showHotline) ...[
+                    divider,
+                    Icon(Icons.phone_in_talk_outlined, size: 13, color: textColor),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Hotline: 1900 8888',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  if (showEmail) ...[
+                    divider,
+                    Icon(Icons.mail_outline_rounded, size: 13, color: textColor),
+                    const SizedBox(width: 5),
+                    Text(
+                      'hotro@daiviet.edu.vn',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (onNotificationTap != null)
+                    _UtilityBarAction(
+                      icon: Icons.notifications_none_rounded,
+                      label: 'Thông báo',
+                      onTap: onNotificationTap!,
+                    ),
+                  if (onUtilityHelpTap != null) ...[
+                    const SizedBox(width: 20),
+                    _UtilityBarAction(
+                      icon: Icons.help_outline_rounded,
+                      label: 'Trợ giúp',
+                      onTap: onUtilityHelpTap!,
+                    ),
+                  ],
+                  const SizedBox(width: 20),
+                  Icon(Icons.language_rounded, size: 14, color: textColor),
+                  const SizedBox(width: 5),
+                  Text(
+                    'VI',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -442,9 +362,9 @@ class AppShell extends StatelessWidget {
             const SizedBox(width: 20),
             Expanded(
               child: Align(
-                alignment: Alignment.center,
+                alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
+                  constraints: const BoxConstraints(maxWidth: 640),
                   child: _buildHeaderSearchField(context, theme, primary),
                 ),
               ),
@@ -457,6 +377,7 @@ class AppShell extends StatelessWidget {
               context,
               theme: theme,
               unreadCount: unread,
+              matchIdentityHeight: true,
             ),
             const SizedBox(width: 10),
           ],
@@ -476,8 +397,74 @@ class AppShell extends StatelessWidget {
     BuildContext context, {
     required ThemeData theme,
     required int unreadCount,
+    bool matchIdentityHeight = false,
   }) {
     final isDark = theme.brightness == Brightness.dark;
+    if (matchIdentityHeight) {
+      final surfaceBg = isDark
+          ? Colors.white.withValues(alpha: 0.06)
+          : const Color(0xFFF4F6FA);
+      return Material(
+        key: const Key('app_shell_header_bell'),
+        color: surfaceBg,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onNotificationTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.9),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.notifications_none_rounded,
+                  size: 20,
+                  color: AppColors.textPrimaryOf(context),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Thông báo',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimaryOf(context),
+                  ),
+                ),
+                if (unreadCount > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       key: const Key('app_shell_header_bell'),
       color: isDark
@@ -769,7 +756,10 @@ class AppShell extends StatelessWidget {
           onTap: onAccountTap,
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            constraints: BoxConstraints(maxWidth: compact ? 230 : 272),
+            constraints: BoxConstraints(
+              maxWidth: compact ? 230 : 272,
+              minHeight: compact ? 54 : 0,
+            ),
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 10 : 12,
               vertical: compact ? 6 : 8,
@@ -1036,7 +1026,7 @@ class AppShell extends StatelessWidget {
         label: 'Tìm kiếm',
         child: SizedBox(
           key: const Key('app_shell_header_search'),
-          height: 42,
+          height: 46,
           child: TextField(
             controller: searchController,
             onChanged: onSearchChanged,
@@ -1266,14 +1256,15 @@ class AppShell extends StatelessWidget {
       final desktopBg = usePaperBackdrop
           ? (isDark ? const Color(0xFF16171D) : const Color(0xFFECE2C9))
           : backgroundColor;
-      final headerWidget = pinnedSidebar
+      final usePinnedFullHeader = pinnedSidebar || dockedCustomSidebar;
+      final headerWidget = usePinnedFullHeader
           ? _buildFullWidthPinnedHeader(context)
           : _buildDesktopPortalHeader(context, hideDrawerTriggers: false);
       final centerColumn = Column(
         children: [
           _buildDesktopHorizontalNavBar(
             context,
-            fillContentWidth: pinnedSidebar,
+            fillContentWidth: usePinnedFullHeader,
           ),
           Expanded(
             child: Center(
@@ -1290,71 +1281,47 @@ class AppShell extends StatelessWidget {
         bottom: false,
         left: false,
         right: false,
-        child: dockedCustomSidebar
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          children: [
+            if (webDesktop) _buildWebUtilityBar(context),
+            if (!usePinnedFullHeader && showRightBanner)
+              Row(
                 children: [
-                  desktopSidebar!,
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _buildDesktopHorizontalNavBar(context),
-                        _buildSidebarDesktopHeader(context),
-                        Expanded(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: AppShellSidebarScope(
-                                  hasDesktopSidebar: true,
-                                  child: body,
-                                ),
-                              ),
-                              if (showRightBanner) rightWebBanner!,
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  Expanded(child: headerWidget),
+                  SizedBox(
+                    width: ResponsiveWebFrame.webRightBannerWidth(context),
                   ),
                 ],
               )
-            : Column(
-                children: [
-                  if (webDesktop) _buildWebUtilityBar(context),
-                  if (!pinnedSidebar && showRightBanner)
-                    Row(
+            else
+              headerWidget,
+            Expanded(
+              child: (usePinnedFullHeader || showRightBanner)
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: headerWidget),
-                        SizedBox(
-                          width: ResponsiveWebFrame.webRightBannerWidth(context),
+                        if (dockedCustomSidebar)
+                          desktopSidebar!
+                        else if (pinnedSidebar && !hidePinnedSidebar)
+                          _buildDrawer(docked: true),
+                        Expanded(
+                          child: usePinnedFullHeader
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: AppShellSidebarScope(
+                                    hasDesktopSidebar: true,
+                                    child: centerColumn,
+                                  ),
+                                )
+                              : centerColumn,
                         ),
+                        if (showRightBanner) rightWebBanner!,
                       ],
                     )
-                  else
-                    headerWidget,
-                  Expanded(
-                    child: (pinnedSidebar || showRightBanner)
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (pinnedSidebar && !hidePinnedSidebar)
-                                _buildDrawer(docked: true),
-                              Expanded(
-                                child: pinnedSidebar
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(top: 12),
-                                        child: centerColumn,
-                                      )
-                                    : centerColumn,
-                              ),
-                              if (showRightBanner) rightWebBanner!,
-                            ],
-                          )
-                        : centerColumn,
-                  ),
-                ],
-              ),
+                  : centerColumn,
+            ),
+          ],
+        ),
       );
 
       return Scaffold(

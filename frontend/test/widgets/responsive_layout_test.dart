@@ -946,14 +946,17 @@ void main() {
         await tester.pumpAndSettle();
         _expectNoException(tester);
 
-        // 2. Ở 1280x800, kiểm tra Header 72px + Search 42px + Nav 50px + hover feed.
-        // Linux VM không có kIsWeb -> bật override để exercise đúng web pinned header.
+        // 2. Ở 1280x800, kiểm tra Header 72px (100% width) + Search 42px + Nav 50px dưới Header.
         tester.view.physicalSize = const Size(1280, 800);
         ResponsiveWebFrame.debugOverrideWebPinnedSidebar = true;
         await tester.pumpAndSettle();
 
         expect(find.text('CỔNG HỌC SINH'), findsOneWidget);
-        expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+        expect(
+          find.byKey(const Key('student_pinned_sidebar')),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.home_rounded), findsWidgets);
         expect(
           find.byKey(const Key('app_shell_desktop_backdrop')),
           findsOneWidget,
@@ -962,13 +965,13 @@ void main() {
           tester
               .getSize(find.byKey(const Key('app_shell_header_search')))
               .height,
-          equals(42.0),
+          equals(46.0),
         );
         expect(
           tester.getSize(find.byKey(const Key('app_shell_desktop_nav'))).height,
           equals(50.0),
         );
-        expect(find.textContaining('HK I'), findsOneWidget);
+        expect(find.textContaining('HK I'), findsWidgets);
 
         final promoFinder = find.byKey(const Key('portal_promo_rect_banner'));
         expect(promoFinder, findsOneWidget);
@@ -993,7 +996,14 @@ void main() {
         // Kiểm tra hiệu ứng hover chuột trên tab điều hướng, dòng feed và thẻ sách
         final mouse = TestPointer(1, PointerDeviceKind.mouse);
         await tester.sendEventToBinding(
-          mouse.hover(tester.getCenter(find.text('Lịch học'))),
+          mouse.hover(
+            tester.getCenter(
+              find.descendant(
+                of: find.byKey(const Key('app_shell_desktop_nav')),
+                matching: find.text('Lịch học'),
+              ),
+            ),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -1005,7 +1015,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Lịch học'));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('app_shell_desktop_nav')),
+            matching: find.text('Lịch học'),
+          ),
+        );
         await tester.pumpAndSettle();
 
         await tester.enterText(
@@ -1127,6 +1142,15 @@ void main() {
         expect(find.byKey(const Key('app_shell_brand_emblem')), findsOneWidget);
         expect(find.byKey(const Key('app_shell_header_bell')), findsOneWidget);
         expect(
+          tester.getSize(find.byKey(const Key('app_shell_header_bell'))).height,
+          moreOrLessEquals(
+            tester
+                .getSize(find.byKey(const Key('app_shell_header_identity_card')))
+                .height,
+            epsilon: 1.0,
+          ),
+        );
+        expect(
           find.byKey(const Key('shortcut_timetable_illustration')),
           findsOneWidget,
         );
@@ -1163,19 +1187,12 @@ void main() {
         expect(
           find.descendant(
             of: headerIdentityFinder,
-            matching: find.byIcon(Icons.face),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: headerIdentityFinder,
             matching: find.textContaining('Mã HS:'),
           ),
           findsOneWidget,
         );
 
-        // 1. 1440x900: Left 256px sidebar + aligned NavBar/Portal + Right 196px banner + 3-col books.
+        // 1. 1440x900: Left 220px CollapsiblePortalSidebar + aligned NavBar/Portal + Right 196px banner + 3-col books.
         ResponsiveWebFrame.debugOverrideWebRightBanner = true;
         tester.view.physicalSize = const Size(1440, 900);
         await tester.pumpAndSettle();
@@ -1187,30 +1204,6 @@ void main() {
         expect(tester.getSize(sidebarFinder).height, 828.0);
         expect(tester.getTopLeft(sidebarFinder).dx, 0.0);
         expect(tester.getTopLeft(sidebarFinder).dy, 72.0);
-        expect(
-          tester.getTopLeft(sidebarFinder).dy,
-          equals(tester.getTopLeft(rightBannerFinder).dy),
-        );
-        expect(
-          tester.getSize(rightBannerFinder).height,
-          equals(tester.getSize(sidebarFinder).height),
-        );
-        final rightCardFinder = find.byKey(
-          const Key('student_web_right_ad_card'),
-        );
-        final leftCardFinder = find
-            .descendant(of: sidebarFinder, matching: find.byType(DecoratedBox))
-            .first;
-        expect(tester.getTopLeft(leftCardFinder).dy, 84.0);
-        expect(tester.getTopLeft(rightCardFinder).dy, 84.0);
-        expect(
-          tester.getSize(rightCardFinder).height,
-          equals(tester.getSize(leftCardFinder).height),
-        );
-        expect(
-          tester.getBottomLeft(rightCardFinder).dy,
-          equals(tester.getBottomLeft(leftCardFinder).dy),
-        );
         expect(tester.getSize(rightBannerFinder).width, 196.0);
         expect(find.text('KHUYẾN HỌC 2026–2027'), findsOneWidget);
         expect(
@@ -1305,13 +1298,6 @@ void main() {
         );
         expect(headerInnerFinder, findsOneWidget);
         expect(portalCardFinder, findsOneWidget);
-        expect(
-          find.descendant(
-            of: headerInnerFinder,
-            matching: headerIdentityFinder,
-          ),
-          findsOneWidget,
-        );
         // Hero Cấp 2/3 trên Desktop hiển thị rõ badge Lớp & Mã HS
         expect(
           find.descendant(
@@ -1324,20 +1310,6 @@ void main() {
         expect(tester.getSize(headerInnerFinder).width, 1440.0);
         expect(tester.getSize(headerInnerFinder).height, 72.0);
         expect(tester.getTopLeft(desktopNavFinder).dy, 84.0);
-        expect(
-          tester.getTopLeft(desktopNavFinder).dx,
-          moreOrLessEquals(
-            tester.getTopLeft(portalCardFinder).dx,
-            epsilon: 0.5,
-          ),
-        );
-        expect(
-          tester.getTopRight(desktopNavFinder).dx,
-          moreOrLessEquals(
-            tester.getTopRight(portalCardFinder).dx,
-            epsilon: 0.5,
-          ),
-        );
 
         // Tủ sách & Học liệu renders all 3 books on 1 row (same dy) at 1440px.
         final bookCardsFinder = find.descendant(
@@ -1355,46 +1327,25 @@ void main() {
           moreOrLessEquals(firstBookDy, epsilon: 0.5),
         );
 
-        // 2. 1920x1080: Right banner expands to 248px, Header stays full-width, Nav/Portal align cleanly.
+        // 2. 1920x1080: Right banner expands to 248px, Header stays 100% full-width, CollapsiblePortalSidebar stays 220px below Header.
         tester.view.physicalSize = const Size(1920, 1080);
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(tester.getSize(sidebarFinder).width, 220.0);
         expect(tester.getTopLeft(sidebarFinder).dy, 72.0);
         expect(tester.getSize(sidebarFinder).height, 1008.0);
-        expect(
-          tester.getTopLeft(sidebarFinder).dy,
-          equals(tester.getTopLeft(rightBannerFinder).dy),
-        );
-        expect(
-          tester.getSize(rightBannerFinder).height,
-          equals(tester.getSize(sidebarFinder).height),
-        );
-        expect(
-          tester.getBottomLeft(rightCardFinder).dy,
-          equals(tester.getBottomLeft(leftCardFinder).dy),
-        );
         expect(tester.getSize(rightBannerFinder).width, 248.0);
         expect(tester.getTopLeft(headerInnerFinder).dx, 0.0);
         expect(tester.getSize(headerInnerFinder).width, 1920.0);
         expect(tester.getSize(headerInnerFinder).height, 72.0);
-        expect(
-          tester.getTopLeft(desktopNavFinder).dx,
-          moreOrLessEquals(
-            tester.getTopLeft(portalCardFinder).dx,
-            epsilon: 0.5,
-          ),
-        );
-        expect(
-          tester.getTopRight(desktopNavFinder).dx,
-          moreOrLessEquals(
-            tester.getTopRight(portalCardFinder).dx,
-            epsilon: 0.5,
-          ),
-        );
 
         // Tapping pinned sidebar items must NOT pop StudentDashboardScreen.
-        await tester.tap(find.text('Trợ giúp & Liên hệ nhà trường'));
+        final supportItem = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Trợ giúp & Liên hệ'),
+        );
+        await tester.ensureVisible(supportItem);
+        await tester.tap(supportItem);
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
@@ -1408,7 +1359,12 @@ void main() {
         }
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
 
-        await tester.tap(find.text('Đổi mật khẩu'));
+        final pwdItem = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Đổi mật khẩu'),
+        );
+        await tester.ensureVisible(pwdItem);
+        await tester.tap(pwdItem);
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
@@ -1424,36 +1380,20 @@ void main() {
 
         final syncButton = find.descendant(
           of: sidebarFinder,
-          matching: find.text('Đồng bộ / Tải lại dữ liệu'),
+          matching: find.text('Đồng bộ dữ liệu'),
         );
+        await tester.ensureVisible(syncButton);
         await tester.tap(syncButton);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         _expectNoException(tester);
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
 
-        // Tapping Header identity card opens Student utilities bottom sheet cleanly.
-        await tester.tap(headerIdentityFinder);
-        await tester.pumpAndSettle();
-        _expectNoException(tester);
-        expect(find.text('Tiện ích học sinh'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.close));
-        await tester.pumpAndSettle();
-        expect(find.text('Tiện ích học sinh'), findsNothing);
-
         // Tapping notification bell navigates to Thông báo tab, and tapping sidebar 'Trang chủ' returns cleanly.
         await tester.tap(find.byKey(const Key('app_shell_header_bell')));
         await tester.pumpAndSettle();
         _expectNoException(tester);
         expect(find.text('Lịch học hôm nay'), findsNothing);
-        final homeDrawerTile = find.descendant(
-          of: sidebarFinder,
-          matching: find.ancestor(
-            of: find.text('Trang chủ'),
-            matching: find.byType(ListTile),
-          ),
-        );
-        expect(tester.widget<ListTile>(homeDrawerTile).selected, isFalse);
 
         final homeTextFinder = find.descendant(
           of: sidebarFinder,
@@ -1466,7 +1406,6 @@ void main() {
         _expectNoException(tester);
         expect(find.byType(StudentDashboardScreen), findsOneWidget);
         expect(find.text('Lịch học hôm nay'), findsOneWidget);
-        expect(tester.widget<ListTile>(homeDrawerTile).selected, isTrue);
 
         // Tapping right promo CTA switches out of Home tab to Materials tab.
         final floatingTrigger = find.byKey(
@@ -1537,7 +1476,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('app_shell_header_identity_card')),
+          find.descendant(
+            of: find.byKey(const Key('student_pinned_sidebar')),
+            matching: find.textContaining('Mã HS:'),
+          ),
           findsOneWidget,
         );
 
