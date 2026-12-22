@@ -103,13 +103,24 @@ void main() {
 
         final drawerFinder = find.byType(Drawer);
         expect(drawerFinder, findsOneWidget);
-        expect(
-          find.descendant(
-            of: drawerFinder,
-            matching: find.text('Hồ sơ cá nhân'),
-          ),
-          findsOneWidget,
+        final profileEntry = find.descendant(
+          of: drawerFinder,
+          matching: find.text('Hồ sơ cá nhân'),
         );
+        await tester.scrollUntilVisible(
+          profileEntry,
+          120,
+          scrollable: find
+              .descendant(
+                of: drawerFinder,
+                matching: find.byWidgetPredicate(
+                  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+                ),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(profileEntry, findsOneWidget);
       },
     );
 
