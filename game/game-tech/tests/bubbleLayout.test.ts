@@ -4,7 +4,7 @@ import {
   layoutTeacherBubble,
   rectsIntersect,
   type Rect,
-} from '../src/ui/bubbleGeometry';
+} from '../src/ui/bubble-geometry';
 
 describe('bubbleGeometry', () => {
   const viewW = 844;

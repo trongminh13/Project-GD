@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Bridge, isValidCommand } from '../src/core/Bridge';
+import { Bridge, isValidCommand } from '../src/core/bridge';
 
 describe('Bridge', () => {
   it('gửi song song cả FlutterBridge.postMessage và parent.postMessage', () => {

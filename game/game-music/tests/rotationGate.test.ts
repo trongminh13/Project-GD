@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import mainSource from '../src/main.ts?raw';
-import { AudioClock } from '../src/audio/AudioClock';
-import { SynthEngine } from '../src/audio/SynthEngine';
-import { compileChart } from '../src/core/chartSchema';
+import { AudioClock } from '../src/audio/audio-clock';
+import { SynthEngine } from '../src/audio/synth-engine';
+import { compileChart } from '../src/core/chart-schema';
 import { RhythmJudge } from '../src/core/judge';
 import {
   advanceGateWait,

@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { KitId } from '../core/Bridge';
+import type { KitId } from '../core/bridge';
 
 export type PortKind =
   | 'cell'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import levels from '../src/charts/levels.json';
-import { compileChart } from '../src/core/chartSchema';
+import { compileChart } from '../src/core/chart-schema';
 import {
   classifyDeltaMs,
   getJudgeWindows,

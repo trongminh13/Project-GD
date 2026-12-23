@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { KitId } from '../core/Bridge';
-import { mergeStaticByMaterial } from '../core/mergeByMaterial';
-import { getMaterials } from '../materials/Materials';
+import type { KitId } from '../core/bridge';
+import { mergeStaticByMaterial } from '../core/merge-by-material';
+import { getMaterials } from '../materials/materials';
 import { buildWithOverride, preloadModelOverrides } from '../assets/overrides';
-import { ITEM_SCALE } from './builders/circuitBuilders';
-import { CIRCUIT_BUILDERS } from './circuitKit';
-import { MECHANIC_BUILDERS } from './mechanicKit';
+import { ITEM_SCALE } from './builders/circuit-builders';
+import { CIRCUIT_BUILDERS } from './circuit-kit';
+import { MECHANIC_BUILDERS } from './mechanic-kit';
 import partsConfig from './parts.config.json';
 import type { PartDef, PartJsonEntry, PartRuntime } from './types';
 

@@ -1,17 +1,17 @@
 import '../../shared/tactile-ui/tactile-ui.css';
 import './ui/hud.css';
 import rawLevels from './charts/levels.json';
-import { getTactileFace, initTactileButtons } from '../../shared/tactile-ui/tactile-ui';
-import { AudioClock } from './audio/AudioClock';
-import { SynthEngine } from './audio/SynthEngine';
-import { Bridge } from './core/Bridge';
+import { getTactileFace, initTactileButtons } from '../../shared/tactile-ui/index';
+import { AudioClock } from './audio/audio-clock';
+import { SynthEngine } from './audio/synth-engine';
+import { Bridge } from './core/bridge';
 import {
   CALIBRATION_TAPS_REQUIRED,
   computeCalibrationOffsetMs,
   loadSavedCalibrationMs,
   saveCalibrationMs,
 } from './core/calibration';
-import { compileChart, msPerBeatOf, validateChart } from './core/chartSchema';
+import { compileChart, msPerBeatOf, validateChart } from './core/chart-schema';
 import { getJudgeWindows, RhythmJudge } from './core/judge';
 import {
   advanceGateWait,
@@ -20,8 +20,8 @@ import {
   shouldPauseForPortrait,
 } from './core/orientation';
 import type { ChartDefinition, PlayMode } from './core/types';
-import { MascotController } from './mascot/MascotController';
-import { RhythmCanvasRenderer } from './render/RhythmCanvasRenderer';
+import { MascotController } from './mascot/mascot-controller';
+import { RhythmCanvasRenderer } from './render/rhythm-canvas-renderer';
 
 const levels = rawLevels as ChartDefinition[];
 

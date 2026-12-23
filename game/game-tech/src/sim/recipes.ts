@@ -1,6 +1,6 @@
-import type { Assembly } from '../assembly/Assembly';
-import type { KitId } from '../core/Bridge';
-import { simulateCircuit, type CircuitSimResult } from './circuitSim';
+import type { Assembly } from '../assembly/assembly';
+import type { KitId } from '../core/bridge';
+import { simulateCircuit, type CircuitSimResult } from './circuit-sim';
 
 export interface ChecklistItem {
   label: string;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { Assembly } from '../assembly/Assembly';
-import { Sfx } from '../audio/Sfx';
-import { Easing, TweenManager } from '../core/Tween';
-import { updateLcdTexture } from '../materials/ProceduralTextures';
+import type { Assembly } from '../assembly/assembly';
+import { Sfx } from '../audio/sfx';
+import { Easing, TweenManager } from '../core/tween';
+import { updateLcdTexture } from '../materials/procedural-textures';
 
 export interface ToolActionOutcome {
   handled: boolean;

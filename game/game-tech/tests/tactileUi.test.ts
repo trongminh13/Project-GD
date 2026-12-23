@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getTactileFace,
   initTactileButtons,
-} from '../../shared/tactile-ui/tactile-ui';
+} from '../../shared/tactile-ui/index';
 
 class FakeClassList {
   private set = new Set<string>();

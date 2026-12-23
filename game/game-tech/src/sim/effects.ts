@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Assembly } from '../assembly/Assembly';
+import type { Assembly } from '../assembly/assembly';
 
 interface Particle {
   mesh: THREE.Mesh;

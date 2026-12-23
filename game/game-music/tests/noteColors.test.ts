@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import levels from '../src/charts/levels.json';
 import type { ChartDefinition } from '../src/core/types';
-import { COLOR_AMBER, COLOR_JADE, noteBaseColor } from '../src/render/RhythmCanvasRenderer';
+import { COLOR_AMBER, COLOR_JADE, noteBaseColor } from '../src/render/rhythm-canvas-renderer';
 
 function relativeLuminance(hex: string): number {
   const channels = [1, 3, 5]

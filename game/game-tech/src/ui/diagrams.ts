@@ -1,4 +1,4 @@
-import type { KitId } from '../core/Bridge';
+import type { KitId } from '../core/bridge';
 
 export function getDiagramSvg(kit: KitId): string {
   if (kit === 'circuit') {
