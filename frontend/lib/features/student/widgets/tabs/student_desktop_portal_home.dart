@@ -7,7 +7,9 @@ import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/utils/date_time_utils.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ashadeep/features/student/widgets/portal_home/portal_home_components.dart';
+import 'package:ashadeep/features/student/widgets/portal_home/portal_home_cards_and_feed.dart';
+import 'package:ashadeep/features/student/widgets/portal_home/portal_home_book_showcase_card.dart';
+import 'package:ashadeep/features/student/widgets/portal_home/portal_home_shortcut_illustrations.dart';
 
 typedef StudentDesktopLessonCallback = void Function({
   required int lessonIndex,
