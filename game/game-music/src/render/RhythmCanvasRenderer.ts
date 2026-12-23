@@ -1,8 +1,11 @@
 import type { ChartDefinition, Judgment, RuntimeNote } from '../core/types';
 import { ParticlePool } from './ParticlePool';
 import {
+  PIANO_BLACK_KEY_INDICES,
+  PIANO_KEY_LABELS,
   buildHighwayConfig,
   hitTestSide,
+  pitchToKeyIndex,
   project,
   timeToProgress,
   type HighwayConfig,
@@ -109,10 +112,16 @@ export class RhythmCanvasRenderer {
     phase: i,
   }));
   private laneGlow = [0, 0];
+  private keyFlash = [0, 0, 0, 0, 0, 0];
+  private noteLabelMode: 'finger' | 'beat' | 'none' = 'finger';
   private sidePressed: Record<'left' | 'right', boolean> = {
     left: false,
     right: false,
   };
+
+  public setNoteLabelMode(mode: 'finger' | 'beat' | 'none'): void {
+    this.noteLabelMode = mode;
+  }
   private lanternIdx = 0;
   private rippleIdx = 0;
   private textIdx = 0;
@@ -213,9 +222,13 @@ export class RhythmCanvasRenderer {
     lanes: 1 | 2,
     judgment: Judgment,
     isHoldNote = false,
-    sideHint?: 'left' | 'right'
+    sideHint?: 'left' | 'right',
+    pitch?: string
   ): void {
     const cfg = this.getHighwayConfig(lanes);
+    if (pitch && judgment !== 'miss') {
+      this.keyFlash[pitchToKeyIndex(pitch)] = 1.0;
+    }
     const normX =
       lanes === 1 && sideHint
         ? sideHint === 'left'
@@ -287,6 +300,7 @@ export class RhythmCanvasRenderer {
     this.particles.clear();
     this.laneGlow[0] = 0;
     this.laneGlow[1] = 0;
+    for (let i = 0; i < this.keyFlash.length; i++) this.keyFlash[i] = 0;
     this.sidePressed.left = false;
     this.sidePressed.right = false;
     for (const l of this.lanterns) l.active = false;
@@ -481,6 +495,72 @@ export class RhythmCanvasRenderer {
     ctx.restore();
   }
 
+  private drawPianoKeyboard(
+    ctx: CanvasRenderingContext2D,
+    cfg: HighwayConfig,
+    notes: RuntimeNote[],
+    dtSec: number
+  ): void {
+    const count = PIANO_KEY_LABELS.length;
+    const totalW = cfg.bottomHalfWidth * 2;
+    const keyW = totalW / count;
+    const startX = cfg.width * 0.5 - cfg.bottomHalfWidth;
+    const ky = cfg.hitY;
+    const kh = Math.max(46, Math.min(this.height - ky - 6, 86));
+
+    const nextPending = notes.find((n) => n.state === 'pending' || n.state === 'holding');
+    const nextKeyIdx = nextPending ? pitchToKeyIndex(nextPending.pitch) : -1;
+    const nextHandColor =
+      nextPending && nextPending.lane === 1 ? COLOR_AMBER : COLOR_JADE;
+
+    for (let i = 0; i < count; i++) {
+      const f = this.keyFlash[i];
+      this.keyFlash[i] = Math.max(0, f - dtSec * 3.0);
+      const kx = startX + i * keyW;
+      const keyGrad = ctx.createLinearGradient(0, ky, 0, ky + kh);
+      keyGrad.addColorStop(0, '#FFFDF4');
+      keyGrad.addColorStop(1, '#C9CBE4');
+      ctx.fillStyle = keyGrad;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(kx + 1.5, ky + 3 + f * 4, keyW - 3, kh, [3, 3, 10, 10]);
+      } else {
+        ctx.rect(kx + 1.5, ky + 3 + f * 4, keyW - 3, kh);
+      }
+      ctx.fill();
+
+      if (i === nextKeyIdx) {
+        ctx.fillStyle = `${nextHandColor}66`;
+        ctx.fill();
+      }
+      if (f > 0.01) {
+        ctx.fillStyle = `rgba(255, 214, 120, ${Math.min(0.85, f)})`;
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#252B55';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `800 ${Math.round(Math.min(15, keyW * 0.3))}px system-ui, sans-serif`;
+      ctx.fillText(PIANO_KEY_LABELS[i], kx + keyW * 0.5, ky + kh - 10);
+    }
+
+    // Phím đen trang trí chuẩn vị trí piano (giữa Đô-Rê, Rê-Mi, Fa-Sol, Sol-La)
+    ctx.fillStyle = '#141A3C';
+    for (const bi of PIANO_BLACK_KEY_INDICES) {
+      const bx = startX + bi * keyW - keyW * 0.25;
+      const bw = keyW * 0.5;
+      const bh = kh * 0.52;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(bx, ky + 3, bw, bh, [0, 0, 5, 5]);
+      } else {
+        ctx.rect(bx, ky + 3, bw, bh);
+      }
+      ctx.fill();
+    }
+  }
+
   public render(opts: {
     dtSec: number;
     chart: ChartDefinition;
@@ -661,6 +741,9 @@ export class RhythmCanvasRenderer {
     ctx.stroke();
     ctx.restore();
 
+    // 4b. Bàn phím Piano 6 phím (Đô–La) ngay dưới vạch gõ
+    this.drawPianoKeyboard(ctx, cfg, notes, dtSec);
+
     // 5. Nốt thường & nốt dài vẽ hình thang 4 điểm (Trái: Ngọc, Phải: Cam)
     for (const note of notes) {
       if (note.state === 'hit') continue;
@@ -735,11 +818,22 @@ export class RhythmCanvasRenderer {
         ctx.font = `800 ${Math.round(9 + 6 * centerPt.scale)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const labelText = note.isHold
-          ? note.state === 'holding'
-            ? 'GIỮ...'
-            : `${note.label ?? 'Giữ'} (${note.duration}ph)`
-          : note.label ?? '♪';
+        const keyIdx = pitchToKeyIndex(note.pitch);
+        const keyName = PIANO_KEY_LABELS[keyIdx];
+        let labelText: string;
+        if (note.isHold) {
+          labelText =
+            note.state === 'holding'
+              ? 'GIỮ...'
+              : `${note.label ?? keyName} (${note.duration}ph)`;
+        } else if (this.noteLabelMode === 'finger') {
+          const finger = note.lane === 1 ? Math.min(5, keyIdx + 1) : Math.max(1, 5 - Math.min(4, keyIdx));
+          labelText = `${finger} · ${keyName}`;
+        } else if (this.noteLabelMode === 'beat') {
+          labelText = `${note.duration}ph`;
+        } else {
+          labelText = note.label ?? keyName;
+        }
         ctx.fillText(labelText, centerPt.x, centerPt.y);
       }
     }

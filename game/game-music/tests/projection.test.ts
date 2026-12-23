@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PIANO_KEY_LABELS,
   buildHighwayConfig,
   hitTestSide,
+  keyToNormalizedRange,
+  pitchToKeyIndex,
   project,
   timeToProgress,
 } from '../src/render/projection';
@@ -61,5 +64,23 @@ describe('Highway 2.5D projection helper', () => {
     expect(hitTestSide(399, 0, 800)).toBe('left');
     expect(hitTestSide(400, 0, 800)).toBe('right');
     expect(hitTestSide(750, 0, 800)).toBe('right');
+  });
+
+  it('ánh xạ cao độ lên 6 phím Piano (Đô–La) và khoảng chuẩn hóa không chồng lấn', () => {
+    expect(PIANO_KEY_LABELS).toHaveLength(6);
+    expect(pitchToKeyIndex('C4')).toBe(0);
+    expect(pitchToKeyIndex('D4')).toBe(1);
+    expect(pitchToKeyIndex('E4')).toBe(2);
+    expect(pitchToKeyIndex('F4')).toBe(3);
+    expect(pitchToKeyIndex('G4')).toBe(4);
+    expect(pitchToKeyIndex('A4')).toBe(5);
+    expect(pitchToKeyIndex('Z4')).toBe(0);
+
+    const r0 = keyToNormalizedRange(0);
+    const r5 = keyToNormalizedRange(5);
+    expect(r0[0]).toBeGreaterThanOrEqual(-1);
+    expect(r0[1]).toBeGreaterThan(r0[0]);
+    expect(r5[1]).toBeLessThanOrEqual(1);
+    expect(r0[1]).toBeLessThan(r5[0]);
   });
 });

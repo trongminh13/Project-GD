@@ -1,3 +1,19 @@
+## [2026-12-23 11:19] Game Âm nhạc — Nâng cấp tính năng học Piano (`game-piano.html`) & Thêm `RENDER_MIGRATION.md`
+- Phạm vi: `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/src/audio/SynthEngine.ts`, `game/game-music/src/main.ts`, `game/game-music/index.html`, `game/game-music/tests/projection.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`20/20` tests PASS, thêm test `pitchToKeyIndex`/`keyToNormalizedRange`), `vite build` sinh `dist/index.html` (`76.12 kB │ gzip: 23.10 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`b7ec21f18231f3bd73f6029493ff6061fbf73addf4821b324ad0e1c97b9a6416`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 12.1s)`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bàn phím Piano 6 phím (`Đô–La`) + ánh xạ `pitchToKeyIndex`/`keyToNormalizedRange` → `tests/projection.test.ts` (5/5 Đạt).
+  - Bản vá tương phản `.combo-pill` & `.icon-btn` đã có sẵn trong `hud.css`, được kiểm tra lại qua build singlefile.
+  - Sao chép `RENDER_MIGRATION.md` vào root repo → `git diff --check` Đạt (Docs-only).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế và cảm giác phím chờ bạn trên thiết bị/trình duyệt thật; `flutter test` chưa chạy lại ở lượt này (không có thay đổi file `.dart`).
+- Kết luận: Đạt
+
 ## [2026-12-23 11:04] Game Âm nhạc — Vá tương phản màu HUD (`.combo-pill` & fallback nút)
 - Phạm vi: `game/game-music/src/ui/hud.css`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
 - Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.

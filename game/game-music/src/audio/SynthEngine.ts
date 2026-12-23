@@ -179,7 +179,7 @@ export class SynthEngine {
     }
   }
 
-  /** Tiếng nốt nhạc giai điệu (piano/marimba ấm) khi học sinh chạm đúng hoặc nghe mẫu */
+  /** Tiếng nốt nhạc giai điệu (piano 4 họa âm tự tổng hợp) khi học sinh chạm đúng hoặc nghe mẫu */
   public playMelodyNote(pitch: string, durationMs = 450, softness = 1.0): void {
     if (this.muted) return;
     const ctx = this.ensureContext();
@@ -188,37 +188,30 @@ export class SynthEngine {
     const t = ctx.currentTime;
     const durSec = Math.max(0.18, Math.min(2.2, durationMs / 1000));
     const freq = pitchToFrequency(pitch);
+    const partials: ReadonlyArray<readonly [number, number]> = [
+      [1, 1],
+      [2, 0.35],
+      [3, 0.12],
+      [4, 0.05],
+    ];
 
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const env = ctx.createGain();
+    for (const [m, amp] of partials) {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * m * (1 + 0.0004 * m * m), t);
 
-    osc1.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, t);
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 2, t);
+      const peak = 0.36 * softness * amp;
+      const tail = (durSec + 0.55) / Math.sqrt(m);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(peak, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + tail);
 
-    const overtoneGain = ctx.createGain();
-    overtoneGain.gain.value = 0.22;
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(4800, freq * 5.2), t);
-
-    env.gain.setValueAtTime(0.001, t);
-    env.gain.linearRampToValueAtTime(0.55 * softness, t + 0.015);
-    env.gain.exponentialRampToValueAtTime(0.001, t + durSec);
-
-    osc1.connect(filter);
-    osc2.connect(overtoneGain);
-    overtoneGain.connect(filter);
-    filter.connect(env);
-    env.connect(this.melodyGain);
-
-    osc1.start(t);
-    osc2.start(t);
-    osc1.stop(t + durSec + 0.04);
-    osc2.stop(t + durSec + 0.04);
+      osc.connect(env);
+      env.connect(this.melodyGain);
+      osc.start(t);
+      osc.stop(t + tail + 0.05);
+    }
   }
 
   /** Âm phản hồi nhẹ khi chạm hoàn thành bài */

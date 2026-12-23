@@ -28,6 +28,8 @@ class MusicRhythmApp {
 
   private selectedLevelIndex = 0;
   private slowMode = false;
+  private waitMode = false;
+  private noteLabelMode: 'finger' | 'beat' | 'none' = 'finger';
   private playMode: PlayMode = 'normal';
   private calibrationOffsetMs = loadSavedCalibrationMs();
 
@@ -54,6 +56,8 @@ class MusicRhythmApp {
   private starStrip = document.getElementById('star-strip')!;
   private calValEl = document.getElementById('cal-val')!;
   private btnSlowToggle = document.getElementById('btn-slow-toggle')!;
+  private btnWaitToggle = document.getElementById('btn-wait-toggle')!;
+  private btnLabelMode = document.getElementById('btn-label-mode')!;
   private btnMute = document.getElementById('btn-mute')!;
   private lanePadsEl = document.getElementById('lane-pads')!;
   private padLeft = document.getElementById('pad-left') as HTMLButtonElement;
@@ -77,11 +81,15 @@ class MusicRhythmApp {
     this.mascot = new MascotController(document.getElementById('mascot-slot')!);
 
     this.calValEl.textContent = String(this.calibrationOffsetMs);
+    this.loadPreferences();
+    this.renderer.setNoteLabelMode(this.noteLabelMode);
     this.renderLevelList();
     initTactileButtons(document.body, {
       getAudioContext: () => this.synth.getAudioContext(),
       isMuted: () => this.synth.isMuted(),
     });
+    this.syncWaitButtonUi();
+    this.syncLabelModeButtonUi();
     this.bindEvents(canvas);
     this.bridge.attach((cmd) => this.handleBridgeCommand(cmd));
     this.bridge.send({ type: 'ready', version: '1.0.0' });
@@ -97,13 +105,60 @@ class MusicRhythmApp {
     this.loop(this.lastFrameMs);
   }
 
-  private updateMuteIcon(muted: boolean): void {
-    const face = getTactileFace(this.btnMute);
+  private updateButtonFaceText(el: HTMLElement, text: string): void {
+    const face = getTactileFace(el);
     const sheen = face.querySelector('.t3d-sheen');
     const nodes: Node[] = [];
     if (sheen) nodes.push(sheen);
-    nodes.push(document.createTextNode(muted ? '🔇' : '🔊'));
+    nodes.push(document.createTextNode(text));
     face.replaceChildren(...nodes);
+  }
+
+  private updateMuteIcon(muted: boolean): void {
+    this.updateButtonFaceText(this.btnMute, muted ? '🔇' : '🔊');
+  }
+
+  private loadPreferences(): void {
+    try {
+      const raw = window.localStorage.getItem('game_music_piano_prefs');
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { waitMode?: boolean; noteLabelMode?: string };
+      if (typeof parsed.waitMode === 'boolean') this.waitMode = parsed.waitMode;
+      if (
+        parsed.noteLabelMode === 'finger' ||
+        parsed.noteLabelMode === 'beat' ||
+        parsed.noteLabelMode === 'none'
+      ) {
+        this.noteLabelMode = parsed.noteLabelMode;
+      }
+    } catch {
+      // Ignore storage errors in restricted WebView contexts
+    }
+  }
+
+  private savePreferences(): void {
+    try {
+      window.localStorage.setItem(
+        'game_music_piano_prefs',
+        JSON.stringify({ waitMode: this.waitMode, noteLabelMode: this.noteLabelMode })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private syncWaitButtonUi(): void {
+    this.btnWaitToggle.classList.toggle('on', this.waitMode);
+    this.btnWaitToggle.setAttribute('data-variant', this.waitMode ? 'success' : 'neutral');
+  }
+
+  private syncLabelModeButtonUi(): void {
+    const map: Record<'finger' | 'beat' | 'none', string> = {
+      finger: '🔢 Nhãn: Ngón tay',
+      beat: '🔢 Nhãn: Số phách',
+      none: '🔢 Nhãn: Tên nốt',
+    };
+    this.updateButtonFaceText(this.btnLabelMode, map[this.noteLabelMode]);
   }
 
   private get currentChart(): ChartDefinition {
@@ -140,6 +195,22 @@ class MusicRhythmApp {
       this.slowMode = !this.slowMode;
       this.btnSlowToggle.classList.toggle('on', this.slowMode);
       this.btnSlowToggle.setAttribute('data-variant', this.slowMode ? 'primary' : 'neutral');
+    });
+    this.btnWaitToggle.addEventListener('click', () => {
+      this.waitMode = !this.waitMode;
+      this.savePreferences();
+      this.syncWaitButtonUi();
+    });
+    this.btnLabelMode.addEventListener('click', () => {
+      this.noteLabelMode =
+        this.noteLabelMode === 'finger'
+          ? 'beat'
+          : this.noteLabelMode === 'beat'
+          ? 'none'
+          : 'finger';
+      this.renderer.setNoteLabelMode(this.noteLabelMode);
+      this.savePreferences();
+      this.syncLabelModeButtonUi();
     });
     this.btnMute.addEventListener('click', () => {
       const next = !this.synth.isMuted();
@@ -304,7 +375,8 @@ class MusicRhythmApp {
       this.currentChart.lanes,
       res.judgment,
       res.isHoldStart,
-      side
+      side,
+      res.pitch
     );
     this.syncHudAndMascot(res.judgment === 'perfect');
   }
@@ -516,7 +588,8 @@ class MusicRhythmApp {
       this.calibrationOffsetMs
     );
 
-    if (this.playMode !== 'preview') {
+    const isPracticeWait = this.waitMode && this.playMode !== 'preview';
+    if (this.playMode !== 'preview' && !isPracticeWait) {
       this.synth.playCompleteFanfare();
       this.bridge.sendHaptic('success');
       this.bridge.send({ type: 'attemptComplete', payload: summary });
@@ -527,11 +600,20 @@ class MusicRhythmApp {
         accuracy: summary.accuracy,
         maxCombo: summary.maxCombo,
       });
+    } else if (isPracticeWait) {
+      this.synth.playCompleteFanfare();
     }
 
-    this.mascot.setMood('celebrate', `Hoan hô! Em đạt ${summary.stars} sao!`);
+    this.mascot.setMood(
+      'celebrate',
+      isPracticeWait ? 'Tập xong rồi! Tắt Phím chờ bạn để ghi điểm nhé!' : `Hoan hô! Em đạt ${summary.stars} sao!`
+    );
     document.getElementById('sum-title')!.textContent =
-      this.playMode === 'preview' ? 'Đã nghe mẫu xong!' : `Hoàn thành ${this.currentChart.title}`;
+      this.playMode === 'preview'
+        ? 'Đã nghe mẫu xong!'
+        : isPracticeWait
+        ? `Hoàn thành tập: ${this.currentChart.title}`
+        : `Hoàn thành ${this.currentChart.title}`;
     document.getElementById('sum-stars')!.innerHTML = [1, 2, 3]
       .map((i) => `<span class="${i <= summary.stars ? 'on' : ''}">★</span>`)
       .join('');
@@ -588,21 +670,35 @@ class MusicRhythmApp {
             if (note.state === 'pending' && songMs >= note.timeMs) {
               note.state = 'hit';
               this.synth.playMelodyNote(note.pitch, note.durationMs * 0.9, 0.9);
-              this.renderer.triggerLaneFeedback(note.lane, chart.lanes, 'perfect', note.isHold);
+              this.renderer.triggerLaneFeedback(
+                note.lane,
+                chart.lanes,
+                'perfect',
+                note.isHold,
+                undefined,
+                note.pitch
+              );
             }
           }
         } else {
           const completedHolds = this.judge.updateHolds(songMs);
           for (const h of completedHolds) {
-            this.renderer.triggerLaneFeedback(h.lane, chart.lanes, h.judgment, true);
+            this.renderer.triggerLaneFeedback(h.lane, chart.lanes, h.judgment, true, undefined, h.pitch);
             this.bridge.sendHaptic('light');
             this.syncHudAndMascot(h.judgment === 'perfect');
           }
 
-          const misses = this.judge.collectAutoMisses(songMs);
-          for (const m of misses) {
-            this.renderer.triggerLaneFeedback(m.lane, chart.lanes, 'miss', false);
-            this.syncHudAndMascot(false);
+          if (this.waitMode) {
+            const nextPending = this.judge.notes.find((n) => n.state === 'pending');
+            if (nextPending && songMs > nextPending.timeMs) {
+              this.clock.seekTo(nextPending.timeMs + this.calibrationOffsetMs);
+            }
+          } else {
+            const misses = this.judge.collectAutoMisses(songMs);
+            for (const m of misses) {
+              this.renderer.triggerLaneFeedback(m.lane, chart.lanes, 'miss', false, undefined, m.pitch);
+              this.syncHudAndMascot(false);
+            }
           }
         }
 

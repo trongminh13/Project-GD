@@ -15,6 +15,41 @@ export interface ProjectedPoint {
   scale: number;
 }
 
+export const PIANO_KEY_LABELS = ['Đô', 'Rê', 'Mi', 'Fa', 'Sol', 'La'] as const;
+export const PIANO_BLACK_KEY_INDICES = [1, 2, 4, 5] as const;
+
+export function pitchToKeyIndex(pitch: string): number {
+  const letter = (pitch[0] ?? 'C').toUpperCase();
+  switch (letter) {
+    case 'C':
+      return 0;
+    case 'D':
+      return 1;
+    case 'E':
+      return 2;
+    case 'F':
+      return 3;
+    case 'G':
+      return 4;
+    case 'A':
+    case 'B':
+      return 5;
+    default:
+      return 0;
+  }
+}
+
+export function keyToNormalizedRange(
+  keyIndex: number,
+  keyCount = PIANO_KEY_LABELS.length
+): [number, number] {
+  const clamped = Math.max(0, Math.min(keyCount - 1, keyIndex));
+  const step = 2 / keyCount;
+  const x0 = -1 + clamped * step;
+  const pad = step * 0.06;
+  return [x0 + pad, x0 + step - pad];
+}
+
 export function buildHighwayConfig(
   width: number,
   height: number,
@@ -24,9 +59,10 @@ export function buildHighwayConfig(
   const safeW = Math.max(240, width);
   const safeH = Math.max(200, height);
   const horizonY = Math.round(safeH * 0.24);
-  const hitY = Math.round(safeH * 0.83);
-  const maxBottomHalf = lanes === 1 ? 190 : 280;
-  const bottomHalfWidth = Math.min(maxBottomHalf, safeW * (lanes === 1 ? 0.25 : 0.31));
+  const keyH = Math.max(50, Math.min(safeH * 0.14, 92));
+  const hitY = Math.round(safeH - keyH - 12);
+  const maxBottomHalf = lanes === 1 ? 210 : 280;
+  const bottomHalfWidth = Math.min(maxBottomHalf, safeW * (lanes === 1 ? 0.28 : 0.31));
   const topHalfWidth = Math.max(28, bottomHalfWidth * 0.26);
 
   return {
