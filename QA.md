@@ -1,3 +1,25 @@
+## [2026-12-23 11:25] Bổ sung `SERVER_TOMCAT_THREADS_MAX` và lệnh kiểm tra lịch sử Git key GCP vào `RENDER_MIGRATION.md`
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local (Tầng 1 — Docs-only).
+- Lệnh đã chạy và kết quả:
+  - `git diff --check` — Đạt (exit code 0, không lỗi khoảng trắng/encoding).
+- Yêu cầu → test:
+  - Bổ sung `git log --all --full-history -- "*qa-project*.json"` vào Pha 1.2 và `SERVER_TOMCAT_THREADS_MAX=30` (gói 512MB) vào Pha 3.3 → kiểm tra nội dung và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi deploy thực tế lên Render.
+- Kết luận: Đạt
+
+## [2026-12-23 11:23] Cập nhật `RENDER_MIGRATION.md` theo 7 điểm phản biện kỹ thuật
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local (Tầng 1 — Docs-only).
+- Lệnh đã chạy và kết quả:
+  - `git diff --check` — Đạt (exit code 0, không lỗi khoảng trắng/encoding).
+- Yêu cầu → test:
+  - Bổ sung 7 điểm kỹ thuật (SSL Internal vs External, restore `pg_dump --no-owner --no-acl` vào DB trắng, đưa xoay/xóa key GCP lên Pha 1.2, phân tầng `JAVA_TOOL_OPTIONS` 512MB vs 2GB, cảnh báo Render Postgres Free 30 ngày, cảnh báo `/api/public/plans` có query DB, ghi chú `server.port=8081` & `SERVER_PORT=10000`) → kiểm tra nội dung và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi deploy thực tế lên Render/Neon.
+- Kết luận: Đạt
+
 ## [2026-12-23 11:19] Game Âm nhạc — Nâng cấp tính năng học Piano (`game-piano.html`) & Thêm `RENDER_MIGRATION.md`
 - Phạm vi: `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/src/audio/SynthEngine.ts`, `game/game-music/src/main.ts`, `game/game-music/index.html`, `game/game-music/tests/projection.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `RENDER_MIGRATION.md`, `QA.md`.
 - Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.

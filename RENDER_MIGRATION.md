@@ -34,9 +34,14 @@ gcloud storage buckets describe gs://du-an-luu-tru-sach-giao-khoa-2026 --format=
   - `responseHeader` có `Content-Type`, `Content-Length`, `Cache-Control` (và `ETag` nếu cần).
 - **Cảnh báo:** **KHÔNG** chạy áp file `scripts/gcs-cors.json` trong repo đè lên bucket, vì file đó hiện chỉ ghi `http://localhost:*` và thiếu method `PUT`.
 
-### 1.2. Chuẩn bị Service Account Key cho Render
+### 1.2. Chuẩn bị & xoay Service Account Key cho Render
 - Lấy file JSON Service Account hiện tại (ví dụ file bạn đang mount ở local qua `GCP_CREDENTIALS_HOST_PATH`).
-- **Khuyến nghị bảo mật:** Nếu bạn muốn xoay key mới trước khi lên cloud, tạo 1 key mới cho đúng Service Account hiện có trên GCP Console (**IAM & Admin → Service Accounts → Keys → Add Key**), sau đó xóa key cũ **sau khi** Render đã chạy ổn định. Không đổi quyền IAM của Service Account đối với 2 bucket.
+- **Kiểm tra lịch sử Git của file key JSON:** Chạy lệnh sau để kiểm tra file key có từng lọt vào lịch sử commit nào không:
+  ```bash
+  git log --all --full-history -- "*qa-project*.json"
+  ```
+  - Nếu lệnh trả về **có commit cũ**: bắt buộc tạo **1 key mới** trên GCP Console (**IAM & Admin → Service Accounts → Keys → Add Key**) dùng cho Render, và **revoke/xóa key cũ** ngay sau khi Render chạy ổn định.
+  - Nếu kết quả **rỗng hoàn toàn**: chỉ cần xóa file `database/migrations/qa-project-505105-1f304b979d01.json` khỏi máy local và đảm bảo `.gitignore` đã chặn `*.json` key. Không đổi quyền IAM của Service Account đối với 2 bucket.
 
 ---
 
@@ -46,7 +51,9 @@ Backend trên Render không truy cập được PostgreSQL chạy trong Docker �
 
 ### Cách A: Khởi tạo DB mới sạch (Khuyến nghị nếu chưa có dữ liệu khách hàng thật)
 1. Trên Render Dashboard → **New + → PostgreSQL** (chọn Region gần Việt Nam nhất có thể, ví dụ **Singapore**, PostgreSQL 15+).
-2. Lưu lại thông tin kết nối: **Internal Database URL** (hoặc Host, Port, Database, Username, Password).
+   > [!WARNING]
+   > **Vòng đời Render Postgres Free:** Gói Free trên Render **tự động xóa database sau 30 ngày** và không có backup tự động. Nếu cần DB 0đ dùng lâu dài cho demo/staging, hãy cân nhắc **Neon Free (region Singapore)** thay thế.
+2. Lưu lại thông tin kết nối: **Internal Database URL** (nếu dùng Render Postgres) hoặc External URL (nếu dùng Neon/Cloud SQL).
 3. Khi Backend khởi động lần đầu, **Flyway** (`spring.flyway.enabled=true`) sẽ tự chạy toàn bộ **20 file migration (`V1..V20`)** và nạp dữ liệu khởi tạo.
 4. Lúc này bạn **nên tạo mới hoàn toàn** các khóa `JWT_SECRET`, `DB_ENCRYPTION_KEY`, `DB_BLIND_INDEX_KEY` (xem Pha 3.3).
 
@@ -54,8 +61,8 @@ Backend trên Render không truy cập được PostgreSQL chạy trong Docker �
 > [!CAUTION]
 > **Ràng buộc khóa mã hóa PII:** Nếu mang dữ liệu cũ từ DB Docker local lên Render, **BẮT BUỘC giữ nguyên `DB_ENCRYPTION_KEY` và `DB_BLIND_INDEX_KEY`** từ `.env.gcs` (chỉ xoay được `JWT_SECRET`). Nếu đổi 2 key DB, dữ liệu cá nhân đã mã hóa AES-256-GCM và blind index cũ sẽ không giải mã/tra cứu được.
 
-1. Tạo PostgreSQL mới trên Render (như bước 1 của Cách A) và **khoan bật Web Service Backend**, hoặc để Backend chạy 1 lần cho Flyway tạo xong toàn bộ bảng `V1..V20`.
-2. **Không restore đè bảng `flyway_schema_history`** để tránh lệch checksum/version. Chỉ dump dữ liệu các bảng nghiệp vụ từ Docker local (`--data-only --exclude-table=flyway_schema_history`) rồi import vào DB mới, sau đó đồng bộ lại sequence (`SELECT setval(...)`).
+1. Tạo PostgreSQL mới trên Render/Neon và **khoan bật Web Service Backend** (để DB ở trạng thái trắng hoàn toàn).
+2. Vì repo có các migration chứa `INSERT INTO` seed data (`V2`, `V3`, `V14`, `V20`), không nên dùng `--data-only` sau khi Flyway đã chạy (dễ trùng PK và lỗi FK khi không có quyền superuser tắt trigger). Thay vào đó, khi DB local và nhánh `main` đang cùng phiên bản `V1..V20`, hãy dump toàn bộ schema + data + `flyway_schema_history` + sequence từ Docker local bằng `pg_dump --no-owner --no-acl` rồi restore thẳng vào DB trắng.
 
 ---
 
@@ -84,9 +91,10 @@ Vào tab **Environment → Environment Variables**, thêm đầy đủ các bi�
 
 | Key | Value / Ghi chú |
 | :--- | :--- |
-| `SERVER_PORT` | `10000` *(Bắt buộc để ghi đè `ENV SERVER_PORT=8080` trong Dockerfile cho khớp port mặc định `10000` của Render)* |
-| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=70.0` *(Giới hạn heap JVM trong container, giảm nguy cơ OOM-kill khi chạy PDFBox)* |
-| `DB_URL` | `jdbc:postgresql://<INTERNAL_DB_HOST>:<PORT>/<DB_NAME>?sslmode=require` *(Nếu cùng Render region dùng Internal host; ngoài Render dùng External host + `sslmode=require`)* |
+| `SERVER_PORT` | `10000` *(Nhờ Spring Boot relaxed binding ưu tiên env var hơn `application.properties` [`server.port=8081`] và `Dockerfile` [`ENV SERVER_PORT=8080`], biến này sẽ ghi đè cả hai để khớp port mặc định `10000` của Render)* |
+| `SERVER_TOMCAT_THREADS_MAX` | `30` *(hoặc `50` — **khuyến nghị cho Starter 512MB** để ghi đè `server.tomcat.threads.max=200` trong `application.properties`, giảm tiêu thụ non-heap thread stack)* |
+| `JAVA_TOOL_OPTIONS` | **Starter 512MB:** `-XX:MaxRAMPercentage=50.0` (hoặc `-Xmx256m -XX:MaxMetaspaceSize=128m`) để chừa RAM cho non-heap, `server.tomcat.threads.max=200` và PDFBox.<br>**Standard 2GB:** `-XX:MaxRAMPercentage=70.0` |
+| `DB_URL` | **Render Internal DB:** `jdbc:postgresql://<INTERNAL_DB_HOST>:5432/<DB_NAME>` *(không ép `?sslmode=require`, hoặc dùng `?sslmode=prefer`)*<br>**External / Neon / Cloud SQL:** `jdbc:postgresql://<EXTERNAL_HOST>:5432/<DB_NAME>?sslmode=require`<br>*(Lưu ý đổi prefix `postgres://` của URL copy từ dashboard sang `jdbc:postgresql://`)* |
 | `DB_USERNAME` | `<username của PostgreSQL>` |
 | `DB_PASSWORD` | `<password của PostgreSQL>` |
 | `JWT_SECRET` | Chuỗi ngẫu nhiên Base64 64 bytes (`openssl rand -base64 64`) |
@@ -104,6 +112,8 @@ Vào tab **Environment → Environment Variables**, thêm đầy đủ các bi�
 - Trong **Settings → Health & Check Path** của Web Service trên Render:
   - Điền: `/api/public/plans`
   - *(Endpoint này có sẵn trong `SupportLeadController.java`, được `permitAll()` trong `WebSecurityConfig.java`, trả JSON 200 OK mà không cần token).*
+  > [!NOTE]
+  > `/api/public/plans` **có thực hiện query DB** (`subscriptionPlanRepository.findByIsActiveTrueOrderByPriceVndAsc()`). Điều này ổn với Render Postgres luôn bật, nhưng nếu bạn dùng **Neon Serverless**, health check định kỳ của Render sẽ khiến Neon không bao giờ tự ngủ (compute luôn active). Khi đó nên đổi sang `/actuator/health` ở đợt Hardening.
 
 ---
 
@@ -143,4 +153,3 @@ Thực hiện kiểm tra trực tiếp trên `https://project-gd-frontend.vercel
 1. **Siết CORS trên Backend (`WebSecurityConfig.java`):** Thay `setAllowedOriginPatterns(List.of("*"))` bằng biến môi trường `CORS_ALLOWED_ORIGINS=https://project-gd-frontend.vercel.app`.
 2. **Bổ sung `spring-boot-starter-actuator`:** Dùng `/actuator/health` làm health check chuẩn thay cho `/api/public/plans`, và cập nhật `Dockerfile` đọc `${PORT:-8080}` + `-XX:MaxRAMPercentage=70.0`.
 3. **Bảo vệ OOM cho PDFBox:** Nếu chạy gói RAM thấp (512MB–1GB), tách job pre-render PDF sang worker riêng hoặc giới hạn kích thước/số trang tối đa khi render đồng bộ.
-4. **Dọn key JSON mẫu trên workspace:** Xóa/xoay key GCP từng xuất hiện trong `database/migrations/` nếu key đó còn hiệu lực.
