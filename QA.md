@@ -1,3 +1,72 @@
+## [2026-12-23 14:15] Frontend — Cập nhật test fallback bảng điểm theo behavior lưới mặc định đã duyệt
+- Phạm vi: `frontend/test/widgets/student_marks_fallback_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter/Dart SDK, chạy test widget local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format --output=none --set-exit-if-changed test/widgets/student_marks_fallback_test.dart` — Đạt (`Formatted 1 file (0 changed)`; lần đầu `1 changed` do xuống dòng `testWidgets`, đã chỉnh lại formatting rồi chạy lại).
+  - `flutter analyze` — Đạt (`No issues found! (ran in 7.3s)`).
+  - `flutter test test/widgets/student_marks_fallback_test.dart` — Đạt — `+4 -0`, `All tests passed!`.
+  - `flutter test <7 file student marks/dashboard>` — Đạt — `+68 -0`, `All tests passed!` (các file: `student_marks_fallback_test.dart`, `student_marks_honor_test.dart`, `student_marks_truth_test.dart`, `student_marks_typography_test.dart`, `student_dashboard_nav_test.dart`, `student_tabs_consistency_test.dart`, `student_adaptive_dashboard_test.dart`).
+- Yêu cầu → test:
+  - Chưa có học bạ thật thì giữ lưới “Sổ điểm điện tử” với dữ liệu rỗng + thông báo nhỏ thay vì empty state cũ → `không có học bạ thật thì giữ lưới sổ điểm với dữ liệu rỗng, không mock` (`textContaining('Chưa có dữ liệu học bạ')`, `textContaining('Điểm trung bình')` findsWidgets, `'Toán học'` findsNothing, không dùng dữ liệu mock).
+  - Lỗi request vẫn giữ `AppCardErrorWithRetry`, demo vẫn nạp học bạ mô phỏng, drawer không lộ GVCN giả → 3 test còn lại trong file đều PASS.
+- Lỗi hoặc cảnh báo mới: Không (chỉ có warning `HttpClient` vốn có của `flutter_test` khi chạy suite, không phải lỗi mới).
+- Chưa kiểm chứng: Chạy trên thiết bị thật / bản build release.
+- Kết luận: Đạt
+
+## [2026-12-23 14:08] Game Âm nhạc — Nốt miss biến mất đúng lúc, test nốt giữ bấm trễ +500ms ở 0.5x, copy build sang Flutter/web
+- Phạm vi: `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/tests/judge.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi; 1 lần đầu lỗi `TS2345` do truyền `ChartDefinition[]` vào `compileChart`, đã sửa `.flatMap(...)` rồi chạy lại xanh).
+  - `npm test` — Đạt — `6/6` file test, `30/30` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.74 kB │ gzip: 23.34 kB`.
+  - `cp dist/index.html frontend/assets/games/music-rhythm/index.html && cp dist/index.html frontend/web/games/music-rhythm.html && sha256sum ...` — Đạt — cả 3 file khớp `bb75efd31def384995d6d4ad6fd8d055c97d0c619242d870e7ff17f78cb4f023`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chế độ thường: nốt bị tính miss tại +260ms biến mất ngay → bỏ vẽ `note.state === 'missed'` trong `RhythmCanvasRenderer` (kiểm chứng bằng code/build; chưa có test canvas tự động).
+  - Bấm trễ +500ms rồi giữ tới hết nốt giữ ngắn nhất ở 0.5x (`2857.1ms`, màn 4/5) phải pass → `tests/judge.test.ts` (`chế độ chậm 0.5x: bấm trễ 500ms rồi giữ đến hết nốt giữ ngắn nhất phải pass`): `good`, `missCount=0`, `combo=1`; tỉ lệ giữ từ lúc bấm `0.825 ≥ 0.7` nên **không đổi** ngưỡng 70% của toàn nốt.
+  - Thả sớm trước 70% phần còn lại thì trượt → `tests/judge.test.ts` (`chế độ chậm 0.5x: bấm trễ 500ms rồi thả dưới 70% phần đã giữ thì trượt`).
+  - Build đồng bộ sang app Flutter/web → `sha256sum` 3 file khớp nhau.
+- Lỗi hoặc cảnh báo mới: Không (lần chạy đầu `TS2345` trong test mới đã sửa và xác nhận xanh ở lần chạy lại).
+- Chưa kiểm chứng: Hiệu ứng biến mất/sáng trực quan trên trình duyệt hoặc thiết bị thật; chạy app Flutter/web tích hợp bản HTML mới.
+- Kết luận: Đạt
+
+## [2026-12-23 14:02] Game Âm nhạc — Chế độ chậm 0.5x cửa sổ 150/500ms, nốt trượt tới mép dưới bàn phím, bàn phím sáng khi còn bấm được
+- Phạm vi: `game/game-music/src/core/judge.ts`, `src/render/projection.ts`, `src/render/RhythmCanvasRenderer.ts`, `src/main.ts`, `tests/judge.test.ts`, `tests/chartSchema.test.ts`, `tests/projection.test.ts`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `6/6` file test, `28/28` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.79 kB │ gzip: 23.37 kB`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Mức thường giữ `100/150/260`, chậm 0.5x `100/150/500`, `MISS_LATE = HIT_LATE` → `tests/judge.test.ts` (`mức thường giữ 150/260, chế độ chậm 0.5x dùng 150/500...`, `chế độ chậm: nốt bấm được tới đúng +500ms rồi mới tính trượt`, `bấm sớm -150ms...`).
+  - Nốt trượt xuống bàn phím, mép dưới đúng lúc +500ms → `KEYBOARD_BOTTOM_PROGRESS = 1 + 500/2000 = 1.25`, `buildHighwayConfig` chọn `hitY`/`keyboardHeight` khớp `project(1.25).y = height - 6`, `endProgress = 1.28` → `tests/projection.test.ts` (`mép dưới bàn phím khớp đúng lúc nốt chậm 0.5x trễ 500ms`).
+  - Bàn phím sáng lên khi có nốt còn trong cửa sổ bấm → `drawPianoKeyboard` nhận `hitWindows`/`visualTimeMs`, vẽ nền phát sáng + viền vàng (kiểm chứng bằng code/build; chưa có test canvas tự động).
+  - Mọi chart ở 0.5x không có 2 nốt cùng làn cách < 650ms (min thực tế 789.5ms ở màn 3) → `tests/chartSchema.test.ts` (`chế độ chậm 0.5x: mọi chart có 2 nốt cùng làn cách nhau >= 650ms`).
+- Lỗi hoặc cảnh báo mới: Không (1 lần test `projection.test.ts` sai tham số `timeToProgress` trong test mới, đã sửa đúng `timeToProgress(0, 500, 2000)` rồi chạy lại toàn bộ QA xanh).
+- Chưa kiểm chứng: Hiệu ứng sáng trực quan trên trình duyệt/thiết bị thật; bản build `dist/index.html` chưa copy sang `frontend/assets/games/music-rhythm/index.html` và `frontend/web/games/music-rhythm.html` (ngoài phạm vi duyệt).
+- Kết luận: Đạt
+
+## [2026-12-23 13:13] Game Âm nhạc — Nới cửa sổ chấm cho trẻ + ưu tiên nốt sớm nhất, bỏ vùng chết auto-miss
+- Phạm vi: `game/game-music/src/core/judge.ts`, `game/game-music/tests/judge.test.ts`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt — `tsc --noEmit` 0 lỗi.
+  - `npm test` — Đạt — `6/6` file test, `23/23` tests PASS (`judge.test.ts` 6 tests).
+  - `npm run build` — Đạt — `dist/index.html  76.12 kB │ gzip: 23.10 kB`.
+  - `git status --short` — Đạt — chỉ 2 file mã nguồn/test nằm trong phạm vi duyệt (`dist/` bị ignore).
+- Yêu cầu → test:
+  - Giữ chấm trượt theo thời gian, slow 0.5x không đổi cửa sổ ms thực → không đổi `AudioClock`/`compileChart`, kiểm chứng bằng đọc code.
+  - Tách cửa sổ `PERFECT=100`, `HIT_EARLY=150`, `HIT_LATE=260`, `MISS_LATE=HIT_LATE=260` → `tests/judge.test.ts` (biên ±100 / -150 / +260 / -151 / +261).
+  - Ưu tiên nốt pending sớm nhất trong cửa sổ (rule A) → test `nốt dày 300ms: bấm trễ nốt trước ưu tiên nốt sớm nhất, không ăn nhầm nốt sau`.
+  - Không có vùng chết tại biên `HIT_LATE`/`MISS_LATE` → test `không có vùng chết tại biên HIT_LATE / MISS_LATE`.
+  - Bấm sớm vẫn tính → test `bấm sớm vẫn được tính và quá HIT_EARLY thì không khớp`.
+  - `HIT_LATE(260) < 357ms` (khoảng cách nốt liên tiếp nhỏ nhất trong `charts/levels.json`) → assert trong test biên.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Cảm giác bấm trên thiết bị thật/loa Bluetooth chưa calibration; bản build `dist/index.html` **chưa** được sao chép sang `frontend/assets/games/music-rhythm/index.html` và `frontend/web/games/music-rhythm.html` (ngoài phạm vi duyệt, hash vẫn là bản cũ `b7ec21f1...`).
+- Kết luận: Đạt
+
 ## [2026-12-23 11:25] Bổ sung `SERVER_TOMCAT_THREADS_MAX` và lệnh kiểm tra lịch sử Git key GCP vào `RENDER_MIGRATION.md`
 - Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
 - Môi trường: Linux local (Tầng 1 — Docs-only).

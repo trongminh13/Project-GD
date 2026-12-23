@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import levels from '../src/charts/levels.json';
 import { compileChart, pitchToFrequency, validateChart } from '../src/core/chartSchema';
+import { getJudgeWindows } from '../src/core/judge';
 import type { ChartDefinition } from '../src/core/types';
 
 describe('chartSchema — 5 màn SGK Âm nhạc', () => {
@@ -28,6 +29,32 @@ describe('chartSchema — 5 màn SGK Âm nhạc', () => {
     const slow = compileChart(chart, 0.5);
     expect(slow[1].timeMs).toBeCloseTo(normal[1].timeMs * 2);
     expect(slow[1].pitch).toBe(normal[1].pitch);
+  });
+
+  it('chế độ chậm 0.5x: mọi chart có 2 nốt cùng làn cách nhau >= 650ms', () => {
+    const { earlyMs, lateMs } = getJudgeWindows(0.5);
+    const minAllowed = earlyMs + lateMs;
+    expect(minAllowed).toBe(650);
+
+    for (const chart of levels as ChartDefinition[]) {
+      const compiled = compileChart(chart, 0.5);
+      const byLane = new Map<number, typeof compiled>();
+      for (const n of compiled) {
+        const list = byLane.get(n.lane) ?? [];
+        list.push(n);
+        byLane.set(n.lane, list);
+      }
+      for (const [lane, list] of byLane) {
+        list.sort((a, b) => a.timeMs - b.timeMs);
+        for (let i = 1; i < list.length; i++) {
+          const gap = list[i].timeMs - list[i - 1].timeMs;
+          expect(
+            gap,
+            `${chart.id} làn ${lane}: nốt ${i - 1} -> ${i} cách ${gap}ms < ${minAllowed}ms`
+          ).toBeGreaterThanOrEqual(minAllowed);
+        }
+      }
+    }
   });
 
   it('tính đúng tần số nốt nhạc A4 = 440Hz và C4 ≈ 261.63Hz', () => {

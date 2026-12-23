@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { NOTE_LOOKAHEAD_MS, SLOW_HIT_LATE_MS } from '../src/core/judge';
 import {
+  KEYBOARD_BOTTOM_PROGRESS,
   PIANO_KEY_LABELS,
   buildHighwayConfig,
   hitTestSide,
+  keyboardHeight,
   keyToNormalizedRange,
   pitchToKeyIndex,
   project,
@@ -64,6 +67,23 @@ describe('Highway 2.5D projection helper', () => {
     expect(hitTestSide(399, 0, 800)).toBe('left');
     expect(hitTestSide(400, 0, 800)).toBe('right');
     expect(hitTestSide(750, 0, 800)).toBe('right');
+  });
+
+  it('mép dưới bàn phím khớp đúng lúc nốt chậm 0.5x trễ 500ms', () => {
+    const height = 700;
+    const cfg = buildHighwayConfig(844, height, 2, 6);
+    // Nốt có mốc timeMs = 0, sau +500ms visualTimeMs = 500 -> progress ở mép dưới
+    const bottomProgress = timeToProgress(
+      0,
+      SLOW_HIT_LATE_MS,
+      NOTE_LOOKAHEAD_MS
+    );
+    expect(bottomProgress).toBeCloseTo(KEYBOARD_BOTTOM_PROGRESS, 6);
+
+    const bottomY = project(0, bottomProgress, cfg).y;
+    expect(bottomY).toBeCloseTo(cfg.hitY + keyboardHeight(cfg, height), 6);
+    expect(bottomY).toBeCloseTo(height - 6, 6);
+    expect(keyboardHeight(cfg, height)).toBeGreaterThan(90);
   });
 
   it('ánh xạ cao độ lên 6 phím Piano (Đô–La) và khoảng chuẩn hóa không chồng lấn', () => {

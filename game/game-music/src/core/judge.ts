@@ -1,14 +1,40 @@
 import type { AttemptSummary, ChartDefinition, JudgeResult, Judgment, PlayMode, RuntimeNote } from './types';
 
-export const PERFECT_WINDOW_MS = 80;
-export const GOOD_WINDOW_MS = 150;
+export const PERFECT_WINDOW_MS = 100;
+/** Bấm sớm tối đa (ms) vẫn được tính là good (áp dụng cả thường và chậm). */
+export const HIT_EARLY_MS = 150;
+/** Chế độ thường: bấm trễ tối đa 260ms, auto-miss cùng mốc (không vùng chết). */
+export const NORMAL_HIT_LATE_MS = 260;
+/** Chế độ chậm 0.5x: nốt trượt tới mép dưới bàn phím lúc 500ms rồi mới tính trượt. */
+export const SLOW_HIT_LATE_MS = 500;
+export const HIT_LATE_MS = NORMAL_HIT_LATE_MS;
+export const MISS_LATE_MS = HIT_LATE_MS;
+/** Lookahead dùng chung giữa chấm điểm (progress) và renderer. */
+export const NOTE_LOOKAHEAD_MS = 2000;
 /** Phần trăm giữ nốt trắng tối thiểu để được tính là hoàn thành nốt dài */
 export const HOLD_MIN_COMPLETION_RATIO = 0.7;
 
-export function classifyDeltaMs(deltaMs: number): Judgment {
-  const abs = Math.abs(deltaMs);
-  if (abs <= PERFECT_WINDOW_MS) return 'perfect';
-  if (abs <= GOOD_WINDOW_MS) return 'good';
+export interface JudgeWindows {
+  perfectMs: number;
+  earlyMs: number;
+  lateMs: number;
+  missLateMs: number;
+}
+
+/** Cửa sổ chấm theo tốc độ bài: thường 150/260, chậm 0.5x 150/500. */
+export function getJudgeWindows(speedMultiplier = 1.0): JudgeWindows {
+  const lateMs = speedMultiplier < 1.0 ? SLOW_HIT_LATE_MS : NORMAL_HIT_LATE_MS;
+  return {
+    perfectMs: PERFECT_WINDOW_MS,
+    earlyMs: HIT_EARLY_MS,
+    lateMs,
+    missLateMs: lateMs,
+  };
+}
+
+export function classifyDeltaMs(deltaMs: number, windows: JudgeWindows = getJudgeWindows()): Judgment {
+  if (Math.abs(deltaMs) <= windows.perfectMs) return 'perfect';
+  if (deltaMs >= -windows.earlyMs && deltaMs <= windows.lateMs) return 'good';
   return 'miss';
 }
 
@@ -22,9 +48,11 @@ export class RhythmJudge {
   public score = 0;
   public readonly offsetsMs: number[] = [];
   public consecutiveMisses = 0;
+  public readonly windows: JudgeWindows;
 
-  constructor(notes: RuntimeNote[]) {
+  constructor(notes: RuntimeNote[], speedMultiplier = 1.0) {
     this.notes = notes;
+    this.windows = getJudgeWindows(speedMultiplier);
   }
 
   public get totalNotes(): number {
@@ -67,17 +95,18 @@ export class RhythmJudge {
    */
   public handlePointerDown(lane: number, songTimeMs: number, pointerId = 0): JudgeResult | null {
     let bestNote: RuntimeNote | null = null;
-    let bestAbs = Number.POSITIVE_INFINITY;
     let bestDelta = 0;
+    const { earlyMs, lateMs } = this.windows;
 
     for (const note of this.notes) {
       if (note.state !== 'pending' || note.lane !== lane) continue;
       const delta = songTimeMs - note.timeMs;
-      const abs = Math.abs(delta);
-      if (abs <= GOOD_WINDOW_MS && abs < bestAbs) {
-        bestAbs = abs;
-        bestDelta = delta;
+      if (delta < -earlyMs || delta > lateMs) continue;
+      // Ưu tiên nốt pending sớm nhất còn trong cửa sổ, không chọn theo |delta|
+      // để lần bấm trễ của nốt trước không bị ăn nhầm sang nốt sau.
+      if (bestNote === null || note.timeMs < bestNote.timeMs) {
         bestNote = note;
+        bestDelta = delta;
       }
     }
 
@@ -85,7 +114,7 @@ export class RhythmJudge {
       return null;
     }
 
-    const judgment = classifyDeltaMs(bestDelta);
+    const judgment = classifyDeltaMs(bestDelta, this.windows);
     bestNote.offsetMs = Math.round(bestDelta);
     bestNote.headJudgment = judgment;
     this.offsetsMs.push(bestNote.offsetMs);
@@ -193,18 +222,19 @@ export class RhythmJudge {
     };
   }
 
-  /** Tự động đánh dấu trượt cho các nốt đã rơi quá cửa sổ GOOD mà không được chạm. */
+  /** Tự động đánh dấu trượt cho các nốt đã rơi quá cửa sổ trễ mà không được chạm. */
   public collectAutoMisses(songTimeMs: number): JudgeResult[] {
     const missed: JudgeResult[] = [];
+    const { missLateMs } = this.windows;
     for (const note of this.notes) {
       if (note.state !== 'pending') continue;
-      if (songTimeMs - note.timeMs > GOOD_WINDOW_MS) {
+      if (songTimeMs - note.timeMs > missLateMs) {
         note.state = 'missed';
         this.applyJudgment('miss');
         missed.push({
           judgment: 'miss',
           noteIndex: note.index,
-          deltaMs: GOOD_WINDOW_MS,
+          deltaMs: missLateMs,
           isHoldStart: false,
           pitch: note.pitch,
           lane: note.lane,

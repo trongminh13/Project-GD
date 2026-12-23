@@ -1,3 +1,5 @@
+import { NOTE_LOOKAHEAD_MS, SLOW_HIT_LATE_MS } from '../core/judge';
+
 export interface HighwayConfig {
   width: number;
   height: number;
@@ -17,6 +19,8 @@ export interface ProjectedPoint {
 
 export const PIANO_KEY_LABELS = ['Đô', 'Rê', 'Mi', 'Fa', 'Sol', 'La'] as const;
 export const PIANO_BLACK_KEY_INDICES = [1, 2, 4, 5] as const;
+/** Tọa độ progress của mép dưới bàn phím: đúng lúc nốt trễ SLOW_HIT_LATE_MS (500ms). */
+export const KEYBOARD_BOTTOM_PROGRESS = 1 + SLOW_HIT_LATE_MS / NOTE_LOOKAHEAD_MS;
 
 export function pitchToKeyIndex(pitch: string): number {
   const letter = (pitch[0] ?? 'C').toUpperCase();
@@ -50,6 +54,8 @@ export function keyToNormalizedRange(
   return [x0 + pad, x0 + step - pad];
 }
 
+export const HIGHWAY_EXPONENT = 1.85;
+
 export function buildHighwayConfig(
   width: number,
   height: number,
@@ -58,9 +64,12 @@ export function buildHighwayConfig(
 ): HighwayConfig {
   const safeW = Math.max(240, width);
   const safeH = Math.max(200, height);
-  const horizonY = Math.round(safeH * 0.24);
-  const keyH = Math.max(50, Math.min(safeH * 0.14, 92));
-  const hitY = Math.round(safeH - keyH - 12);
+  const horizonY = safeH * 0.24;
+  // Chọn vạch gõ sao cho mép dưới bàn phím khớp đúng project(KEYBOARD_BOTTOM_PROGRESS).y
+  // => nốt ở chế độ chậm 0.5x trượt tới mép dưới đúng lúc +500ms mới tính trượt.
+  const bottomFactor = Math.pow(KEYBOARD_BOTTOM_PROGRESS, HIGHWAY_EXPONENT) - 1;
+  const bottomMargin = 6;
+  const hitY = horizonY + (safeH - bottomMargin - horizonY) / (1 + bottomFactor);
   const maxBottomHalf = lanes === 1 ? 210 : 280;
   const bottomHalfWidth = Math.min(maxBottomHalf, safeW * (lanes === 1 ? 0.28 : 0.31));
   const topHalfWidth = Math.max(28, bottomHalfWidth * 0.26);
@@ -72,9 +81,14 @@ export function buildHighwayConfig(
     hitY,
     topHalfWidth,
     bottomHalfWidth,
-    exponent: 1.85,
+    exponent: HIGHWAY_EXPONENT,
     curveOffset,
   };
+}
+
+/** Chiều cao bàn phím 6 phím, khớp đúng mép dưới tại KEYBOARD_BOTTOM_PROGRESS. */
+export function keyboardHeight(cfg: HighwayConfig, canvasHeight: number): number {
+  return Math.max(46, canvasHeight - cfg.hitY - 6);
 }
 
 /**

@@ -51,19 +51,20 @@ void main() {
     AuthService.currentSessionUser = null;
   });
 
-  testWidgets('không có học bạ thật thì hiển thị empty state, không mock', (
-    tester,
-  ) async {
-    _useMockBackend(markbookBody: 'null');
+  testWidgets(
+    'không có học bạ thật thì giữ lưới sổ điểm với dữ liệu rỗng, không mock',
+    (tester) async {
+      _useMockBackend(markbookBody: 'null');
 
-    await _openMarksTab(tester);
+      await _openMarksTab(tester);
 
-    expect(find.text('Chưa có dữ liệu học bạ'), findsOneWidget);
-    expect(find.text('Không thể tải học bạ'), findsNothing);
-    expect(find.textContaining('Điểm trung bình'), findsNothing);
-    expect(find.text('Toán học'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.textContaining('Chưa có dữ liệu học bạ'), findsOneWidget);
+      expect(find.text('Không thể tải học bạ'), findsNothing);
+      expect(find.textContaining('Điểm trung bình'), findsWidgets);
+      expect(find.text('Toán học'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('request học bạ lỗi thì hiển thị error state riêng', (
     tester,

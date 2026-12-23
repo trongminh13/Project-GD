@@ -12,7 +12,7 @@ import {
   saveCalibrationMs,
 } from './core/calibration';
 import { compileChart, msPerBeatOf, validateChart } from './core/chartSchema';
-import { RhythmJudge } from './core/judge';
+import { getJudgeWindows, RhythmJudge } from './core/judge';
 import type { ChartDefinition, PlayMode } from './core/types';
 import { MascotController } from './mascot/MascotController';
 import { RhythmCanvasRenderer } from './render/RhythmCanvasRenderer';
@@ -439,7 +439,7 @@ class MusicRhythmApp {
 
     this.playMode = mode;
     const compiled = compileChart(this.currentChart, this.speedMultiplier);
-    this.judge = new RhythmJudge(compiled);
+    this.judge = new RhythmJudge(compiled, this.speedMultiplier);
     this.synth.updateComboLayers(0, 0);
     this.renderer.clearEffects();
 
@@ -717,6 +717,7 @@ class MusicRhythmApp {
         strongBeatPulse: this.strongBeatPulse,
         countInLabel,
         isPreview: this.playMode === 'preview',
+        hitWindows: this.judge.windows,
       });
     } else {
       this.renderer.render({
@@ -729,6 +730,7 @@ class MusicRhythmApp {
         strongBeatPulse: this.strongBeatPulse,
         countInLabel: null,
         isPreview: false,
+        hitWindows: getJudgeWindows(this.speedMultiplier),
       });
     }
 

@@ -1,10 +1,13 @@
+import { NOTE_LOOKAHEAD_MS, type JudgeWindows } from '../core/judge';
 import type { ChartDefinition, Judgment, RuntimeNote } from '../core/types';
 import { ParticlePool } from './ParticlePool';
 import {
+  KEYBOARD_BOTTOM_PROGRESS,
   PIANO_BLACK_KEY_INDICES,
   PIANO_KEY_LABELS,
   buildHighwayConfig,
   hitTestSide,
+  keyboardHeight,
   pitchToKeyIndex,
   project,
   timeToProgress,
@@ -136,7 +139,7 @@ export class RhythmCanvasRenderer {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** Khoảng thời gian nhìn trước của làn rơi (ms) */
-  private readonly lookaheadMs = 2000;
+  private readonly lookaheadMs = NOTE_LOOKAHEAD_MS;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -499,14 +502,34 @@ export class RhythmCanvasRenderer {
     ctx: CanvasRenderingContext2D,
     cfg: HighwayConfig,
     notes: RuntimeNote[],
-    dtSec: number
+    dtSec: number,
+    windows: JudgeWindows,
+    visualTimeMs: number
   ): void {
     const count = PIANO_KEY_LABELS.length;
     const totalW = cfg.bottomHalfWidth * 2;
     const keyW = totalW / count;
     const startX = cfg.width * 0.5 - cfg.bottomHalfWidth;
     const ky = cfg.hitY;
-    const kh = Math.max(46, Math.min(this.height - ky - 6, 86));
+    const kh = keyboardHeight(cfg, this.height);
+
+    // Sáng lên toàn bộ vùng bàn phím khi có nốt còn trong cửa sổ bấm được.
+    const hittableNow = notes.some((n) => {
+      if (n.state !== 'pending') return false;
+      const delta = visualTimeMs - n.timeMs;
+      return delta >= -windows.earlyMs && delta <= windows.lateMs;
+    });
+    if (hittableNow) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 239, 196, 0.16)';
+      ctx.shadowColor = COLOR_MOON;
+      ctx.shadowBlur = 20;
+      ctx.fillRect(startX - 4, ky - 2, totalW + 8, kh + 4);
+      ctx.strokeStyle = COLOR_AMBER;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(startX - 4, ky - 2, totalW + 8, kh + 4);
+      ctx.restore();
+    }
 
     const nextPending = notes.find((n) => n.state === 'pending' || n.state === 'holding');
     const nextKeyIdx = nextPending ? pitchToKeyIndex(nextPending.pitch) : -1;
@@ -571,6 +594,7 @@ export class RhythmCanvasRenderer {
     strongBeatPulse: number;
     countInLabel: string | null;
     isPreview: boolean;
+    hitWindows: JudgeWindows;
   }): void {
     const {
       dtSec,
@@ -581,6 +605,7 @@ export class RhythmCanvasRenderer {
       beatPulse,
       strongBeatPulse,
       countInLabel,
+      hitWindows,
     } = opts;
     const ctx = this.ctx;
     const cfg = this.getHighwayConfig(chart.lanes);
@@ -631,7 +656,7 @@ export class RhythmCanvasRenderer {
 
     // 2. Đường nhạc Highway 2.5D bán trong suốt qua project()
     const farProgress = 0;
-    const endProgress = 1.18;
+    const endProgress = KEYBOARD_BOTTOM_PROGRESS + 0.03;
     const tl = project(-1, farProgress, cfg);
     const tr = project(1, farProgress, cfg);
     const br = project(1, endProgress, cfg);
@@ -742,11 +767,12 @@ export class RhythmCanvasRenderer {
     ctx.restore();
 
     // 4b. Bàn phím Piano 6 phím (Đô–La) ngay dưới vạch gõ
-    this.drawPianoKeyboard(ctx, cfg, notes, dtSec);
+    this.drawPianoKeyboard(ctx, cfg, notes, dtSec, hitWindows, visualTimeMs);
 
     // 5. Nốt thường & nốt dài vẽ hình thang 4 điểm (Trái: Ngọc, Phải: Cam)
+    // Nốt đã hit hoặc đã bị tính miss (260ms thường / 500ms chậm) biến mất ngay.
     for (const note of notes) {
-      if (note.state === 'hit') continue;
+      if (note.state === 'hit' || note.state === 'missed') continue;
 
       const rawHeadP = timeToProgress(note.timeMs, visualTimeMs, this.lookaheadMs);
       const rawTailP = note.isHold
@@ -775,16 +801,14 @@ export class RhythmCanvasRenderer {
 
       const isAccentNote = note.beat % beatsPerBar === 0;
       const baseColor =
-        note.state === 'missed'
-          ? '#7C84A8'
-          : note.state === 'holding'
+        note.state === 'holding'
           ? COLOR_HOLD_JADE
           : note.lane === 1 || (isAccentNote && chart.timeSignature[0] === 3)
           ? COLOR_AMBER
           : COLOR_JADE;
 
       ctx.save();
-      ctx.globalAlpha = note.state === 'missed' ? 0.35 : Math.min(1, pHead * 3.5);
+      ctx.globalAlpha = Math.min(1, pHead * 3.5);
       const tileGrad = ctx.createLinearGradient(0, nTL.y, 0, nBL.y);
       tileGrad.addColorStop(0, `${baseColor}88`);
       tileGrad.addColorStop(1, baseColor);
@@ -792,7 +816,7 @@ export class RhythmCanvasRenderer {
       ctx.strokeStyle = '#FFFFFFCC';
       ctx.lineWidth = Math.max(1, 2.1 * nBR.scale);
       ctx.shadowColor = baseColor;
-      ctx.shadowBlur = note.state === 'missed' ? 0 : 14 * nBR.scale;
+      ctx.shadowBlur = 14 * nBR.scale;
       this.traceQuad(ctx, nTL, nTR, nBR, nBL);
       ctx.fill();
       ctx.stroke();
