@@ -1,3 +1,21 @@
+## [2026-12-23 14:36] Game Âm nhạc — Màu nốt theo số làn của chart, giữ màu gốc lúc giữ nốt, tăng tương phản trên bàn phím sáng
+- Phạm vi: `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/tests/noteColors.test.ts` (mới), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `7/7` file test, `33/33` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.88 kB │ gzip: 23.40 kB`.
+  - `cp dist/index.html frontend/assets/games/music-rhythm/index.html && cp dist/index.html frontend/web/games/music-rhythm.html && sha256sum ...` — Đạt — cả 3 file khớp `8372c12c5ea5b80206b588f85ef0c21479f71d5031433eaeefd4e6c7cd25da7d`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chart 1 làn: nốt đầu ô nhịp (`beat % timeSignature[0] === 0`) cam `#FFB454`, còn lại xanh `#4FE0C0` (mọi nhịp, không còn giới hạn 3/4) → `tests/noteColors.test.ts` (`chart 1 làn: nốt đầu ô nhịp màu cam...`); số nốt cam thực tế màn 1 `8/16`, màn 2 `6/11`, màn 3 `6/16`, màn 4 `5/12`.
+  - Chart 2 làn: màu theo làn (làn 0 xanh, làn 1 cam), không phụ thuộc ô nhịp → `tests/noteColors.test.ts` (`chart 2 làn: màu theo làn...`); màn 5 `7/14` cam.
+  - Giữ nốt: giữ nguyên `baseColor` (bỏ `COLOR_HOLD_JADE`), hạt phát sáng cũng theo `baseColor`, làm nổi bằng viền trắng dày hơn + đổ bóng `COLOR_MOON` → kiểm chứng bằng code/build; chưa có test canvas tự động.
+  - Nốt cam nổi rõ trên vùng bàn phím phát sáng vàng: thêm viền tối `COLOR_NOTE_RIM = #141A3C` vẽ trước thân nốt → `tests/noteColors.test.ts` (`nốt cam nổi rõ nhờ viền tối...`): cam vs nền tối pha vàng `7.20:1 ≥ 3:1`, viền tối vs phím trắng `16.58:1 ≥ 4.5:1`, viền tối vs cam `9.58:1`, vs xanh `10.26:1`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thực tế trên trình duyệt/thiết bị thật (độ nổi của viền tối và viền sáng khi giữ nốt).
+- Kết luận: Đạt
+
 ## [2026-12-23 14:15] Frontend — Cập nhật test fallback bảng điểm theo behavior lưới mặc định đã duyệt
 - Phạm vi: `frontend/test/widgets/student_marks_fallback_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter/Dart SDK, chạy test widget local.
