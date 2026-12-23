@@ -13,6 +13,12 @@ import {
 } from './core/calibration';
 import { compileChart, msPerBeatOf, validateChart } from './core/chartSchema';
 import { getJudgeWindows, RhythmJudge } from './core/judge';
+import {
+  advanceGateWait,
+  isPortraitGateActive,
+  PORTRAIT_GATE_QUERY,
+  shouldPauseForPortrait,
+} from './core/orientation';
 import type { ChartDefinition, PlayMode } from './core/types';
 import { MascotController } from './mascot/MascotController';
 import { RhythmCanvasRenderer } from './render/RhythmCanvasRenderer';
@@ -34,7 +40,15 @@ class MusicRhythmApp {
   private calibrationOffsetMs = loadSavedCalibrationMs();
 
   private judge: RhythmJudge | null = null;
-  private state: 'menu' | 'countin' | 'playing' | 'paused' | 'calibrating' | 'summary' = 'menu';
+  private state: 'menu' | 'launching' | 'countin' | 'playing' | 'paused' | 'calibrating' | 'summary' = 'menu';
+  private launching = false;
+  private launchRun = 0;
+  private portraitQuery: MediaQueryList | null =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(PORTRAIT_GATE_QUERY)
+      : null;
+  private rotateEl = document.getElementById('rotate')!;
+  private logoEl = document.getElementById('logo')!;
   private lastFrameMs = 0;
   private lastBeatIndex = -1;
   private lastCountInBeat = -1;
@@ -94,7 +108,11 @@ class MusicRhythmApp {
     this.bridge.attach((cmd) => this.handleBridgeCommand(cmd));
     this.bridge.send({ type: 'ready', version: '1.0.0' });
 
-    window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('resize', () => {
+      this.renderer.resize();
+      this.handleOrientationChange();
+    });
+    this.portraitQuery?.addEventListener('change', this.handleOrientationChange);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && (this.state === 'playing' || this.state === 'countin')) {
         this.pauseGame();
@@ -227,7 +245,7 @@ class MusicRhythmApp {
     });
     document.getElementById('btn-menu')!.addEventListener('click', () => this.openMenu());
     document.getElementById('btn-retry')!.addEventListener('click', () => {
-      void this.startGame(this.playMode);
+      void this.startGame(this.playMode, true);
     });
     document.getElementById('btn-next')!.addEventListener('click', () => this.openMenu());
 
@@ -409,9 +427,10 @@ class MusicRhythmApp {
     switch (cmd.type) {
       case 'pause':
         if (this.state === 'playing' || this.state === 'countin') this.pauseGame();
+        else this.cancelLaunch();
         break;
       case 'resume':
-        if (this.state === 'paused') this.resumeWithCountIn();
+        if (this.state === 'paused' && !this.launching) this.resumeWithCountIn();
         break;
       case 'setMuted':
         if (typeof cmd.muted === 'boolean') {
@@ -431,8 +450,130 @@ class MusicRhythmApp {
     }
   }
 
-  private async startGame(mode: PlayMode): Promise<void> {
+  private isPortraitGateActive(): boolean {
+    if (!this.portraitQuery) return false;
+    // Media query đã gồm cả hai điều kiện: portrait AND pointer: coarse
+    return isPortraitGateActive(this.portraitQuery.matches, this.portraitQuery.matches);
+  }
+
+  private handleOrientationChange = (): void => {
+    const blocked = this.isPortraitGateActive();
+    if (shouldPauseForPortrait(blocked, blocked, this.state)) {
+      this.pauseGame();
+      this.rotateEl.classList.remove('off');
+    } else if (!blocked && !this.launching) {
+      this.rotateEl.classList.add('off');
+    }
+  };
+
+  private getOrientationApi(): (ScreenOrientation & {
+    lock?: (orientation: string) => Promise<void>;
+    unlock?: () => void;
+  }) | undefined {
+    return screen.orientation as
+      | (ScreenOrientation & { lock?: (orientation: string) => Promise<void>; unlock?: () => void })
+      | undefined;
+  }
+
+  private async tryLockLandscape(): Promise<void> {
+    try {
+      await document.documentElement.requestFullscreen?.();
+      await this.getOrientationApi()?.lock?.('landscape');
+    } catch (err) {
+      console.warn('Không thể khóa xoay ngang, dùng lớp nhắc xoay:', err);
+    }
+  }
+
+  private unlockLandscape(): void {
+    try {
+      void this.getOrientationApi()?.unlock?.();
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch((err) => console.warn('Không thể thoát toàn màn hình:', err));
+      }
+    } catch (err) {
+      console.warn('Không thể mở khóa xoay màn hình:', err);
+    }
+  }
+
+  /** Đếm thời gian hiệu ứng chỉ khi không bị cổng xoay chặn; có thể hủy bằng launchRun. */
+  private gateWait(ms: number, run: number): Promise<void> {
+    return new Promise((done) => {
+      let remainingMs = ms;
+      let lastMs = performance.now();
+      const tick = (nowMs: number): void => {
+        if (run !== this.launchRun) {
+          done();
+          return;
+        }
+        const step = advanceGateWait(remainingMs, nowMs, lastMs, this.isPortraitGateActive());
+        remainingMs = step.remainingMs;
+        lastMs = step.lastMs;
+        if (step.done) done();
+        else window.requestAnimationFrame(tick);
+      };
+      window.requestAnimationFrame(tick);
+    });
+  }
+
+  private cancelLaunch(): void {
+    if (!this.launching) return;
+    this.launchRun++;
+    this.launching = false;
+    this.state = 'menu';
+    this.rotateEl.classList.remove('on');
+    this.rotateEl.classList.add('off');
+    this.logoEl.classList.remove('on', 'in', 'out');
+    this.unlockLandscape();
+  }
+
+  private async startGame(mode: PlayMode, skipLogo = false): Promise<void> {
+    // Tạo/resume AudioContext đồng bộ ngay trong cú chạm, TRƯỚC mọi await
+    this.synth.prepareForGesture();
+    // Gọi ngay trong user gesture để trình duyệt cho phép khóa xoay
+    void this.tryLockLandscape();
     await this.synth.unlock();
+    const run = ++this.launchRun;
+    this.launching = true;
+    this.state = 'launching';
+
+    this.menuOverlay.classList.add('hidden');
+    this.pauseOverlay.classList.add('hidden');
+    this.summaryOverlay.classList.add('hidden');
+    this.clearAllLaneInputs();
+    this.syncLanePadsVisibility(false);
+    this.syncHudAndMascot(false);
+
+    // 1. Chỉ hiện màn xoay khi đang cầm dọc; đã nằm ngang thì vào thẳng logo
+    if (this.isPortraitGateActive()) {
+      this.rotateEl.classList.remove('off');
+      this.rotateEl.classList.add('on');
+      await this.gateWait(1600, run);
+      if (run !== this.launchRun) return;
+      this.rotateEl.classList.remove('on');
+    }
+    this.rotateEl.classList.add('off');
+
+    // 2. Logo hiện rồi nhạt dần; "Chơi lại" trong cùng phiên thì bỏ qua logo
+    if (!skipLogo) {
+      this.logoEl.classList.add('on');
+      await this.gateWait(100, run);
+      if (run !== this.launchRun) return;
+      this.logoEl.classList.add('in');
+      await this.gateWait(1900, run);
+      if (run !== this.launchRun) return;
+      this.logoEl.classList.replace('in', 'out');
+      await this.gateWait(1700, run);
+      if (run !== this.launchRun) return;
+      this.logoEl.classList.remove('on', 'in', 'out');
+      await this.gateWait(450, run);
+      if (run !== this.launchRun) return;
+    }
+
+    this.launching = false;
+    this.beginPlay(mode);
+  }
+
+  private beginPlay(mode: PlayMode): void {
     const ctx = this.synth.ensureContext();
     this.clock = new AudioClock(ctx);
     this.clock.setCalibrationOffsetMs(this.calibrationOffsetMs);
@@ -460,7 +601,12 @@ class MusicRhythmApp {
   }
 
   private pauseGame(): void {
+    if (this.state === 'paused') return;
+    const songMs = this.clock?.getVisualTimeMs() ?? 0;
     this.clock?.pause();
+    void this.synth.suspend();
+    // Chốt nốt đang giữ thành đạt ngay, một lần duy nhất trước khi tiếp tục
+    this.judge?.completeHeldNotesOnPause(songMs);
     this.state = 'paused';
     this.clearAllLaneInputs();
     this.syncLanePadsVisibility(false);
@@ -469,11 +615,13 @@ class MusicRhythmApp {
   }
 
   private resumeWithCountIn(): void {
-    if (!this.clock) return;
+    if (!this.clock || this.launching || this.isPortraitGateActive()) return;
     const msPerBeat = msPerBeatOf(this.currentChart, this.speedMultiplier);
     const resumeAt = Math.max(0, this.clock.rawElapsedMs());
     const countInMs = this.currentChart.countInBeats * msPerBeat;
     this.clock.seekTo(resumeAt - countInMs);
+    // AudioContext mở lại cùng mốc với đồng hồ: khoảng thời gian tạm dừng không làm trôi nốt
+    void this.synth.resume();
     this.clock.resume();
     this.lastCountInBeat = -1;
     this.state = 'countin';
@@ -483,6 +631,8 @@ class MusicRhythmApp {
   }
 
   private openMenu(): void {
+    this.cancelLaunch();
+    this.unlockLandscape();
     this.clock?.pause();
     this.state = 'menu';
     this.clearAllLaneInputs();

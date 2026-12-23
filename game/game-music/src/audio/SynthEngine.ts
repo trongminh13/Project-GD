@@ -47,6 +47,17 @@ export class SynthEngine {
     return this.ctx;
   }
 
+  /** Gọi đồng bộ ngay trong cú chạm mở bài: tạo và resume AudioContext trước mọi await. */
+  public prepareForGesture(): AudioContext {
+    const ctx = this.ensureContext();
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch((err) =>
+        console.warn('Không thể resume AudioContext trong cú chạm:', err)
+      );
+    }
+    return ctx;
+  }
+
   public async unlock(): Promise<void> {
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
@@ -55,6 +66,26 @@ export class SynthEngine {
       } catch {
         // Safari/iOS sẽ tiếp tục resume ở lần chạm tiếp theo
       }
+    }
+  }
+
+  /** Dừng mọi âm đang ngân và đóng băng AudioContext cùng đồng hồ bài. */
+  public async suspend(): Promise<void> {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    try {
+      await this.ctx.suspend();
+    } catch (err) {
+      console.warn('Không thể tạm dừng AudioContext:', err);
+    }
+  }
+
+  /** Mở lại AudioContext sau khi tạm dừng; thời gian bài vẫn giữ nguyên tại mốc đã dừng. */
+  public async resume(): Promise<void> {
+    if (!this.ctx || this.ctx.state !== 'suspended') return;
+    try {
+      await this.ctx.resume();
+    } catch (err) {
+      console.warn('Không thể mở lại AudioContext:', err);
     }
   }
 

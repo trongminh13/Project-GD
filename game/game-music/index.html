@@ -48,10 +48,6 @@
           </button>
         </div>
       </main>
-      <div class="portrait-overlay" aria-hidden="true">
-        <div class="portrait-icon">📱</div>
-        <div class="portrait-msg">Hãy xoay ngang điện thoại để chơi tốt nhất</div>
-      </div>
     </div>
 
     <!-- Màn chọn bài / hướng dẫn -->
@@ -131,6 +127,26 @@
         </div>
       </div>
     </section>
+
+    <!-- Nhắc xoay ngang: hiện trên thiết bị cảm ứng cầm dọc, chặn mọi thao tác chơi -->
+    <div class="layer off" id="rotate" role="alertdialog" aria-labelledby="rotate-msg">
+      <div class="phone" aria-hidden="true"></div>
+      <h2 id="rotate-msg">Hãy xoay ngang điện thoại</h2>
+      <p>Nếu màn hình không xoay, hãy tắt khóa xoay</p>
+    </div>
+
+    <!-- Logo chuyển cảnh trước khi bắt đầu bài -->
+    <div class="layer" id="logo">
+      <div class="mark">
+        <svg width="130" height="130" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" fill="#ffefc4" />
+          <path d="M42 68V32l26-6v34" fill="none" stroke="#14193a" stroke-width="6" />
+          <ellipse cx="35" cy="68" rx="10" ry="8" fill="#14193a" />
+          <ellipse cx="61" cy="61" rx="10" ry="8" fill="#14193a" />
+        </svg>
+        <h2>Game Âm Nhạc</h2>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

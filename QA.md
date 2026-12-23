@@ -1,3 +1,39 @@
+## [2026-12-23 15:14] Game Âm nhạc — Bỏ màn xoay khi đã ngang, AudioContext trong cú chạm, chốt nốt giữ lúc tạm dừng, retry bỏ logo
+- Phạm vi: `game/game-music/src/main.ts`, `game/game-music/src/core/judge.ts`, `game/game-music/tests/rotationGate.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-music-20261223/`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `8/8` file test, `40/40` tests PASS (1 lần đầu test `perfect` sai mốc `8000ms` làm nốt pending thứ 2 trượt thật; đã đổi sang `5500ms` rồi chạy lại xanh).
+  - `npm run build` — Đạt — `dist/index.html  83.01 kB │ gzip: 25.14 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `873017f626191084c946c75719908474945b68e322c2bef6f1bf6e5b4cd45439`.
+  - `git diff --check` — Đạt (exit code 0); `git status --short` chỉ chứa các file trong phạm vi đã duyệt.
+- Yêu cầu → test:
+  - (1) Đã nằm ngang thì bỏ màn xoay, vào thẳng logo → `startGame` chỉ bật `#rotate` + `gateWait(1600)` khi `isPortraitGateActive()`, còn lại thêm `.off` và đi thẳng vào `#logo`; kiểm chứng câu lệnh điều kiện trong `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`), hiệu ứng trực quan chưa có test DOM.
+  - (2) Tạo/resume AudioContext ngay trong cú chạm trước mọi `await` → `this.synth.prepareForGesture()` ở dòng đầu `startGame()` (trước `tryLockLandscape()` và `await this.synth.unlock()`); `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`) dùng `FakeWebAudioContext` giả lập Web Audio (external dependency), xác nhận 1 ctx được tạo và `resume()` được gọi đồng bộ, gọi lặp không tạo/resume thừa, đồng thời kiểm tra vị trí gọi đứng trước `await` đầu tiên trong `startGame`.
+  - (3) Tạm dừng khi đang giữ nốt: `RhythmJudge.completeHeldNotesOnPause(songMs)` chốt `holding → hit` ngay trong `pauseGame()`, `activePointerId = undefined`, chỉ `applyJudgment` một lần (`perfect` nếu head perfect và `ratio >= 0.85`, ngược lại `good`); `updateHolds`/`collectAutoMisses`/`handlePointerUp` sau tiếp tục bỏ qua nốt đã `hit` → `tests/rotationGate.test.ts` (2 test mới) kiểm tra `notes[0].state`, `activePointerId`, `holdProgress`, `score` (70/100), `goodCount`/`perfectCount`, `missCount`, tính lặp không cộng điểm hai lần, và nốt `pending` thật sự trượt mới tính miss.
+  - (4) “Chơi lại” bỏ logo → `startGame(mode, skipLogo = false)`, `btn-retry` gọi `startGame(this.playMode, true)`; kiểm chứng trong `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`).
+- Lỗi hoặc cảnh báo mới: Không (các `console.warn` khi thiết bị từ chối khóa xoay/AudioContext vẫn có chủ đích).
+- Chưa kiểm chứng: Hiệu ứng xoay/logo và chạm giữ nốt trên điện thoại/tablet thật; Web Audio thật (dùng fake trong unit test).
+- Kết luận: Đạt
+
+## [2026-12-23 14:59] Game Âm nhạc — Cổng xoay ngang cảm ứng, hiệu ứng xoay/logo, đồng hồ & âm thanh dừng cùng nhau
+- Phạm vi: `game/game-music/index.html`, `src/ui/hud.css`, `src/main.ts`, `src/audio/SynthEngine.ts`, `src/core/orientation.ts` (mới), `tests/rotationGate.test.ts` (mới), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi; 2 lỗi đầu `TS2339` thiếu `ScreenOrientation.lock` và `TS2322` state `'launching'` đã sửa xong).
+  - `npm test` — Đạt — `8/8` file test, `37/37` tests PASS (2 lần đầu sai số học trong test `advanceGateWait`, đã sửa mốc thời gian rồi chạy lại xanh).
+  - `npm run build` — Đạt — `dist/index.html  82.07 kB │ gzip: 24.92 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `dcb01ce5f27ccaca6c4dc0390883c39081c1f4b904d95b0e0a34110c91a13ca0`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Dùng `(orientation: portrait) and (pointer: coarse)` ở cả CSS (`@media ... #rotate:not(.off)`) và JS (`matchMedia(PORTRAIT_GATE_QUERY)`), cửa sổ máy tính hẹp dọc (`pointer: fine`) không bị chặn → `tests/rotationGate.test.ts` (`dùng đúng media query...`, `chỉ tạm dừng khi đang đếm nhịp/đang chơi...`).
+  - Đang dọc lúc mở game thì chưa bắt đầu đếm nhịp → `gateWait` dùng `advanceGateWait`, đứng chờ khi cổng chặn; `startGame` chỉ gọi `beginPlay()` (`clock.start(-countInMs)`) sau khi hết hiệu ứng → `tests/rotationGate.test.ts` (`đồng hồ hiệu ứng đứng chờ khi đang dọc...`).
+  - Hiệu ứng theo mẫu được cung cấp: lớp `#rotate` (điện thoại xoay 0→-90°, tiêu đề “Hãy xoay ngang điện thoại”, dòng “Nếu màn hình không xoay, hãy tắt khóa xoay”), `#logo` (mark phóng to rồi nhạt), thử `requestFullscreen` + `screen.orientation.lock('landscape')` và `unlock` khi thoát, tôn trọng `prefers-reduced-motion` → kiểm chứng bằng code/build; chưa có test canvas/DOM tự động.
+  - Tạm dừng: `AudioClock.pause()` + `SynthEngine.suspend()` (`ctx.suspend()`) dừng cùng nhau; tiếp tục: `seekTo(resumeAt - countInMs)` + `ctx.resume()` + `clock.resume()`, không auto-miss do thời gian dừng → `tests/rotationGate.test.ts` (`tạm dừng: đồng hồ bài đóng băng cùng AudioContext; tiếp tục không auto-miss do thời gian dừng`) dùng `FakeAudioContext` giả lập Web Audio (external dependency), xác nhận 10s bị dọc không tạo miss và miss thật vẫn xảy ra sau +260ms.
+- Lỗi hoặc cảnh báo mới: Không (trong quá trình phát triển có `console.warn` khi thiết bị từ chối khóa xoay/fullscreen — có chủ đích, không nuốt lỗi im lặng).
+- Chưa kiểm chứng: Hiệu ứng xoay/logo trực quan trên điện thoại/tablet cảm ứng thật; `requestFullscreen`/`screen.orientation.lock` trên iOS và WebView Android (có fallback lớp nhắc xoay).
+- Kết luận: Đạt
+
 ## [2026-12-23 14:36] Game Âm nhạc — Màu nốt theo số làn của chart, giữ màu gốc lúc giữ nốt, tăng tương phản trên bàn phím sáng
 - Phạm vi: `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/tests/noteColors.test.ts` (mới), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
 - Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.

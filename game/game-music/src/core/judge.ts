@@ -178,6 +178,38 @@ export class RhythmJudge {
     return completed;
   }
 
+  /**
+   * Chốt ngay các nốt dài đang giữ khi tạm dừng bài: nốt chuyển thẳng sang 'hit'
+   * và chỉ chấm một lần, nên sau khi tiếp tục không còn nốt "giữ ảo" không có tay chạm
+   * và không bị cộng điểm hai lần hay tính miss.
+   */
+  public completeHeldNotesOnPause(songTimeMs: number): JudgeResult[] {
+    const completed: JudgeResult[] = [];
+    for (const note of this.notes) {
+      if (note.state !== 'holding') continue;
+      const endMs = note.timeMs + note.durationMs;
+      const totalHold = Math.max(1, endMs - note.timeMs);
+      const startMs = Math.max(note.timeMs, note.holdStartedMs ?? note.timeMs);
+      const ratio = Math.max(0, Math.min(totalHold, songTimeMs - startMs)) / totalHold;
+      const finalJudgment: Judgment =
+        note.headJudgment === 'perfect' && ratio >= 0.85 ? 'perfect' : 'good';
+
+      note.state = 'hit';
+      note.holdProgress = Math.max(note.holdProgress, Math.min(1, ratio));
+      note.activePointerId = undefined;
+      this.applyJudgment(finalJudgment);
+      completed.push({
+        judgment: finalJudgment,
+        noteIndex: note.index,
+        deltaMs: note.offsetMs ?? 0,
+        isHoldStart: false,
+        pitch: note.pitch,
+        lane: note.lane,
+      });
+    }
+    return completed;
+  }
+
   /** Xử lý nhấc tay (pointerup / pointercancel) cho nốt dài. */
   public handlePointerUp(lane: number, songTimeMs: number, pointerId?: number): JudgeResult | null {
     const holding = this.notes.find(
