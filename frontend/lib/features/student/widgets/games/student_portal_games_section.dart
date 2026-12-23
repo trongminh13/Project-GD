@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_music_rhythm_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_tech_lab_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/game_frame.dart';
 import 'package:ashadeep/utils/constants.dart';
@@ -158,6 +159,12 @@ Widget _gameScreen(_PortalGame game) {
   if (game.id == 'tech_lab') {
     return const StudentTechLabGameScreen();
   }
+  if (kIsWeb && game.id == 'music_rhythm') {
+    return StudentGameScreen(title: game.gameTitle, gameFile: 'music-rhythm.html');
+  }
+  if (game.id == 'music_rhythm') {
+    return const StudentMusicRhythmGameScreen();
+  }
   if (_supportsChemistryWebView && game.id == 'chemistry') {
     return const StudentChemistryGameScreen();
   }
@@ -214,7 +221,7 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
     subject: 'Vật lý',
     gameTitle: 'Cứu Bóng Đèn',
     gameFile: 'cuu-bong-den.html',
-    icon: Icons.science_outlined,
+    icon: Icons.lightbulb_outlined,
     playable: true,
   ),
   _PortalGame(
@@ -234,6 +241,15 @@ const List<_PortalGame> _portalGames = <_PortalGame>[
     gameTitle: 'Phòng thực hành Công nghệ',
     gameFile: 'tech-lab.html',
     icon: Icons.precision_manufacturing_outlined,
+    playable: true,
+  ),
+  _PortalGame(
+    id: 'music_rhythm',
+    title: 'Âm nhạc — Gõ nhịp',
+    subject: 'Âm nhạc',
+    gameTitle: 'Âm nhạc — Gõ nhịp',
+    gameFile: 'music-rhythm.html',
+    icon: Icons.music_note_outlined,
     playable: true,
   ),
 ];
@@ -301,6 +317,13 @@ class _PortalGameDialog extends StatelessWidget {
                     )
                   : game.id == 'tech_lab'
                   ? const StudentTechLabGameScreen(showAppBar: false)
+                  : kIsWeb && game.id == 'music_rhythm'
+                  ? const GameFrame(
+                      gameTitle: 'Âm nhạc — Gõ nhịp',
+                      gameFile: 'music-rhythm.html',
+                    )
+                  : game.id == 'music_rhythm'
+                  ? const StudentMusicRhythmGameScreen(showAppBar: false)
                   : _supportsChemistryWebView && game.id == 'chemistry'
                       ? const StudentChemistryGameScreen(showAppBar: false)
                       : GameFrame(

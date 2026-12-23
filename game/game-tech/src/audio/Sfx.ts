@@ -21,6 +21,10 @@ class SfxEngine {
     return this.muted;
   }
 
+  public getAudioContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   public setMuted(val: boolean): void {
     this.muted = val;
     try {

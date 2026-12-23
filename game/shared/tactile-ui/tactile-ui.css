@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Tactile3D — Zero-dependency 2-edge 3D extruded casual game button system
+   ========================================================================== */
+
+.t3d-btn {
+  --t3d-dx: 5px;
+  --t3d-dy: 6px;
+  --t3d-radius: 12px;
+  --t3d-top: #4b39b5;
+  --t3d-bottom: #382a8c;
+  --t3d-right: #291e6b;
+  --t3d-ink: #ffffff;
+
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0 var(--t3d-dx) var(--t3d-dy) 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--t3d-ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  vertical-align: middle;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.t3d-btn:focus-visible .t3d-face {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+/* 6 Semantic Presets */
+.t3d-btn[data-variant="primary"] {
+  --t3d-top: #4b39b5;
+  --t3d-bottom: #382a8c;
+  --t3d-right: #291e6b;
+  --t3d-ink: #ffffff;
+}
+
+.t3d-btn[data-variant="success"] {
+  --t3d-top: #16a34a;
+  --t3d-bottom: #127d39;
+  --t3d-right: #0d5e2b;
+  --t3d-ink: #ffffff;
+}
+
+.t3d-btn[data-variant="warning"] {
+  --t3d-top: #f59e0b;
+  --t3d-bottom: #c47a07;
+  --t3d-right: #945a04;
+  --t3d-ink: #ffffff;
+}
+
+.t3d-btn[data-variant="danger"] {
+  --t3d-top: #ef4444;
+  --t3d-bottom: #bd2d2d;
+  --t3d-right: #8f1f1f;
+  --t3d-ink: #ffffff;
+}
+
+.t3d-btn[data-variant="neutral"] {
+  --t3d-top: #334155;
+  --t3d-bottom: #232d3b;
+  --t3d-right: #161d27;
+  --t3d-ink: #f8fafc;
+}
+
+.t3d-btn[data-variant="accent"] {
+  --t3d-top: #0284c7;
+  --t3d-bottom: #0369a1;
+  --t3d-right: #074b75;
+  --t3d-ink: #ffffff;
+}
+
+/* 3 Shapes */
+.t3d-btn[data-shape="rect"] {
+  --t3d-radius: 12px;
+}
+
+.t3d-btn[data-shape="pill"] {
+  --t3d-radius: 999px;
+}
+
+.t3d-btn[data-shape="icon"] {
+  --t3d-radius: 12px;
+  --t3d-dx: 4px;
+  --t3d-dy: 5px;
+}
+
+/* True 2-edge 3D extruded base with diagonal bottom-right corner seam */
+.t3d-base {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--t3d-radius);
+}
+
+.t3d-base::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 0;
+  top: var(--t3d-dy);
+  bottom: 0;
+  background: var(--t3d-bottom);
+  border-radius: var(--t3d-radius);
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.28);
+}
+
+.t3d-base::after {
+  content: "";
+  position: absolute;
+  left: var(--t3d-dx);
+  right: 0;
+  top: 2px;
+  bottom: 0;
+  background: var(--t3d-right);
+  border-radius: var(--t3d-radius);
+  clip-path: polygon(
+    calc(100% - var(--t3d-dx) - 2px) 0,
+    100% 0,
+    100% 100%,
+    calc(100% - var(--t3d-dx) - 2px) calc(100% - var(--t3d-dy))
+  );
+}
+
+/* Moving Top Face */
+.t3d-face {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: var(--t3d-radius);
+  background: var(--t3d-top);
+  color: var(--t3d-ink);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  box-shadow: inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.38);
+  transform: translate3d(0, 0, 0) scale(1, 1);
+  transition: transform 90ms ease-out, filter 120ms ease-out;
+  will-change: transform;
+}
+
+.t3d-btn[data-shape="icon"] .t3d-face {
+  padding: 9px;
+  min-width: 38px;
+  min-height: 38px;
+}
+
+.t3d-face > svg {
+  flex-shrink: 0;
+}
+
+/* Specular Sheen Streak */
+.t3d-sheen {
+  position: absolute;
+  top: -40%;
+  left: -65%;
+  width: 48%;
+  height: 180%;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-120%, 0, 0) rotate(18deg);
+  opacity: 0;
+}
+
+.t3d-btn.is-bouncing .t3d-sheen {
+  animation: t3dSheenSweep 320ms ease-out forwards;
+}
+
+@keyframes t3dSheenSweep {
+  0% {
+    opacity: 0.9;
+    transform: translate3d(-120%, 0, 0) rotate(18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(340%, 0, 0) rotate(18deg);
+  }
+}
+
+/* Hover only on pointer-capable devices */
+@media (hover: hover) {
+  .t3d-btn:not(:disabled):not(.is-pressed):hover .t3d-face {
+    transform: translate3d(-1px, -1px, 0) scale(1.02, 1.02);
+    filter: brightness(1.06);
+  }
+}
+
+/* Pressed State */
+.t3d-btn:not(:disabled).is-pressed .t3d-face {
+  transform: translate3d(
+      calc(var(--t3d-dx) * 0.85),
+      calc(var(--t3d-dy) * 0.85),
+      0
+    )
+    scale(0.98, 0.96);
+  transition: transform 55ms ease-out;
+}
+
+/* Spring Bounce Release */
+.t3d-btn:not(:disabled).is-bouncing .t3d-face {
+  animation: t3dSpringBounce 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes t3dSpringBounce {
+  0% {
+    transform: translate3d(
+        calc(var(--t3d-dx) * 0.85),
+        calc(var(--t3d-dy) * 0.85),
+        0
+      )
+      scale(0.98, 0.96);
+  }
+  42% {
+    transform: translate3d(-1px, -1px, 0) scale(1.05, 1.05);
+  }
+  74% {
+    transform: translate3d(0, 0, 0) scale(0.98, 0.99);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+/* Disabled State */
+.t3d-btn:disabled {
+  cursor: not-allowed;
+  filter: saturate(0.35) opacity(0.65);
+}
+
+.t3d-btn:disabled .t3d-face {
+  transform: translate3d(
+      calc(var(--t3d-dx) * 0.45),
+      calc(var(--t3d-dy) * 0.45),
+      0
+    )
+    scale(0.99, 0.99);
+}
+
+/* GPU-animated Micro-Particles */
+.t3d-spark {
+  position: fixed;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform, opacity;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t3d-btn.is-bouncing .t3d-face,
+  .t3d-btn.is-bouncing .t3d-sheen {
+    animation: none;
+  }
+  .t3d-spark {
+    display: none !important;
+  }
+}

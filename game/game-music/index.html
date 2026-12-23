@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Âm nhạc — Gõ nhịp</title>
+  </head>
+  <body>
+    <div id="game-root">
+      <header class="top-bar">
+        <div class="mascot-slot" id="mascot-slot"></div>
+        <div class="hud-stats">
+          <div class="star-strip" id="star-strip" aria-label="Sao">★★★</div>
+          <div class="combo-pill" id="combo-pill">0x</div>
+          <button class="icon-btn" id="btn-mute" title="Bật/tắt tiếng" data-t3d data-variant="neutral" data-shape="icon">🔊</button>
+          <button class="icon-btn" id="btn-pause" title="Tạm dừng" data-t3d data-variant="neutral" data-shape="icon">⏸</button>
+        </div>
+      </header>
+      <main class="stage-wrap">
+        <canvas id="rhythm-canvas"></canvas>
+        <div class="lane-pads hidden" id="lane-pads" aria-label="Nút gõ nhịp">
+          <button
+            class="lane-pad left"
+            id="pad-left"
+            type="button"
+            data-t3d
+            data-variant="primary"
+            data-shape="rect"
+            aria-label="Gõ bên trái"
+          >
+            <span class="pad-title">TRÁI</span>
+            <span class="pad-key">A / ←</span>
+          </button>
+          <button
+            class="lane-pad right"
+            id="pad-right"
+            type="button"
+            data-t3d
+            data-variant="accent"
+            data-shape="rect"
+            aria-label="Gõ bên phải"
+          >
+            <span class="pad-title">PHẢI</span>
+            <span class="pad-key">D / →</span>
+          </button>
+        </div>
+      </main>
+      <div class="portrait-overlay" aria-hidden="true">
+        <div class="portrait-icon">📱</div>
+        <div class="portrait-msg">Hãy xoay ngang điện thoại để chơi tốt nhất</div>
+      </div>
+    </div>
+
+    <!-- Màn chọn bài / hướng dẫn -->
+    <section class="overlay" id="menu-overlay">
+      <div class="panel">
+        <h1>Đêm Đèn Trên Vịnh</h1>
+        <p class="sub">
+          <strong>Xanh ngọc</strong> là tay trái, <strong>Vàng cam</strong> là tay phải — gõ đúng lúc ô nhạc chạm vạch để thả đèn trời!
+          Ô dài là nốt ngân: hãy <strong>giữ ngón tay</strong> đến hết ô.
+        </p>
+        <div class="notice" id="ios-hint">
+          💡 Trên iPhone, hãy gạt mở công tắc chuông để nghe tiếng đàn. Nếu đang tắt tiếng,
+          em vẫn chơi được nhờ <strong>đèn nhịp</strong> sáng theo từng phách.
+        </div>
+        <div class="level-list" id="level-list"></div>
+        <div class="controls-row">
+          <button class="toggle-chip" id="btn-slow-toggle" data-t3d data-variant="neutral" data-shape="pill">🐢 Chậm 0.5× (Luyện)</button>
+          <button class="toggle-chip" id="btn-calibrate" data-t3d data-variant="accent" data-shape="pill">🎧 Căn độ trễ (<span id="cal-val">0</span>ms)</button>
+        </div>
+        <div class="controls-row">
+          <button class="btn btn-accent" id="btn-preview" data-t3d data-variant="warning" data-shape="rect">Nghe mẫu trước</button>
+          <button class="btn btn-primary" id="btn-start" data-t3d data-variant="primary" data-shape="rect">Thả đèn &amp; Chơi</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Màn căn độ trễ Bluetooth (8 nhịp) -->
+    <section class="overlay hidden" id="calibration-overlay">
+      <div class="panel">
+        <h2>Căn độ trễ tai nghe / Bluetooth</h2>
+        <p class="sub">
+          Gõ vào nút bên dưới đúng lúc em nghe tiếng vỗ tay <strong>8 nhịp</strong>.
+          Ứng dụng sẽ tự tính độ lệch trung bình để bù lại.
+        </p>
+        <div class="badge-box" id="cal-status">Đã gõ: 0 / 8 nhịp</div>
+        <div class="controls-row">
+          <button class="btn btn-primary" id="btn-cal-tap" data-t3d data-variant="primary" data-shape="rect" style="font-size: 16px;">
+            GÕ THEO NHỊP
+          </button>
+        </div>
+        <div class="controls-row">
+          <button class="btn" id="btn-cal-reset" data-t3d data-variant="neutral" data-shape="rect">Đặt lại 0ms</button>
+          <button class="btn" id="btn-cal-close" data-t3d data-variant="danger" data-shape="rect">Đóng</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Màn tạm dừng -->
+    <section class="overlay hidden" id="pause-overlay">
+      <div class="panel">
+        <h2>Đang tạm dừng</h2>
+        <p class="sub">Khi tiếp tục, cô và cậu Sách sẽ đếm nhịp lại từ đầu để em bắt nhịp dễ dàng.</p>
+        <div class="controls-row">
+          <button class="btn btn-primary" id="btn-resume" data-t3d data-variant="success" data-shape="rect">Tiếp tục (đếm nhịp lại)</button>
+          <button class="btn" id="btn-menu" data-t3d data-variant="neutral" data-shape="rect">Chọn bài khác</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Màn tổng kết -->
+    <section class="overlay hidden" id="summary-overlay">
+      <div class="panel">
+        <h2 id="sum-title">Hoàn thành bài nhạc!</h2>
+        <div class="star-strip" id="sum-stars" style="font-size: 28px; margin-bottom: 10px;">★★★</div>
+        <div class="badge-box" id="sum-badge">Huy hiệu: Nhịp điệu Vàng</div>
+        <div class="summary-grid">
+          <div class="summary-cell"><label>Độ chính xác</label><strong id="sum-acc">0%</strong></div>
+          <div class="summary-cell"><label>Combo cao nhất</label><strong id="sum-combo">0x</strong></div>
+          <div class="summary-cell"><label>Điểm</label><strong id="sum-score">0</strong></div>
+          <div class="summary-cell"><label>Độ lệch TB</label><strong id="sum-offset">0ms</strong></div>
+        </div>
+        <div class="controls-row">
+          <button class="btn btn-primary" id="btn-retry" data-t3d data-variant="primary" data-shape="rect">Chơi lại</button>
+          <button class="btn" id="btn-next" data-t3d data-variant="neutral" data-shape="rect">Chọn bài khác</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

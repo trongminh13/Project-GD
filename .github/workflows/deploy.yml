@@ -39,11 +39,17 @@ jobs:
         run: npm ci && npm run build
         working-directory: game/game-tech
 
+      - name: Build Music Rhythm Game
+        run: npm ci && npm run build
+        working-directory: game/game-music
+
       - name: Prepare Flutter Game Asset
         run: |
-          mkdir -p frontend/assets/games/tech-lab frontend/web/games
+          mkdir -p frontend/assets/games/tech-lab frontend/assets/games/music-rhythm frontend/web/games
           cp game/game-tech/dist/index.html frontend/assets/games/tech-lab/index.html
           cp game/game-tech/dist/index.html frontend/web/games/tech-lab.html
+          cp game/game-music/dist/index.html frontend/assets/games/music-rhythm/index.html
+          cp game/game-music/dist/index.html frontend/web/games/music-rhythm.html
 
       - name: Install Dependencies
         run: flutter pub get

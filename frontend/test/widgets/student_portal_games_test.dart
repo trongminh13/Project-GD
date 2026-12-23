@@ -1,5 +1,6 @@
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_music_rhythm_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_tech_lab_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_desktop_portal_home.dart';
 import 'package:flutter/foundation.dart';
@@ -51,6 +52,7 @@ const _gameTitles = <String>[
   'Thử thách Vật lý',
   'Thử thách Hóa học',
   'Phòng thực hành Công nghệ',
+  'Âm nhạc — Gõ nhịp',
 ];
 
 void main() {
@@ -91,7 +93,7 @@ void main() {
         reason: title,
       );
     }
-    expect(find.text('Chơi ngay'), findsNWidgets(3));
+    expect(find.text('Chơi ngay'), findsNWidgets(4));
     final gamesWrap = find.byKey(const Key('student_portal_games_wrap'));
     // Bìa gradient + chip môn + chip TRÒ CHƠI giống ngôn ngữ bìa sách ở trên.
     expect(
@@ -101,10 +103,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Mỗi thẻ game (Vật lý + Hóa học + Công nghệ) có một chip "TRÒ CHƠI".
+    // Mỗi thẻ game (Vật lý + Hóa học + Công nghệ + Âm nhạc) có một chip "TRÒ CHƠI".
     expect(
       find.descendant(of: gamesWrap, matching: find.text('TRÒ CHƠI')),
-      findsNWidgets(3),
+      findsNWidgets(4),
     );
     expect(
       find.descendant(of: gamesWrap, matching: find.text('VẬT LÝ')),
@@ -188,6 +190,30 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('thẻ Âm nhạc mở đúng dialog game Gõ nhịp', (tester) async {
+    await pumpAt(tester, width: 1440);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('student_portal_game_music_rhythm_cover')),
+    );
+    await tester.tap(
+      find.byKey(const Key('student_portal_game_music_rhythm_cover')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('student_game_dialog')), findsOneWidget);
+    expect(find.byType(StudentMusicRhythmGameScreen), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('student_game_dialog')),
+        matching: find.text('Âm nhạc — Gõ nhịp'),
+      ),
+      findsOneWidget,
+    );
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('desktop hẹp 960x800 hiển thị khối trò chơi không overflow', (
     tester,
   ) async {
@@ -195,7 +221,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(3));
+    expect(find.text('Chơi ngay'), findsNWidgets(4));
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -204,7 +230,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Trò chơi học tập'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(3));
+    expect(find.text('Chơi ngay'), findsNWidgets(4));
     debugDefaultTargetPlatformOverride = null;
   });
 }

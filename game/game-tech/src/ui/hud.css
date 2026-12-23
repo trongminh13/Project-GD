@@ -55,15 +55,24 @@
   transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
 }
 
-.hud-kit-btn:active {
-  transform: scale(0.95);
+.hud-kit-btn.t3d-btn {
+  padding: 0 var(--t3d-dx) var(--t3d-dy) 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
 }
 
-.hud-kit-btn.active {
-  background: linear-gradient(135deg, #2563eb, #0284c7);
-  border-color: rgba(186, 230, 253, 0.35);
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.38);
+.hud-kit-btn.t3d-btn .t3d-face {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hud-kit-btn.t3d-btn.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* Teacher manga speech bubble & dashed part labels */
@@ -462,6 +471,38 @@
 
 .hud-icon-btn.dimmed .hud-label-dot {
   display: none;
+}
+
+.hud-icon-btn.t3d-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 var(--t3d-dx) var(--t3d-dy) 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.hud-icon-btn.t3d-btn.square {
+  width: auto;
+}
+
+.hud-icon-btn.t3d-btn .t3d-face {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hud-icon-btn.t3d-btn.square .t3d-face {
+  padding: 8px;
+  width: 40px;
+  height: 40px;
+}
+
+.hud-icon-btn.t3d-btn.hint-btn,
+.hud-icon-btn.t3d-btn.primary,
+.hud-icon-btn.t3d-btn.switch-on {
+  background: transparent;
+  border-color: transparent;
 }
 
 .hud-icon-btn.hidden {

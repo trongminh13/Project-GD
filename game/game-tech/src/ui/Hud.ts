@@ -21,12 +21,15 @@ import {
   createElement,
   type IconNode,
 } from 'lucide';
+import { Sfx } from '../audio/Sfx';
 import type { KitId } from '../core/Bridge';
 import type { ChecklistItem } from '../sim/recipes';
 import type { Rect } from './bubbleGeometry';
 import { getDiagramSvg } from './diagrams';
 import { PartLabels, type PartLabelInput } from './PartLabels';
 import { TeacherBubble } from './TeacherBubble';
+import '../../../shared/tactile-ui/tactile-ui.css';
+import { getTactileFace, initTactileButtons } from '../../../shared/tactile-ui/tactile-ui';
 import './hud.css';
 
 const LABELS_STORAGE_KEY = 'rophim_tech_labels';
@@ -143,12 +146,18 @@ export class Hud {
     this.btnCircuit = document.createElement('button');
     this.btnCircuit.className = 'hud-kit-btn active';
     this.btnCircuit.type = 'button';
+    this.btnCircuit.setAttribute('data-t3d', '');
+    this.btnCircuit.setAttribute('data-variant', 'accent');
+    this.btnCircuit.setAttribute('data-shape', 'pill');
     this.btnCircuit.append(makeIcon(Zap, 15), document.createTextNode('Mạch điện'));
     this.btnCircuit.onclick = () => this.cb.onSelectKit('circuit');
 
     this.btnMechanic = document.createElement('button');
     this.btnMechanic.className = 'hud-kit-btn';
     this.btnMechanic.type = 'button';
+    this.btnMechanic.setAttribute('data-t3d', '');
+    this.btnMechanic.setAttribute('data-variant', 'neutral');
+    this.btnMechanic.setAttribute('data-shape', 'pill');
     this.btnMechanic.append(makeIcon(Cog, 15), document.createTextNode('Cơ khí'));
     this.btnMechanic.onclick = () => this.cb.onSelectKit('mechanic');
 
@@ -210,12 +219,27 @@ export class Hud {
 
     const btnHint = this.makeBtn(Lightbulb, '', () => this.cb.onHint(), 'Gợi ý');
     btnHint.classList.add('hint-btn', 'square');
+    btnHint.setAttribute('data-t3d', '');
+    btnHint.setAttribute('data-variant', 'warning');
+    btnHint.setAttribute('data-shape', 'icon');
+
     const btnDiagram = this.makeBtn(BookOpen, '', () => this.openDiagram(), 'Sơ đồ hướng dẫn');
     btnDiagram.classList.add('square');
+    btnDiagram.setAttribute('data-t3d', '');
+    btnDiagram.setAttribute('data-variant', 'accent');
+    btnDiagram.setAttribute('data-shape', 'icon');
+
     const btnResetView = this.makeBtn(Crosshair, '', () => this.cb.onResetView(), 'Về góc nhìn');
     btnResetView.classList.add('square');
+    btnResetView.setAttribute('data-t3d', '');
+    btnResetView.setAttribute('data-variant', 'neutral');
+    btnResetView.setAttribute('data-shape', 'icon');
+
     const btnResetAll = this.makeBtn(RotateCcw, '', () => this.cb.onResetAll(), 'Làm lại');
     btnResetAll.classList.add('square');
+    btnResetAll.setAttribute('data-t3d', '');
+    btnResetAll.setAttribute('data-variant', 'danger');
+    btnResetAll.setAttribute('data-shape', 'icon');
 
     this.btnLabels = this.makeBtn(
       Tag,
@@ -224,12 +248,18 @@ export class Hud {
       'Bật/tắt nhãn'
     );
     this.btnLabels.classList.add('square');
+    this.btnLabels.setAttribute('data-t3d', '');
+    this.btnLabels.setAttribute('data-variant', 'neutral');
+    this.btnLabels.setAttribute('data-shape', 'icon');
     const labelDot = document.createElement('span');
     labelDot.className = 'hud-label-dot';
     this.btnLabels.appendChild(labelDot);
 
     this.btnMute = this.makeBtn(Volume2, '', () => this.cb.onToggleMute(), 'Bật/tắt âm thanh');
     this.btnMute.classList.add('square');
+    this.btnMute.setAttribute('data-t3d', '');
+    this.btnMute.setAttribute('data-variant', 'neutral');
+    this.btnMute.setAttribute('data-shape', 'icon');
 
     this.leftActions.append(
       btnHint,
@@ -251,12 +281,18 @@ export class Hud {
 
     this.btnSwitch = this.makeBtn(Power, 'Công tắc: Bật', () => this.cb.onToggleSwitch());
     this.btnSwitch.classList.add('switch-btn', 'switch-on', 'hidden');
+    this.btnSwitch.setAttribute('data-t3d', '');
+    this.btnSwitch.setAttribute('data-variant', 'warning');
+    this.btnSwitch.setAttribute('data-shape', 'rect');
     const led = document.createElement('span');
     led.className = 'switch-led';
     this.btnSwitch.prepend(led);
 
     this.btnPutDown = this.makeBtn(ArrowDownToLine, 'Đặt xuống', () => this.cb.onPutDown());
     this.btnPutDown.classList.add('primary', 'hidden');
+    this.btnPutDown.setAttribute('data-t3d', '');
+    this.btnPutDown.setAttribute('data-variant', 'success');
+    this.btnPutDown.setAttribute('data-shape', 'rect');
 
     this.rightActions.append(this.btnSwitch, this.btnPutDown);
     rightCol.append(this.rightCard, this.rightActions);
@@ -289,6 +325,9 @@ export class Hud {
     title.append(makeIcon(BookOpen, 17), document.createTextNode('Sơ đồ hướng dẫn thực hành'));
     const closeBtn = this.makeBtn(X, '', () => this.closeDiagram(), 'Đóng');
     closeBtn.classList.add('square');
+    closeBtn.setAttribute('data-t3d', '');
+    closeBtn.setAttribute('data-variant', 'neutral');
+    closeBtn.setAttribute('data-shape', 'icon');
     header.append(title, closeBtn);
     this.modalBody = document.createElement('div');
     modal.append(header, this.modalBody);
@@ -306,6 +345,11 @@ export class Hud {
     msg.textContent = 'Hãy xoay ngang điện thoại để thực hành tốt nhất';
     portrait.append(phoneIcon, msg);
     document.body.appendChild(portrait);
+
+    initTactileButtons(document.body, {
+      getAudioContext: () => Sfx.getAudioContext(),
+      isMuted: () => Sfx.isMuted(),
+    });
   }
 
   private toggleTasksCollapsed(): void {
@@ -367,11 +411,18 @@ export class Hud {
     this.currentKit = kit;
     this.btnCircuit.classList.toggle('active', kit === 'circuit');
     this.btnMechanic.classList.toggle('active', kit === 'mechanic');
+    this.btnCircuit.setAttribute('data-variant', kit === 'circuit' ? 'accent' : 'neutral');
+    this.btnMechanic.setAttribute('data-variant', kit === 'mechanic' ? 'accent' : 'neutral');
     this.avoidCacheTime = -1;
   }
 
   public setMuted(muted: boolean): void {
-    this.btnMute.replaceChildren(makeIcon(muted ? VolumeX : Volume2, 18));
+    const face = getTactileFace(this.btnMute);
+    const sheen = face.querySelector('.t3d-sheen');
+    const nodes: Node[] = [];
+    if (sheen) nodes.push(sheen);
+    nodes.push(makeIcon(muted ? VolumeX : Volume2, 18));
+    face.replaceChildren(...nodes);
   }
 
   public setPutDownVisible(visible: boolean): void {
@@ -382,7 +433,8 @@ export class Hud {
   public setSwitchControl(visible: boolean, isOn: boolean): void {
     this.btnSwitch.classList.toggle('hidden', !visible);
     this.btnSwitch.classList.toggle('switch-on', isOn);
-    const span = this.btnSwitch.querySelector('span:not(.switch-led)');
+    this.btnSwitch.setAttribute('data-variant', isOn ? 'warning' : 'neutral');
+    const span = this.btnSwitch.querySelector('span:not(.switch-led):not(.t3d-base):not(.t3d-face):not(.t3d-sheen)');
     if (span) {
       span.textContent = isOn ? 'Công tắc: Bật' : 'Công tắc: Tắt';
     }

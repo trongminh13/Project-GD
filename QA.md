@@ -1,3 +1,103 @@
+## [2026-12-23 11:04] Game Âm nhạc — Vá tương phản màu HUD (`.combo-pill` & fallback nút)
+- Phạm vi: `game/game-music/src/ui/hud.css`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS), `vite build` sinh `dist/index.html` (`72.29 kB │ gzip: 21.79 kB`).
+  - `sha256sum game/game-music/dist/index.html frontend/assets/games/music-rhythm/index.html frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`69686c1d88d277b1f0aba78aa762869b53859619403fab0d609126bf4ede46de`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Sửa `.combo-pill` từ nền `#FFEFC4` / chữ `#fff` sang nền kính mờ `rgba(255, 239, 196, 0.16)` / viền `rgba(255, 239, 196, 0.45)` / chữ `#FFEFC4`, cùng fallback `.btn`/`.btn-primary`/`.icon-btn`/`.toggle-chip` → kiểm tra build & đồng bộ bundle Đạt; kiểm tra hiển thị trực tiếp trên thiết bị/trình duyệt chưa chạy.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt; Flutter regression tests không chạy lại ở lượt này vì chỉ đổi CSS bên trong bundle JS/HTML (đã PASS `16/16` và `flutter analyze` sạch ở lượt trước).
+- Kết luận: Đạt
+
+## [2026-12-23 11:08] Thêm tài liệu hướng dẫn chuyển Cloudflare sang Render (`RENDER_MIGRATION.md`)
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local.
+- Lệnh đã chạy và kết quả:
+  - `cp .../render_migration_runbook.md RENDER_MIGRATION.md && git diff --check` — Đạt (exit code 0, không có lỗi khoảng trắng).
+- Yêu cầu → test:
+  - Lưu runbook chuyển backend sang Render vào repo → kiểm tra file tồn tại và `git diff --check` sạch (Tầng 1 Docs-only).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi thực tế trên Render Dashboard (tài liệu hướng dẫn vận hành).
+- Kết luận: Đạt
+
+## [2026-12-23 11:01] Game Âm nhạc — Giao diện "Đêm Đèn Trên Vịnh"
+- Phạm vi: `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/src/ui/hud.css`, `game/game-music/index.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS: `projection`, `comboLayerMixer`, `bridge`, `chartSchema`, `calibration`, `judge`), `vite build` sinh `dist/index.html` (`72.21 kB │ gzip: 21.79 kB`).
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart` — Đạt — `25:02 +16: All tests passed!`.
+  - `git diff --check` — Đạt (exit code 0, không output).
+- Yêu cầu → test:
+  - Phối cảnh highway 2.5D giữ nguyên hợp đồng `project()` khi nâng `horizonY` lên `0.24 * safeH` → `tests/projection.test.ts` (4/4 Đạt).
+  - Giao diện nền đêm, đảo đá vôi, trăng `#FFEFC4`, nốt xanh ngọc `#4FE0C0` / vàng cam `#FFB454`, đèn trời & panel kính mờ giữ nguyên cơ chế chấm điểm, âm thanh, bridge → `tests/judge.test.ts`, `tests/calibration.test.ts`, `tests/comboLayerMixer.test.ts`, `tests/chartSchema.test.ts`, `tests/bridge.test.ts` (15/15 Đạt) + Flutter regression tests (16/16 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt (chỉ kiểm tra qua build singlefile và unit/widget tests).
+- Kết luận: Đạt
+
+## [2026-12-23 09:19] Game Âm nhạc Gõ nhịp (`game/game-music`) & Tích hợp Flutter/Web/CI
+- Phạm vi: `game/game-music/*` (Vite/TypeScript/Vitest singlefile), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `frontend/lib/features/student/screens/student_music_rhythm_game_screen.dart`, `frontend/lib/core/services/game_progress_service.dart`, `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `frontend/pubspec.yaml`, `.github/workflows/deploy.yml`, `frontend/test/features/student/student_music_rhythm_game_test.dart`, `frontend/test/widgets/student_mobile_games_test.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `5/5` file test (`15/15` tests PASS: `chartSchema`, `judge`, `calibration`, `comboLayerMixer`, `bridge`), `vite build` sinh `dist/index.html` (`51.32 kB │ gzip: 15.55 kB`).
+  - `flutter analyze --no-pub` (toàn bộ `frontend/`) — Đạt — `Analyzing frontend... No issues found! (ran in 6.4s)`.
+  - `flutter test --no-pub test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/features/student/student_music_rhythm_game_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:31 +59: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - 5 màn SGK Âm nhạc (nốt đen 60 BPM, nốt trắng giữ dài 2 phách + dấu lặng, móc đơn, nhịp 3/4 phách mạnh, 2 làn đa điểm) & chế độ chậm `0.5x` giữ nguyên cao độ → `tests/chartSchema.test.ts` (5/5 Đạt).
+  - Cửa sổ chấm `±80ms` (Hoàn hảo) / `±150ms` (Tốt), không thua cuộc khi trượt, giữ nốt dài `>= 70%`, tính `avgOffsetMs` → `tests/judge.test.ts` (3/3 Đạt).
+  - Căn độ trễ 8 nhịp loại outlier & clamp `[-300, 450] ms` → `tests/calibration.test.ts` (3/3 Đạt).
+  - Âm nhạc 3 lớp theo combo (trống, bass, hòa âm) → `tests/comboLayerMixer.test.ts` (2/2 Đạt).
+  - Cầu nối `FlutterBridge` + `window.parent.postMessage`, rung `HapticFeedback`, nộp điểm `submitRhythmAttempt` & hiển thị đủ 4 thẻ game trên Mobile + Desktop Dialog → `tests/bridge.test.ts` (2/2 Đạt), `student_music_rhythm_game_test.dart`, `student_mobile_games_test.dart`, `student_portal_games_test.dart` (59/59 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa test thực tế âm thanh Web Audio API, độ trễ tai nghe Bluetooth/Silent Switch iOS và cảm ứng 2 ngón trên iPhone/Android/Safari thật (chỉ kiểm chứng bằng unit test & FakeWebViewPlatform). Backend endpoint chuyên sâu `POST /api/games/rhythm/attempts` đang dùng stub + lưu điểm qua `/api/student/games/scores`.
+- Kết luận: Đạt (sẵn sàng kiểm thử thực tế trên thiết bị iOS/Android/Web)
+
+## [2026-12-23 10:08] Game Âm nhạc — Highway 2.5D, 2 nút Trái/Phải Tactile3D & Khóa xoay ngang
+- Phạm vi: `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `game/game-music/tests/projection.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS, gồm `projection.test.ts` 4/4), `vite build` sinh `dist/index.html` (`69.13 kB │ gzip: 20.69 kB`).
+  - `flutter analyze --no-pub lib/features/student/widgets/games/music_rhythm_game_view.dart` — Đạt — `No issues found! (ran in 6.9s)`.
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart` — Đạt — `00:06 +16: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Helper `project(laneNormalizedX, progress)` phi tuyến (`k = 1.85`), thu hẹp chân trời, mở rộng vạch gõ, `curveOffset`, `timeToProgress`, `hitTestSide` → `tests/projection.test.ts` (4/4 Đạt).
+  - Nâng cấp `RhythmCanvasRenderer` sang phối cảnh Highway 2.5D (nốt thường/dài hình thang 4 điểm, viền neon + glow, sương mù chân trời, hạt vỡ giữ nốt dài), giữ nguyên `AudioClock` và `RhythmJudge` → `npm test && npm run build` (Đạt).
+  - 2 nút đối xứng Trái/Phải (`Tactile3D`), multi-touch `pointerId`, bàn phím `A/←/F` & `D/→/J`, khóa xoay ngang `landscapeLeft/landscapeRight` + `immersiveSticky` → `music_rhythm_game_view.dart` + `flutter test` (16/16 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực quan trên trình duyệt/thiết bị thật để kiểm tra hiệu năng 60fps của Highway 2.5D, đa chạm 2 ngón cùng lúc trên màn hình cảm ứng thật và khóa xoay ngang trên iOS/Android thật.
+- Kết luận: Đạt
+
+## [2026-12-23 09:46] Hệ thống nút nổi 2 cạnh 3D (`Tactile3D`) cho `game-tech` & `game-music`
+- Phạm vi: `game/shared/tactile-ui/tactile-ui.css`, `game/shared/tactile-ui/tactile-ui.ts`, `game/shared/tactile-ui/tactile-sandbox.html`, `game/game-tech/src/audio/Sfx.ts`, `game/game-tech/src/ui/Hud.ts`, `game/game-tech/src/ui/hud.css`, `game/game-tech/tests/tactileUi.test.ts`, `game/game-music/src/audio/SynthEngine.ts`, `game/game-music/index.html`, `game/game-music/src/main.ts`, `game/game-music/src/ui/hud.css`, `frontend/assets/games/tech-lab/index.html`, `frontend/web/games/tech-lab.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-tech/`) — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS, gồm `tactileUi.test.ts` 3/3), `vite build` sinh `dist/index.html` (`1,018.58 kB │ gzip: 264.42 kB`).
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `5/5` file test (`15/15` tests PASS), `vite build` sinh `dist/index.html` (`60.98 kB │ gzip: 18.15 kB`).
+  - `flutter test --no-pub test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/features/student/student_music_rhythm_game_test.dart` — Đạt — `00:05 +16: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - `initTactileButtons` idempotent, bọc `.t3d-base` + `.t3d-face`, giữ listener click, `getTactileFace` bảo toàn DOM động → `tactileUi.test.ts` (Đạt).
+  - Pointer Events (`pointerdown` -> `.is-pressed`, `pointerup` -> `.is-bouncing` + 7 hạt `.t3d-spark`, `pointercancel` / `lostpointercapture` dọn sạch, `:disabled` bỏ qua) → `tactileUi.test.ts` (Đạt).
+  - Tích hợp đồng bộ `Sfx` (`game-tech`) và `SynthEngine` (`game-music`), build singlefile HTML cho Flutter Web & Mobile không hồi quy → build + 16/16 Flutter tests (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực quan `tactile-sandbox.html` và 2 game trên trình duyệt/thiết bị thật để kiểm tra thị giác 2 cạnh 3D, độ nảy và âm thanh click thực tế.
+- Kết luận: Đạt
+
+## [2026-12-23 09:32] Đổi icon thẻ game Thử thách Vật lý tránh trùng với Hóa học
+- Phạm vi: `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/student/widgets/games/student_portal_games_section.dart` — Đạt — `Analyzing student_portal_games_section.dart... No issues found! (ran in 5.8s)`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Đổi icon `Thử thách Vật lý` (*Cứu Bóng Đèn*) từ `Icons.science_outlined` sang `Icons.lightbulb_outlined` để phân biệt với `Thử thách Hóa học` → kiểm tra trực tiếp mã nguồn + `flutter analyze` (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy lại widget test/hiển thị thực tế trên trình duyệt.
+- Kết luận: Đạt
+
 ## [2026-12-22 16:22] Kéo dài khung ngày mặc định WebChristmasSnowOverlay đến hết 31/03/2027
 - Phạm vi: `frontend/lib/core/widgets/web_christmas_snow_overlay.dart`, `frontend/test/widgets/web_christmas_snow_overlay_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

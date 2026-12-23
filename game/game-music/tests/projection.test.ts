@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildHighwayConfig,
+  hitTestSide,
+  project,
+  timeToProgress,
+} from '../src/render/projection';
+
+describe('Highway 2.5D projection helper', () => {
+  it('đơn điệu tăng y khi progress tăng và lao nhanh hơn gần vạch gõ', () => {
+    const cfg = buildHighwayConfig(844, 390, 2, 0);
+    const p0 = project(0, 0, cfg);
+    const p25 = project(0, 0.25, cfg);
+    const p50 = project(0, 0.5, cfg);
+    const p75 = project(0, 0.75, cfg);
+    const p1 = project(0, 1, cfg);
+
+    expect(p0.y).toBeCloseTo(cfg.horizonY, 4);
+    expect(p1.y).toBeCloseTo(cfg.hitY, 4);
+    expect(p25.y).toBeGreaterThan(p0.y);
+    expect(p50.y).toBeGreaterThan(p25.y);
+    expect(p75.y).toBeGreaterThan(p50.y);
+    expect(p1.y).toBeGreaterThan(p75.y);
+
+    // Phi tuyến: quãng đường 25% cuối gần vạch gõ lớn hơn nhiều 25% đầu ở chân trời
+    expect(p1.y - p75.y).toBeGreaterThan((p25.y - p0.y) * 3);
+  });
+
+  it('thu hẹp bề rộng làn ở chân trời (progress=0) và mở rộng tại vạch gõ (progress=1)', () => {
+    const cfg = buildHighwayConfig(900, 420, 2, 0);
+    const topL = project(-1, 0, cfg);
+    const topR = project(1, 0, cfg);
+    const botL = project(-1, 1, cfg);
+    const botR = project(1, 1, cfg);
+
+    const topWidth = topR.x - topL.x;
+    const botWidth = botR.x - botL.x;
+
+    expect(topWidth).toBeCloseTo(cfg.topHalfWidth * 2, 4);
+    expect(botWidth).toBeCloseTo(cfg.bottomHalfWidth * 2, 4);
+    expect(botWidth).toBeGreaterThan(topWidth * 2.5);
+  });
+
+  it('áp dụng curveOffset nhẹ ở chân trời nhưng bằng 0 tại vạch gõ', () => {
+    const cfg = buildHighwayConfig(844, 390, 1, 10);
+    const centerHorizon = project(0, 0, cfg);
+    const edgeHorizon = project(1, 0, cfg);
+    const centerHit = project(0, 1, cfg);
+    const edgeHit = project(1, 1, cfg);
+
+    expect(centerHorizon.y - edgeHorizon.y).toBeCloseTo(10, 4);
+    expect(centerHit.y).toBeCloseTo(edgeHit.y, 4);
+  });
+
+  it('timeToProgress và hitTestSide trả kết quả chính xác', () => {
+    expect(timeToProgress(2000, 0, 2000)).toBeCloseTo(0, 6);
+    expect(timeToProgress(1000, 0, 2000)).toBeCloseTo(0.5, 6);
+    expect(timeToProgress(0, 0, 2000)).toBeCloseTo(1, 6);
+
+    expect(hitTestSide(100, 0, 800)).toBe('left');
+    expect(hitTestSide(399, 0, 800)).toBe('left');
+    expect(hitTestSide(400, 0, 800)).toBe('right');
+    expect(hitTestSide(750, 0, 800)).toBe('right');
+  });
+});
