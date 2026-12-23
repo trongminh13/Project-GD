@@ -1,4 +1,4 @@
-import 'package:ashadeep/core/widgets/student_page_frame.dart';
+import 'package:ashadeep/features/student/widgets/student_page_frame.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
