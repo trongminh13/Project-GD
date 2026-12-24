@@ -90,11 +90,11 @@ const holdChart: ChartDefinition = {
   ],
 };
 
-describe('Cổng xoay màn hình (orientation: portrait)', () => {
-  it('dùng đúng media query và chặn khi màn hình ở hướng dọc giống game-tech', () => {
-    expect(PORTRAIT_GATE_QUERY).toBe('(orientation: portrait)');
+describe('Cổng xoay màn hình (orientation: portrait) and (pointer: coarse)', () => {
+  it('dùng đúng media query và chỉ chặn khi dọc VÀ cảm ứng (khớp game-chemistry)', () => {
+    expect(PORTRAIT_GATE_QUERY).toBe('(orientation: portrait) and (pointer: coarse)');
     expect(isPortraitGateActive(true, true)).toBe(true);
-    expect(isPortraitGateActive(true, false)).toBe(true);
+    expect(isPortraitGateActive(true, false)).toBe(false);
     expect(isPortraitGateActive(false, true)).toBe(false);
     expect(isPortraitGateActive(false, false)).toBe(false);
   });
@@ -102,7 +102,7 @@ describe('Cổng xoay màn hình (orientation: portrait)', () => {
   it('chỉ tạm dừng khi đang đếm nhịp/đang chơi và cổng xoay đang chặn', () => {
     expect(shouldPauseForPortrait(true, true, 'playing')).toBe(true);
     expect(shouldPauseForPortrait(true, true, 'countin')).toBe(true);
-    expect(shouldPauseForPortrait(true, false, 'playing')).toBe(true);
+    expect(shouldPauseForPortrait(true, false, 'playing')).toBe(false);
     expect(shouldPauseForPortrait(false, true, 'playing')).toBe(false);
     expect(shouldPauseForPortrait(true, true, 'menu')).toBe(false);
     expect(shouldPauseForPortrait(true, true, 'paused')).toBe(false);

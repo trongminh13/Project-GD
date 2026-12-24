@@ -1235,7 +1235,7 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
                       const SizedBox(height: 28),
                       StudentPortalGamesSection(
                         primary: primary,
-                        itemWidth: itemWidth,
+                        itemWidth: ((mainInnerWidth - spacing) / 2).floorToDouble(),
                         spacing: spacing,
                       ),
                     ],

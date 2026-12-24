@@ -468,7 +468,7 @@ body {
   opacity: 0.85;
 }
 
-@media (orientation: portrait) {
+@media (orientation: portrait) and (pointer: coarse) {
   #rotate {
     opacity: 1;
     visibility: visible;

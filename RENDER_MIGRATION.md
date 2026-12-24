@@ -61,7 +61,7 @@ Backend trên Render không truy cập được PostgreSQL chạy trong Docker �
 > [!CAUTION]
 > **Ràng buộc khóa mã hóa PII:** Nếu mang dữ liệu cũ từ DB Docker local lên Render, **BẮT BUỘC giữ nguyên `DB_ENCRYPTION_KEY` và `DB_BLIND_INDEX_KEY`** từ `.env.gcs` (chỉ xoay được `JWT_SECRET`). Nếu đổi 2 key DB, dữ liệu cá nhân đã mã hóa AES-256-GCM và blind index cũ sẽ không giải mã/tra cứu được.
 
-1. Tạo PostgreSQL mới trên Render/Neon và **khoan bật Web Service Backend** (để DB ở trạng thái trắng hoàn toàn).
+1. Tạo PostgreSQL mới trên Render/Neon và **khoan bật Web Service Backend** (để DB ở trạng thái trắng hoàn toàn). Lưu ý chọn phiên bản PostgreSQL **>= 15** để khớp với DB local (`docker-compose.yml` đang chạy `postgres:15-alpine`).
 2. Vì repo có các migration chứa `INSERT INTO` seed data (`V2`, `V3`, `V14`, `V20`), không nên dùng `--data-only` sau khi Flyway đã chạy (dễ trùng PK và lỗi FK khi không có quyền superuser tắt trigger). Thay vào đó, khi DB local và nhánh `main` đang cùng phiên bản `V1..V20`, hãy dump toàn bộ schema + data + `flyway_schema_history` + sequence từ Docker local bằng `pg_dump --no-owner --no-acl` rồi restore thẳng vào DB trắng.
 
 ---
@@ -91,10 +91,12 @@ Vào tab **Environment → Environment Variables**, thêm đầy đủ các bi�
 
 | Key | Value / Ghi chú |
 | :--- | :--- |
-| `SERVER_PORT` | `10000` *(Nhờ Spring Boot relaxed binding ưu tiên env var hơn `application.properties` [`server.port=8081`] và `Dockerfile` [`ENV SERVER_PORT=8080`], biến này sẽ ghi đè cả hai để khớp port mặc định `10000` của Render)* |
+| `SERVER_PORT` | `10000` *(Nhờ Spring Boot relaxed binding ưu tiên env var hơn `application.properties` [`server.port=8081`] và `Dockerfile` [`ENV SERVER_PORT=8080`, `ENTRYPOINT ["java", "-jar", "/app/app.jar"]` không ép `-Dserver.port`], biến này sẽ ghi đè cả hai để khớp port mặc định `10000` của Render)* |
 | `SERVER_TOMCAT_THREADS_MAX` | `30` *(hoặc `50` — **khuyến nghị cho Starter 512MB** để ghi đè `server.tomcat.threads.max=200` trong `application.properties`, giảm tiêu thụ non-heap thread stack)* |
-| `JAVA_TOOL_OPTIONS` | **Starter 512MB:** `-XX:MaxRAMPercentage=50.0` (hoặc `-Xmx256m -XX:MaxMetaspaceSize=128m`) để chừa RAM cho non-heap, `server.tomcat.threads.max=200` và PDFBox.<br>**Standard 2GB:** `-XX:MaxRAMPercentage=70.0` |
-| `DB_URL` | **Render Internal DB:** `jdbc:postgresql://<INTERNAL_DB_HOST>:5432/<DB_NAME>` *(không ép `?sslmode=require`, hoặc dùng `?sslmode=prefer`)*<br>**External / Neon / Cloud SQL:** `jdbc:postgresql://<EXTERNAL_HOST>:5432/<DB_NAME>?sslmode=require`<br>*(Lưu ý đổi prefix `postgres://` của URL copy từ dashboard sang `jdbc:postgresql://`)* |
+| `JAVA_TOOL_OPTIONS` | **Starter 512MB:** `-XX:MaxRAMPercentage=50.0` (hoặc `-Xmx256m -XX:MaxMetaspaceSize=128m`) để chừa RAM cho non-heap (`SERVER_TOMCAT_THREADS_MAX=30`) và PDFBox.<br>**Standard 2GB:** `-XX:MaxRAMPercentage=70.0` |
+| `DB_URL` | **Render Internal DB:** `jdbc:postgresql://<INTERNAL_DB_HOST>:5432/<DB_NAME>` *(không ép `?sslmode=require`, hoặc dùng `?sslmode=prefer`)*<br>**External / Neon / Cloud SQL:** `jdbc:postgresql://<EXTERNAL_HOST>:5432/<DB_NAME>?sslmode=require`<br>*(Lưu ý đổi prefix `postgres://` của URL copy từ dashboard sang `jdbc:postgresql://`. Nếu dùng **Neon Free**: ưu tiên **Direct connection** không có `-pooler` khi chạy Flyway, hoặc thêm `&prepareThreshold=0` ở cuối URL nếu dùng `-pooler`)* |
+| `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE` | `0` *(hoặc `1` — **chỉ cần nếu dùng Neon Serverless** có tự ngủ, tránh giữ kết nối chết)* |
+| `SPRING_DATASOURCE_HIKARI_MAX_LIFETIME` | `300000` *(5 phút — **chỉ cần nếu dùng Neon Serverless**, tránh lỗi `Connection is closed` khi Neon vừa thức dậy)* |
 | `DB_USERNAME` | `<username của PostgreSQL>` |
 | `DB_PASSWORD` | `<password của PostgreSQL>` |
 | `JWT_SECRET` | Chuỗi ngẫu nhiên Base64 64 bytes (`openssl rand -base64 64`) |
@@ -126,12 +128,13 @@ Vào tab **Environment → Environment Variables**, thêm đầy đủ các bi�
    ```
    Kỳ vọng: `HTTP/2 200` và trả về danh sách gói JSON.
 3. Vào **Vercel Dashboard → `project-gd-frontend` → Settings → Environment Variables**:
-   - Sửa `API_BASE_URL` từ URL `*.trycloudflare.com/api` cũ thành:
+   - Sửa `API_BASE_URL` (đảm bảo gán đúng scope **Production**) từ URL `*.trycloudflare.com/api` cũ thành:
      ```text
      https://project-gd-backend.onrender.com/api
      ```
      *(Bắt buộc có `/api` ở cuối, không có dấu `/` dư sau `/api`).*
-4. Vào tab **Deployments** trên Vercel → chọn bản mới nhất → **Redeploy** (bỏ tick cache nếu cần) để `flutter build web` nạp biến `API_BASE_URL` mới vào `main.dart.js`.
+   - Kiểm tra **Settings → Build & Development Settings → Build Command** chắc chắn có truyền `--dart-define=API_BASE_URL=$API_BASE_URL`.
+4. Vào tab **Deployments** trên Vercel → chọn bản mới nhất → bấm **Redeploy** và **bắt buộc bỏ tick "Use existing Build Cache"** (tránh Vercel dùng lại `build/web` cũ khiến `main.dart.js` vẫn gọi về `trycloudflare.com`).
 
 ---
 
@@ -141,7 +144,7 @@ Thực hiện kiểm tra trực tiếp trên `https://project-gd-frontend.vercel
 
 - [ ] **Đăng nhập:** Đăng nhập thành công với tài khoản thật trong DB (`admin`, `T001`, `student01`, v.v.); kiểm tra Network tab thấy request gọi tới `https://<service>.onrender.com/api/auth/signin` (không còn `trycloudflare.com`).
 - [ ] **Public Assets GCS:** Ảnh nền/branding từ `education-app-2026` hiển thị bình thường.
-- [ ] **Giáo viên Upload PDF (Direct-to-GCS PUT):** Tải lên 1 file PDF nhỏ → xác nhận bước lấy Signed PUT URL từ Render thành công → bước đẩy file `PUT` thẳng lên `storage.googleapis.com` trả `200 OK` (không lỗi CORS) → sách xuất hiện trong danh sách.
+- [ ] **Giáo viên Upload PDF (Direct-to-GCS PUT):** Tải lên 1 file PDF nhẹ (**1–3 trang** trước nếu đang chạy gói Starter 512MB để tách biệt lỗi luồng với giới hạn RAM/OOM của PDFBox) → xác nhận bước lấy Signed PUT URL từ Render thành công → bước đẩy file `PUT` thẳng lên `storage.googleapis.com` trả `200 OK` (không lỗi CORS) → sách xuất hiện trong danh sách.
 - [ ] **Học sinh Đọc sách:** Mở sách vừa upload → gọi `/signed-urls` từ Render thành công → ảnh các trang tải trực tiếp từ GCS hiển thị mượt.
 - [ ] **Học sinh Nộp bài tập:** Mở bài tập → chọn đáp án → nộp bài → kiểm tra điểm/kết quả lưu bền vững sau khi F5.
 - [ ] **Tắt Cloudflare Tunnel ở máy local:** Tắt hẳn `cloudflared` và Docker ở máy cá nhân, thử thao tác lại trên Vercel để chắc chắn hệ thống đã độc lập hoàn toàn.
