@@ -14,6 +14,12 @@ class TechLabGameView extends StatefulWidget {
     this.assetPath = 'assets/games/tech-lab/index.html',
     this.onEvent,
     this.lockLandscape = true,
+    this.webViewKey,
+    this.channelName = 'FlutterBridge',
+    this.extraChannels = const <String>[],
+    this.backgroundColor = const Color(0xFF0E1116),
+    this.onLoadingChanged,
+    this.onLoadError,
   });
 
   /// Đường dẫn file HTML đã build trong `pubspec.yaml`
@@ -24,6 +30,24 @@ class TechLabGameView extends StatefulWidget {
 
   /// Tự động khoá màn hình nằm ngang và ẩn thanh điều hướng hệ thống khi mở màn chơi
   final bool lockLandscape;
+
+  /// Key tùy chọn gắn trực tiếp lên `WebViewWidget` (để giữ tương thích test/selector)
+  final Key? webViewKey;
+
+  /// Tên JavaScriptChannel chính từ game về Flutter
+  final String channelName;
+
+  /// Các kênh phụ tùy chọn (ví dụ `GameResult` cho game hóa học)
+  final List<String> extraChannels;
+
+  /// Màu nền WebView
+  final Color backgroundColor;
+
+  /// Callback báo trạng thái đang tải trang
+  final void Function(bool isLoading)? onLoadingChanged;
+
+  /// Callback báo lỗi tải frame chính
+  final void Function(String message)? onLoadError;
 
   @override
   State<TechLabGameView> createState() => TechLabGameViewState();
@@ -61,14 +85,37 @@ class TechLabGameViewState extends State<TechLabGameView>
     final controller = WebViewController.fromPlatformCreationParams(params);
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0E1116))
+      ..setBackgroundColor(widget.backgroundColor)
       ..addJavaScriptChannel(
-        'FlutterBridge',
+        widget.channelName,
         onMessageReceived: (JavaScriptMessage message) {
           _handleGameMessage(message.message);
         },
-      )
-      ..loadFlutterAsset(widget.assetPath);
+      );
+    for (final extra in widget.extraChannels) {
+      if (extra != widget.channelName) {
+        controller.addJavaScriptChannel(
+          extra,
+          onMessageReceived: (JavaScriptMessage message) {
+            _handleGameMessage(message.message);
+          },
+        );
+      }
+    }
+    if (widget.onLoadingChanged != null || widget.onLoadError != null) {
+      controller.setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) => widget.onLoadingChanged?.call(true),
+          onPageFinished: (_) => widget.onLoadingChanged?.call(false),
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == true) {
+              widget.onLoadError?.call('Không tải được trò chơi 3D.');
+            }
+          },
+        ),
+      );
+    }
+    controller.loadFlutterAsset(widget.assetPath);
 
     if (controller.platform is AndroidWebViewController) {
       AndroidWebViewController.enableDebugging(false);
@@ -132,8 +179,11 @@ class TechLabGameViewState extends State<TechLabGameView>
     super.dispose();
   }
 
+  /// Tải lại asset game hiện tại.
+  Future<void> reload() => _controller.reload();
+
   @override
   Widget build(BuildContext context) {
-    return WebViewWidget(controller: _controller);
+    return WebViewWidget(key: widget.webViewKey, controller: _controller);
   }
 }

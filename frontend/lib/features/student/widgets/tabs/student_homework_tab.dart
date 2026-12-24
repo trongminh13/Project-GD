@@ -3,10 +3,10 @@ import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/theme/primary_palette.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:ashadeep/core/widgets/app_section_header.dart';
+import 'package:ashadeep/features/student/widgets/app_section_header.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_frame.dart';
+import 'package:ashadeep/features/student/widgets/student_page_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StudentHomeworkTab extends StatelessWidget {

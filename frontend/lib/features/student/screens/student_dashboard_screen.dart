@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,10 +12,8 @@ import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_portal_drawer.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
-import 'package:ashadeep/core/widgets/collapsible_portal_sidebar.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
-import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/format_utils.dart';
 import 'package:ashadeep/features/student/screens/student_take_homework_screen.dart';
@@ -26,7 +25,9 @@ import 'package:ashadeep/features/auth/screens/login_screen.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/features/student/data/student_demo_data.dart';
 import 'package:ashadeep/core/models/markbook.dart';
-import 'package:ashadeep/features/student/widgets/marks/student_marks_tab.dart';
+import 'package:ashadeep/features/student/widgets/dashboard/student_dashboard_marks_content.dart';
+import 'package:ashadeep/features/student/widgets/dashboard/student_dashboard_sidebar.dart';
+import 'package:ashadeep/features/student/widgets/dashboard/student_dashboard_web_banner.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_timetable_tab.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_materials_tab.dart';
@@ -355,13 +356,15 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       ]);
       final mat = results[0];
       final textbooks = results[1]
-          .map((book) => <String, dynamic>{
-                ...book,
-                'teacherName': book['publisher'] ?? 'Bộ GD&ĐT',
-                'fileType': 'PDF',
-                'fileSize': book['fileSizeLabel'] ?? 'SGK Điện tử',
-                'isTextbook': true,
-              })
+          .map(
+            (book) => <String, dynamic>{
+              ...book,
+              'teacherName': book['publisher'] ?? 'Bộ GD&ĐT',
+              'fileType': 'PDF',
+              'fileSize': book['fileSizeLabel'] ?? 'SGK Điện tử',
+              'isTextbook': true,
+            },
+          )
           .toList();
       final merged = [...textbooks, ...mat];
       if (mounted) {
@@ -639,7 +642,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     }
     final bgImagePath =
         themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
-    final theme = Theme.of(context);
     final isDesktop = ResponsiveWebFrame.isDesktop(context);
 
     final contentColumn = Column(
@@ -747,63 +749,66 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             studentCode: studentCode,
             className: className,
           ),
-        logoutLabel: 'Đăng xuất tài khoản',
-        footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
-        onLogout: _logout,
-        floatingMobileHeader: true,
-        backgroundColor: Colors.transparent,
-        mobileBackdrop: !isDesktop
-            ? AppThemedBackdrop(
-                bgImagePath: bgImagePath,
-                blur: true,
-                lightOverlayAlpha: 0.08,
-                darkOverlayAlpha: 0.65,
-              )
-            : null,
-        desktopBackdrop: isDesktop
-            ? AppThemedBackdrop(
-                bgImagePath: bgImagePath,
-                blur: true,
-                lightOverlayAlpha: 0.14,
-                darkOverlayAlpha: 0.70,
-              )
-            : null,
-        searchHint: 'Tìm bài tập, sách học, lịch...',
-        searchController: _searchController,
-        onClearSearch: _clearSearch,
-        navContextLabel: '$className · HK I',
-        rightWebBanner: _buildStudentWebRightAdBanner(context, theme),
-        onAccountTap: _showMoreBottomSheet,
-        onNotificationTap: () => _selectTab(5),
-        onUtilityHelpTap: _showSupportDialog,
-        unreadNotificationCount: _unreadNoticesCount,
-        floatingOverlay: isDesktop
-            ? buildStandardSupportDock(
-                context,
-                initialName: studentName,
-                consultationSubtitle: 'Giải đáp học tập & lộ trình',
-                thirdTitle: 'Hotline & Giáo vụ',
-                thirdSubtitle: 'Tổng đài 1900 8888 · GVCN',
-                menuWidth: ResponsiveWebFrame.isWebRightBannerVisible(context)
-                    ? (ResponsiveWebFrame.webRightBannerWidth(context) - 28)
-                          .clamp(168.0, 220.0)
-                    : 228.0,
-                onThirdTap: _showSupportDialog,
-              )
-            : null,
-        onSearchChanged: (value) => setState(() {
-          _searchQuery = value;
-          if (value.trim().isNotEmpty && _currentIndex != 0) {
-            _currentIndex = 0;
-          }
-        }),
-        onSearchSubmitted: (value) {
-          setState(() {
+          logoutLabel: 'Đăng xuất tài khoản',
+          footerText: 'Đại Việt School Portal · v2.4 (Build 2026)',
+          onLogout: _logout,
+          floatingMobileHeader: true,
+          backgroundColor: Colors.transparent,
+          mobileBackdrop: !isDesktop
+              ? AppThemedBackdrop(
+                  bgImagePath: bgImagePath,
+                  blur: true,
+                  lightOverlayAlpha: 0.08,
+                  darkOverlayAlpha: 0.65,
+                )
+              : null,
+          desktopBackdrop: isDesktop
+              ? AppThemedBackdrop(
+                  bgImagePath: bgImagePath,
+                  blur: true,
+                  lightOverlayAlpha: 0.14,
+                  darkOverlayAlpha: 0.70,
+                )
+              : null,
+          searchHint: 'Tìm bài tập, sách học, lịch...',
+          searchController: _searchController,
+          onClearSearch: _clearSearch,
+          navContextLabel: '$className · HK I',
+          rightWebBanner: StudentDashboardWebBanner(
+            onOpenLibrary: () => _selectTab(2),
+            onOpenChallenges: () => _selectTab(3),
+          ),
+          onAccountTap: _showMoreBottomSheet,
+          onNotificationTap: () => _selectTab(5),
+          onUtilityHelpTap: _showSupportDialog,
+          unreadNotificationCount: _unreadNoticesCount,
+          floatingOverlay: isDesktop
+              ? buildStandardSupportDock(
+                  context,
+                  initialName: studentName,
+                  consultationSubtitle: 'Giải đáp học tập & lộ trình',
+                  thirdTitle: 'Hotline & Giáo vụ',
+                  thirdSubtitle: 'Tổng đài 1900 8888 · GVCN',
+                  menuWidth: ResponsiveWebFrame.isWebRightBannerVisible(context)
+                      ? (ResponsiveWebFrame.webRightBannerWidth(context) - 28)
+                            .clamp(168.0, 220.0)
+                      : 228.0,
+                  onThirdTap: _showSupportDialog,
+                )
+              : null,
+          onSearchChanged: (value) => setState(() {
             _searchQuery = value;
-            if (_currentIndex != 0) _currentIndex = 0;
-          });
-        },
-      ),
+            if (value.trim().isNotEmpty && _currentIndex != 0) {
+              _currentIndex = 0;
+            }
+          }),
+          onSearchSubmitted: (value) {
+            setState(() {
+              _searchQuery = value;
+              if (_currentIndex != 0) _currentIndex = 0;
+            });
+          },
+        ),
       ),
     );
   }
@@ -812,421 +817,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     if (_shellScaffoldKey.currentState?.isDrawerOpen ?? false) {
       Navigator.of(context).pop();
     }
-  }
-
-  Widget _buildStudentWebRightAdBanner(BuildContext context, ThemeData theme) {
-    final bannerWidth = ResponsiveWebFrame.webRightBannerWidth(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return SizedBox(
-      key: const Key('student_web_right_ad_banner'),
-      width: bannerWidth,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
-        child: Container(
-          key: const Key('student_web_right_ad_card'),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0E1F4D), Color(0xFF173B8F), Color(0xFF2457C5)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(10),
-              bottomLeft: Radius.circular(10),
-            ),
-            border: Border(
-              top: BorderSide(
-                color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.24),
-              ),
-              left: BorderSide(
-                color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.24),
-              ),
-              bottom: BorderSide(
-                color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.24),
-              ),
-            ),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF0E1F4D).withValues(alpha: 0.16),
-                      blurRadius: 12,
-                      offset: const Offset(-2, 4),
-                    ),
-                  ],
-          ),
-          child: Stack(
-            children: [
-              // Hiệu ứng vầng sáng và sao lấp lánh nhẹ ở nền sidebar
-              Positioned(
-                top: -26,
-                right: -24,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 110,
-                    height: 110,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFFFBBF24).withValues(alpha: 0.22),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 42,
-                left: -30,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF38BDF8).withValues(alpha: 0.20),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 14,
-                right: 12,
-                child: IgnorePointer(
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 16,
-                    color: const Color(0xFFFDE68A).withValues(alpha: 0.72),
-                  ),
-                ),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: (constraints.maxHeight - 28).clamp(
-                        0.0,
-                        double.infinity,
-                      ),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: const Text(
-                                'KHUYẾN HỌC 2026–2027',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.3,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Thư viện Học liệu Số 24/7',
-                            style: TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.25,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Kho SGK Chân trời sáng tạo, bài tập ôn luyện theo từng lớp và đề thi học kỳ miễn phí.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              color: Colors.white.withValues(alpha: 0.86),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: Color(0xFF4ADE80),
-                              ),
-                              SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  'Sách mới hàng tuần',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: Color(0xFF4ADE80),
-                              ),
-                              SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  'Đồng bộ lịch & bài tập',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                ElevatedButton(
-                                  key: const Key('student_web_right_ad_cta'),
-                                  onPressed: () => _selectTab(2),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF0E1F4D),
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 11,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  child: const Text('Mở Thư viện SGK →'),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Miễn phí theo tài khoản học sinh',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white.withValues(alpha: 0.78),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Divider(
-                            height: 1,
-                            color: Colors.white.withValues(alpha: 0.16),
-                          ),
-                          const SizedBox(height: 14),
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 14,
-                                color: Color(0xFFFCD34D),
-                              ),
-                              SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'ĐIỂM NHẤN TUẦN HỌC',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: Color(0xFFFDE68A),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          _buildRightSidebarSparkTile(
-                            icon: Icons.local_fire_department_rounded,
-                            iconColor: const Color(0xFFFBBF24),
-                            title: 'Chuỗi học tập',
-                            subtitle: 'Duy trì mỗi ngày · +50 điểm',
-                          ),
-                          const SizedBox(height: 8),
-                          _buildRightSidebarSparkTile(
-                            icon: Icons.sports_esports_rounded,
-                            iconColor: const Color(0xFF38BDF8),
-                            title: 'Ôn luyện & Thử thách',
-                            subtitle: 'Làm bài tập tương tác nhanh',
-                            onTap: () => _selectTab(3),
-                          ),
-                          const Spacer(),
-                          const SizedBox(height: 14),
-                          Container(
-                            key: const Key('student_web_right_sparkle_footer'),
-                            padding: const EdgeInsets.all(11),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.14),
-                                  const Color(0xFF38BDF8).withValues(alpha: 0.12),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(
-                                color: const Color(0xFFFDE68A).withValues(alpha: 0.30),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Row(
-                                  children: [
-                                    Icon(
-                                      Icons.workspace_premium_rounded,
-                                      size: 15,
-                                      color: Color(0xFFFCD34D),
-                                    ),
-                                    SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        'Mục tiêu tuần · 85%',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(99),
-                                  child: LinearProgressIndicator(
-                                    value: 0.85,
-                                    minHeight: 5,
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.18),
-                                    valueColor:
-                                        const AlwaysStoppedAnimation<Color>(
-                                          Color(0xFFFBBF24),
-                                        ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Học bạ số 4.0 · Chuẩn Bộ GD&ĐT',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.82),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRightSidebarSparkTile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    VoidCallback? onTap,
-  }) {
-    final content = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Icon(icon, size: 15, color: iconColor),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: Colors.white.withValues(alpha: 0.78),
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) return content;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: content,
-    );
   }
 
   List<Widget> _buildStudentDrawerItems() {
@@ -1399,114 +989,23 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     required String studentCode,
     required String className,
     bool isDrawerMode = false,
-  }) {
-    final isDark = themeManager?.isDark ?? false;
-    final isPaperEmerald =
-        (themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey) ==
-            ThemeManager.paperBackdropKey;
-    void runAction(VoidCallback action) {
-      if (isDrawerMode) {
-        _closeDrawerIfOpen();
-      }
-      action();
-    }
-
-    return CollapsiblePortalSidebar(
-      isDrawerMode: isDrawerMode,
-      expandedWidth: isDrawerMode ? 264.0 : 220.0,
-      sidebarKey: isDrawerMode
-          ? const Key('student_mobile_drawer_sidebar')
-          : const Key('student_pinned_sidebar'),
-      toggleButtonKey: const Key('student_sidebar_toggle_btn'),
-      activeCutoutKeyPrefix: isDrawerMode
-          ? 'student_drawer_active_cutout_'
-          : 'student_sidebar_active_cutout_',
-      activeBgColor: isPaperEmerald
-          ? (isDark ? const Color(0xFF0B2E33) : const Color(0xFFCCFFFF))
-          : null,
-      activeFgColor: isPaperEmerald
-          ? (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0E3A4D))
-          : null,
-      accountName: studentName,
-      accountSubtitle: 'Mã HS: $studentCode · $className',
-      avatarIcon: Icons.face_rounded,
-      selectedItemId: _showInlineAppearance ? 'appearance' : 'tab_$_currentIndex',
-      themeManager: themeManager,
-      onLogout: () => runAction(_logout),
-      primaryItems: [
-        PortalSidebarItem(
-          id: 'tab_0',
-          icon: Icons.home_outlined,
-          activeIcon: Icons.home_rounded,
-          label: 'Trang chủ',
-          onTap: () => runAction(() => _selectTab(0)),
-        ),
-        PortalSidebarItem(
-          id: 'tab_1',
-          icon: Icons.calendar_today_outlined,
-          activeIcon: Icons.calendar_today_rounded,
-          label: 'Lịch học',
-          onTap: () => runAction(() => _selectTab(1)),
-        ),
-        PortalSidebarItem(
-          id: 'tab_2',
-          icon: Icons.menu_book_outlined,
-          activeIcon: Icons.menu_book_rounded,
-          label: 'Sách học',
-          onTap: () => runAction(() => _selectTab(2)),
-        ),
-        PortalSidebarItem(
-          id: 'tab_3',
-          icon: Icons.assignment_outlined,
-          activeIcon: Icons.assignment_rounded,
-          label: 'Bài tập',
-          onTap: () => runAction(() => _selectTab(3)),
-        ),
-        PortalSidebarItem(
-          id: 'tab_4',
-          icon: Icons.analytics_outlined,
-          activeIcon: Icons.analytics_rounded,
-          label: 'Bảng điểm',
-          onTap: () => runAction(() => _selectTab(4)),
-        ),
-        PortalSidebarItem(
-          id: 'tab_5',
-          icon: Icons.notifications_outlined,
-          activeIcon: Icons.notifications_rounded,
-          label: 'Thông báo',
-          badgeCount: _unreadNoticesCount,
-          onTap: () => runAction(() => _selectTab(5)),
-        ),
-      ],
-      utilityItems: [
-        PortalSidebarItem(
-          id: 'appearance',
-          icon: Icons.palette_outlined,
-          activeIcon: Icons.palette_rounded,
-          label: 'Giao diện & Màu sắc',
-          onTap: () => runAction(_showThemeCustomizationSheet),
-        ),
-        PortalSidebarItem(
-          id: 'password',
-          icon: Icons.lock_reset_outlined,
-          label: 'Đổi mật khẩu',
-          onTap: () => runAction(_showChangePasswordDialog),
-        ),
-        PortalSidebarItem(
-          id: 'support',
-          icon: Icons.support_agent_outlined,
-          label: 'Trợ giúp & Liên hệ',
-          onTap: () => runAction(_showSupportDialog),
-        ),
-        PortalSidebarItem(
-          id: 'sync',
-          icon: Icons.sync_rounded,
-          label: 'Đồng bộ dữ liệu',
-          onTap: () => runAction(_loadAllData),
-        ),
-      ],
-    );
-  }
+  }) => StudentDashboardSidebar(
+    themeManager: themeManager,
+    studentName: studentName,
+    studentCode: studentCode,
+    className: className,
+    selectedIndex: _currentIndex,
+    unreadNoticesCount: _unreadNoticesCount,
+    showInlineAppearance: _showInlineAppearance,
+    isDrawerMode: isDrawerMode,
+    onLogout: _logout,
+    onSelectTab: _selectTab,
+    onOpenAppearance: _showThemeCustomizationSheet,
+    onChangePassword: _showChangePasswordDialog,
+    onSupport: _showSupportDialog,
+    onSync: _loadAllData,
+    onCloseDrawer: _closeDrawerIfOpen,
+  );
 
   void _selectTab(int index) {
     setState(() {
@@ -1620,7 +1119,15 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onOpenHomeworkResult: _onOpenHomeworkResult,
         );
       case 4:
-        return _buildMarksTab(error: _marksError);
+        return StudentDashboardMarksContent(
+          currentMarkbook: _markbook,
+          hasMarksError: _hasMarksError,
+          error: _marksError,
+          profile: _profile,
+          marks: _marks,
+          onRefresh: _loadAllData,
+          onRetry: _loadMarks,
+        );
       case 5:
         return StudentNoticesTab(
           profile: _profile,
@@ -1669,100 +1176,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     } else {
       return 'Chào buổi tối 🌙';
     }
-  }
-
-  Widget _buildMarksTab({Object? error}) {
-    final markbook = _markbook;
-    if (markbook == null) {
-      // Nếu có error từ dashboard (401/403/404/423), hiện card lỗi ngay.
-      if (error != null) {
-        return Center(
-          child: AppCardErrorWithRetry(
-            title: 'Không thể tải học bạ',
-            onRetry: _loadMarks,
-            error: error,
-          ),
-        );
-      }
-      // Không có học bạ thật: phân biệt lỗi request với chưa có dữ liệu.
-      // Lỗi tải giữ nguyên thẻ lỗi + thử lại; chưa có dữ liệu thì vẫn hiển thị
-      // sổ điểm (lưới mặc định) với dữ liệu rỗng để không mất khung bảng.
-      if (_hasMarksError) {
-        return RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: _loadAllData,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            children: [
-              AppCardErrorWithRetry(
-                title: 'Không thể tải học bạ',
-                message: 'Không thể kết nối máy chủ để tải học bạ của em.',
-                onRetry: _loadMarks,
-              ),
-            ],
-          ),
-        );
-      }
-
-      final profile = _profile;
-      final emptyMarkbook = StudentMarkbook(
-        studentId: (profile?['studentId'] as num?)?.toInt() ?? 0,
-        studentName: profile?['fullName']?.toString() ?? 'Học sinh',
-        educationLevel: profile?['educationLevel']?.toString() ?? 'PRIMARY',
-        educationLevelDisplayName:
-            profile?['educationLevelDisplayName']?.toString() ?? 'Tiểu học',
-        className: profile?['className']?.toString(),
-        schoolName: profile?['schoolName']?.toString(),
-        subjects: const [],
-      );
-      final classTeacher = profile?['classTeacher']?.toString() ?? '';
-
-      return Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, size: 16, color: AppColors.primary),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Chưa có dữ liệu học bạ. Nhà trường chưa cập nhật điểm.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSub),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: StudentMarksTab(
-              markbook: emptyMarkbook,
-              level: emptyMarkbook.educationLevel,
-              classTeacher: classTeacher,
-              rawMarks: _marks,
-              onRefresh: _loadAllData,
-            ),
-          ),
-        ],
-      );
-    }
-    final classTeacher = _profile?['classTeacher']?.toString() ?? '';
-    return StudentMarksTab(
-      markbook: markbook,
-      level: markbook.educationLevel,
-      classTeacher: classTeacher,
-      rawMarks: _marks,
-      onRefresh: _loadAllData,
-    );
   }
 
   int get _unreadNoticesCount =>

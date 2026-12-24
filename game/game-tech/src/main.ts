@@ -1,13 +1,13 @@
-import { Bridge } from './core/Bridge';
-import { DebugOverlay } from './core/Debug';
-import { Engine } from './core/Engine';
+import { Bridge } from './core/bridge';
+import { DebugOverlay } from './core/debug';
+import { Engine } from './core/engine';
 import { preloadAllOverrides } from './parts/registry';
-import { FirstPersonRig } from './player/FirstPersonRig';
-import { buildClassroom } from './scene/Classroom';
-import { Desk } from './scene/Desk';
-import { Teacher } from './teacher/Teacher';
-import { Hud } from './ui/Hud';
-import { Game } from './game/Game';
+import { FirstPersonRig } from './player/first-person-rig';
+import { buildClassroom } from './scene/classroom';
+import { Desk } from './scene/desk';
+import { Teacher } from './teacher/teacher';
+import { Hud } from './ui/hud';
+import { Game } from './game/game';
 
 async function bootstrap(): Promise<void> {
   const loadingEl = document.getElementById('loading');

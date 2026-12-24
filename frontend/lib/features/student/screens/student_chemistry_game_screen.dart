@@ -1,8 +1,6 @@
-import 'dart:convert';
-
 import 'package:ashadeep/core/services/game_progress_service.dart';
+import 'package:ashadeep/tech_lab_game_view.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 class StudentChemistryGameScreen extends StatefulWidget {
   final bool showAppBar;
@@ -16,55 +14,45 @@ class StudentChemistryGameScreen extends StatefulWidget {
 
 class _StudentChemistryGameScreenState
     extends State<StudentChemistryGameScreen> {
-  late final WebViewController _controller;
+  final GlobalKey<TechLabGameViewState> _gameKey =
+      GlobalKey<TechLabGameViewState>();
   bool _isLoading = true;
+  bool _submittedCurrentRun = false;
   String? _loadError;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel(
-        'GameResult',
-        onMessageReceived: (message) {
-          try {
-            final payload = jsonDecode(message.message);
-            if (payload is Map) {
-              final score = payload['score'];
-              if (score is int && score >= 0) {
-                GameProgressService().submitScore(
-                  gameCode: (payload['gameCode'] as String?) ?? 'chemistry',
-                  subjectName: 'Hóa học',
-                  score: score,
-                  maxScore: payload['maxScore'] as int?,
-                  durationSeconds: payload['durationSeconds'] as int?,
-                );
-              }
-            }
-          } catch (_) {}
-        },
-      )
-      ..setBackgroundColor(const Color(0xff07131c))
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageStarted: (_) {
-            if (mounted) setState(() => _isLoading = true);
-          },
-          onPageFinished: (_) {
-            if (mounted) setState(() => _isLoading = false);
-          },
-          onWebResourceError: (error) {
-            if (error.isForMainFrame == true && mounted) {
-              setState(() {
-                _isLoading = false;
-                _loadError = 'Không tải được trò chơi 3D.';
-              });
-            }
-          },
-        ),
-      )
-      ..loadFlutterAsset('assets/games/chemistry-mystery.html');
+  void _handleEvent(Map<String, dynamic> payload) {
+    final type = payload['type'];
+    if (type == 'reset') {
+      _submittedCurrentRun = false;
+      return;
+    }
+
+    final score = payload['score'];
+    if (score is int && score >= 0 && !_submittedCurrentRun) {
+      if (type == 'lessonComplete' || type == null) {
+        _submittedCurrentRun = true;
+        GameProgressService().submitScore(
+          gameCode: (payload['gameCode'] as String?) ?? 'chemistry',
+          subjectName: 'Hóa học',
+          score: score,
+          maxScore: payload['maxScore'] as int?,
+          durationSeconds: payload['durationSeconds'] as int?,
+        );
+      }
+    }
+  }
+
+  void _handleLoadingChanged(bool loading) {
+    if (!mounted) return;
+    setState(() => _isLoading = loading);
+  }
+
+  void _handleLoadError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _loadError = message;
+    });
   }
 
   Future<void> _retry() async {
@@ -72,12 +60,12 @@ class _StudentChemistryGameScreenState
       _loadError = null;
       _isLoading = true;
     });
-    await _controller.reload();
+    await _gameKey.currentState?.reload();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xff07131c),
+    backgroundColor: const Color(0xff0e1116),
     appBar: widget.showAppBar
         ? AppBar(
             title: const Text(
@@ -85,26 +73,33 @@ class _StudentChemistryGameScreenState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            backgroundColor: const Color(0xff102b3b),
+            backgroundColor: const Color(0xff0e1116),
+            foregroundColor: Colors.white,
           )
         : null,
     body: Stack(
       fit: StackFit.expand,
       children: [
-        WebViewWidget(
-          key: const Key('student_chemistry_3d_webview'),
-          controller: _controller,
+        TechLabGameView(
+          key: _gameKey,
+          webViewKey: const Key('student_chemistry_3d_webview'),
+          assetPath: 'assets/games/chemistry-lab/index.html',
+          extraChannels: const ['GameResult'],
+          backgroundColor: const Color(0xff0e1116),
+          onEvent: _handleEvent,
+          onLoadingChanged: _handleLoadingChanged,
+          onLoadError: _handleLoadError,
         ),
         if (_isLoading)
           const ColoredBox(
-            color: Color(0xff07131c),
+            color: Color(0xff0e1116),
             child: Center(
-              child: CircularProgressIndicator(color: Color(0xff74e6d4)),
+              child: CircularProgressIndicator(color: Color(0xff5eead4)),
             ),
           ),
         if (_loadError != null)
           ColoredBox(
-            color: const Color(0xff07131c),
+            color: const Color(0xff0e1116),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),

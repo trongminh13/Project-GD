@@ -89,7 +89,11 @@ void main() {
 
       await tester.pumpWidget(
         const MaterialApp(
-          home: StudentBookReaderScreen(data: _sampleBook, initialPage: 1),
+          home: StudentBookReaderScreen(
+            data: _sampleBook,
+            initialPage: 1,
+            demoMode: true,
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 200));

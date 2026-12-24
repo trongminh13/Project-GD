@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Bridge, type InCommand } from '../src/core/Bridge';
+import { Bridge, type InCommand } from '../src/core/bridge';
 
 describe('Bridge', () => {
   it('posts serialized JSON to FlutterBridge.postMessage', () => {

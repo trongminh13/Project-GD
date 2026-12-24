@@ -1,0 +1,570 @@
+/* Hallmark · shape: app screen · genre: playful · theme: brand · redesign: restyle · surface: absolute · posture: restrained
+ * nav: HUD pill + 4 nút góc phải · footer: thanh Quan sát/Ngửi · signature: phòng thí nghiệm 3D sáng Cobalt · states: cầm lọ, thử nghiệm, tóm tắt, xoay dọc · contrast: pass · v1.0 */
+@import '../../../shared/tactile-ui/tactile-ui.css';
+@import './tokens.css';
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow-x: clip;
+  overflow-y: hidden;
+  background: var(--color-background);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#world {
+  position: fixed;
+  inset: 0;
+}
+
+#world canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#world canvas:active {
+  cursor: grabbing;
+}
+
+#label-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Nhãn vật thể nét đứt kế thừa từ game-tech */
+.part-labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.part-labels-svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.part-label {
+  position: fixed;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--color-brand);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.part-label.tool {
+  border-color: var(--color-warning);
+}
+
+.part-label-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  flex-shrink: 0;
+}
+
+.part-label.tool .part-label-dot {
+  background: var(--color-warning);
+}
+
+/* Đồng bộ nút Tactile3D dùng chung với bảng màu Lab sáng Cobalt (không sửa shared) */
+.t3d-btn[data-variant='primary'] {
+  --t3d-top: var(--color-brand);
+  --t3d-bottom: var(--color-brand-strong);
+  --t3d-right: var(--color-brand-strong);
+  --t3d-ink: var(--color-ink-on-brand);
+}
+
+.t3d-btn[data-variant='warning'] {
+  --t3d-top: var(--color-warning);
+  --t3d-bottom: var(--color-warning);
+  --t3d-right: var(--color-warning-soft);
+  --t3d-ink: var(--color-ink-on-brand);
+}
+
+.t3d-btn[data-variant='danger'] {
+  --t3d-top: var(--color-danger);
+  --t3d-bottom: var(--color-danger);
+  --t3d-right: var(--color-danger-soft);
+  --t3d-ink: var(--color-ink-on-brand);
+}
+
+.t3d-btn[data-variant='neutral'] {
+  --t3d-top: var(--color-surface-raised);
+  --t3d-bottom: var(--color-surface-muted);
+  --t3d-right: var(--color-border);
+  --t3d-ink: var(--color-ink);
+}
+
+.t3d-btn[data-variant='accent'] {
+  --t3d-top: var(--color-success);
+  --t3d-bottom: var(--color-success);
+  --t3d-right: var(--color-success-soft);
+  --t3d-ink: var(--color-ink-on-brand);
+}
+
+#hud-root {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right))
+    max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mission-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: min(58%, 340px);
+}
+
+.mission-pill .step {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-strong);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.mission-pill .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-actions {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hud-icon-btn.t3d-btn {
+  width: 44px;
+  height: 44px;
+  --t3d-dx: 3px;
+  --t3d-dy: 4px;
+}
+
+.hud-icon-btn.t3d-btn .t3d-face,
+.hud-icon-btn.t3d-btn .t3d-base {
+  border-radius: var(--radius-control);
+  padding: 0;
+}
+
+.hud-drawer {
+  pointer-events: auto;
+  position: fixed;
+  top: calc(max(var(--space-2), env(safe-area-inset-top)) + 52px);
+  left: max(var(--space-3), env(safe-area-inset-left));
+  width: min(320px, calc(100% - var(--space-6)));
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  display: none;
+  z-index: 22;
+}
+
+.hud-drawer.open {
+  display: block;
+}
+
+.hud-drawer h3 {
+  font-size: 13.5px;
+  color: var(--color-brand-strong);
+  margin-bottom: var(--space-1);
+}
+
+.hud-drawer .meta,
+.hud-drawer .log-heading {
+  color: var(--color-ink-muted);
+  margin-top: var(--space-2);
+  font-size: 12px;
+}
+
+.hud-drawer .log-list {
+  margin-top: var(--space-1);
+  padding-left: var(--space-4);
+  color: var(--color-ink);
+  font-size: 11.5px;
+}
+
+/* Thanh đáp án đưa lên ngay dưới top HUD, cao tối thiểu 44px */
+.identify-bar {
+  pointer-events: auto;
+  position: fixed;
+  top: calc(max(var(--space-2), env(safe-area-inset-top)) + 52px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-brand);
+  max-width: min(94%, 760px);
+  z-index: 18;
+}
+
+.identify-bar.show {
+  display: flex;
+}
+
+.identify-chip {
+  min-height: 44px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.identify-chip:active {
+  transform: scale(0.96);
+}
+
+/* Chọn Quan sát / Ngửi khi đang cầm lọ mẫu (NV1–2) */
+.sense-bar {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: none;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  z-index: 19;
+}
+
+.sense-bar.show {
+  display: inline-flex;
+}
+
+.sense-btn.t3d-btn {
+  --t3d-dx: 3px;
+  --t3d-dy: 4px;
+}
+
+.sense-btn.t3d-btn .t3d-face {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-size: 12.5px;
+  font-weight: 700;
+  gap: var(--space-2);
+}
+
+/* Thông báo: trượt nhẹ từ mép trái, giữ 4 giây có thanh tiến trình, tối đa 3 toast */
+#toast-stack {
+  position: fixed;
+  left: var(--space-3);
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(290px, calc(100% - var(--space-6)));
+  pointer-events: none;
+  z-index: 24;
+}
+
+.toast {
+  position: relative;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--color-toast-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: toast-in 240ms var(--ease-out) both;
+}
+
+.toast i {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.toast i svg {
+  width: 24px;
+  height: 24px;
+}
+
+.toast b {
+  display: block;
+  font-size: 15px;
+}
+
+.toast span.bar {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-2);
+  height: 4px;
+  background: var(--color-toast-bar);
+  transform-origin: left;
+  animation: toast-run 4s linear forwards;
+}
+
+.toast.out {
+  animation: toast-out 240ms var(--ease-out) forwards;
+}
+
+@keyframes toast-in {
+  from {
+    translate: -24px 0;
+    opacity: 0;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    translate: -24px 0;
+    opacity: 0;
+  }
+}
+
+@keyframes toast-run {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.summary-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-surface-scrim);
+  pointer-events: auto;
+}
+
+.summary-backdrop.open {
+  display: flex;
+}
+
+.summary-card {
+  width: min(440px, 100%);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-brand);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  color: var(--color-ink);
+}
+
+.summary-card .summary-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-brand-strong);
+}
+
+.summary-card h2 {
+  font-size: 20px;
+  margin: var(--space-2) 0 var(--space-3);
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.summary-card .equation {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-brand-tint);
+  border: 1px solid var(--color-brand-soft);
+  color: var(--color-ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: pre-line;
+  margin-bottom: var(--space-3);
+}
+
+.summary-card p {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+  margin-bottom: var(--space-3);
+}
+
+.summary-card .score-pill {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.summary-cta.t3d-btn {
+  width: 100%;
+  --t3d-dx: 4px;
+  --t3d-dy: 5px;
+}
+
+/* Cổng xoay màn hình ngang trên thiết bị cảm ứng cầm dọc (portrait AND pointer: coarse) */
+.portrait-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  background: var(--color-background);
+  color: var(--color-ink);
+  text-align: center;
+  padding: var(--space-6);
+  pointer-events: auto;
+}
+
+.portrait-overlay .phone-icon {
+  width: 56px;
+  height: 36px;
+  border: 3px solid var(--color-brand);
+  border-radius: var(--space-2);
+  position: relative;
+  animation: tilt-phone 2s ease-in-out infinite;
+}
+
+.portrait-overlay .phone-icon::after {
+  content: '';
+  position: absolute;
+  right: var(--space-1);
+  top: 50%;
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--color-brand);
+  transform: translateY(-50%);
+}
+
+.portrait-overlay p {
+  font-size: 15px;
+  font-weight: 600;
+  max-width: 280px;
+}
+
+@keyframes tilt-phone {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(90deg);
+  }
+}
+
+/* Focus tường minh, xuất hiện ngay (không transition) */
+button:focus-visible,
+.part-label:focus-visible,
+.t3d-btn:focus-visible .t3d-face {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast span.bar,
+  .toast.out,
+  .portrait-overlay .phone-icon,
+  .t3d-btn.is-bouncing .t3d-face,
+  .t3d-btn.is-bouncing .t3d-sheen {
+    animation: none;
+  }
+  .toast.out {
+    opacity: 0;
+  }
+  .identify-chip:active,
+  .t3d-face {
+    transition: none;
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .portrait-overlay {
+    display: flex;
+  }
+}

@@ -9,7 +9,7 @@ import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
-import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/features/student/widgets/student_segmented_tab_bar.dart';
 
 void main() {
   setUp(() {

@@ -1,3 +1,546 @@
+## [2026-12-24 14:27] Game Hóa học 3D — Hallmark `redesign: restyle` (Lab sáng Cobalt) & toast lucide/ease-out
+- Phạm vi: `game/game-chemistry/src/ui/tokens.css` (tạo mới), `game/game-chemistry/src/scene/lab-theme.ts` (tạo mới), `game/game-chemistry/src/scene/lab-stage.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/toast-style.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/index.html`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-hallmark-chemistry-20261224/`; không đụng `bridge.ts`, `game/shared/tactile-ui/tactile-ui.css`, `game-music`, `game-tech`, Flutter; không thêm dependency; không commit/push.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.2`, Vitest `5.1.2`, TypeScript `7.0.2`, `sloplint.mjs` static tier; target local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `6/6` file test, `21/21` tests PASS; `dist/index.html  653.02 kB │ gzip: 168.52 kB`.
+  - `node /home/dotrongminh/.agents/skills/hallmark/scripts/sloplint.mjs src/ui/hud.css index.html --genre playful --scope app` — Đạt cho phạm vi sửa: `0 FAIL / 0 REFLEX / 0 WARN` trên `src/ui/hud.css` và `index.html`; tổng `34 FAIL, 3 REFLEX, 0 WARN` còn lại **100% thuộc** `game/shared/tactile-ui/tactile-ui.css` (ngoài phạm vi, dùng chung `game-tech`, không waive toàn cục; giảm từ baseline `86 FAIL · 25 REFLEX · 4 WARN`).
+  - `cp dist/index.html frontend/assets/games/chemistry-lab/index.html && cp dist/index.html frontend/web/games/chemistry-lab.html && sha256sum ...` — Đạt — cả 3 file khớp `5fe959769fad40272ecccc11619c1423e58ccede81bd9634c5418aaef38f0970`.
+  - `git diff --check` + `grep` trailing whitespace/conflict marker trên các file sửa — Đạt (exit code 0, không có).
+  - `grep` kiểm chứng `lab-stage.ts` chỉ dùng `LAB_PALETTE`, `hud.ts` không còn `·` trong copy, `bridge.ts` giữ `parent.postMessage(msg, '*')` + `parent !== window` — Đạt.
+- Yêu cầu → test:
+  - Lab sáng Cobalt theo `design.md` (brand `#2457C5`, không literal màu/font ngoài tokens) → `tokens.css` + `lab-theme.ts` + `lab-stage.ts` + `sloplint` gate 48/20/7a; hình học, vị trí, camera, shadow, `QualityManager` giữ nguyên.
+  - HUD token hoá, `overflow-x: clip`, bỏ `100vw`/glass blur/eyebrow in hoa/meta `·`, focus-visible ngay, reduced-motion đầy đủ, hit target 44px → `sloplint` static tier + `typecheck`; `notify` đổi sang `IconNode` lucide, 12 lời gọi `main.ts` cập nhật.
+  - Toast giữ stack trên-trái, 3 màu không lặp, góc 0–7px, 4s + thanh tiến trình, tối đa 3; easing đổi sang `240ms var(--ease-out)` → `tests/toast-style.test.ts` (3/3 PASS) + `npm test`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ; `sloplint` còn 34 FAIL/3 REFLEX trong file shared ngoài phạm vi).
+- Chưa kiểm chứng: `sloplint --render` không chạy được vì thiếu `puppeteer-core` (có `/usr/bin/google-chrome`, không cài dependency mới) → **render tier unverified**; không có jsdom/happy-dom nên chưa test DOM tự động. Cần kiểm tra thủ công trên thiết bị: độ tương phản nhãn/lọ trên nền sáng, toast 3 màu/góc lệch/4s + icon lucide, `prefers-reduced-motion`, cổng xoay dọc cảm ứng, NV5 xanh→đen.
+- Kết luận: Đạt (static tier; render tier chưa kiểm chứng)
+
+## [2026-12-24 14:14] Game Hóa học 3D — Thay toast dưới giữa bằng stack thông báo trên-trái theo mẫu
+- Phạm vi: `game/game-chemistry/src/ui/toast-style.ts` (tạo mới), `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/toast-style.test.ts` (tạo mới), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-toast-20261224/` (không đụng `bridge.ts`, `game-music`, `game-tech`, `game/shared`, Flutter; không commit/push).
+- Môi trường: Linux local, Node/npm, Vite `8.4.2`, Vitest `5.1.2`, TypeScript `7.0.2`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `6/6` file test, `21/21` tests PASS (thêm `tests/toast-style.test.ts` 3/3); `dist/index.html  647.86 kB │ gzip: 167.37 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `96307a8e3654e6fd210cafa3219d740192870db024ac8cbef42d88e391a1b4c5`.
+  - `grep` kiểm chứng dist — Đạt — `#toast-stack{...position:fixed;top:12px;left:12px;width:min(290px,100vw - 24px);pointer-events:none;z-index:24}`, `@keyframes toast-in{0%{translate:-120%;scale:.8}}`, `@media (prefers-reduced-motion:reduce){.toast,.toast span.bar{animation:none}`, màu `['#c4294a','#1c66c4','#7436c2']`; không còn `showToast` / `hud-toast` trong `src/`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Stack trên-trái `left:12px; top:12px`, nảy từ mép trái `.6s cubic-bezier(.25,1.6,.45,1)`, `.out` `.35s`, thanh `.bar` `run 4s linear forwards`, `setTimeout(...,4000)` + remove sau `400ms`, `prepend`, tối đa 3 toast, `role="status" aria-live="polite"`, `prefers-reduced-motion` → kiểm chứng CSS/dist bằng `grep` + kiểm chứng mã trong `hud.ts`; chưa có test DOM tự động (xem "Chưa kiểm chứng").
+  - 3 màu không lặp liên tiếp + tứ giác lệch 0–7px → `tests/toast-style.test.ts` (3/3 PASS: biên 0px/7px, không trùng `prev`, xoay qua cả 3 màu).
+  - `notify(icon, title, text)` thay `showToast(text, ms)` (API nội bộ HUD, 12 lời gọi trong `main.ts` cập nhật icon/tiêu đề/nội dung ngữ nghĩa; dùng DOM API `textContent`/`createTextNode`, không `innerHTML`) → `npm run typecheck` 0 lỗi + `grep` không còn `showToast`.
+  - Quyết định đã chốt: tọa độ đúng mẫu `12px/12px` (có thể che `.mission-pill` trong 4s nhưng `pointer-events:none` nên vẫn bấm xuyên qua); thời gian đếm `setTimeout` 4s thời gian thực, không đóng băng theo `paused`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest chemistry là cảnh báo cũ).
+- Chưa kiểm chứng: Không có jsdom/happy-dom nên chưa test tự động DOM (`prepend`, cắt tối đa 3, đóng `.out` sau 4s) hay hiển thị thực tế trên WebView Flutter; cần kiểm tra thủ công trên thiết bị: bấm liên tiếp >3 thông báo, nhìn góc lệch/mai màu, thanh tiến trình 4s, `prefers-reduced-motion`, và độ che của toast với `.mission-pill` góc trên-trái.
+- Kết luận: Đạt
+
+## [2026-12-24 14:02] Follow-up: bỏ hardcode `sample.id` cuối cùng & đồng bộ cổng xoay `(pointer: coarse)` cho `game-music`
+- Phạm vi: `game/game-chemistry/src/core/state-machine.ts`, `game/game-chemistry/tests/state-machine.test.ts`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`; `game/game-music/src/core/orientation.ts`, `game/game-music/src/ui/hud.css`, `game/game-music/tests/rotationGate.test.ts`, `game/game-music/dist/index.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`; `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-followup-20261224/`.
+- Môi trường: Linux local, Node/npm, Vite `8.4.2` / `6.4.6`, Vitest `5.1.2` / `3.2.7`, TypeScript `7.0.2` / `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `5/5` file test, `18/18` tests PASS; `dist/index.html  646.33 kB │ gzip: 166.83 kB`.
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `8/8` file test, `40/40` tests PASS; `dist/index.html  93.96 kB │ gzip: 28.45 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — chemistry 3 file khớp `a82c77b0eb25ba8460a78aa348365a01d33cacd7493607f72159cfc757d81d2c`, music 3 file khớp `2cb91e4401e82dbb89488a256c54210470f74f93ce1fa87fb658eb5cbf5b9294`.
+  - `grep` media query — Đạt — `game-music/src/ui/hud.css:471` `@media (orientation: portrait) and (pointer: coarse)`, dist music `@media(orientation:portrait)and (pointer:coarse)`, dist chemistry `@media (orientation:portrait) and (pointer:coarse)`.
+  - `grep -n "sample.id ===\|conductive" state-machine.ts` — Đạt — chỉ còn `conductive: tool === 'conductivity' ? sample.conductivity === 'high' : undefined`, không còn hardcode `sample.id`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - (1) `applyToolToSelected()` đọc `sample.conductivity` → `tests/state-machine.test.ts` (`derives conductivity level from ChemicalSample data for every sample`) mở rộng kiểm tra `testRes.conductive === (sample.conductivity === 'high')` cho cả 6 mẫu (18/18 PASS).
+  - (2) Đồng bộ cổng xoay JS+CSS `game-music` sang `(orientation: portrait) and (pointer: coarse)` khớp `game-chemistry`: đổi `PORTRAIT_GATE_QUERY` và `isPortraitGateActive()` tại `src/core/orientation.ts` (nơi `main.ts:62,776` lấy query), đổi `@media` tại `src/ui/hud.css`, cập nhật kỳ vọng trong `tests/rotationGate.test.ts` (dọc + `pointer: fine` không bị chặn) → `40/40` PASS; comment tại `main.ts:776` nay khớp thực tế nên không cần sửa `main.ts`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest chemistry là cảnh báo cũ).
+- Chưa kiểm chứng: Hành vi cổng xoay trên thiết bị cảm ứng/máy tính hẹp dọc thật (chỉ unit test pure logic + kiểm chứng CSS/dist bằng `grep`).
+- Kết luận: Đạt
+
+## [2026-12-24 13:51] Game Hóa học 3D — P1/P2: cổng xoay cảm ứng, pause Web Audio/timer, hàng đợi input chung, NV5 Cu(OH)₂→CuO, bỏ nút Đặt xuống
+- Phạm vi: `game/game-chemistry/src/{core/portrait-gate.ts,core/sfx.ts,core/chemistry-data.ts,core/state-machine.ts,scene/fx-particles.ts,ui/hud.ts,ui/hud.css,main.ts}`, `game/game-chemistry/tests/{portrait-gate.test.ts,state-machine.test.ts}`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-20261224/` (không đụng `bridge.ts`, `game-tech`, `game/shared`, Flutter).
+- Môi trường: Linux local, Node/npm, Vite `8.4.2`, Vitest `5.1.2`, TypeScript `7.0.2`, Three.js `0.187`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `5/5` file test, `18/18` tests PASS (`tests/portrait-gate.test.ts` 1/1, `tests/state-machine.test.ts` 8/8); `dist/index.html  646.33 kB │ gzip: 166.84 kB`. Lần đầu `tests/portrait-gate.test.ts` dùng `node:fs` bị `TS2591: Cannot find name 'node:fs'` (tsconfig `types: ["vite/client"]`), đã đổi sang test thuần hằng số `PORTRAIT_GATE_QUERY` + kiểm chứng CSS bằng `grep`; không sửa tsconfig, không bỏ/skip test.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `e4cd434514fda76d391ec8d61eceb281a7edaa78c69fd802cccc1f132c2a4902`.
+  - `grep -n '@media (orientation: portrait)' src/ui/hud.css` & `grep -o '@media[^{]*portrait[^{]*{[^}]*portrait-overlay[^}]*}' dist/index.html` — Đạt — `@media (orientation: portrait) and (pointer: coarse) {` (dist minify `@media (orientation:portrait) and (pointer:coarse)`).
+  - `grep -rn "Đặt xuống\|setPutDownVisible\|onPutDown\|window.setTimeout(.*900\|isPortraitNow" src/` — Đạt — không còn sót.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - (1) Cổng xoay `(orientation: portrait) and (pointer: coarse)` trong TS + CSS, bỏ `isPortraitNow()` → `tests/portrait-gate.test.ts` + `grep` CSS/dist như trên.
+  - (2) `ChemistrySfx.suspend()/resume()` nối vào `bridge.attach` `pause`/`resume`; bỏ `window.setTimeout(..., 900)` chuyển sang đếm `dt` trong `loop` (đóng băng khi `paused`, hủy khi `actionEpoch` đổi hoặc `forceRestoreAll`) → kiểm chứng code + `grep` không còn `window.setTimeout(..., 900)`; chưa có unit test Web Audio/loop (xem "Chưa kiểm chứng").
+  - (3) Hàng đợi 1-slot `queueOrRunPartAction` cho cả nhãn và chạm 3D; chạm vùng trống lúc `isBusy` không xóa `pendingAction` → kiểm chứng code trong `main.ts`; chưa có test DOM/animation.
+  - (4) NV5: rót đủ `CuSO₄ + NaOH` → `reagentFx ['precipitate']`, `reagentResultColor '#0284c7'` (kết tủa xanh `Cu(OH)₂↓`); bật đèn cồn → `heatedResultColor '#111827'` (đen `CuO↓`), `heatFx ['precipitate','steam']`, `heatEquation 'Cu(OH)₂ —(t°)→ CuO↓ + H₂O'`, HUD `.equation` `white-space: pre-line` hiển thị cả 2 phương trình → `tests/state-machine.test.ts` (`NV5 đã có kết tủa xanh Cu(OH)₂ khi rót đủ, rồi hóa đen CuO khi bật đèn cồn với đủ 2 phương trình`).
+  - (4b) `getConductivityLevel()` đọc `findSample(...).conductivity`; 6 mẫu có thuộc tính `conductivity: 'high'|'low'|'none'` → `tests/state-machine.test.ts` (`derives conductivity level from ChemicalSample data for every sample`).
+  - (5) Bỏ nút `Đặt xuống` khỏi `hud.ts`/`hud.css`/`main.ts` → `grep` không còn sót.
+  - (6) Giữ nguyên `parent.postMessage(msg, '*')` trong `bridge.ts` với điều kiện `this.win.parent !== window` có sẵn; không đụng `bridge.ts`.
+- Lỗi hoặc cảnh báo mới: Không (cảnh báo `[THREE_CJS_DEPRECATED]` từ Vitest/Three.js là cảnh báo cũ đã tồn tại trước đó).
+- Chưa kiểm chứng / nhận xét:
+  - Chưa test tự động trên Web Audio thật, vòng lặp `requestAnimationFrame`, raycast/tay ảo 3D và WebView Flutter thực tế (không có jsdom/happy-dom trong `node_modules`); cần kiểm tra thủ công trên thiết bị: xoay dọc cảm ứng, pause/resume app, NV5 chuyển màu xanh→đen, chạm nhãn/3D khi tay bận.
+  - `game/game-music` hiện dùng `PORTRAIT_GATE_QUERY = '(orientation: portrait)'` (không có `pointer: coarse`, comment tại `src/main.ts:776` còn cũ), theo ĐỢT A không sửa source game Âm nhạc → hai game chưa đồng bộ hoàn toàn về điều kiện này.
+  - Ngoài phạm vi (chỉ báo cáo, không sửa): `applyToolToSelected()` tại `state-machine.ts:246` vẫn suy `conductive` từ `sample.id === 'salt' || sample.id === 'base'`.
+- Kết luận: Đạt
+
+## [2026-12-24 13:45] Game Âm nhạc — Chốt đồng bộ `dist` & 2 bản frontend sau khi khôi phục `#rotate/#logo`
+- Phạm vi: `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md` (sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-20261224/music/`).
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `8/8` file test, `40/40` tests PASS; `dist/index.html  93.91 kB │ gzip: 28.42 kB`.
+  - `cp game/game-music/dist/index.html frontend/assets/games/music-rhythm/index.html && cp game/game-music/dist/index.html frontend/web/games/music-rhythm.html && sha256sum ...` — Đạt — cả 3 file khớp `44b081fa205fb298bb11d4fd8fa62260d818e1bbbfdc399a0391ef339c316e89` (93.912 bytes).
+  - `grep -o 'id="rotate"\|id="logo"' game/game-music/dist/index.html` — Đạt — cả `#rotate` và `#logo` đều hiện diện.
+- Yêu cầu → test:
+  - Khôi phục `#rotate/#logo` và đồng bộ hash 3 bản HTML → `sha256sum` + `grep` như trên; `npm test` `40/40` (có `tests/rotationGate.test.ts` 7/7).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng / nhận xét: `PORTRAIT_GATE_QUERY` của `game-music` hiện là `'(orientation: portrait)'` (CSS `@media (orientation: portrait)`), **chưa có `pointer: coarse`** dù comment tại `src/main.ts:776` còn ghi cũ; theo ĐỢT A không sửa source code `game-music`, nên chỉ ghi nhận để xử lý ở đợt riêng nếu cần.
+- Kết luận: Đạt
+
+## [2026-12-24 15:46] Trang chủ Web — Bố cục 2×2 & thứ tự Âm nhạc, Công nghệ, Vật lý, Hóa học
+- Phạm vi: `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub` — Đạt — `No issues found! (ran in 6.4s)`.
+  - `flutter test --no-pub test/widgets/student_portal_games_test.dart test/widgets/student_mobile_games_test.dart` — Đạt — `00:05 +13: All tests passed!`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test: Đảo thứ tự `_portalGames` (Âm nhạc → Công nghệ → Vật lý → Hóa học) và chia 2 cột (`2×2`) trên desktop web mà không overflow → 13/13 tests PASS (gồm 960×800, 320px, dark mode).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Xem giao diện thực tế trên trình duyệt desktop web sau deploy.
+- Kết luận: Đạt
+
+## [2026-12-24 14:43] Cập nhật `RENDER_MIGRATION.md` — Dockerfile, Neon Free, PG 15, Vercel Cache & Starter 512MB
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local.
+- Lệnh đã chạy và kết quả:
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test: Bổ sung xác nhận `Dockerfile` không có `-Dserver.port`, 2 lưu ý Neon Free (Direct/`&prepareThreshold=0` + HikariCP), PG `>= 15` khớp `postgres:15-alpine`, Vercel `--dart-define` + bỏ tick Build Cache, sửa typo `SERVER_TOMCAT_THREADS_MAX=30` & test PDF 1–3 trang → kiểm tra đối chiếu repo + `git diff --check` Đạt.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa thực hiện deploy thực tế lên Render/Vercel.
+- Kết luận: Đạt
+
+## [2026-12-24 11:18] Game Hóa học 3D — Cầm cạnh chai (`side-grasp`) & kiểm thử 2 tay chuyên biệt
+- Phạm vi: `game/shared/three-kit/player/first-person-rig.ts`, `game/game-chemistry/src/{core/chemistry-data.ts,core/state-machine.ts,core/sfx.ts,scene/glassware.ts,scene/tools.ts,scene/fx-particles.ts,main.ts}`, `game/game-chemistry/tests/two-hand-fsm.test.ts`, `frontend/assets/games/{chemistry-lab,tech-lab}/index.html`, `frontend/web/games/{chemistry-lab,tech-lab}.html`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS), `dist/index.html` (`1,020.66 kB │ gzip: 264.95 kB`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `4/4` file test (`15/15` tests PASS, gồm `tests/two-hand-fsm.test.ts` 3/3), `dist/index.html` (`645.91 kB │ gzip: 166.61 kB`).
+  - `sha256sum` — Đạt — `chemistry-lab` khớp (`10b89ce87c16c8f73ca07f5f0d4713c0158c6a040ee1fc48784423d6b1cfe130`), `tech-lab` khớp (`5c7acc67b01d701a884b9d89d124ef188d06ec4a4b1890bd7e70988b22102641`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bảng 6 mẫu (`NaOH pH 12.5`, `soda hồng nhạt #f9a8d4`), giấy quỳ mới mỗi mẫu, rót mẫu ra cốc trước khi nhúng đầu dò pH/dẫn điện, cường độ dẫn điện (`high/low/none`) → `tests/two-hand-fsm.test.ts` (3/3 PASS) & `tests/state-machine.test.ts` (6/6 PASS).
+  - Tư thế cầm cạnh chai (`side-grasp`) cả 2 tay đã được duyệt qua prototype WebGL góc chính & góc nghiêng 45°.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Đo FPS và thử loa Web Audio trực tiếp trên máy thật; chụp lại toàn bộ 3 cỡ màn (`844×390`, `667×375`, `1024×768`) sau khi ghép đầy đủ 3 luồng test 2 tay.
+- Kết luận: Đạt
+
+## [2026-12-24 11:02] Game Hóa học 3D — Chuẩn hóa tỉ lệ mét thật 1:1, `PartLabels`, `InputController`, fix gương tay trái
+- Phạm vi: `game/shared/three-kit/{input.ts,index.ts,player/hand.ts,ui/*}`, `game/game-tech/src/{core/input.ts,ui/*}`, `game/game-chemistry/src/{core/chemistry-data.ts,core/state-machine.ts,scene/*,ui/*,main.ts}`, `game/game-chemistry/tests/state-machine.test.ts`, `frontend/assets/games/{chemistry-lab,tech-lab}/index.html`, `frontend/web/games/{chemistry-lab,tech-lab}.html`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`, WebGL headless Chromium (`844×390`, `667×375`, `1024×768`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS), `dist/index.html` (`1,020.46 kB │ gzip: 264.88 kB`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `3/3` file test (`12/12` tests PASS), `dist/index.html` (`638.64 kB │ gzip: 164.72 kB`).
+  - `sha256sum` — Đạt — `chemistry-lab` khớp (`34e95562047f7c258596b4ee0e883e7762810a70890c7393265e803a16294e1b`), `tech-lab` khớp (`84298c934f4d39dc27c6124d3ae8c7be0e44ff333cb91b510e6cba872a00097e`).
+  - Kiểm tra WebGL qua browser subagent (`844×390`, `667×375`, `1024×768`):
+    - `chemistry-lab.html`: 2 cánh tay tỉ lệ mét thật 1:1 (áo blouse trắng hiện rõ khi nhấc lọ), lọ vừa lòng bàn tay, vòng halo nằm cố định trên mặt bàn, 4 nhãn nét đứt không đè nhau ở `667×375`, ẩn nhãn vật đang cầm, 4 nút góc trên phải + nút `Đặt xuống`, thanh `Quan sát`/`Ngửi`, tường hậu phủ kín. Đã sửa lỗi `.hud-toast` đè lên nút đáp án thứ 3 bằng cách nới `.identify-bar` lên `760px` và chuyển `.hud-toast` xuống phía trên thanh `Quan sát`/`Ngửi`.
+    - `tech-lab.html`: Đui đèn ở tay trái & Đế pin 2×AA ở tay phải đúng chiều giải phẫu, không bị soi gương âm X sau khi sửa `gripSocket.scale.x = -1`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test: `pH` `2.2 / 3.0 / 4.2`, `observe`/`smell` ghi sổ, yêu cầu ≥ 2 bằng chứng → `tests/state-machine.test.ts` (6/6 PASS).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chụp lại `step_10_shot_2.png` sau khi đổi vị trí `.hud-toast` xuống dưới; kiểm tra cảm ứng trực tiếp trên điện thoại thật.
+- Kết luận: Đạt
+
+## [2026-12-24 10:42] Game Hóa học 3D — Bước 1–2: Đối xứng 2 tay, `inspectPosLocal` xa mắt & rửa đầu dò 300ms
+- Phạm vi: `game/shared/three-kit/player/first-person-rig.ts`, `game/game-chemistry/src/scene/{tools.ts,fx-particles.ts,lab-stage.ts}`, `game/game-chemistry/src/main.ts`, `frontend/assets/games/{chemistry-lab,tech-lab}/index.html`, `frontend/web/games/{chemistry-lab,tech-lab}.html`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`, WebGL headless Chromium (`844×390`, `667×375`, `1024×768`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS), `dist/index.html` (`1,020.42 kB │ gzip: 264.87 kB`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `3/3` file test (`11/11` tests PASS), `dist/index.html` (`624.87 kB │ gzip: 160.54 kB`).
+  - `sha256sum` — Đạt — `chemistry-lab` khớp (`922d21ee178f692c6ef83ca2a973d43c7fe5fb9092235f7699da612e3b4c8253`), `tech-lab` khớp (`1a52bf6f6aea74ae6dda659062eb73d07f077debe80300b9541972d01e945bb7`).
+  - Kiểm tra WebGL qua browser subagent (`844×390`, `1024×768` sau lần chỉnh `fitLabFov`) — Đạt — bàn lab, 4 lọ, cốc giữa, dụng cụ, nắp lọ và 2 cánh tay hiển thị trọn vẹn, không che cốc giữa; `tech-lab` bình thường.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Khóa 1 vật mỗi lúc, đối xứng tay trái/phải, xóa input buffer khi bấm vùng trống/`↻`, rửa đầu dò 300ms + giọt nước + chữ `"Đã rửa"`, `inspectPosLocal` xa mắt theo `aspect` → build/test/WebGL Đạt.
+- Lỗi hoặc cảnh báo mới: Điểm thẩm mỹ nhỏ trên `844×390` — pill nhãn nổi `"Chưa rõ nhãn"` ở màn 1/5 sát mép trên cùng khi cầm lọ giữa, và 2 dải đen nhỏ mép ngoài tường hậu do `fitLabFov` mở rộng.
+- Chưa kiểm chứng: Chụp lại `667×375` sau lần chỉnh `fitLabFov` cuối (đã chụp ở lượt trước đó); test chạm cảm ứng trực tiếp trên WebView điện thoại thật.
+- Kết luận: Đạt
+
+## [2026-12-24 10:21] Game Hóa học 3D — Tay cầm vật thể thật (`gripSocket` + `liftToInspect` + `spoutAnchor`)
+- Phạm vi: `game/game-chemistry/src/scene/{lab-stage.ts,glassware.ts,animations.ts}`, `game/game-chemistry/src/main.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `3/3` file test (`11/11` tests PASS), `vite build` sinh `dist/index.html` (`622.67 kB │ gzip: 159.86 kB`).
+  - `sha256sum dist/index.html frontend/assets/games/chemistry-lab/index.html frontend/web/games/chemistry-lab.html` — Đạt — khớp 100% (`81c1722e3491a733ffe6f8c490a2dc34de80de552fe53168b57e6448dcc9810e`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - `pickBottle` gắn thật vào `gripSocket` + pose `'power'` + `liftToInspect('right')`; `releaseHeldBottle` khôi phục đầy đủ `position`/`quaternion`/`scale`; `pourHeldBottle` rót từ `spoutAnchor` với khoảng hở miệng cốc; `actionEpoch` hủy ngang khi bấm `↻ Làm lại`; `camera.near = 0.05` & `fov = 52°` loại trừ `heldBottle`/tay khỏi raycast → typecheck/build/test Đạt.
+- Lỗi hoặc cảnh báo mới: Cảnh báo nhỏ `THREE_CJS_DEPRECATED` từ `node_modules` trong test Vitest (không ảnh hưởng build).
+- Chưa kiểm chứng: Thao tác cầm/rót 3D thực tế trên màn hình cảm ứng `844×390` và WebView mobile.
+- Kết luận: Đạt
+
+## [2026-12-24 10:09] Đóng gói `game/shared/three-kit` & tích hợp 2 cánh tay IK + IBL vào Game Hóa học 3D
+- Phạm vi: `game/shared/three-kit/*`, `game/game-tech/src/{core,player}/*`, `game/game-tech/{tsconfig.json,vite.config.ts}`, `game/game-chemistry/{tsconfig.json,vite.config.ts,src/main.ts,src/scene/lab-stage.ts,tests/three-kit.test.ts}`, `frontend/assets/games/{chemistry-lab,tech-lab}/index.html`, `frontend/web/games/{chemistry-lab,tech-lab}.html`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS, gồm `tests/ik.test.ts` 4/4), `dist/index.html` (`1,020.09 kB │ gzip: 264.80 kB`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `3/3` file test (`11/11` tests PASS, gồm `tests/three-kit.test.ts` 3/3), `dist/index.html` (`621.58 kB │ gzip: 159.46 kB`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Đóng gói `tween.ts`, `quality-manager.ts`, `merge-by-material.ts`, `player/{ik,hand-poses,hand,arm,first-person-rig}.ts` vào `game/shared/three-kit/` và re-export tương thích ngược ở `game-tech` → cả `game-tech` (35/35) và `game-chemistry` (11/11) PASS.
+  - Tích hợp 2 cánh tay IK tay áo blouse trắng (`#e8edf5`), `RoomEnvironment` IBL và `QualityManager` vào `game-chemistry` → build và test Đạt.
+- Lỗi hoặc cảnh báo mới: Cảnh báo nhỏ `THREE_CJS_DEPRECATED` từ `node_modules` trong test Vitest (không ảnh hưởng kết quả build).
+- Chưa kiểm chứng: Hình ảnh 2 cánh tay, cảm ứng kéo xoay và FPS thực tế trên WebView mobile / iframe trình duyệt.
+- Kết luận: Đạt
+
+## [2026-12-24 09:55] Game Hóa học 3D — Full Flutter test suite & `.gitignore`
+- Phạm vi: `game/game-chemistry/.gitignore`, `QA.md`.
+- Môi trường: Linux local, Flutter (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && flutter test --no-pub` — Đạt — `01:45 +466: All tests passed!` (xác nhận không có regression từ `tech_lab_game_view.dart` và `student_portal_games_section.dart`).
+- Yêu cầu → test: Chạy full test suite Tầng 3 và chặn commit nhầm `node_modules/` symlink → 466/466 tests PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chạy `npm install` độc lập trong `game/game-chemistry` ở môi trường có mạng để sinh `package-lock.json`.
+- Kết luận: Đạt
+
+## [2026-12-24 09:31] Game Hóa học 3D — Xây dựng `game/game-chemistry` & tích hợp `TechLabGameView`
+- Phạm vi: `game/game-chemistry/*` (TypeScript + Three.js `0.187.0` + Lucide + Vite + Vitest, dùng chung `game/shared/tactile-ui`), `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `frontend/lib/tech_lab_game_view.dart`, `frontend/lib/features/student/screens/student_chemistry_game_screen.dart`, `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `frontend/pubspec.yaml`, `frontend/test/widgets/student_chemistry_game_test.dart`, `QA.md`.
+- Môi trường: Linux local, Vite `8.4.2`, Vitest `5.1.2`, Flutter (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `2/2` file test (`8/8` tests PASS), `vite build` sinh `dist/index.html` (`592.20 kB │ gzip: 150.94 kB`).
+  - `sha256sum dist/index.html frontend/assets/games/chemistry-lab/index.html frontend/web/games/chemistry-lab.html` — Đạt — khớp 100% (`71dcd5d2b9090bde3d6668472dd595f63b800c434fa05062941985028b415a21`).
+  - `flutter analyze --no-pub` — Đạt — `No issues found! (ran in 17.6s)`.
+  - `flutter test --no-pub test/widgets/student_chemistry_game_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart` — Đạt — `01:13 +14: All tests passed!`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bảo toàn 6 mẫu chất gốc + 3 phép thử dạng dụng cụ 3D Diegetic + 3 phản ứng rót/đèn cồn (bọt khí CO₂, trung hòa đổi màu, kết tủa xanh Cu(OH)₂) → `tests/state-machine.test.ts` (5/5 PASS).
+  - Gửi `lessonComplete` (`gameCode: 'chemistry'`, `score`, `maxScore`, `durationSeconds`) qua `FlutterBridge` + `GameResult` + `window.parent.postMessage` → `tests/bridge.test.ts` (3/3 PASS).
+  - Tái sử dụng `TechLabGameView` giữ nguyên `Key('student_chemistry_3d_webview')` và title `'Phòng thí nghiệm 3D'` → 14/14 widget tests PASS.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Trải nghiệm cảm ứng 3D, Web Audio và FPS thực tế trên thiết bị WebView mobile / iframe trình duyệt.
+- Kết luận: Đạt
+
+## [2026-12-24 09:08] Game Âm nhạc — Chuyển `#logo` intro lên lúc mở game / vừa xoay ngang xong
+- Phạm vi: `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.91 kB │ gzip: 28.42 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`44b081fa205fb298bb11d4fd8fa62260d818e1bbbfdc399a0391ef339c316e89`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Mở game ở ngang (hoặc vừa xoay từ dọc sang ngang) → chạy `#logo` intro 1 lần trước khi vào `#menu-overlay`; bấm `#btn-start` / `#btn-preview` vào thẳng đếm nhịp (`skipLogo = true`) → kiểm tra `tsc`, Vitest `40/40` Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Trải nghiệm thực tế lúc xoay ngang → intro → menu trên thiết bị di động.
+- Kết luận: Đạt
+
+## [2026-12-24 09:02] Game Âm nhạc — Đồng bộ giao diện màn xoay ngang màu trắng giống `game-tech`
+- Phạm vi: `game/game-music/src/ui/hud.css`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS), `vite build` sinh `dist/index.html` (`93.43 kB │ gzip: 28.28 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`41a5bc5e33ed64b2c68f58afd4f25153cac4339cf962bc5f042e542da6c1ab88`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Đổi nền `#rotate` sang `rgba(12, 16, 24, 0.94)` và đổi toàn bộ chữ/viền/icon `.phone` từ `#ffefc4` sang màu trắng `#f4f6fa` giống `game-tech` → kiểm tra build & đồng bộ bundle Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động.
+- Kết luận: Đạt
+
+## [2026-12-24 09:00] Game Âm nhạc — Sửa thông báo xoay ngang tự hiện lại khi xoay dọc (giống `game-tech`)
+- Phạm vi: `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.34 kB │ gzip: 28.26 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`7c34a0ca365b7ae06ad7927645bc80997a9e61db133d00c9679dac69fc31b042`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Xoay ngang → ẩn thông báo; xoay dọc lại ở bất kỳ trạng thái nào (`menu`, `paused`, `summary`...) → thông báo tự hiện lại như `game-tech` → bỏ `:not(.off)` khỏi `@media (orientation: portrait)` và đồng bộ `rotateEl.classList.toggle('off', !blocked && !this.launching)`; kiểm tra build & `rotationGate.test.ts` Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Xoay ngang/dọc lặp lại trên điện thoại thật.
+- Kết luận: Đạt
+
+## [2026-12-24 08:50] Game Âm nhạc — Nốt chữ nhật 3 màu, nền phủ kín tai thỏ & xử lý `exit` trên Flutter
+- Phạm vi: `game/game-music/src/core/types.ts`, `game/game-music/src/core/bridge.ts`, `game/game-music/src/render/rhythm-canvas-renderer.ts`, `game/game-music/tests/noteColors.test.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/lib/features/student/screens/student_music_rhythm_game_screen.dart`, `frontend/test/features/student/student_music_rhythm_game_test.dart`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS: gồm `noteColors.test.ts` 3/3 và `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.39 kB │ gzip: 28.27 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`3b133794e9c98d4b6e5d2c3a5952a1d4cb623d290ecfa72141d173867023ef18`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 7.1s)`.
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart` — Đạt — `00:01 +4: All tests passed!` (gồm case mới xử lý message `exit`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Nốt chữ nhật góc vuông, màu ngẫu nhiên `#3ea8ff`/`#ff4d6d`/`#a86bff`, hai nốt liền nhau không trùng và giữ màu suốt bài → `tests/noteColors.test.ts` (3/3 Đạt).
+  - Cổng xoay ngang `(orientation: portrait)` → `tests/rotationGate.test.ts` (7/7 Đạt).
+  - Nền `#menu-bg` phủ kín mọi tỷ lệ + chừa `env(safe-area-inset-*)` trên `#menu-stage` → build Đạt; hiển thị trên thiết bị tai thỏ thật chưa kiểm chứng.
+  - Flutter xử lý message `exit` đóng màn hình game → `student_music_rhythm_game_test.dart` (4/4 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động tai thỏ / trình duyệt thật.
+- Kết luận: Đạt
+
+## [2026-12-24 08:45] Game Âm nhạc — Cổng xoay ngang `orientation: portrait` & Trang chủ nằm ngang `844×390` ("Đêm Đèn Trên Vịnh")
+- Phạm vi: `game/game-music/src/core/orientation.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `game/game-music/tests/rotationGate.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`92.28 kB │ gzip: 27.92 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`8a43d0314d7652d831a4a3fb46fb1d5254ce670ad99ca847b375c2cefae5252b`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 10.1s)`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Cổng xoay ngang `@media (orientation: portrait)` với thông báo `"Hãy xoay ngang điện thoại để thực hành tốt nhất"` giống `game-tech` → `tests/rotationGate.test.ts` (7/7 Đạt).
+  - Trang chủ nằm ngang `844×390` 3 cột (chọn 5 bài SGK, sân khấu chơi thử tự chạy `#menu-demo` 6 phím Piano + đèn trời, tuỳ chỉnh Chậm/Phím chờ bạn/Nhãn/Căn độ trễ) → kiểm tra `tsc`, Vitest, `vite build` Đạt.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt thật; `flutter test` chưa chạy lại ở lượt này (không có thay đổi file `.dart`).
+- Kết luận: Đạt
+
+## [2026-12-23 15:14] Game Âm nhạc — Bỏ màn xoay khi đã ngang, AudioContext trong cú chạm, chốt nốt giữ lúc tạm dừng, retry bỏ logo
+- Phạm vi: `game/game-music/src/main.ts`, `game/game-music/src/core/judge.ts`, `game/game-music/tests/rotationGate.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-music-20261223/`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `8/8` file test, `40/40` tests PASS (1 lần đầu test `perfect` sai mốc `8000ms` làm nốt pending thứ 2 trượt thật; đã đổi sang `5500ms` rồi chạy lại xanh).
+  - `npm run build` — Đạt — `dist/index.html  83.01 kB │ gzip: 25.14 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `873017f626191084c946c75719908474945b68e322c2bef6f1bf6e5b4cd45439`.
+  - `git diff --check` — Đạt (exit code 0); `git status --short` chỉ chứa các file trong phạm vi đã duyệt.
+- Yêu cầu → test:
+  - (1) Đã nằm ngang thì bỏ màn xoay, vào thẳng logo → `startGame` chỉ bật `#rotate` + `gateWait(1600)` khi `isPortraitGateActive()`, còn lại thêm `.off` và đi thẳng vào `#logo`; kiểm chứng câu lệnh điều kiện trong `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`), hiệu ứng trực quan chưa có test DOM.
+  - (2) Tạo/resume AudioContext ngay trong cú chạm trước mọi `await` → `this.synth.prepareForGesture()` ở dòng đầu `startGame()` (trước `tryLockLandscape()` và `await this.synth.unlock()`); `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`) dùng `FakeWebAudioContext` giả lập Web Audio (external dependency), xác nhận 1 ctx được tạo và `resume()` được gọi đồng bộ, gọi lặp không tạo/resume thừa, đồng thời kiểm tra vị trí gọi đứng trước `await` đầu tiên trong `startGame`.
+  - (3) Tạm dừng khi đang giữ nốt: `RhythmJudge.completeHeldNotesOnPause(songMs)` chốt `holding → hit` ngay trong `pauseGame()`, `activePointerId = undefined`, chỉ `applyJudgment` một lần (`perfect` nếu head perfect và `ratio >= 0.85`, ngược lại `good`); `updateHolds`/`collectAutoMisses`/`handlePointerUp` sau tiếp tục bỏ qua nốt đã `hit` → `tests/rotationGate.test.ts` (2 test mới) kiểm tra `notes[0].state`, `activePointerId`, `holdProgress`, `score` (70/100), `goodCount`/`perfectCount`, `missCount`, tính lặp không cộng điểm hai lần, và nốt `pending` thật sự trượt mới tính miss.
+  - (4) “Chơi lại” bỏ logo → `startGame(mode, skipLogo = false)`, `btn-retry` gọi `startGame(this.playMode, true)`; kiểm chứng trong `tests/rotationGate.test.ts` (`tạo/resume AudioContext đồng bộ...`).
+- Lỗi hoặc cảnh báo mới: Không (các `console.warn` khi thiết bị từ chối khóa xoay/AudioContext vẫn có chủ đích).
+- Chưa kiểm chứng: Hiệu ứng xoay/logo và chạm giữ nốt trên điện thoại/tablet thật; Web Audio thật (dùng fake trong unit test).
+- Kết luận: Đạt
+
+## [2026-12-23 14:59] Game Âm nhạc — Cổng xoay ngang cảm ứng, hiệu ứng xoay/logo, đồng hồ & âm thanh dừng cùng nhau
+- Phạm vi: `game/game-music/index.html`, `src/ui/hud.css`, `src/main.ts`, `src/audio/SynthEngine.ts`, `src/core/orientation.ts` (mới), `tests/rotationGate.test.ts` (mới), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi; 2 lỗi đầu `TS2339` thiếu `ScreenOrientation.lock` và `TS2322` state `'launching'` đã sửa xong).
+  - `npm test` — Đạt — `8/8` file test, `37/37` tests PASS (2 lần đầu sai số học trong test `advanceGateWait`, đã sửa mốc thời gian rồi chạy lại xanh).
+  - `npm run build` — Đạt — `dist/index.html  82.07 kB │ gzip: 24.92 kB`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — cả 3 file khớp `dcb01ce5f27ccaca6c4dc0390883c39081c1f4b904d95b0e0a34110c91a13ca0`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Dùng `(orientation: portrait) and (pointer: coarse)` ở cả CSS (`@media ... #rotate:not(.off)`) và JS (`matchMedia(PORTRAIT_GATE_QUERY)`), cửa sổ máy tính hẹp dọc (`pointer: fine`) không bị chặn → `tests/rotationGate.test.ts` (`dùng đúng media query...`, `chỉ tạm dừng khi đang đếm nhịp/đang chơi...`).
+  - Đang dọc lúc mở game thì chưa bắt đầu đếm nhịp → `gateWait` dùng `advanceGateWait`, đứng chờ khi cổng chặn; `startGame` chỉ gọi `beginPlay()` (`clock.start(-countInMs)`) sau khi hết hiệu ứng → `tests/rotationGate.test.ts` (`đồng hồ hiệu ứng đứng chờ khi đang dọc...`).
+  - Hiệu ứng theo mẫu được cung cấp: lớp `#rotate` (điện thoại xoay 0→-90°, tiêu đề “Hãy xoay ngang điện thoại”, dòng “Nếu màn hình không xoay, hãy tắt khóa xoay”), `#logo` (mark phóng to rồi nhạt), thử `requestFullscreen` + `screen.orientation.lock('landscape')` và `unlock` khi thoát, tôn trọng `prefers-reduced-motion` → kiểm chứng bằng code/build; chưa có test canvas/DOM tự động.
+  - Tạm dừng: `AudioClock.pause()` + `SynthEngine.suspend()` (`ctx.suspend()`) dừng cùng nhau; tiếp tục: `seekTo(resumeAt - countInMs)` + `ctx.resume()` + `clock.resume()`, không auto-miss do thời gian dừng → `tests/rotationGate.test.ts` (`tạm dừng: đồng hồ bài đóng băng cùng AudioContext; tiếp tục không auto-miss do thời gian dừng`) dùng `FakeAudioContext` giả lập Web Audio (external dependency), xác nhận 10s bị dọc không tạo miss và miss thật vẫn xảy ra sau +260ms.
+- Lỗi hoặc cảnh báo mới: Không (trong quá trình phát triển có `console.warn` khi thiết bị từ chối khóa xoay/fullscreen — có chủ đích, không nuốt lỗi im lặng).
+- Chưa kiểm chứng: Hiệu ứng xoay/logo trực quan trên điện thoại/tablet cảm ứng thật; `requestFullscreen`/`screen.orientation.lock` trên iOS và WebView Android (có fallback lớp nhắc xoay).
+- Kết luận: Đạt
+
+## [2026-12-23 14:36] Game Âm nhạc — Màu nốt theo số làn của chart, giữ màu gốc lúc giữ nốt, tăng tương phản trên bàn phím sáng
+- Phạm vi: `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/tests/noteColors.test.ts` (mới), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `7/7` file test, `33/33` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.88 kB │ gzip: 23.40 kB`.
+  - `cp dist/index.html frontend/assets/games/music-rhythm/index.html && cp dist/index.html frontend/web/games/music-rhythm.html && sha256sum ...` — Đạt — cả 3 file khớp `8372c12c5ea5b80206b588f85ef0c21479f71d5031433eaeefd4e6c7cd25da7d`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chart 1 làn: nốt đầu ô nhịp (`beat % timeSignature[0] === 0`) cam `#FFB454`, còn lại xanh `#4FE0C0` (mọi nhịp, không còn giới hạn 3/4) → `tests/noteColors.test.ts` (`chart 1 làn: nốt đầu ô nhịp màu cam...`); số nốt cam thực tế màn 1 `8/16`, màn 2 `6/11`, màn 3 `6/16`, màn 4 `5/12`.
+  - Chart 2 làn: màu theo làn (làn 0 xanh, làn 1 cam), không phụ thuộc ô nhịp → `tests/noteColors.test.ts` (`chart 2 làn: màu theo làn...`); màn 5 `7/14` cam.
+  - Giữ nốt: giữ nguyên `baseColor` (bỏ `COLOR_HOLD_JADE`), hạt phát sáng cũng theo `baseColor`, làm nổi bằng viền trắng dày hơn + đổ bóng `COLOR_MOON` → kiểm chứng bằng code/build; chưa có test canvas tự động.
+  - Nốt cam nổi rõ trên vùng bàn phím phát sáng vàng: thêm viền tối `COLOR_NOTE_RIM = #141A3C` vẽ trước thân nốt → `tests/noteColors.test.ts` (`nốt cam nổi rõ nhờ viền tối...`): cam vs nền tối pha vàng `7.20:1 ≥ 3:1`, viền tối vs phím trắng `16.58:1 ≥ 4.5:1`, viền tối vs cam `9.58:1`, vs xanh `10.26:1`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thực tế trên trình duyệt/thiết bị thật (độ nổi của viền tối và viền sáng khi giữ nốt).
+- Kết luận: Đạt
+
+## [2026-12-23 14:15] Frontend — Cập nhật test fallback bảng điểm theo behavior lưới mặc định đã duyệt
+- Phạm vi: `frontend/test/widgets/student_marks_fallback_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter/Dart SDK, chạy test widget local.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && dart format --output=none --set-exit-if-changed test/widgets/student_marks_fallback_test.dart` — Đạt (`Formatted 1 file (0 changed)`; lần đầu `1 changed` do xuống dòng `testWidgets`, đã chỉnh lại formatting rồi chạy lại).
+  - `flutter analyze` — Đạt (`No issues found! (ran in 7.3s)`).
+  - `flutter test test/widgets/student_marks_fallback_test.dart` — Đạt — `+4 -0`, `All tests passed!`.
+  - `flutter test <7 file student marks/dashboard>` — Đạt — `+68 -0`, `All tests passed!` (các file: `student_marks_fallback_test.dart`, `student_marks_honor_test.dart`, `student_marks_truth_test.dart`, `student_marks_typography_test.dart`, `student_dashboard_nav_test.dart`, `student_tabs_consistency_test.dart`, `student_adaptive_dashboard_test.dart`).
+- Yêu cầu → test:
+  - Chưa có học bạ thật thì giữ lưới “Sổ điểm điện tử” với dữ liệu rỗng + thông báo nhỏ thay vì empty state cũ → `không có học bạ thật thì giữ lưới sổ điểm với dữ liệu rỗng, không mock` (`textContaining('Chưa có dữ liệu học bạ')`, `textContaining('Điểm trung bình')` findsWidgets, `'Toán học'` findsNothing, không dùng dữ liệu mock).
+  - Lỗi request vẫn giữ `AppCardErrorWithRetry`, demo vẫn nạp học bạ mô phỏng, drawer không lộ GVCN giả → 3 test còn lại trong file đều PASS.
+- Lỗi hoặc cảnh báo mới: Không (chỉ có warning `HttpClient` vốn có của `flutter_test` khi chạy suite, không phải lỗi mới).
+- Chưa kiểm chứng: Chạy trên thiết bị thật / bản build release.
+- Kết luận: Đạt
+
+## [2026-12-23 14:08] Game Âm nhạc — Nốt miss biến mất đúng lúc, test nốt giữ bấm trễ +500ms ở 0.5x, copy build sang Flutter/web
+- Phạm vi: `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/tests/judge.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi; 1 lần đầu lỗi `TS2345` do truyền `ChartDefinition[]` vào `compileChart`, đã sửa `.flatMap(...)` rồi chạy lại xanh).
+  - `npm test` — Đạt — `6/6` file test, `30/30` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.74 kB │ gzip: 23.34 kB`.
+  - `cp dist/index.html frontend/assets/games/music-rhythm/index.html && cp dist/index.html frontend/web/games/music-rhythm.html && sha256sum ...` — Đạt — cả 3 file khớp `bb75efd31def384995d6d4ad6fd8d055c97d0c619242d870e7ff17f78cb4f023`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chế độ thường: nốt bị tính miss tại +260ms biến mất ngay → bỏ vẽ `note.state === 'missed'` trong `RhythmCanvasRenderer` (kiểm chứng bằng code/build; chưa có test canvas tự động).
+  - Bấm trễ +500ms rồi giữ tới hết nốt giữ ngắn nhất ở 0.5x (`2857.1ms`, màn 4/5) phải pass → `tests/judge.test.ts` (`chế độ chậm 0.5x: bấm trễ 500ms rồi giữ đến hết nốt giữ ngắn nhất phải pass`): `good`, `missCount=0`, `combo=1`; tỉ lệ giữ từ lúc bấm `0.825 ≥ 0.7` nên **không đổi** ngưỡng 70% của toàn nốt.
+  - Thả sớm trước 70% phần còn lại thì trượt → `tests/judge.test.ts` (`chế độ chậm 0.5x: bấm trễ 500ms rồi thả dưới 70% phần đã giữ thì trượt`).
+  - Build đồng bộ sang app Flutter/web → `sha256sum` 3 file khớp nhau.
+- Lỗi hoặc cảnh báo mới: Không (lần chạy đầu `TS2345` trong test mới đã sửa và xác nhận xanh ở lần chạy lại).
+- Chưa kiểm chứng: Hiệu ứng biến mất/sáng trực quan trên trình duyệt hoặc thiết bị thật; chạy app Flutter/web tích hợp bản HTML mới.
+- Kết luận: Đạt
+
+## [2026-12-23 14:02] Game Âm nhạc — Chế độ chậm 0.5x cửa sổ 150/500ms, nốt trượt tới mép dưới bàn phím, bàn phím sáng khi còn bấm được
+- Phạm vi: `game/game-music/src/core/judge.ts`, `src/render/projection.ts`, `src/render/RhythmCanvasRenderer.ts`, `src/main.ts`, `tests/judge.test.ts`, `tests/chartSchema.test.ts`, `tests/projection.test.ts`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt (`tsc --noEmit` 0 lỗi).
+  - `npm test` — Đạt — `6/6` file test, `28/28` tests PASS.
+  - `npm run build` — Đạt — `dist/index.html  76.79 kB │ gzip: 23.37 kB`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Mức thường giữ `100/150/260`, chậm 0.5x `100/150/500`, `MISS_LATE = HIT_LATE` → `tests/judge.test.ts` (`mức thường giữ 150/260, chế độ chậm 0.5x dùng 150/500...`, `chế độ chậm: nốt bấm được tới đúng +500ms rồi mới tính trượt`, `bấm sớm -150ms...`).
+  - Nốt trượt xuống bàn phím, mép dưới đúng lúc +500ms → `KEYBOARD_BOTTOM_PROGRESS = 1 + 500/2000 = 1.25`, `buildHighwayConfig` chọn `hitY`/`keyboardHeight` khớp `project(1.25).y = height - 6`, `endProgress = 1.28` → `tests/projection.test.ts` (`mép dưới bàn phím khớp đúng lúc nốt chậm 0.5x trễ 500ms`).
+  - Bàn phím sáng lên khi có nốt còn trong cửa sổ bấm → `drawPianoKeyboard` nhận `hitWindows`/`visualTimeMs`, vẽ nền phát sáng + viền vàng (kiểm chứng bằng code/build; chưa có test canvas tự động).
+  - Mọi chart ở 0.5x không có 2 nốt cùng làn cách < 650ms (min thực tế 789.5ms ở màn 3) → `tests/chartSchema.test.ts` (`chế độ chậm 0.5x: mọi chart có 2 nốt cùng làn cách nhau >= 650ms`).
+- Lỗi hoặc cảnh báo mới: Không (1 lần test `projection.test.ts` sai tham số `timeToProgress` trong test mới, đã sửa đúng `timeToProgress(0, 500, 2000)` rồi chạy lại toàn bộ QA xanh).
+- Chưa kiểm chứng: Hiệu ứng sáng trực quan trên trình duyệt/thiết bị thật; bản build `dist/index.html` chưa copy sang `frontend/assets/games/music-rhythm/index.html` và `frontend/web/games/music-rhythm.html` (ngoài phạm vi duyệt).
+- Kết luận: Đạt
+
+## [2026-12-23 13:13] Game Âm nhạc — Nới cửa sổ chấm cho trẻ + ưu tiên nốt sớm nhất, bỏ vùng chết auto-miss
+- Phạm vi: `game/game-music/src/core/judge.ts`, `game/game-music/tests/judge.test.ts`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt — `tsc --noEmit` 0 lỗi.
+  - `npm test` — Đạt — `6/6` file test, `23/23` tests PASS (`judge.test.ts` 6 tests).
+  - `npm run build` — Đạt — `dist/index.html  76.12 kB │ gzip: 23.10 kB`.
+  - `git status --short` — Đạt — chỉ 2 file mã nguồn/test nằm trong phạm vi duyệt (`dist/` bị ignore).
+- Yêu cầu → test:
+  - Giữ chấm trượt theo thời gian, slow 0.5x không đổi cửa sổ ms thực → không đổi `AudioClock`/`compileChart`, kiểm chứng bằng đọc code.
+  - Tách cửa sổ `PERFECT=100`, `HIT_EARLY=150`, `HIT_LATE=260`, `MISS_LATE=HIT_LATE=260` → `tests/judge.test.ts` (biên ±100 / -150 / +260 / -151 / +261).
+  - Ưu tiên nốt pending sớm nhất trong cửa sổ (rule A) → test `nốt dày 300ms: bấm trễ nốt trước ưu tiên nốt sớm nhất, không ăn nhầm nốt sau`.
+  - Không có vùng chết tại biên `HIT_LATE`/`MISS_LATE` → test `không có vùng chết tại biên HIT_LATE / MISS_LATE`.
+  - Bấm sớm vẫn tính → test `bấm sớm vẫn được tính và quá HIT_EARLY thì không khớp`.
+  - `HIT_LATE(260) < 357ms` (khoảng cách nốt liên tiếp nhỏ nhất trong `charts/levels.json`) → assert trong test biên.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Cảm giác bấm trên thiết bị thật/loa Bluetooth chưa calibration; bản build `dist/index.html` **chưa** được sao chép sang `frontend/assets/games/music-rhythm/index.html` và `frontend/web/games/music-rhythm.html` (ngoài phạm vi duyệt, hash vẫn là bản cũ `b7ec21f1...`).
+- Kết luận: Đạt
+
+## [2026-12-23 11:25] Bổ sung `SERVER_TOMCAT_THREADS_MAX` và lệnh kiểm tra lịch sử Git key GCP vào `RENDER_MIGRATION.md`
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local (Tầng 1 — Docs-only).
+- Lệnh đã chạy và kết quả:
+  - `git diff --check` — Đạt (exit code 0, không lỗi khoảng trắng/encoding).
+- Yêu cầu → test:
+  - Bổ sung `git log --all --full-history -- "*qa-project*.json"` vào Pha 1.2 và `SERVER_TOMCAT_THREADS_MAX=30` (gói 512MB) vào Pha 3.3 → kiểm tra nội dung và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi deploy thực tế lên Render.
+- Kết luận: Đạt
+
+## [2026-12-23 11:23] Cập nhật `RENDER_MIGRATION.md` theo 7 điểm phản biện kỹ thuật
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local (Tầng 1 — Docs-only).
+- Lệnh đã chạy và kết quả:
+  - `git diff --check` — Đạt (exit code 0, không lỗi khoảng trắng/encoding).
+- Yêu cầu → test:
+  - Bổ sung 7 điểm kỹ thuật (SSL Internal vs External, restore `pg_dump --no-owner --no-acl` vào DB trắng, đưa xoay/xóa key GCP lên Pha 1.2, phân tầng `JAVA_TOOL_OPTIONS` 512MB vs 2GB, cảnh báo Render Postgres Free 30 ngày, cảnh báo `/api/public/plans` có query DB, ghi chú `server.port=8081` & `SERVER_PORT=10000`) → kiểm tra nội dung và `git diff --check`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi deploy thực tế lên Render/Neon.
+- Kết luận: Đạt
+
+## [2026-12-23 11:19] Game Âm nhạc — Nâng cấp tính năng học Piano (`game-piano.html`) & Thêm `RENDER_MIGRATION.md`
+- Phạm vi: `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/src/audio/SynthEngine.ts`, `game/game-music/src/main.ts`, `game/game-music/index.html`, `game/game-music/tests/projection.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`20/20` tests PASS, thêm test `pitchToKeyIndex`/`keyToNormalizedRange`), `vite build` sinh `dist/index.html` (`76.12 kB │ gzip: 23.10 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`b7ec21f18231f3bd73f6029493ff6061fbf73addf4821b324ad0e1c97b9a6416`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 12.1s)`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bàn phím Piano 6 phím (`Đô–La`) + ánh xạ `pitchToKeyIndex`/`keyToNormalizedRange` → `tests/projection.test.ts` (5/5 Đạt).
+  - Bản vá tương phản `.combo-pill` & `.icon-btn` đã có sẵn trong `hud.css`, được kiểm tra lại qua build singlefile.
+  - Sao chép `RENDER_MIGRATION.md` vào root repo → `git diff --check` Đạt (Docs-only).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế và cảm giác phím chờ bạn trên thiết bị/trình duyệt thật; `flutter test` chưa chạy lại ở lượt này (không có thay đổi file `.dart`).
+- Kết luận: Đạt
+
+## [2026-12-23 11:04] Game Âm nhạc — Vá tương phản màu HUD (`.combo-pill` & fallback nút)
+- Phạm vi: `game/game-music/src/ui/hud.css`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS), `vite build` sinh `dist/index.html` (`72.29 kB │ gzip: 21.79 kB`).
+  - `sha256sum game/game-music/dist/index.html frontend/assets/games/music-rhythm/index.html frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`69686c1d88d277b1f0aba78aa762869b53859619403fab0d609126bf4ede46de`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Sửa `.combo-pill` từ nền `#FFEFC4` / chữ `#fff` sang nền kính mờ `rgba(255, 239, 196, 0.16)` / viền `rgba(255, 239, 196, 0.45)` / chữ `#FFEFC4`, cùng fallback `.btn`/`.btn-primary`/`.icon-btn`/`.toggle-chip` → kiểm tra build & đồng bộ bundle Đạt; kiểm tra hiển thị trực tiếp trên thiết bị/trình duyệt chưa chạy.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt; Flutter regression tests không chạy lại ở lượt này vì chỉ đổi CSS bên trong bundle JS/HTML (đã PASS `16/16` và `flutter analyze` sạch ở lượt trước).
+- Kết luận: Đạt
+
+## [2026-12-23 11:08] Thêm tài liệu hướng dẫn chuyển Cloudflare sang Render (`RENDER_MIGRATION.md`)
+- Phạm vi: `RENDER_MIGRATION.md`, `QA.md`.
+- Môi trường: Linux local.
+- Lệnh đã chạy và kết quả:
+  - `cp .../render_migration_runbook.md RENDER_MIGRATION.md && git diff --check` — Đạt (exit code 0, không có lỗi khoảng trắng).
+- Yêu cầu → test:
+  - Lưu runbook chuyển backend sang Render vào repo → kiểm tra file tồn tại và `git diff --check` sạch (Tầng 1 Docs-only).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Thực thi thực tế trên Render Dashboard (tài liệu hướng dẫn vận hành).
+- Kết luận: Đạt
+
+## [2026-12-23 11:01] Game Âm nhạc — Giao diện "Đêm Đèn Trên Vịnh"
+- Phạm vi: `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/src/ui/hud.css`, `game/game-music/index.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS: `projection`, `comboLayerMixer`, `bridge`, `chartSchema`, `calibration`, `judge`), `vite build` sinh `dist/index.html` (`72.21 kB │ gzip: 21.79 kB`).
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart` — Đạt — `25:02 +16: All tests passed!`.
+  - `git diff --check` — Đạt (exit code 0, không output).
+- Yêu cầu → test:
+  - Phối cảnh highway 2.5D giữ nguyên hợp đồng `project()` khi nâng `horizonY` lên `0.24 * safeH` → `tests/projection.test.ts` (4/4 Đạt).
+  - Giao diện nền đêm, đảo đá vôi, trăng `#FFEFC4`, nốt xanh ngọc `#4FE0C0` / vàng cam `#FFB454`, đèn trời & panel kính mờ giữ nguyên cơ chế chấm điểm, âm thanh, bridge → `tests/judge.test.ts`, `tests/calibration.test.ts`, `tests/comboLayerMixer.test.ts`, `tests/chartSchema.test.ts`, `tests/bridge.test.ts` (15/15 Đạt) + Flutter regression tests (16/16 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt (chỉ kiểm tra qua build singlefile và unit/widget tests).
+- Kết luận: Đạt
+
+## [2026-12-23 09:19] Game Âm nhạc Gõ nhịp (`game/game-music`) & Tích hợp Flutter/Web/CI
+- Phạm vi: `game/game-music/*` (Vite/TypeScript/Vitest singlefile), `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `frontend/lib/features/student/screens/student_music_rhythm_game_screen.dart`, `frontend/lib/core/services/game_progress_service.dart`, `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `frontend/pubspec.yaml`, `.github/workflows/deploy.yml`, `frontend/test/features/student/student_music_rhythm_game_test.dart`, `frontend/test/widgets/student_mobile_games_test.dart`, `frontend/test/widgets/student_portal_games_test.dart`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `5/5` file test (`15/15` tests PASS: `chartSchema`, `judge`, `calibration`, `comboLayerMixer`, `bridge`), `vite build` sinh `dist/index.html` (`51.32 kB │ gzip: 15.55 kB`).
+  - `flutter analyze --no-pub` (toàn bộ `frontend/`) — Đạt — `Analyzing frontend... No issues found! (ran in 6.4s)`.
+  - `flutter test --no-pub test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/features/student/student_music_rhythm_game_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — `00:31 +59: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - 5 màn SGK Âm nhạc (nốt đen 60 BPM, nốt trắng giữ dài 2 phách + dấu lặng, móc đơn, nhịp 3/4 phách mạnh, 2 làn đa điểm) & chế độ chậm `0.5x` giữ nguyên cao độ → `tests/chartSchema.test.ts` (5/5 Đạt).
+  - Cửa sổ chấm `±80ms` (Hoàn hảo) / `±150ms` (Tốt), không thua cuộc khi trượt, giữ nốt dài `>= 70%`, tính `avgOffsetMs` → `tests/judge.test.ts` (3/3 Đạt).
+  - Căn độ trễ 8 nhịp loại outlier & clamp `[-300, 450] ms` → `tests/calibration.test.ts` (3/3 Đạt).
+  - Âm nhạc 3 lớp theo combo (trống, bass, hòa âm) → `tests/comboLayerMixer.test.ts` (2/2 Đạt).
+  - Cầu nối `FlutterBridge` + `window.parent.postMessage`, rung `HapticFeedback`, nộp điểm `submitRhythmAttempt` & hiển thị đủ 4 thẻ game trên Mobile + Desktop Dialog → `tests/bridge.test.ts` (2/2 Đạt), `student_music_rhythm_game_test.dart`, `student_mobile_games_test.dart`, `student_portal_games_test.dart` (59/59 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa test thực tế âm thanh Web Audio API, độ trễ tai nghe Bluetooth/Silent Switch iOS và cảm ứng 2 ngón trên iPhone/Android/Safari thật (chỉ kiểm chứng bằng unit test & FakeWebViewPlatform). Backend endpoint chuyên sâu `POST /api/games/rhythm/attempts` đang dùng stub + lưu điểm qua `/api/student/games/scores`.
+- Kết luận: Đạt (sẵn sàng kiểm thử thực tế trên thiết bị iOS/Android/Web)
+
+## [2026-12-23 10:08] Game Âm nhạc — Highway 2.5D, 2 nút Trái/Phải Tactile3D & Khóa xoay ngang
+- Phạm vi: `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `game/game-music/src/render/projection.ts`, `game/game-music/src/render/RhythmCanvasRenderer.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `game/game-music/tests/projection.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `6/6` file test (`19/19` tests PASS, gồm `projection.test.ts` 4/4), `vite build` sinh `dist/index.html` (`69.13 kB │ gzip: 20.69 kB`).
+  - `flutter analyze --no-pub lib/features/student/widgets/games/music_rhythm_game_view.dart` — Đạt — `No issues found! (ran in 6.9s)`.
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart` — Đạt — `00:06 +16: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Helper `project(laneNormalizedX, progress)` phi tuyến (`k = 1.85`), thu hẹp chân trời, mở rộng vạch gõ, `curveOffset`, `timeToProgress`, `hitTestSide` → `tests/projection.test.ts` (4/4 Đạt).
+  - Nâng cấp `RhythmCanvasRenderer` sang phối cảnh Highway 2.5D (nốt thường/dài hình thang 4 điểm, viền neon + glow, sương mù chân trời, hạt vỡ giữ nốt dài), giữ nguyên `AudioClock` và `RhythmJudge` → `npm test && npm run build` (Đạt).
+  - 2 nút đối xứng Trái/Phải (`Tactile3D`), multi-touch `pointerId`, bàn phím `A/←/F` & `D/→/J`, khóa xoay ngang `landscapeLeft/landscapeRight` + `immersiveSticky` → `music_rhythm_game_view.dart` + `flutter test` (16/16 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực quan trên trình duyệt/thiết bị thật để kiểm tra hiệu năng 60fps của Highway 2.5D, đa chạm 2 ngón cùng lúc trên màn hình cảm ứng thật và khóa xoay ngang trên iOS/Android thật.
+- Kết luận: Đạt
+
+## [2026-12-23 09:46] Hệ thống nút nổi 2 cạnh 3D (`Tactile3D`) cho `game-tech` & `game-music`
+- Phạm vi: `game/shared/tactile-ui/tactile-ui.css`, `game/shared/tactile-ui/tactile-ui.ts`, `game/shared/tactile-ui/tactile-sandbox.html`, `game/game-tech/src/audio/Sfx.ts`, `game/game-tech/src/ui/Hud.ts`, `game/game-tech/src/ui/hud.css`, `game/game-tech/tests/tactileUi.test.ts`, `game/game-music/src/audio/SynthEngine.ts`, `game/game-music/index.html`, `game/game-music/src/main.ts`, `game/game-music/src/ui/hud.css`, `frontend/assets/games/tech-lab/index.html`, `frontend/web/games/tech-lab.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node `v22.23.1`, npm `10.9.8`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-tech/`) — Đạt — `tsc --noEmit` 0 lỗi, `12/12` file test (`35/35` tests PASS, gồm `tactileUi.test.ts` 3/3), `vite build` sinh `dist/index.html` (`1,018.58 kB │ gzip: 264.42 kB`).
+  - `npm run typecheck && npm test && npm run build` (tại `game/game-music/`) — Đạt — `tsc --noEmit` 0 lỗi, `5/5` file test (`15/15` tests PASS), `vite build` sinh `dist/index.html` (`60.98 kB │ gzip: 18.15 kB`).
+  - `flutter test --no-pub test/widgets/student_mobile_games_test.dart test/widgets/student_portal_games_test.dart test/features/student/student_music_rhythm_game_test.dart` — Đạt — `00:05 +16: All tests passed!`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - `initTactileButtons` idempotent, bọc `.t3d-base` + `.t3d-face`, giữ listener click, `getTactileFace` bảo toàn DOM động → `tactileUi.test.ts` (Đạt).
+  - Pointer Events (`pointerdown` -> `.is-pressed`, `pointerup` -> `.is-bouncing` + 7 hạt `.t3d-spark`, `pointercancel` / `lostpointercapture` dọn sạch, `:disabled` bỏ qua) → `tactileUi.test.ts` (Đạt).
+  - Tích hợp đồng bộ `Sfx` (`game-tech`) và `SynthEngine` (`game-music`), build singlefile HTML cho Flutter Web & Mobile không hồi quy → build + 16/16 Flutter tests (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa mở trực quan `tactile-sandbox.html` và 2 game trên trình duyệt/thiết bị thật để kiểm tra thị giác 2 cạnh 3D, độ nảy và âm thanh click thực tế.
+- Kết luận: Đạt
+
+## [2026-12-23 09:32] Đổi icon thẻ game Thử thách Vật lý tránh trùng với Hóa học
+- Phạm vi: `frontend/lib/features/student/widgets/games/student_portal_games_section.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/student/widgets/games/student_portal_games_section.dart` — Đạt — `Analyzing student_portal_games_section.dart... No issues found! (ran in 5.8s)`.
+  - `git diff --check` — Đạt (không output).
+- Yêu cầu → test:
+  - Đổi icon `Thử thách Vật lý` (*Cứu Bóng Đèn*) từ `Icons.science_outlined` sang `Icons.lightbulb_outlined` để phân biệt với `Thử thách Hóa học` → kiểm tra trực tiếp mã nguồn + `flutter analyze` (Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Chưa chạy lại widget test/hiển thị thực tế trên trình duyệt.
+- Kết luận: Đạt
+
 ## [2026-12-22 16:22] Kéo dài khung ngày mặc định WebChristmasSnowOverlay đến hết 31/03/2027
 - Phạm vi: `frontend/lib/core/widgets/web_christmas_snow_overlay.dart`, `frontend/test/widgets/web_christmas_snow_overlay_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter`, chạy tại `Project-GD/frontend`.

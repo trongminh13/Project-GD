@@ -1,5 +1,6 @@
 import 'package:ashadeep/features/student/screens/student_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_chemistry_game_screen.dart';
+import 'package:ashadeep/features/student/screens/student_music_rhythm_game_screen.dart';
 import 'package:ashadeep/features/student/screens/student_tech_lab_game_screen.dart';
 import 'package:ashadeep/features/student/widgets/games/student_portal_games_section.dart';
 import 'package:ashadeep/features/student/widgets/tabs/student_home_tab.dart';
@@ -106,7 +107,8 @@ void main() {
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
     expect(find.text('Thử thách Hóa học'), findsOneWidget);
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(3));
+    expect(find.text('Âm nhạc — Gõ nhịp'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(4));
 
     await scrollToAndTapGame(
       tester,
@@ -141,6 +143,25 @@ void main() {
     expect(find.byType(StudentTechLabGameScreen), findsOneWidget);
     expect(lastLoadedWebViewAsset, 'assets/games/tech-lab/index.html');
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('mobile mở màn hình Âm nhạc — Gõ nhịp', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+
+    await scrollToAndTapGame(
+      tester,
+      const Key('student_portal_game_music_rhythm_cover'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StudentMusicRhythmGameScreen), findsOneWidget);
+    expect(lastLoadedWebViewAsset, 'assets/games/music-rhythm/index.html');
+    expect(find.text('Âm nhạc — Gõ nhịp'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
@@ -216,6 +237,7 @@ void main() {
     expect(find.text('Trò chơi học tập'), findsOneWidget);
     expect(find.text('Thử thách Vật lý'), findsOneWidget);
     expect(find.text('Phòng thực hành Công nghệ'), findsOneWidget);
-    expect(find.text('Chơi ngay'), findsNWidgets(3));
+    expect(find.text('Âm nhạc — Gõ nhịp'), findsOneWidget);
+    expect(find.text('Chơi ngay'), findsNWidgets(4));
   });
 }

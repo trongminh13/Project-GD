@@ -1,0 +1,60 @@
+:root {
+  /* Brand & semantic (Project-GD/design.md) */
+  --color-brand: #2457c5;
+  --color-brand-strong: #1b4299;
+  --color-brand-soft: #e4ecfb;
+  --color-brand-tint: #f2f6fd;
+
+  /* Phối cảnh phòng thí nghiệm sáng + bề mặt HUD */
+  --color-background: #e6edf8;
+  --color-surface: #f5f8fe;
+  --color-surface-raised: #fbfcff;
+  --color-surface-muted: #e1e9f7;
+  --color-surface-scrim: rgba(22, 34, 61, 0.48);
+
+  /* Mực & viền */
+  --color-ink: #16223d;
+  --color-ink-muted: #455574;
+  --color-ink-on-brand: #fbfcff;
+  --color-border: #c3d2ea;
+  --color-border-strong: #96afdd;
+  --color-focus: #2457c5;
+
+  /* Trạng thái */
+  --color-success: #0f7b56;
+  --color-success-soft: #e2f4ec;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fff3dd;
+  --color-danger: #b42318;
+  --color-danger-soft: #fceaea;
+  --color-info-soft: #e4ecfb;
+
+  /* Toast stack (3 màu không lặp liên tiếp, theo mẫu đã duyệt) */
+  --color-toast-1: #c4294a;
+  --color-toast-2: #1c66c4;
+  --color-toast-3: #7436c2;
+  --color-toast-ink: #fbfcff;
+  --color-toast-bar: #fbfcff;
+
+  /* Bóng & bề mặt */
+  --shadow-panel: 0 8px 24px rgba(22, 34, 61, 0.12);
+  --shadow-card: 0 20px 48px rgba(22, 34, 61, 0.2);
+
+  /* Chữ */
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Noto Sans', Ubuntu, Cantarell, sans-serif;
+
+  /* Thang spacing 4px, radius 16, motion */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 16px;
+  --radius-pill: 999px;
+  --dur-micro: 120ms;
+  --dur-short: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

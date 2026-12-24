@@ -3,7 +3,7 @@ import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:ashadeep/core/widgets/app_section_header.dart';
+import 'package:ashadeep/features/student/widgets/app_section_header.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';

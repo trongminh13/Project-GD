@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/features/student/widgets/student_segmented_tab_bar.dart';
 
 /// Bộ chọn Học kỳ (Học kỳ I, Học kỳ II, Cả năm)
 class MarksSemesterSelector extends StatelessWidget {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getGrabEuler, INSPECT_EULER } from '../src/player/FirstPersonRig';
-import { solveTwoBoneIK } from '../src/player/IK';
+import { getGrabEuler, INSPECT_EULER } from '../src/player/first-person-rig';
+import { solveTwoBoneIK } from '../src/player/ik';
 
 describe('solveTwoBoneIK', () => {
   it('reaches a target within arm span accurately', () => {

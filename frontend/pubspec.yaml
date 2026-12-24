@@ -94,8 +94,10 @@ flutter:
     - assets/branding/
     - assets/intro/splash/
     - assets/games/chemistry-mystery.html
+    - assets/games/chemistry-lab/index.html
     - assets/games/THREE-LICENSE.txt
     - assets/games/tech-lab/index.html
+    - assets/games/music-rhythm/index.html
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

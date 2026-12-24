@@ -4,7 +4,7 @@ import 'package:ashadeep/features/student/screens/student_dashboard_screen.dart'
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/features/student/widgets/mascot/primary_animal_identity_card.dart';
-import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/features/student/widgets/student_segmented_tab_bar.dart';
 
 void main() {
   setUp(() {
