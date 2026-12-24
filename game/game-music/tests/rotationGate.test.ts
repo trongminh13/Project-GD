@@ -90,19 +90,19 @@ const holdChart: ChartDefinition = {
   ],
 };
 
-describe('Cổng xoay màn hình (orientation: portrait) and (pointer: coarse)', () => {
-  it('dùng đúng media query và chỉ chặn thiết bị cảm ứng cầm dọc', () => {
-    expect(PORTRAIT_GATE_QUERY).toBe('(orientation: portrait) and (pointer: coarse)');
+describe('Cổng xoay màn hình (orientation: portrait)', () => {
+  it('dùng đúng media query và chặn khi màn hình ở hướng dọc giống game-tech', () => {
+    expect(PORTRAIT_GATE_QUERY).toBe('(orientation: portrait)');
     expect(isPortraitGateActive(true, true)).toBe(true);
-    expect(isPortraitGateActive(true, false)).toBe(false); // cửa sổ máy tính hẹp dọc
-    expect(isPortraitGateActive(false, true)).toBe(false); // điện thoại cầm ngang
+    expect(isPortraitGateActive(true, false)).toBe(true);
+    expect(isPortraitGateActive(false, true)).toBe(false);
     expect(isPortraitGateActive(false, false)).toBe(false);
   });
 
   it('chỉ tạm dừng khi đang đếm nhịp/đang chơi và cổng xoay đang chặn', () => {
     expect(shouldPauseForPortrait(true, true, 'playing')).toBe(true);
     expect(shouldPauseForPortrait(true, true, 'countin')).toBe(true);
-    expect(shouldPauseForPortrait(true, false, 'playing')).toBe(false);
+    expect(shouldPauseForPortrait(true, false, 'playing')).toBe(true);
     expect(shouldPauseForPortrait(false, true, 'playing')).toBe(false);
     expect(shouldPauseForPortrait(true, true, 'menu')).toBe(false);
     expect(shouldPauseForPortrait(true, true, 'paused')).toBe(false);

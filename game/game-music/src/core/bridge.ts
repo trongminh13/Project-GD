@@ -5,6 +5,7 @@ export type OutMessage =
   | { type: 'haptic'; level: HapticLevel }
   | { type: 'attemptComplete'; payload: AttemptSummary }
   | { type: 'lessonComplete'; kit: string; score: number; accuracy: number; maxCombo: number }
+  | { type: 'exit' }
   | { type: 'error'; message: string };
 
 export type InCommand =

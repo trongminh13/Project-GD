@@ -161,5 +161,53 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       },
     );
+
+    testWidgets(
+      'xử lý message exit từ cầu nối để đóng màn hình game',
+      (tester) async {
+        installFakeWebViewPlatform();
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        tester.view.physicalSize = const Size(844, 390);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const StudentMusicRhythmGameScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text('Mở game'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Mở game'));
+        await tester.pumpAndSettle();
+        expect(find.byType(StudentMusicRhythmGameScreen), findsOneWidget);
+
+        final gameView = tester.widget<MusicRhythmGameView>(
+          find.byType(MusicRhythmGameView),
+        );
+        gameView.onEvent?.call({'type': 'exit'});
+        await tester.pumpAndSettle();
+
+        expect(find.byType(StudentMusicRhythmGameScreen), findsNothing);
+        expect(find.text('Mở game'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 }

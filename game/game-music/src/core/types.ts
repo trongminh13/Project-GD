@@ -52,6 +52,8 @@ export interface RuntimeNote extends ChartNote {
   holdStartedMs?: number;
   /** Tiến độ giữ nốt [0..1] */
   holdProgress: number;
+  /** Màu hiển thị cố định của nốt trong suốt bài (#3ea8ff | #ff4d6d | #a86bff) */
+  color?: string;
 }
 
 export interface JudgeResult {

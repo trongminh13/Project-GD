@@ -21,7 +21,19 @@ import {
 } from './core/orientation';
 import type { ChartDefinition, PlayMode } from './core/types';
 import { MascotController } from './mascot/mascot-controller';
-import { RhythmCanvasRenderer } from './render/rhythm-canvas-renderer';
+import { PIANO_BLACK_KEY_INDICES, PIANO_KEY_LABELS, pitchToKeyIndex } from './render/projection';
+import { assignNoteColors, RhythmCanvasRenderer } from './render/rhythm-canvas-renderer';
+
+const MENU_CARD_COLORS = ['#c4294a', '#1c66c4', '#7436c2'] as const;
+const DEMO_COLORS = ['#3ea8ff', '#ff4d6d', '#a86bff'] as const;
+
+interface DemoLantern {
+  key: number;
+  x: number;
+  y: number;
+  life: number;
+  color: string;
+}
 
 const levels = rawLevels as ChartDefinition[];
 
@@ -43,6 +55,8 @@ class MusicRhythmApp {
   private state: 'menu' | 'launching' | 'countin' | 'playing' | 'paused' | 'calibrating' | 'summary' = 'menu';
   private launching = false;
   private launchRun = 0;
+  private hasPlayedEntryIntro = false;
+  private entryIntroRunning = false;
   private portraitQuery: MediaQueryList | null =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia(PORTRAIT_GATE_QUERY)
@@ -73,6 +87,30 @@ class MusicRhythmApp {
   private btnWaitToggle = document.getElementById('btn-wait-toggle')!;
   private btnLabelMode = document.getElementById('btn-label-mode')!;
   private btnMute = document.getElementById('btn-mute')!;
+  private menuStageEl = document.getElementById('menu-stage')!;
+  private menuToastEl = document.getElementById('menu-toast')!;
+  private menuBgCanvas = document.getElementById('menu-bg') as HTMLCanvasElement;
+  private menuDemoCanvas = document.getElementById('menu-demo') as HTMLCanvasElement;
+  private menuBgCtx: CanvasRenderingContext2D | null = null;
+  private menuDemoCtx: CanvasRenderingContext2D | null = null;
+  private menuBgW = 844;
+  private menuBgH = 390;
+  private menuClockSec = 0;
+  private menuPrevCardColor = '';
+  private menuToastTimer: number | null = null;
+  private menuDemoTints: string[] = [];
+  private menuDemoLanterns: DemoLantern[] = [];
+  private readonly menuDots = Array.from({ length: 90 }, (_, i) => ({
+    x: (i * 0.618) % 1,
+    y: ((i * 0.755) % 1) * 0.42,
+    p: i,
+  }));
+  private readonly menuLamps = Array.from({ length: 14 }, (_, i) => ({
+    x: (i * 0.618 + 0.1) % 1,
+    y: (i * 0.37) % 1,
+    v: 0.015 + (i % 5) * 0.005,
+    s: 4 + (i % 4),
+  }));
   private lanePadsEl = document.getElementById('lane-pads')!;
   private padLeft = document.getElementById('pad-left') as HTMLButtonElement;
   private padRight = document.getElementById('pad-right') as HTMLButtonElement;
@@ -97,11 +135,14 @@ class MusicRhythmApp {
     this.calValEl.textContent = String(this.calibrationOffsetMs);
     this.loadPreferences();
     this.renderer.setNoteLabelMode(this.noteLabelMode);
+    this.initMenuVisuals();
     this.renderLevelList();
     initTactileButtons(document.body, {
       getAudioContext: () => this.synth.getAudioContext(),
       isMuted: () => this.synth.isMuted(),
     });
+    this.fitMenuStage();
+    this.syncSlowButtonUi();
     this.syncWaitButtonUi();
     this.syncLabelModeButtonUi();
     this.bindEvents(canvas);
@@ -110,6 +151,7 @@ class MusicRhythmApp {
 
     window.addEventListener('resize', () => {
       this.renderer.resize();
+      this.fitMenuStage();
       this.handleOrientationChange();
     });
     this.portraitQuery?.addEventListener('change', this.handleOrientationChange);
@@ -121,6 +163,7 @@ class MusicRhythmApp {
 
     this.lastFrameMs = performance.now();
     this.loop(this.lastFrameMs);
+    void this.playEntryIntroOnce();
   }
 
   private updateButtonFaceText(el: HTMLElement, text: string): void {
@@ -165,18 +208,279 @@ class MusicRhythmApp {
     }
   }
 
+  private syncSlowButtonUi(): void {
+    this.btnSlowToggle.setAttribute('aria-pressed', String(this.slowMode));
+  }
+
   private syncWaitButtonUi(): void {
-    this.btnWaitToggle.classList.toggle('on', this.waitMode);
-    this.btnWaitToggle.setAttribute('data-variant', this.waitMode ? 'success' : 'neutral');
+    this.btnWaitToggle.setAttribute('aria-pressed', String(this.waitMode));
   }
 
   private syncLabelModeButtonUi(): void {
     const map: Record<'finger' | 'beat' | 'none', string> = {
-      finger: '🔢 Nhãn: Ngón tay',
-      beat: '🔢 Nhãn: Số phách',
-      none: '🔢 Nhãn: Tên nốt',
+      finger: 'Ngón tay',
+      beat: 'Số phách',
+      none: 'Ẩn',
     };
-    this.updateButtonFaceText(this.btnLabelMode, map[this.noteLabelMode]);
+    const labEl = document.getElementById('lab');
+    if (labEl) labEl.textContent = map[this.noteLabelMode];
+  }
+
+  private showMenuToast(msg: string): void {
+    this.menuToastEl.textContent = msg;
+    this.menuToastEl.classList.add('on');
+    if (this.menuToastTimer !== null) window.clearTimeout(this.menuToastTimer);
+    this.menuToastTimer = window.setTimeout(() => {
+      this.menuToastEl.classList.remove('on');
+      this.menuToastTimer = null;
+    }, 2600);
+  }
+
+  private readSafeInsets(): { top: number; right: number; bottom: number; left: number } {
+    const cs = window.getComputedStyle(document.documentElement);
+    const num = (prop: string) => parseFloat(cs.getPropertyValue(prop)) || 0;
+    return {
+      top: num('--sat'),
+      right: num('--sar'),
+      bottom: num('--sab'),
+      left: num('--sal'),
+    };
+  }
+
+  private resizeMenuBg(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    this.menuBgW = w;
+    this.menuBgH = h;
+    this.menuBgCanvas.width = Math.round(w * dpr);
+    this.menuBgCanvas.height = Math.round(h * dpr);
+    const bgCtx = this.menuBgCanvas.getContext('2d');
+    if (bgCtx) {
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.menuBgCtx = bgCtx;
+    }
+  }
+
+  private fitMenuStage(): void {
+    this.resizeMenuBg();
+    const insets = this.readSafeInsets();
+    const w = Math.max(320, window.innerWidth - insets.left - insets.right);
+    const h = Math.max(240, window.innerHeight - insets.top - insets.bottom);
+    const scale = Math.min(w / 844, h / 390);
+    const offsetX = (insets.left - insets.right) * 0.5;
+    const offsetY = (insets.top - insets.bottom) * 0.5;
+    this.menuStageEl.style.transform = `translate(calc(-50% + ${offsetX.toFixed(1)}px), calc(-50% + ${offsetY.toFixed(1)}px)) scale(${scale.toFixed(4)})`;
+  }
+
+  private reshapeMenuCard(el: HTMLElement): void {
+    const p = () => `${Math.round(Math.random() * 7)}px`;
+    const q = () => `calc(100% - ${p()})`;
+    el.style.clipPath = `polygon(${p()} ${p()},${q()} ${p()},${q()} ${q()},${p()} ${q()})`;
+  }
+
+  private dressMenuCard(el: HTMLElement): void {
+    let color = MENU_CARD_COLORS[0] as string;
+    do {
+      color = MENU_CARD_COLORS[Math.floor(Math.random() * MENU_CARD_COLORS.length)];
+    } while (color === this.menuPrevCardColor);
+    this.menuPrevCardColor = color;
+    const width = Math.round(192 + Math.random() * 20);
+    const height = Math.round(50 + Math.random() * 7);
+    el.style.background = color;
+    el.style.width = `${width}px`;
+    el.style.height = `${height}px`;
+    this.reshapeMenuCard(el);
+    el.addEventListener('click', () => {
+      this.reshapeMenuCard(el);
+      if (el.classList.contains('lv')) {
+        el.parentElement?.querySelectorAll('.pop').forEach((x) => x.classList.remove('pop'));
+        el.classList.add('pop');
+      } else if (!el.hasAttribute('aria-pressed')) {
+        el.classList.add('pop');
+        window.setTimeout(() => el.classList.remove('pop'), 700);
+      }
+    });
+  }
+
+  private initMenuVisuals(): void {
+    this.resizeMenuBg();
+    const demoCtx = this.menuDemoCanvas.getContext('2d');
+    if (demoCtx) {
+      demoCtx.scale(2, 2);
+      this.menuDemoCtx = demoCtx;
+    }
+    this.menuPrevCardColor = '';
+    document.querySelectorAll<HTMLElement>('#menu-right .opt').forEach((opt) => {
+      this.dressMenuCard(opt);
+    });
+  }
+
+  private drawMenuLantern(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    s: number,
+    color: string
+  ): void {
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.6, y + s);
+    ctx.bezierCurveTo(x - s * 1.3, y - s * 1.3, x + s * 1.3, y - s * 1.3, x + s * 0.6, y + s);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  private renderMenuVisuals(nowMs: number, dtSec: number): void {
+    const tSec = nowMs / 1000;
+    const bg = this.menuBgCtx;
+    if (bg) {
+      const bw = this.menuBgW;
+      const bh = this.menuBgH;
+      const horizon = bh * 0.43;
+      const grad = bg.createLinearGradient(0, 0, 0, bh);
+      grad.addColorStop(0, '#081028');
+      grad.addColorStop(0.42, '#4a3d77');
+      grad.addColorStop(0.43, '#1c2a5e');
+      grad.addColorStop(1, '#060d22');
+      bg.fillStyle = grad;
+      bg.fillRect(0, 0, bw, bh);
+
+      bg.fillStyle = '#fff';
+      for (const d of this.menuDots) {
+        bg.globalAlpha = 0.4 + 0.4 * Math.sin(tSec + d.p);
+        bg.fillRect(d.x * bw, d.y * bh, 1.4, 1.4);
+      }
+      bg.globalAlpha = 1;
+
+      bg.fillStyle = '#1a1f4a';
+      const isles: Array<[number, number, number]> = [
+        [0.04, 0.11, 0.19],
+        [0.22, 0.07, 0.11],
+        [0.77, 0.07, 0.10],
+        [0.92, 0.12, 0.22],
+      ];
+      for (const [fx, fw, fh] of isles) {
+        const x = fx * bw;
+        const w = fw * Math.max(bw, 600);
+        const h = fh * bh;
+        bg.beginPath();
+        bg.moveTo(x - w, horizon);
+        bg.bezierCurveTo(x - w * 0.6, horizon - h, x - w * 0.3, horizon - h, x, horizon - h * 0.8);
+        bg.bezierCurveTo(x + w * 0.3, horizon - h * 1.15, x + w * 0.6, horizon - h * 0.5, x + w, horizon);
+        bg.fill();
+      }
+
+      for (const l of this.menuLamps) {
+        l.y -= l.v * dtSec;
+        if (l.y < -0.05) l.y = 1.05;
+        this.drawMenuLantern(
+          bg,
+          l.x * bw + Math.sin(tSec * 0.7 + l.s * 3) * 8,
+          l.y * bh,
+          l.s,
+          '#ffb454'
+        );
+      }
+    }
+
+    const demo = this.menuDemoCtx;
+    if (!demo) return;
+    const chart = this.currentChart;
+    const speedMult = this.slowMode ? 0.5 : 1;
+    const secPerBeat = 60 / (chart.bpm * speedMult);
+    this.menuClockSec += dtSec;
+
+    demo.clearRect(0, 0, 336, 236);
+    const hitY = 178;
+    const keyW = 52;
+    const x0 = 12;
+    const fallSpeed = (62 / secPerBeat) * 0.9;
+
+    demo.strokeStyle = '#ffffff1c';
+    demo.lineWidth = 1;
+    for (let i = 0; i <= 6; i++) {
+      demo.beginPath();
+      demo.moveTo(x0 + i * keyW, 0);
+      demo.lineTo(x0 + i * keyW, hitY);
+      demo.stroke();
+    }
+
+    const seq = chart.notes.length > 0 ? chart.notes : [{ pitch: 'C4', duration: 1 }];
+    const nowBeat = Math.floor(this.menuClockSec / secPerBeat);
+    let pressed = -1;
+    for (let k = nowBeat - 1; k < nowBeat + 6; k++) {
+      if (k < 0) continue;
+      const n = seq[k % seq.length];
+      const keyIdx = pitchToKeyIndex(n.pitch);
+      const y = hitY - ((k + 1) * secPerBeat - this.menuClockSec) * fallSpeed;
+      while (this.menuDemoTints.length <= k) {
+        let c = DEMO_COLORS[0] as string;
+        do {
+          c = DEMO_COLORS[Math.floor(Math.random() * DEMO_COLORS.length)];
+        } while (c === this.menuDemoTints[this.menuDemoTints.length - 1]);
+        this.menuDemoTints.push(c);
+      }
+      const color = this.menuDemoTints[k];
+      if (y < hitY) {
+        if (y > -4) {
+          demo.fillStyle = color;
+          demo.shadowColor = color;
+          demo.shadowBlur = 12;
+          demo.fillRect(x0 + keyIdx * keyW + 5, y - 44, keyW - 10, 44);
+          demo.shadowBlur = 0;
+        }
+      } else if (y - hitY < fallSpeed * 0.22) {
+        pressed = keyIdx;
+        if (!this.menuDemoLanterns.some((u) => u.key === k)) {
+          this.menuDemoLanterns.push({
+            key: k,
+            x: x0 + keyIdx * keyW + keyW * 0.5,
+            y: hitY,
+            life: 1,
+            color,
+          });
+        }
+      }
+    }
+
+    for (let i = 0; i < 6; i++) {
+      demo.fillStyle = i === pressed ? '#ffe59a' : '#f1f0fa';
+      demo.beginPath();
+      if (typeof demo.roundRect === 'function') {
+        demo.roundRect(x0 + i * keyW + 1.5, hitY + 3 + (i === pressed ? 3 : 0), keyW - 3, 50, [2, 2, 9, 9]);
+      } else {
+        demo.rect(x0 + i * keyW + 1.5, hitY + 3 + (i === pressed ? 3 : 0), keyW - 3, 50);
+      }
+      demo.fill();
+
+      demo.fillStyle = '#252b55';
+      demo.textAlign = 'center';
+      demo.textBaseline = 'alphabetic';
+      demo.font = '800 12px system-ui, -apple-system, sans-serif';
+      demo.fillText(PIANO_KEY_LABELS[i], x0 + i * keyW + keyW * 0.5, hitY + 46);
+    }
+
+    demo.fillStyle = '#141a3c';
+    for (const i of PIANO_BLACK_KEY_INDICES) {
+      demo.fillRect(x0 + i * keyW - 12, hitY + 3, 24, 25);
+    }
+
+    demo.fillStyle = '#ffefc4';
+    demo.fillRect(x0 - 4, hitY - 1.5, keyW * 6 + 8, 3);
+
+    this.menuDemoLanterns = this.menuDemoLanterns.filter((u) => {
+      u.life -= dtSec * 0.7;
+      return u.life > 0;
+    });
+    for (const u of this.menuDemoLanterns) {
+      u.y -= 55 * dtSec;
+      demo.globalAlpha = u.life;
+      this.drawMenuLantern(demo, u.x, u.y, 8, u.color);
+      demo.globalAlpha = 1;
+    }
   }
 
   private get currentChart(): ChartDefinition {
@@ -190,19 +494,37 @@ class MusicRhythmApp {
   private renderLevelList(): void {
     const listEl = document.getElementById('level-list')!;
     listEl.innerHTML = '';
+    this.menuPrevCardColor = '';
     levels.forEach((lvl, idx) => {
       const btn = document.createElement('button');
-      btn.className = `level-card ${idx === this.selectedLevelIndex ? 'active' : ''}`;
-      btn.innerHTML = `<strong>${lvl.title}</strong><span>${lvl.subtitle}</span>`;
+      btn.type = 'button';
+      btn.className = idx === this.selectedLevelIndex ? 'lv pop' : 'lv';
+      btn.setAttribute('aria-pressed', String(idx === this.selectedLevelIndex));
+      this.dressMenuCard(btn);
+      btn.innerHTML = `<span class="n">${idx + 1}</span><span><b>${lvl.title}</b><small>${lvl.subtitle}</small></span>`;
       btn.addEventListener('click', () => {
         this.selectedLevelIndex = idx;
-        this.renderLevelList();
+        this.menuClockSec = 0;
+        this.menuDemoLanterns = [];
+        listEl.querySelectorAll<HTMLButtonElement>('.lv').forEach((x, j) => {
+          x.setAttribute('aria-pressed', String(j === idx));
+          x.classList.toggle('pop', j === idx);
+        });
       });
       listEl.appendChild(btn);
     });
   }
 
   private bindEvents(canvas: HTMLCanvasElement): void {
+    document.getElementById('btn-back')!.addEventListener('click', () => {
+      this.bridge.send({ type: 'exit' });
+      this.showMenuToast('Đang quay lại màn hình chính...');
+    });
+    document.getElementById('btn-help')!.addEventListener('click', () => {
+      this.showMenuToast(
+        'Trên iPhone, hãy gạt mở công tắc chuông để nghe tiếng đàn. Tắt tiếng vẫn chơi được nhờ đèn nhịp.'
+      );
+    });
     document.getElementById('btn-start')!.addEventListener('click', () => {
       void this.startGame(this.slowMode ? 'slow' : 'normal');
     });
@@ -211,8 +533,7 @@ class MusicRhythmApp {
     });
     this.btnSlowToggle.addEventListener('click', () => {
       this.slowMode = !this.slowMode;
-      this.btnSlowToggle.classList.toggle('on', this.slowMode);
-      this.btnSlowToggle.setAttribute('data-variant', this.slowMode ? 'primary' : 'neutral');
+      this.syncSlowButtonUi();
     });
     this.btnWaitToggle.addEventListener('click', () => {
       this.waitMode = !this.waitMode;
@@ -460,9 +781,10 @@ class MusicRhythmApp {
     const blocked = this.isPortraitGateActive();
     if (shouldPauseForPortrait(blocked, blocked, this.state)) {
       this.pauseGame();
-      this.rotateEl.classList.remove('off');
-    } else if (!blocked && !this.launching) {
-      this.rotateEl.classList.add('off');
+    }
+    this.rotateEl.classList.toggle('off', !blocked && !this.launching);
+    if (!blocked && !this.hasPlayedEntryIntro && !this.entryIntroRunning) {
+      void this.playEntryIntroOnce();
     }
   };
 
@@ -526,7 +848,34 @@ class MusicRhythmApp {
     this.unlockLandscape();
   }
 
-  private async startGame(mode: PlayMode, skipLogo = false): Promise<void> {
+  private async playLogoIntro(run: number): Promise<boolean> {
+    this.logoEl.classList.add('on');
+    await this.gateWait(100, run);
+    if (run !== this.launchRun) return false;
+    this.logoEl.classList.add('in');
+    await this.gateWait(1900, run);
+    if (run !== this.launchRun) return false;
+    this.logoEl.classList.replace('in', 'out');
+    await this.gateWait(1700, run);
+    if (run !== this.launchRun) return false;
+    this.logoEl.classList.remove('on', 'in', 'out');
+    await this.gateWait(450, run);
+    return run === this.launchRun;
+  }
+
+  private async playEntryIntroOnce(): Promise<void> {
+    if (this.hasPlayedEntryIntro || this.entryIntroRunning) return;
+    if (this.isPortraitGateActive()) return;
+    this.entryIntroRunning = true;
+    const run = ++this.launchRun;
+    const completed = await this.playLogoIntro(run);
+    this.entryIntroRunning = false;
+    if (completed) {
+      this.hasPlayedEntryIntro = true;
+    }
+  }
+
+  private async startGame(mode: PlayMode, skipLogo = true): Promise<void> {
     // Tạo/resume AudioContext đồng bộ ngay trong cú chạm, TRƯỚC mọi await
     this.synth.prepareForGesture();
     // Gọi ngay trong user gesture để trình duyệt cho phép khóa xoay
@@ -553,20 +902,10 @@ class MusicRhythmApp {
     }
     this.rotateEl.classList.add('off');
 
-    // 2. Logo hiện rồi nhạt dần; "Chơi lại" trong cùng phiên thì bỏ qua logo
+    // 2. Logo hiện rồi nhạt dần (chỉ chạy nếu được yêu cầu tường minh; mặc định đã chạy lúc vào game)
     if (!skipLogo) {
-      this.logoEl.classList.add('on');
-      await this.gateWait(100, run);
-      if (run !== this.launchRun) return;
-      this.logoEl.classList.add('in');
-      await this.gateWait(1900, run);
-      if (run !== this.launchRun) return;
-      this.logoEl.classList.replace('in', 'out');
-      await this.gateWait(1700, run);
-      if (run !== this.launchRun) return;
-      this.logoEl.classList.remove('on', 'in', 'out');
-      await this.gateWait(450, run);
-      if (run !== this.launchRun) return;
+      const ok = await this.playLogoIntro(run);
+      if (!ok) return;
     }
 
     this.launching = false;
@@ -580,6 +919,7 @@ class MusicRhythmApp {
 
     this.playMode = mode;
     const compiled = compileChart(this.currentChart, this.speedMultiplier);
+    assignNoteColors(compiled);
     this.judge = new RhythmJudge(compiled, this.speedMultiplier);
     this.synth.updateComboLayers(0, 0);
     this.renderer.clearEffects();
@@ -633,6 +973,7 @@ class MusicRhythmApp {
   private openMenu(): void {
     this.cancelLaunch();
     this.unlockLandscape();
+    this.rotateEl.classList.remove('off');
     this.clock?.pause();
     this.state = 'menu';
     this.clearAllLaneInputs();
@@ -786,6 +1127,10 @@ class MusicRhythmApp {
     const chart = this.currentChart;
     const msPerBeat = msPerBeatOf(chart, this.speedMultiplier);
     let countInLabel: string | null = null;
+
+    if (this.state === 'menu') {
+      this.renderMenuVisuals(nowMs, dtSec);
+    }
 
     if (this.clock && this.judge && (this.state === 'countin' || this.state === 'playing')) {
       const songMs = this.clock.getVisualTimeMs();

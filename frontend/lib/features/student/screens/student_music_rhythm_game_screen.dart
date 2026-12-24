@@ -54,6 +54,13 @@ class _StudentMusicRhythmGameScreenState
       }
       return;
     }
+
+    if (type == 'exit') {
+      if (mounted) {
+        Navigator.of(context).maybePop();
+      }
+      return;
+    }
   }
 
   @override

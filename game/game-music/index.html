@@ -50,29 +50,41 @@
       </main>
     </div>
 
-    <!-- Màn chọn bài / hướng dẫn -->
-    <section class="overlay" id="menu-overlay">
-      <div class="panel">
-        <h1>Đêm Đèn Trên Vịnh</h1>
-        <p class="sub">
-          <strong>Xanh ngọc</strong> là tay trái, <strong>Vàng cam</strong> là tay phải — gõ đúng lúc ô nhạc chạm vạch để thả đèn trời!
-          Ô dài là nốt ngân: hãy <strong>giữ ngón tay</strong> đến hết ô.
-        </p>
-        <div class="notice" id="ios-hint">
-          💡 Trên iPhone, hãy gạt mở công tắc chuông để nghe tiếng đàn. Nếu đang tắt tiếng,
-          em vẫn chơi được nhờ <strong>đèn nhịp</strong> sáng theo từng phách.
+    <!-- Màn chọn bài / trang chủ nằm ngang 844×390 -->
+    <section class="overlay menu-stage-overlay" id="menu-overlay">
+      <canvas id="menu-bg"></canvas>
+      <div id="menu-stage">
+        <div class="menu-col" id="menu-left">
+          <div class="menu-head">
+            <button class="menu-round" id="btn-back" type="button" aria-label="Thoát">‹</button>
+            <span>Chọn màn</span>
+          </div>
+          <div id="level-list" class="menu-level-list"></div>
         </div>
-        <div class="level-list" id="level-list"></div>
-        <div class="controls-row">
-          <button class="toggle-chip" id="btn-slow-toggle" data-t3d data-variant="neutral" data-shape="pill">🐢 Chậm 0.5× (Luyện)</button>
-          <button class="toggle-chip" id="btn-wait-toggle" data-t3d data-variant="neutral" data-shape="pill">✋ Phím chờ bạn (Tập)</button>
-          <button class="toggle-chip" id="btn-label-mode" data-t3d data-variant="neutral" data-shape="pill">🔢 Nhãn: Ngón tay</button>
-          <button class="toggle-chip" id="btn-calibrate" data-t3d data-variant="accent" data-shape="pill">🎧 Căn độ trễ (<span id="cal-val">0</span>ms)</button>
+        <div id="menu-title">Đêm Đèn Trên Vịnh</div>
+        <canvas id="menu-demo" width="672" height="472" aria-label="Màn chơi thử tự chạy"></canvas>
+        <span id="menu-tag">Chơi thử</span>
+        <button class="menu-cta" id="btn-preview" type="button">♫ Nghe mẫu</button>
+        <button class="menu-cta" id="btn-start" type="button">▶ Thả đèn &amp; Chơi</button>
+        <div class="menu-col" id="menu-right">
+          <div class="menu-head">
+            <span>Tuỳ chỉnh</span>
+            <button class="menu-round" id="btn-help" type="button" aria-label="Trợ giúp">?</button>
+          </div>
+          <button class="opt" id="btn-slow-toggle" type="button" data-o="slow" aria-pressed="false">
+            <i>🐢</i><span><b>Chậm 0.5×</b><small>Luyện từ từ</small></span>
+          </button>
+          <button class="opt" id="btn-wait-toggle" type="button" data-o="wait" aria-pressed="false">
+            <i>✋</i><span><b>Phím chờ bạn</b><small>Chế độ tập</small></span>
+          </button>
+          <button class="opt" id="btn-label-mode" type="button" data-o="label">
+            <i>🔢</i><span><b>Nhãn trên nốt</b><small id="lab">Ngón tay</small></span>
+          </button>
+          <button class="opt" id="btn-calibrate" type="button" data-o="cal">
+            <i>🎧</i><span><b>Căn độ trễ</b><small><span id="cal-val">0</span> ms</small></span>
+          </button>
         </div>
-        <div class="controls-row">
-          <button class="btn btn-accent" id="btn-preview" data-t3d data-variant="warning" data-shape="rect">Nghe mẫu trước</button>
-          <button class="btn btn-primary" id="btn-start" data-t3d data-variant="primary" data-shape="rect">Thả đèn &amp; Chơi</button>
-        </div>
+        <div id="menu-toast" role="status"></div>
       </div>
     </section>
 
@@ -129,10 +141,9 @@
     </section>
 
     <!-- Hiệu ứng xoay ngang & logo chuyển cảnh -->
-    <!-- Chỉ hiện #rotate trên thiết bị cảm ứng cầm dọc (orientation: portrait) and (pointer: coarse) -->
-    <div class="layer off" id="rotate" role="alertdialog" aria-labelledby="rotate-msg">
+    <div class="layer" id="rotate" role="alertdialog" aria-labelledby="rotate-msg">
       <div class="phone" aria-hidden="true"></div>
-      <h2 id="rotate-msg">Hãy xoay ngang điện thoại</h2>
+      <h2 id="rotate-msg">Hãy xoay ngang điện thoại để thực hành tốt nhất</h2>
       <p>Nếu màn hình không xoay, hãy tắt khóa xoay</p>
     </div>
 

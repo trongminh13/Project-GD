@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import levels from '../src/charts/levels.json';
+import { compileChart } from '../src/core/chart-schema';
 import type { ChartDefinition } from '../src/core/types';
-import { COLOR_AMBER, COLOR_JADE, noteBaseColor } from '../src/render/rhythm-canvas-renderer';
+import {
+  COLOR_NOTE_RIM,
+  NOTE_PALETTE,
+  assignNoteColors,
+  noteBaseColor,
+} from '../src/render/rhythm-canvas-renderer';
 
 function relativeLuminance(hex: string): number {
   const channels = [1, 3, 5]
@@ -16,47 +22,44 @@ function contrastRatio(a: string, b: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('Màu nốt & độ tương phản trên vùng bàn phím phát sáng', () => {
-  it('chart 1 làn: nốt đầu ô nhịp màu cam, còn lại màu xanh (mọi nhịp)', () => {
-    const charts = (levels as ChartDefinition[]).filter((c) => c.lanes === 1);
-    expect(charts).toHaveLength(4);
+describe('Màu nốt ngẫu nhiên 3 màu & giữ cố định suốt bài', () => {
+  it('mọi nốt lấy màu từ bảng [#3ea8ff, #ff4d6d, #a86bff] và hai nốt liền nhau không trùng', () => {
+    const paletteSet = new Set<string>(NOTE_PALETTE);
+    let seed = 42;
+    const prng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
 
-    for (const chart of charts) {
-      const beatsPerBar = chart.timeSignature[0];
-      let amber = 0;
-      for (const n of chart.notes) {
-        const expected = n.beat % beatsPerBar === 0 ? COLOR_AMBER : COLOR_JADE;
-        expect(noteBaseColor(n, chart), `${chart.id} beat=${n.beat}`).toBe(expected);
-        if (expected === COLOR_AMBER) amber++;
-      }
-      expect(amber, `${chart.id} số nốt cam`).toBeGreaterThan(0);
-      expect(amber).toBeLessThan(chart.notes.length);
-    }
-  });
+    for (const chart of levels as ChartDefinition[]) {
+      const compiled = compileChart(chart, 1.0);
+      assignNoteColors(compiled, prng);
 
-  it('chart 2 làn: màu theo làn, không phụ thuộc ô nhịp', () => {
-    const charts = (levels as ChartDefinition[]).filter((c) => c.lanes === 2);
-    expect(charts).toHaveLength(1);
-
-    for (const chart of charts) {
-      for (const n of chart.notes) {
-        expect(noteBaseColor(n, chart), `${chart.id} lane=${n.lane} beat=${n.beat}`).toBe(
-          n.lane === 1 ? COLOR_AMBER : COLOR_JADE
-        );
+      for (let i = 0; i < compiled.length; i++) {
+        const c = noteBaseColor(compiled[i], i);
+        expect(paletteSet.has(c), `${chart.id}[${i}]`).toBe(true);
+        if (i > 0) {
+          expect(c, `${chart.id}[${i}] trùng nốt trước`).not.toBe(
+            noteBaseColor(compiled[i - 1], i - 1)
+          );
+        }
       }
     }
   });
 
-  it('nốt cam nổi rõ nhờ viền tối khi trượt qua vùng phát sáng vàng/phím trắng', () => {
+  it('mỗi nốt giữ nguyên màu cố định trong suốt bài sau khi gán', () => {
+    const compiled = compileChart((levels as ChartDefinition[])[0], 1.0);
+    assignNoteColors(compiled, () => 0.37);
+    const snapshot = compiled.map((n, i) => noteBaseColor(n, i));
+    const snapshotAgain = compiled.map((n, i) => noteBaseColor(n, i));
+    expect(snapshotAgain).toEqual(snapshot);
+  });
+
+  it('viền tối tách rõ cả 3 màu nốt khỏi phím trắng', () => {
     const whiteKey = '#FFFDF4';
-    const glowOverDarkRoad = '#332F4D'; // nền đường tối + lớp phát sáng rgba(255,239,196,0.16)
-    const rim = '#141A3C';
-
-    // Trên nền tối có vàng: bản thân nốt cam đã tách rõ (>= 3:1)
-    expect(contrastRatio(COLOR_AMBER, glowOverDarkRoad)).toBeGreaterThanOrEqual(3);
-    // Trên phím trắng/vàng sáng: viền tối tách cả nốt cam lẫn nốt xanh (>= 4.5:1)
-    expect(contrastRatio(rim, whiteKey)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(rim, COLOR_AMBER)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(rim, COLOR_JADE)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(COLOR_NOTE_RIM, whiteKey)).toBeGreaterThanOrEqual(4.5);
+    for (const c of NOTE_PALETTE) {
+      expect(contrastRatio(COLOR_NOTE_RIM, c)).toBeGreaterThanOrEqual(3);
+    }
   });
 });

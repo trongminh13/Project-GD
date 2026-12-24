@@ -64,16 +64,26 @@ interface StarDot {
 
 export const COLOR_JADE = '#4FE0C0';
 export const COLOR_AMBER = '#FFB454';
+export const NOTE_PALETTE = ['#3ea8ff', '#ff4d6d', '#a86bff'] as const;
 const COLOR_MOON = '#FFEFC4';
-const COLOR_NOTE_RIM = '#141A3C';
+export const COLOR_NOTE_RIM = '#141A3C';
 
-/** Màu nốt theo số làn của chart: 1 làn → đầu ô nhịp cam; 2 làn → màu theo làn. */
-export function noteBaseColor(
-  note: Pick<RuntimeNote, 'lane' | 'beat'>,
-  chart: Pick<ChartDefinition, 'lanes' | 'timeSignature'>
-): string {
-  if (chart.lanes === 2) return note.lane === 1 ? COLOR_AMBER : COLOR_JADE;
-  return note.beat % chart.timeSignature[0] === 0 ? COLOR_AMBER : COLOR_JADE;
+/** Gán màu ngẫu nhiên từ bảng 3 màu cho từng nốt; hai nốt liền nhau không trùng và giữ cố định suốt bài. */
+export function assignNoteColors(
+  notes: RuntimeNote[],
+  rng: () => number = Math.random
+): void {
+  let prev = '';
+  for (const note of notes) {
+    const candidates = NOTE_PALETTE.filter((c) => c !== prev);
+    const chosen = candidates[Math.floor(rng() * candidates.length) % candidates.length];
+    note.color = chosen;
+    prev = chosen;
+  }
+}
+
+export function noteBaseColor(note: RuntimeNote, index = 0): string {
+  return note.color ?? NOTE_PALETTE[index % NOTE_PALETTE.length];
 }
 
 export class RhythmCanvasRenderer {
@@ -778,9 +788,10 @@ export class RhythmCanvasRenderer {
     // 4b. Bàn phím Piano 6 phím (Đô–La) ngay dưới vạch gõ
     this.drawPianoKeyboard(ctx, cfg, notes, dtSec, hitWindows, visualTimeMs);
 
-    // 5. Nốt thường & nốt dài vẽ hình thang 4 điểm (Trái: Ngọc, Phải: Cam)
+    // 5. Nốt thường & nốt dài vẽ hình chữ nhật góc vuông với màu cố định của nốt trong bài
     // Nốt đã hit hoặc đã bị tính miss (260ms thường / 500ms chậm) biến mất ngay.
-    for (const note of notes) {
+    for (let idx = 0; idx < notes.length; idx++) {
+      const note = notes[idx];
       if (note.state === 'hit' || note.state === 'missed') continue;
 
       const rawHeadP = timeToProgress(note.timeMs, visualTimeMs, this.lookaheadMs);
@@ -797,7 +808,7 @@ export class RhythmCanvasRenderer {
       const pTail = Math.min(endProgress, Math.max(0, rawTailP));
       if (pHead <= pTail + 0.008) continue;
 
-      const baseColor = noteBaseColor(note, chart);
+      const baseColor = noteBaseColor(note, idx);
       if (note.state === 'holding' && this.holdEmitTimer >= 0.04) {
         const emitPt = project(this.laneNormalizedCenter(note.lane, chart.lanes), 1, cfg);
         this.particles.spawnBurst(emitPt.x, emitPt.y, baseColor, 3);
@@ -805,39 +816,40 @@ export class RhythmCanvasRenderer {
 
       const [xL, xR] = this.laneNormalizedRange(note.lane, chart.lanes);
       const nTL = project(xL, pTail, cfg);
-      const nTR = project(xR, pTail, cfg);
       const nBR = project(xR, pHead, cfg);
       const nBL = project(xL, pHead, cfg);
+      const rectX = nBL.x;
+      const rectY = nTL.y;
+      const rectW = Math.max(8, nBR.x - nBL.x);
+      const rectH = Math.max(6, nBL.y - nTL.y);
 
-      // Khi giữ nốt vẫn giữ màu gốc, chỉ làm nổi bằng viền sáng dày hơn + phát sáng trăng.
       const isHolding = note.state === 'holding';
       ctx.save();
       ctx.globalAlpha = Math.min(1, pHead * 3.5);
-      const tileGrad = ctx.createLinearGradient(0, nTL.y, 0, nBL.y);
-      tileGrad.addColorStop(0, `${baseColor}88`);
+      const tileGrad = ctx.createLinearGradient(0, rectY, 0, rectY + rectH);
+      tileGrad.addColorStop(0, `${baseColor}CC`);
       tileGrad.addColorStop(1, baseColor);
       ctx.fillStyle = tileGrad;
-      // Viền tối tách nốt cam khỏi vùng bàn phím phát sáng vàng / phím trắng.
+      ctx.shadowColor = isHolding ? COLOR_MOON : baseColor;
+      ctx.shadowBlur = (isHolding ? 20 : 12) * nBR.scale;
+      ctx.fillRect(rectX, rectY, rectW, rectH);
+
       ctx.shadowBlur = 0;
       ctx.strokeStyle = COLOR_NOTE_RIM;
-      ctx.lineWidth = Math.max(1.5, (isHolding ? 5.4 : 4.0) * nBR.scale);
-      this.traceQuad(ctx, nTL, nTR, nBR, nBL);
-      ctx.stroke();
+      ctx.lineWidth = Math.max(1.5, (isHolding ? 4.8 : 3.2) * nBR.scale);
+      ctx.strokeRect(rectX, rectY, rectW, rectH);
+
       ctx.strokeStyle = isHolding ? '#FFFFFF' : '#FFFFFFCC';
-      ctx.lineWidth = Math.max(1, (isHolding ? 3.2 : 2.1) * nBR.scale);
-      ctx.shadowColor = isHolding ? COLOR_MOON : baseColor;
-      ctx.shadowBlur = (isHolding ? 20 : 14) * nBR.scale;
-      ctx.fill();
-      ctx.stroke();
+      ctx.lineWidth = Math.max(1, (isHolding ? 2.6 : 1.6) * nBR.scale);
+      ctx.strokeRect(rectX, rectY, rectW, rectH);
 
       if (note.isHold) {
         const capTailP = Math.max(pTail, pHead - 0.085);
-        const cTL = project(xL, capTailP, cfg);
-        const cTR = project(xR, capTailP, cfg);
+        const capTop = project(xL, capTailP, cfg);
+        const capH = Math.max(4, nBL.y - capTop.y);
         ctx.fillStyle = baseColor;
-        this.traceQuad(ctx, cTL, cTR, nBR, nBL);
-        ctx.fill();
-        ctx.stroke();
+        ctx.fillRect(rectX, capTop.y, rectW, capH);
+        ctx.strokeRect(rectX, capTop.y, rectW, capH);
       }
       ctx.restore();
 

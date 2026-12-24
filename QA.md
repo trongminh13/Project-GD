@@ -1,3 +1,75 @@
+## [2026-12-24 09:08] Game Âm nhạc — Chuyển `#logo` intro lên lúc mở game / vừa xoay ngang xong
+- Phạm vi: `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.91 kB │ gzip: 28.42 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`44b081fa205fb298bb11d4fd8fa62260d818e1bbbfdc399a0391ef339c316e89`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Mở game ở ngang (hoặc vừa xoay từ dọc sang ngang) → chạy `#logo` intro 1 lần trước khi vào `#menu-overlay`; bấm `#btn-start` / `#btn-preview` vào thẳng đếm nhịp (`skipLogo = true`) → kiểm tra `tsc`, Vitest `40/40` Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Trải nghiệm thực tế lúc xoay ngang → intro → menu trên thiết bị di động.
+- Kết luận: Đạt
+
+## [2026-12-24 09:02] Game Âm nhạc — Đồng bộ giao diện màn xoay ngang màu trắng giống `game-tech`
+- Phạm vi: `game/game-music/src/ui/hud.css`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS), `vite build` sinh `dist/index.html` (`93.43 kB │ gzip: 28.28 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`41a5bc5e33ed64b2c68f58afd4f25153cac4339cf962bc5f042e542da6c1ab88`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Đổi nền `#rotate` sang `rgba(12, 16, 24, 0.94)` và đổi toàn bộ chữ/viền/icon `.phone` từ `#ffefc4` sang màu trắng `#f4f6fa` giống `game-tech` → kiểm tra build & đồng bộ bundle Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động.
+- Kết luận: Đạt
+
+## [2026-12-24 09:00] Game Âm nhạc — Sửa thông báo xoay ngang tự hiện lại khi xoay dọc (giống `game-tech`)
+- Phạm vi: `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.34 kB │ gzip: 28.26 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`7c34a0ca365b7ae06ad7927645bc80997a9e61db133d00c9679dac69fc31b042`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Xoay ngang → ẩn thông báo; xoay dọc lại ở bất kỳ trạng thái nào (`menu`, `paused`, `summary`...) → thông báo tự hiện lại như `game-tech` → bỏ `:not(.off)` khỏi `@media (orientation: portrait)` và đồng bộ `rotateEl.classList.toggle('off', !blocked && !this.launching)`; kiểm tra build & `rotationGate.test.ts` Đạt; chưa test trực tiếp trên điện thoại thật.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Xoay ngang/dọc lặp lại trên điện thoại thật.
+- Kết luận: Đạt
+
+## [2026-12-24 08:50] Game Âm nhạc — Nốt chữ nhật 3 màu, nền phủ kín tai thỏ & xử lý `exit` trên Flutter
+- Phạm vi: `game/game-music/src/core/types.ts`, `game/game-music/src/core/bridge.ts`, `game/game-music/src/render/rhythm-canvas-renderer.ts`, `game/game-music/tests/noteColors.test.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/lib/features/student/screens/student_music_rhythm_game_screen.dart`, `frontend/test/features/student/student_music_rhythm_game_test.dart`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS: gồm `noteColors.test.ts` 3/3 và `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`93.39 kB │ gzip: 28.27 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`3b133794e9c98d4b6e5d2c3a5952a1d4cb623d290ecfa72141d173867023ef18`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 7.1s)`.
+  - `flutter test --no-pub test/features/student/student_music_rhythm_game_test.dart` — Đạt — `00:01 +4: All tests passed!` (gồm case mới xử lý message `exit`).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Nốt chữ nhật góc vuông, màu ngẫu nhiên `#3ea8ff`/`#ff4d6d`/`#a86bff`, hai nốt liền nhau không trùng và giữ màu suốt bài → `tests/noteColors.test.ts` (3/3 Đạt).
+  - Cổng xoay ngang `(orientation: portrait)` → `tests/rotationGate.test.ts` (7/7 Đạt).
+  - Nền `#menu-bg` phủ kín mọi tỷ lệ + chừa `env(safe-area-inset-*)` trên `#menu-stage` → build Đạt; hiển thị trên thiết bị tai thỏ thật chưa kiểm chứng.
+  - Flutter xử lý message `exit` đóng màn hình game → `student_music_rhythm_game_test.dart` (4/4 Đạt).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động tai thỏ / trình duyệt thật.
+- Kết luận: Đạt
+
+## [2026-12-24 08:45] Game Âm nhạc — Cổng xoay ngang `orientation: portrait` & Trang chủ nằm ngang `844×390` ("Đêm Đèn Trên Vịnh")
+- Phạm vi: `game/game-music/src/core/orientation.ts`, `game/game-music/index.html`, `game/game-music/src/ui/hud.css`, `game/game-music/src/main.ts`, `game/game-music/tests/rotationGate.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`.
+- Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, Flutter `/home/dotrongminh/development/flutter/bin/flutter`.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi, `8/8` file test (`40/40` tests PASS, gồm `rotationGate.test.ts` 7/7), `vite build` sinh `dist/index.html` (`92.28 kB │ gzip: 27.92 kB`).
+  - `sha256sum dist/index.html ../../frontend/assets/games/music-rhythm/index.html ../../frontend/web/games/music-rhythm.html` — Đạt — khớp 100% (`8a43d0314d7652d831a4a3fb46fb1d5254ce670ad99ca847b375c2cefae5252b`).
+  - `flutter analyze --no-pub` (tại `frontend/`) — Đạt — `No issues found! (ran in 10.1s)`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Cổng xoay ngang `@media (orientation: portrait)` với thông báo `"Hãy xoay ngang điện thoại để thực hành tốt nhất"` giống `game-tech` → `tests/rotationGate.test.ts` (7/7 Đạt).
+  - Trang chủ nằm ngang `844×390` 3 cột (chọn 5 bài SGK, sân khấu chơi thử tự chạy `#menu-demo` 6 phím Piano + đèn trời, tuỳ chỉnh Chậm/Phím chờ bạn/Nhãn/Căn độ trễ) → kiểm tra `tsc`, Vitest, `vite build` Đạt.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Hiển thị thị giác thực tế trên thiết bị di động / trình duyệt thật; `flutter test` chưa chạy lại ở lượt này (không có thay đổi file `.dart`).
+- Kết luận: Đạt
+
 ## [2026-12-23 15:14] Game Âm nhạc — Bỏ màn xoay khi đã ngang, AudioContext trong cú chạm, chốt nốt giữ lúc tạm dừng, retry bỏ logo
 - Phạm vi: `game/game-music/src/main.ts`, `game/game-music/src/core/judge.ts`, `game/game-music/tests/rotationGate.test.ts`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-music-20261223/`.
 - Môi trường: Linux local, Node/npm, Vite `6.4.6`, Vitest `3.2.7`, TypeScript `5.8+`.

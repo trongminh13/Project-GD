@@ -1,8 +1,8 @@
 /**
- * Cổng xoay màn hình: chỉ nhắc/xoay trên thiết bị cảm ứng cầm dọc
- * (điện thoại & tablet), không chặn cửa sổ máy tính hẹp dọc.
+ * Cổng xoay màn hình: nhắc xoay ngang trên mọi thiết bị đang ở hướng dọc
+ * (đồng bộ hành vi với game-tech).
  */
-export const PORTRAIT_GATE_QUERY = '(orientation: portrait) and (pointer: coarse)';
+export const PORTRAIT_GATE_QUERY = '(orientation: portrait)';
 
 export type GatePlayState =
   | 'menu'
@@ -13,8 +13,8 @@ export type GatePlayState =
   | 'calibrating'
   | 'summary';
 
-export function isPortraitGateActive(portrait: boolean, coarsePointer: boolean): boolean {
-  return portrait && coarsePointer;
+export function isPortraitGateActive(portrait: boolean, _coarsePointer = true): boolean {
+  return portrait;
 }
 
 /** Chỉ tạm dừng bài đang đếm nhịp / đang chơi khi thiết bị cảm ứng chuyển sang dọc. */
