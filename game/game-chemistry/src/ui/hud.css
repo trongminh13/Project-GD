@@ -259,10 +259,10 @@ body {
   left: 50%;
   transform: translateX(-50%);
   display: none;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-control);
   background: var(--color-surface-raised);
   border: 1px solid var(--color-brand);
@@ -274,22 +274,69 @@ body {
   display: flex;
 }
 
-.identify-chip {
+.identify-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-brand-strong);
+  text-align: center;
+}
+
+.identify-subtitle {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.identify-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.identify-chip.t3d-btn {
+  --t3d-dx: 3px;
+  --t3d-dy: 4px;
+  min-width: 132px;
+}
+
+.identify-chip.t3d-btn .t3d-face {
   min-height: 44px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-body);
+  padding: var(--space-2) var(--space-4);
   font-size: 12px;
   font-weight: 700;
-  cursor: pointer;
   white-space: nowrap;
 }
 
-.identify-chip:active {
-  transform: scale(0.96);
+.identify-chip.is-wrong {
+  --t3d-top: var(--color-danger);
+  --t3d-bottom: var(--color-danger);
+  --t3d-right: var(--color-danger-soft);
+  --t3d-ink: var(--color-ink-on-brand);
+  animation: identify-wrong 320ms ease-in-out;
+}
+
+@keyframes identify-wrong {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
 }
 
 /* Chọn Quan sát / Ngửi khi đang cầm lọ mẫu (NV1–2) */
@@ -551,7 +598,8 @@ button:focus-visible,
   .toast.out,
   .portrait-overlay .phone-icon,
   .t3d-btn.is-bouncing .t3d-face,
-  .t3d-btn.is-bouncing .t3d-sheen {
+  .t3d-btn.is-bouncing .t3d-sheen,
+  .identify-chip.is-wrong {
     animation: none;
   }
   .toast.out {

@@ -1,3 +1,19 @@
+## [2026-12-25 11:38] QA Senior — Audit commit `eed06c3`, chuyển backup ra thư mục cố định, full `flutter test` & test `UnifiedGameWebView`
+- Phạm vi: `frontend/test/widgets/unified_game_web_view_test.dart` (tạo mới), `QA.md`. Đã di chuyển 6 file backup từ `/tmp/games-bundle-backup-20261225/` → `/home/dotrongminh/.local/share/astra-games-bundle-backup-20261225/`. Chưa commit/push thay đổi mới này.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (`NO_PROXY=127.0.0.1,localhost`).
+- Lệnh đã chạy và kết quả:
+  - `git show --stat --oneline eed06c3` — Đạt — `55 files changed, 6713 insertions(+), 1929 deletions(-)`, giữ nguyên riêng các file ngoài đợt (`D game/game-chemistry/node_modules`, 5 file *Lab sáng Cobalt*).
+  - `sha256sum /home/dotrongminh/.local/share/astra-games-bundle-backup-20261225/*` — Đạt — khớp đủ 6 file cũ (`chemistry` `ce1ab685...`, `music` `2cb91e44...`, `tech` `5c7acc67...`).
+  - `flutter test --no-pub` (toàn bộ suite) — Đạt — **`+473: All tests passed!`** (`1m53s`), bao gồm 4 test mới trong `unified_game_web_view_test.dart`.
+- Yêu cầu → test / kiểm chứng:
+  - Hàng đợi lệnh trước `ready` & flush theo thứ tự khi nhận `ready` → `unified_game_web_view_test.dart` (PASS).
+  - `pause`/`resume` khi `autoResumeOnForeground: true` vs `false` → `unified_game_web_view_test.dart` (PASS).
+  - Khóa `landscape` + `immersiveSticky` khi mount & khôi phục 4 hướng + `edgeToEdge` khi dispose → `unified_game_web_view_test.dart` (PASS).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm thử tay trên thiết bị iOS/Android thật.
+- Kết luận: Đạt (`473/473` Flutter tests xanh).
+
+
 ## [2026-12-25 11:22] Kiến trúc SOLID — Fix P2 (`autoResumeOnForeground: false` cho Âm nhạc) & P3 (test route Hóa học)
 - Phạm vi: `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `frontend/test/widgets/game_registry_test.dart`, `QA.md`. Không commit/push.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (`NO_PROXY=127.0.0.1,localhost`).

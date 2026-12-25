@@ -187,7 +187,7 @@ export function createLabStage(container: HTMLElement): LabStage {
     scene.add(tube);
     const liq = new THREE.Mesh(
       new THREE.CylinderGeometry(0.011, 0.011, 0.055 + (idx % 3) * 0.012, 10),
-      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, emissive: hex, emissiveIntensity: 0.2 })
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, emissive: hex, emissiveIntensity: 0.32 })
     );
     liq.position.set(x, LAB_TOP_Y + 0.46 + (idx % 3) * 0.006, -0.68);
     scene.add(liq);

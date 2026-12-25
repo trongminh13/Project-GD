@@ -6,10 +6,10 @@
   --color-brand-tint: #f2f6fd;
 
   /* Phối cảnh phòng thí nghiệm sáng + bề mặt HUD */
-  --color-background: #e6edf8;
-  --color-surface: #f5f8fe;
+  --color-background: #afc8e8;
+  --color-surface: #f4f8fd;
   --color-surface-raised: #fbfcff;
-  --color-surface-muted: #e1e9f7;
+  --color-surface-muted: #deebf8;
   --color-surface-scrim: rgba(22, 34, 61, 0.48);
 
   /* Mực & viền */
