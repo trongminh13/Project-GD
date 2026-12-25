@@ -7,7 +7,8 @@ Hệ thống quản lý trường học full-stack gồm **Java/Spring Boot** ba
 | Layer | Technology |
 | --- | --- |
 | Backend | Java 17, Spring Boot 3.5, Spring Security, JPA/Hibernate |
-| Frontend | Flutter 3.10+, Dart, Provider |
+| Frontend | Flutter (Dart SDK `^3.13.0`), Provider |
+| Games | TypeScript, Vite, `vite-plugin-singlefile`, Vitest, Three.js (`0.187.0`) |
 | Database | PostgreSQL 15 |
 | Auth | JWT (role-based: ADMIN, TEACHER, PARENT, STUDENT) |
 | Storage | Local disk hoặc Google Cloud Storage (GCS) |
@@ -113,6 +114,8 @@ cd /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD
 docker compose --env-file .env.gcs -f docker-compose.yml -f docker-compose.gcs.yml up -d --build
 ```
 
+> **Gợi ý deploy dài hạn:** Xem thêm [RENDER_MIGRATION.md](RENDER_MIGRATION.md) nếu chuyển backend sang Render/Neon thay vì chạy Cloudflare Quick Tunnel.
+
 ### Kết nối lại Vercel với Backend sau khi đóng hết Terminal (Docker GCS + Cloudflare Tunnel)
 
 Khi tắt hết các cửa sổ terminal, Docker vẫn có thể chạy ngầm (nếu chưa tắt máy), nhưng Cloudflare Quick Tunnel sẽ dừng và cấp URL mới ở lần chạy sau. Làm đúng 4 bước dưới đây để bản Web trên Vercel kết nối lại được Backend:
@@ -138,7 +141,8 @@ Khi tắt hết các cửa sổ terminal, Docker vẫn có thể chạy ngầm (
 
 ### Prerequisites
 - JDK 17
-- Flutter SDK 3.10+
+- Flutter SDK (Dart SDK `^3.13.0`)
+- Node.js 22+ *(khi phát triển/build các game TypeScript trong `game/`)*
 - PostgreSQL
 - Maven (đã có wrapper `mvnw`)
 
@@ -197,12 +201,24 @@ flutter build ios      # cần macOS + Xcode
 flutter build web
 ```
 
-## Chạy Game (static HTML)
+## Chạy & Build Game
+
+3 game chính dùng kiến trúc modular (TypeScript + Vite + `vite-plugin-singlefile` + Vitest), dùng chung `game/shared/{game-core,three-kit,tactile-ui}/`:
+- `game/game-chemistry/` — Phòng thí nghiệm Hóa học 3D
+- `game/game-tech/` — Phòng thực hành Công nghệ 3D
+- `game/game-music/` — Game nhịp điệu Âm nhạc
+
 ```bash
-cd /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/game
-python3 -m http.server 8000
+cd /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/game/game-chemistry
+npm install
+npm run typecheck && npm test && npm run build
 ```
-Mở `http://localhost:8000` và chọn file `.html`.
+
+Sau khi build ra `dist/index.html`, copy bundle sang:
+- Mobile/assets: `frontend/assets/games/<game-name>/index.html`
+- Web: `frontend/web/games/<game-name>.html`
+
+*(Các file `.html` cũ ở thư mục `game/` là bản legacy có thể xem nhanh bằng `python3 -m http.server 8000`.)*
 
 ## Kiểm tra nhanh API bằng cURL
 
@@ -232,7 +248,7 @@ Project-GD/
 ├── backend/school-backend/       # Spring Boot API (Maven, Dockerfile)
 ├── frontend/                     # Flutter app/web (Dockerfile, pubspec.yaml)
 ├── database/                     # schema.sql + migrations/scripts (legacy/reference)
-├── game/                         # HTML/JS game assets
+├── game/                         # 3 game TS/Vite (chemistry, tech, music) + shared/ + legacy HTML
 ├── qa/                           # Test plan/cases/reports/bugs
 ├── scripts/                      # Helper scripts (GCS cors, init env, run backend GCS)
 ├── .github/workflows/            # CI/CD (deploy Flutter web)
@@ -285,7 +301,7 @@ Các biến quan trọng:
 
 ## Notes
 
-- Game HTML nguồn nằm ở `game/`; bản copy phục vụ Flutter web nằm ở `frontend/web/games/` (có thể khác nhau theo thời điểm).
+- Mã nguồn 3 game chính nằm ở `game/game-{chemistry,tech,music}/` (dùng chung `game/shared/`); bản bundle phục vụ Flutter mobile nằm ở `frontend/assets/games/<game>/index.html` và bản web nằm ở `frontend/web/games/<game>.html`.
 - README này đã được cập nhật theo cấu hình repo hiện tại (Docker + local). Nếu môi trường của bạn dùng port/host khác, chỉnh lại biến env/port tương ứng.
 
 ## License

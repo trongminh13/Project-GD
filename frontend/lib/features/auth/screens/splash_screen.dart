@@ -84,7 +84,7 @@ class _SplashScreenState extends State<SplashScreen>
           return;
         }
 
-        // Quick token validation với timeout ngắn 1.5s
+        // Quick token validation với timeout 5s (đủ cho cold-start / mạng chậm)
         final isValid = await _validateToken(token);
         if (!isValid) {
           await AuthService().logout();
@@ -96,6 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
         final user = User.fromJson(userData);
         if (!mounted) return;
         _navigateByRole(user);
+        return;
       } catch (e) {
         await prefs.remove('user_data');
       }
@@ -154,7 +155,7 @@ class _SplashScreenState extends State<SplashScreen>
               'Content-Type': 'application/json',
             },
           )
-          .timeout(const Duration(milliseconds: 1500));
+          .timeout(const Duration(milliseconds: 5000));
       return response.statusCode == 200;
     } catch (e) {
       return false;

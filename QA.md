@@ -1,3 +1,17 @@
+## [2026-12-25 16:48] Sửa điều hướng `splash_screen.dart` & cập nhật `README.md`
+- Phạm vi: `frontend/lib/features/auth/screens/splash_screen.dart`, `README.md`, `QA.md`.
+- Môi trường: Linux local, Flutter CLI (`BypassSandbox`), Git read-only check.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/frontend && flutter analyze --no-pub lib/features/auth/screens/splash_screen.dart` — Đạt — `No issues found! (ran in 9.9s)`.
+  - `cd Project-GD && git diff --check -- frontend/lib/features/auth/screens/splash_screen.dart README.md` — Đạt (exit code `0`).
+- Yêu cầu → test:
+  - Sửa lỗi thiếu `return;` sau `_navigateByRole(user)` khi token hợp lệ (L92) và nâng timeout `_validateToken()` từ `1500 ms` → `5000 ms` → `flutter analyze` 0 issue.
+  - Cập nhật `README.md` (Tech Stack/Prerequisites: Dart `^3.13.0`, Node.js 22+, stack Game TS/Vite/Vitest/Three.js `0.187.0`; mục Chạy & Build Game; Project Structure; Notes gồm cả `frontend/assets/games/` và `frontend/web/games/`; liên kết `RENDER_MIGRATION.md`) → `git diff --check` sạch.
+- Lỗi hoặc cảnh báo mới: Không. Ghi chú bảo mật ngoài phạm vi: `database/migrations/qa-project-505105-1f304b979d01.json` vẫn tồn tại local.
+- Chưa kiểm chứng: chưa viết widget test riêng cho `SplashScreen` và chưa test luồng cold-start/timeout thực tế trên thiết bị thật.
+- Kết luận: Đạt
+
+
 ## [2026-12-25 15:52] Game Hóa học 3D — Sửa 2 mục P2 cuối (`tools.ts` timer + `main.ts` `onUnload`)
 - Phạm vi: `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/tools.test.ts` (mới), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-g/`.
 - Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`.
