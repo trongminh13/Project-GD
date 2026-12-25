@@ -5,6 +5,11 @@ import { LAB_TOP_Y } from './lab-stage';
 export interface LabToolMesh {
   id: ToolId;
   group: THREE.Group;
+  /** Sub-object actually lifted by the hand (e.g. litmus paper strip while its dish stays on the desk). */
+  pickGroup?: THREE.Object3D;
+  pickHomeParent?: THREE.Object3D;
+  pickHomePos?: THREE.Vector3;
+  pickHomeQuat?: THREE.Quaternion;
   hitMesh: THREE.Mesh;
   haloMesh: THREE.Mesh;
   haloMat: THREE.MeshBasicMaterial;
@@ -58,7 +63,7 @@ export function createLabTools(): LabToolsRig {
 
   // 1) Giấy quỳ tím
   const litmusGroup = new THREE.Group();
-  litmusGroup.position.set(-0.1, LAB_TOP_Y, -0.09);
+  litmusGroup.position.set(-0.22, LAB_TOP_Y, 0.04);
   const dish = new THREE.Mesh(
     new THREE.CylinderGeometry(0.052, 0.046, 0.012, 22),
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 })
@@ -71,13 +76,15 @@ export function createLabTools(): LabToolsRig {
     emissive: 0x7c3aed,
     emissiveIntensity: 0.14,
   });
+  const litmusStripGroup = new THREE.Group();
+  litmusStripGroup.position.set(0, 0.015, 0);
+  litmusStripGroup.rotation.y = 0.35;
   const strip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.004, 0.072), stripMat);
-  strip.position.set(0, 0.015, 0);
-  strip.rotation.y = 0.35;
-  litmusGroup.add(strip);
+  litmusStripGroup.add(strip);
   const litmusContactAnchor = new THREE.Object3D();
-  litmusContactAnchor.position.set(0, 0.017, 0.036).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35);
-  litmusGroup.add(litmusContactAnchor);
+  litmusContactAnchor.position.set(0, 0.002, 0.036);
+  litmusStripGroup.add(litmusContactAnchor);
+  litmusGroup.add(litmusStripGroup);
   const litmusHalo = new THREE.MeshBasicMaterial({
     color: 0xc084fc,
     transparent: true,
@@ -96,7 +103,7 @@ export function createLabTools(): LabToolsRig {
 
   // 2) Đầu đo pH
   const phGroup = new THREE.Group();
-  phGroup.position.set(0, LAB_TOP_Y, 0.02);
+  phGroup.position.set(0, LAB_TOP_Y, 0.04);
   const phBase = new THREE.Mesh(
     new THREE.BoxGeometry(0.076, 0.02, 0.05),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.45 })
@@ -138,7 +145,7 @@ export function createLabTools(): LabToolsRig {
 
   // 3) Bộ đo độ dẫn điện
   const condGroup = new THREE.Group();
-  condGroup.position.set(0.22, LAB_TOP_Y, -0.09);
+  condGroup.position.set(0.22, LAB_TOP_Y, 0.04);
   const condBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.07, 0.026, 0.054),
     new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.45, metalness: 0.35 })
@@ -175,7 +182,7 @@ export function createLabTools(): LabToolsRig {
 
   // 4) Đèn cồn (bật/tắt trực tiếp trên vật thể 3D)
   const burnerGroup = new THREE.Group();
-  burnerGroup.position.set(0.22, LAB_TOP_Y, -0.06);
+  burnerGroup.position.set(0.26, LAB_TOP_Y, 0.04);
   const burnerBody = new THREE.Mesh(
     new THREE.CylinderGeometry(0.036, 0.044, 0.046, 20),
     new THREE.MeshStandardMaterial({
@@ -220,17 +227,23 @@ export function createLabTools(): LabToolsRig {
   group.add(burnerGroup);
 
   let burnerOn = false;
+  const BASE_HALO_COLORS = { ph: 0x38bdf8, conductivity: 0xfbbf24 } as const;
+  const rinseTimers: Partial<Record<'ph' | 'conductivity', ReturnType<typeof setTimeout>>> = {};
 
   const tools: Record<ToolId, LabToolMesh> = {
     litmus: {
       id: 'litmus',
       group: litmusGroup,
+      pickGroup: litmusStripGroup,
+      pickHomeParent: litmusGroup,
+      pickHomePos: litmusStripGroup.position.clone(),
+      pickHomeQuat: litmusStripGroup.quaternion.clone(),
       hitMesh: litmusHit,
       haloMesh: lHaloMesh,
       haloMat: litmusHalo,
       labelAnchor: litmusLabel,
       contactAnchor: litmusContactAnchor,
-      gripLocal: new THREE.Vector3(0, 0.014, 0),
+      gripLocal: new THREE.Vector3(0, 0, -0.028),
       homePos: litmusGroup.position.clone(),
       homeQuat: litmusGroup.quaternion.clone(),
       setActive: (active) => {
@@ -362,16 +375,30 @@ export function createLabTools(): LabToolsRig {
       }
     },
     flashProbeRinse: (toolId) => {
+      if (rinseTimers[toolId] !== undefined) {
+        globalThis.clearTimeout(rinseTimers[toolId]);
+        delete rinseTimers[toolId];
+      }
       const mat = toolId === 'ph' ? phHalo : condHalo;
-      const prev = mat.color.getHex();
       mat.color.set(0x67e8f9);
       mat.opacity = 0.9;
-      window.setTimeout(() => {
+      rinseTimers[toolId] = globalThis.setTimeout(() => {
+        delete rinseTimers[toolId];
         mat.opacity = 0;
-        mat.color.set(prev);
+        mat.color.set(BASE_HALO_COLORS[toolId]);
       }, 300);
     },
     resetResults: () => {
+      for (const id of ['ph', 'conductivity'] as const) {
+        if (rinseTimers[id] !== undefined) {
+          globalThis.clearTimeout(rinseTimers[id]);
+          delete rinseTimers[id];
+        }
+      }
+      phHalo.color.set(BASE_HALO_COLORS.ph);
+      phHalo.opacity = 0;
+      condHalo.color.set(BASE_HALO_COLORS.conductivity);
+      condHalo.opacity = 0;
       stripMat.color.set(0xa78bfa);
       stripMat.emissive.set(0x7c3aed);
       stripMat.emissiveIntensity = 0.14;

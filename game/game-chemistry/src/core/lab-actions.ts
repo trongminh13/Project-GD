@@ -14,7 +14,12 @@ import type { ChemistryStateMachine, MissionOutcome } from './state-machine';
 import type { LabAnimator } from '../scene/animations';
 import type { ChemistryFxSystem } from '../scene/fx-particles';
 import type { InteractiveBottle, TargetBeaker } from '../scene/glassware';
-import { getSideGraspQuat } from '../scene/hand-poses';
+import {
+  computeWorldPourWristQuat,
+  DEFAULT_POUR_TILT_RAD,
+  getSideGraspQuat,
+} from '../scene/hand-poses';
+import { returnWristUpright, tiltWristAndAlignSpout } from './pour-kinematics';
 import type { MissionScene } from '../scene/mission-scene';
 import type { LabToolsRig } from '../scene/tools';
 import type { ChemistryHud } from '../ui/hud';
@@ -68,16 +73,25 @@ export function createLabActions(deps: LabActionsDeps): LabActions {
     bottle: InteractiveBottle,
     pourRes: ReturnType<ChemistryStateMachine['pourReagent']>
   ): Promise<void> {
+    hands.resetHeldItemRotation();
     const epoch = hands.getEpoch();
     const side = hands.getHeldBottleSide() ?? 'right';
     hands.setBusy(true);
     try {
       const sign = side === 'right' ? 1 : -1;
+      const arm = rig.getArm(side);
+      const baseWristQuat = getSideGraspQuat(side);
+      const tiltWristQuat = computeWorldPourWristQuat(baseWristQuat, side, DEFAULT_POUR_TILT_RAD);
       bottle.setCapOpen(true);
-      const pourWristWorld = new THREE.Vector3(
+      const pourApproachWorld = new THREE.Vector3(
         beaker.group.position.x + sign * 0.11,
-        beaker.group.position.y + 0.22,
+        beaker.group.position.y + 0.21,
         beaker.group.position.z + 0.02
+      );
+      const targetMouthPos = new THREE.Vector3(
+        beaker.group.position.x,
+        beaker.group.position.y + 0.21,
+        beaker.group.position.z
       );
       const streamBottom = new THREE.Vector3(
         beaker.group.position.x,
@@ -85,19 +99,21 @@ export function createLabActions(deps: LabActionsDeps): LabActions {
         beaker.group.position.z
       );
 
-      await rig.reachTo(side, pourWristWorld, 'power', { grabQuat: getSideGraspQuat(side) });
+      await rig.reachTo(side, pourApproachWorld, 'power', { grabQuat: baseWristQuat });
       if (!hands.isEpochValid(epoch)) return;
+      if (!isPourAngleReady(DEFAULT_POUR_TILT_RAD)) return;
 
-      const baseQuat = bottle.group.quaternion.clone();
-      const tiltQuat = baseQuat
-        .clone()
-        .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, sign * 1.15)));
-      await tweens.to(0.24, (t) => {
-        if (!hands.isEpochValid(epoch)) return;
-        bottle.group.quaternion.slerpQuaternions(baseQuat, tiltQuat, t);
-      }, Easing.easeOutCubic);
+      await tiltWristAndAlignSpout({
+        arm,
+        tweens,
+        getBottle: () => bottle,
+        startWristQuat: baseWristQuat,
+        endWristQuat: tiltWristQuat,
+        targetMouthPos,
+        duration: 0.28,
+        isEpochValid: () => hands.isEpochValid(epoch),
+      });
       if (!hands.isEpochValid(epoch)) return;
-      if (!isPourAngleReady(1.15)) return;
 
       animator.startStreamFromBottle(bottle, streamBottom, bottle.color);
       const nextFill = Math.min(0.82, pourRes.pouredCount * 0.34);
@@ -111,6 +127,16 @@ export function createLabActions(deps: LabActionsDeps): LabActions {
       if (!hands.isEpochValid(epoch)) return;
       animator.stopStream(fx);
       bottle.setCapOpen(false);
+
+      await returnWristUpright(
+        arm,
+        tweens,
+        tiltWristQuat,
+        baseWristQuat,
+        0.18,
+        () => hands.isEpochValid(epoch)
+      );
+      if (!hands.isEpochValid(epoch)) return;
 
       await hands.releaseHeldBottle(epoch);
       if (!hands.isEpochValid(epoch)) return;

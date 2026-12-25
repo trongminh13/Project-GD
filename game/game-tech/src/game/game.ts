@@ -15,6 +15,7 @@ import { createPartInstance, getKitDefs } from '../parts/registry';
 import type { PartRuntime } from '../parts/types';
 import { FirstPersonRig } from '../player/first-person-rig';
 import type { HandSide } from '../player/hand';
+import { InspectSpinner } from '../../../shared/three-kit';
 import { DESK_TOP_Y, type Desk } from '../scene/desk';
 import { EffectsManager } from '../sim/effects';
 import {
@@ -54,9 +55,7 @@ export class Game {
   private completedRecipes = new Set<string>();
   private _headWorldTmp = new THREE.Vector3();
   private _hiddenLabelIds = new Set<string>();
-  private inspectBaseQuat = new THREE.Quaternion();
-  private inspectYaw = 0;
-  private inspectPitch = 0;
+  private inspectSpinner = new InspectSpinner();
 
   constructor(opts: {
     engine: Engine;
@@ -217,16 +216,7 @@ export class Game {
 
   private handleDrag(dx: number, dy: number): void {
     if (this.rightAsm && !this.leftAsm && !this.busy) {
-      this.inspectYaw += dx * 0.012;
-      this.inspectPitch = THREE.MathUtils.clamp(
-        this.inspectPitch + dy * 0.009,
-        -1.15,
-        1.15
-      );
-      const spin = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(this.inspectPitch, this.inspectYaw, 0, 'YXZ')
-      );
-      this.rightAsm.root.quaternion.copy(spin).multiply(this.inspectBaseQuat);
+      this.inspectSpinner.drag(dx, dy, this.rightAsm.root);
       return;
     }
     this.rig.addLookDelta(dx, dy);
@@ -235,9 +225,7 @@ export class Game {
   public handleResetView(): void {
     this.rig.resetView();
     if (this.rightAsm && !this.leftAsm && !this.busy) {
-      this.inspectYaw = 0;
-      this.inspectPitch = 0;
-      this.rightAsm.root.quaternion.copy(this.inspectBaseQuat);
+      this.inspectSpinner.reset(this.rightAsm.root);
     }
   }
 
@@ -452,9 +440,7 @@ export class Game {
 
     this.hud.setHeldItem(side, asm.displayName, primary.def.description);
     if (side === 'right') {
-      this.inspectBaseQuat.copy(asm.root.quaternion);
-      this.inspectYaw = 0;
-      this.inspectPitch = 0;
+      this.inspectSpinner.capture(asm.root);
       this.hud.setPutDownVisible(true);
       this.bridge.send({
         type: 'itemPicked',
@@ -477,11 +463,7 @@ export class Game {
 
   private async grabLeftAndCombine(asm: Assembly): Promise<void> {
     if (!this.rightAsm) return;
-    if (this.inspectYaw !== 0 || this.inspectPitch !== 0) {
-      this.inspectYaw = 0;
-      this.inspectPitch = 0;
-      this.rightAsm.root.quaternion.copy(this.inspectBaseQuat);
-    }
+    this.inspectSpinner.reset(this.rightAsm.root);
     await this.grabToHand(asm, 'left');
     await this.rig.bringTogether();
 

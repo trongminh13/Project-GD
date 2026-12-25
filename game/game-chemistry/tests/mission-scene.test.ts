@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LabMission } from '../src/core/chemistry-data';
 import {
   buildPartLabelsForScene,
+  createMissionScene,
   getInteractMeshesForScene,
   type MissionSceneRefs,
 } from '../src/scene/mission-scene';
@@ -111,7 +112,7 @@ const reactionMissionNoHeat: LabMission = {
   title: 'Reaction',
   goal: '',
   hint: '',
-  reagents: ['vinegar', 'baking_soda'],
+  reagents: ['vinegar_r', 'nahco3'],
   needsHeat: false,
   equation: '',
   phenomenon: '',
@@ -131,6 +132,7 @@ describe('mission-scene pure helpers', () => {
     const refs = makeMockRefs();
     expect(buildPartLabelsForScene(identifyMission, refs).map((l) => l.partId)).toEqual([
       'unknown_sample',
+      'target_beaker',
       'litmus',
       'ph',
       'conductivity',
@@ -177,5 +179,51 @@ describe('mission-scene pure helpers', () => {
       'target_beaker',
       'alcohol_burner',
     ]);
+  });
+
+  it('disposes reagent bottles on clearReagentBottles without disposing sampleBottle', () => {
+    const refs = makeMockRefs();
+    const scene = new THREE.Scene();
+    const missionScene = createMissionScene({
+      scene,
+      beaker: {
+        ...refs.beaker,
+        group: new THREE.Group(),
+        liquidMesh: new THREE.Mesh(),
+        liquidMat: new THREE.MeshStandardMaterial(),
+        haloMesh: new THREE.Mesh(),
+        fillLevel: 0,
+        targetFill: 0,
+        targetColor: new THREE.Color(),
+        setLiquid: () => {},
+        resetLiquid: () => {},
+        update: () => {},
+        setHighlight: () => {},
+      },
+      toolsRig: {
+        ...refs.toolsRig,
+        group: new THREE.Group(),
+        setLitmusResult: () => {},
+        setLitmusProgress: () => {},
+        resetLitmusFresh: () => {},
+        setPhResult: () => {},
+        setConductivityResult: () => {},
+        setConductivityLevel: () => {},
+        flashProbeRinse: () => {},
+        resetResults: () => {},
+      },
+      clearFx: () => {},
+      beforeSetup: () => {},
+      onLabelsChanged: () => {},
+    });
+
+    const sampleLiquidGeoSpy = vi.spyOn(missionScene.sampleBottle.liquidMesh.geometry, 'dispose');
+    missionScene.setupMissionScene(reactionMissionNoHeat);
+    expect(missionScene.activeBottles.length).toBeGreaterThan(0);
+    const reagentGeoSpy = vi.spyOn(missionScene.activeBottles[0].liquidMesh.geometry, 'dispose');
+
+    missionScene.clearReagentBottles();
+    expect(reagentGeoSpy).toHaveBeenCalledTimes(1);
+    expect(sampleLiquidGeoSpy).not.toHaveBeenCalled();
   });
 });

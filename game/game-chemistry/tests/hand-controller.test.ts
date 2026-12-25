@@ -61,10 +61,11 @@ function makeMockTool(id: 'litmus' | 'ph' | 'conductivity'): LabToolMesh {
 function createHarness(opts?: { paused?: () => boolean; reachImpl?: () => Promise<void> }) {
   const scene = new THREE.Scene();
   const gripSocket = new THREE.Object3D();
-  scene.add(gripSocket);
+  const pinchSocket = new THREE.Object3D();
+  scene.add(gripSocket, pinchSocket);
 
   const rig = {
-    getArm: () => ({ hand: { gripSocket, setPose: vi.fn() } }),
+    getArm: () => ({ hand: { gripSocket, pinchSocket, setPose: vi.fn() } }),
     reachTo: vi.fn(opts?.reachImpl ?? (async () => {})),
     liftToInspect: vi.fn(async () => {}),
     returnToRest: vi.fn(async () => {}),
@@ -309,5 +310,29 @@ describe('hand-controller, pending-completion, and mission-reset', () => {
     paused = false;
     h.hands.runPendingActionIfAny();
     expect(queued).toHaveBeenCalledTimes(1);
+  });
+
+  it('rotates single held item via dragHeldItem and resets before release', async () => {
+    const h = createHarness();
+    const bottle = makeMockBottle();
+
+    expect(h.hands.dragHeldItem(40, 20)).toBe(false);
+
+    await h.hands.pickBottle(bottle);
+    const baseQuat = bottle.group.quaternion.clone();
+
+    expect(h.hands.dragHeldItem(80, -30)).toBe(true);
+    expect(bottle.group.quaternion.angleTo(baseQuat)).toBeGreaterThan(0.01);
+
+    // Holding a second item (tool) disables single-item spin
+    await h.hands.pickToolLeft('ph');
+    expect(h.hands.dragHeldItem(50, 20)).toBe(false);
+
+    await h.hands.releaseHeldTool();
+    // Bottle remains inspectable once tool is put back
+    expect(h.hands.dragHeldItem(40, 10)).toBe(true);
+
+    h.hands.resetHeldItemRotation();
+    expect(bottle.group.quaternion.angleTo(baseQuat)).toBeLessThan(1e-6);
   });
 });

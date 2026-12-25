@@ -14,6 +14,8 @@ export { Arm } from './player/arm';
 export type { ArmStyle } from './player/arm';
 export { FirstPersonRig, getGrabEuler, INSPECT_EULER } from './player/first-person-rig';
 export type { FirstPersonRigOptions } from './player/first-person-rig';
+export { InspectSpinner } from './player/inspect-spinner';
+export type { InspectSpinnerOptions } from './player/inspect-spinner';
 export { PartLabels } from './ui/part-labels';
 export type { PartLabelInput } from './ui/part-labels';
 export { layoutLabels } from './ui/label-layout';

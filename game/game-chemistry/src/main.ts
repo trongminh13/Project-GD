@@ -54,7 +54,7 @@ const labCoatSleeve = new THREE.MeshStandardMaterial({
 
 const rig = new FirstPersonRig(stage.camera, stage.scene, tweens, {
   baseCamPos: new THREE.Vector3(0, 1.25, 0.58),
-  baseLookPitch: -0.31,
+  baseLookPitch: -0.38,
   upperLength: 0.36,
   foreLength: 0.34,
   lookYawLimit: Math.PI / 4,
@@ -243,6 +243,7 @@ twoHandActions = createTwoHandActions({
   getHeldTool: () => hands.getHeldTool(),
   isEpochValid: (epoch) => hands.isEpochValid(epoch),
   releaseHeldTool: (epoch) => hands.releaseHeldTool(epoch),
+  resetHeldItemRotation: () => hands.resetHeldItemRotation(),
   syncHud,
 });
 
@@ -268,7 +269,11 @@ const labActions = createLabActions({
 const input = new InputController(stage.renderer.domElement, {
   onFirstInteraction: () => sfx.unlock(),
   onTap: (x, y) => labActions.handleTap(x, y),
-  onLookDelta: (dx, dy) => rig.addLookDelta(dx, dy),
+  onLookDelta: (dx, dy) => {
+    if (!hands.dragHeldItem(dx, dy)) {
+      rig.addLookDelta(dx, dy);
+    }
+  },
   onLookEnd: () => rig.endLook(),
 });
 
@@ -351,6 +356,11 @@ const lifecycle = bindLifecycle({
     }
     sfx.stopAll();
     sfx.suspend();
+    pendingCompletion.clear();
+    fx.clearAll();
+    toolsRig.resetResults();
+    missionScene.clearReagentBottles();
+    stage.dispose();
     stage.renderer.domElement.removeEventListener('pointerdown', onPointerAudioUnlock);
     window.removeEventListener('resize', onResize);
     input.dispose();
@@ -362,6 +372,8 @@ const lifecycle = bindLifecycle({
 missionScene.setupMissionScene(sm.getCurrentMission());
 syncHud();
 bridge.send({ type: 'ready', version: '1.0.0' });
+
+let lastLabelsBusy = false;
 
 function loop(nowMs: number): void {
   rafId = null;
@@ -383,6 +395,11 @@ function loop(nowMs: number): void {
   toolsRig.burner.update(elapsed);
   fx.update(dt, beaker.group.position);
 
+  const labelsBusy = hands.isBusy();
+  if (labelsBusy !== lastLabelsBusy) {
+    lastLabelsBusy = labelsBusy;
+    hud.setLabelsDimmed(labelsBusy);
+  }
   hiddenLabelIds.clear();
   const heldBottle = hands.getHeldBottle();
   const heldTool = hands.getHeldTool();

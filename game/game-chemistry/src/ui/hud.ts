@@ -42,6 +42,7 @@ export interface ChemistryHud {
   setMuted: (muted: boolean) => void;
   setSenseBarVisible: (visible: boolean) => void;
   setLabels: (items: PartLabelInput[]) => void;
+  setLabelsDimmed: (dimmed: boolean) => void;
   getAvoidRects: () => Rect[];
   notify: (icon: IconNode, title: string, text: string) => void;
   showIdentifyChoices: (mission: LabMission, show: boolean) => void;
@@ -144,10 +145,10 @@ export function createChemistryHud(
   identifyBar.className = 'identify-bar';
   const identifyTitle = document.createElement('p');
   identifyTitle.className = 'identify-title';
-  identifyTitle.textContent = 'Chọn chất phù hợp';
+  identifyTitle.textContent = 'Hãy chọn đáp án đúng sau phản ứng :';
   const identifySubtitle = document.createElement('p');
   identifySubtitle.className = 'identify-subtitle';
-  identifySubtitle.textContent = 'Chạm một chất bên dưới';
+  identifySubtitle.textContent = 'Vậy chất đó là...';
   const identifyChips = document.createElement('div');
   identifyChips.className = 'identify-chips';
   identifyBar.append(identifyTitle, identifySubtitle, identifyChips);
@@ -228,7 +229,6 @@ export function createChemistryHud(
   cta.setAttribute('data-t3d', '');
   cta.setAttribute('data-variant', 'primary');
   cta.setAttribute('data-shape', 'pill');
-  cta.textContent = 'Tiếp tục';
   cta.addEventListener('click', callbacks.onSummaryContinue);
 
   card.append(summaryLabel, heading, eq, desc, scorePill, cta);
@@ -238,6 +238,10 @@ export function createChemistryHud(
   root.append(top, drawer, identifyBar, senseBar, toastStack, backdrop, portraitOverlay);
 
   initTactileButtons(root, { getAudioContext, isMuted });
+
+  // Giữ node chữ riêng bên trong .t3d-face để đổi nhãn không xóa cấu trúc 3D
+  const ctaLabel = document.createTextNode('Tiếp tục');
+  (cta.querySelector('.t3d-face') ?? cta).append(ctaLabel);
 
   const toRect = (el: HTMLElement): Rect | null => {
     const r = el.getBoundingClientRect();
@@ -270,6 +274,9 @@ export function createChemistryHud(
     },
     setLabels: (items) => {
       partLabels.setItems(items);
+    },
+    setLabelsDimmed: (dimmed) => {
+      labelLayer.classList.toggle('labels-busy', dimmed);
     },
     getAvoidRects: () => {
       const rects: Rect[] = [];
@@ -319,7 +326,7 @@ export function createChemistryHud(
       scorePill.textContent = isSessionEnd
         ? `Tổng điểm: ${totalScore} / ${maxScore}`
         : `+${outcome.scoreEarned} điểm, tổng ${totalScore}`;
-      cta.textContent = isSessionEnd ? 'Chơi lại' : 'Tiếp tục';
+      ctaLabel.textContent = isSessionEnd ? 'Chơi lại' : 'Tiếp tục';
       backdrop.classList.add('open');
       drawer.classList.remove('open');
     },

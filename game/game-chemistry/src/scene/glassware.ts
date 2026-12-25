@@ -89,7 +89,7 @@ export function createBottle(opts: {
   group.add(cap);
 
   const spoutAnchor = new THREE.Object3D();
-  spoutAnchor.position.set(0, 0.148, 0);
+  spoutAnchor.position.set(0, 0.132, 0);
   group.add(spoutAnchor);
 
   const labelAnchor = new THREE.Object3D();
@@ -161,6 +161,33 @@ export function createBottle(opts: {
       haloMesh.visible = visible;
     },
   };
+}
+
+/**
+ * Giải phóng toàn bộ geometry và material duy nhất của một lọ (bao gồm `haloMesh`),
+ * tránh double-dispose vật liệu dùng chung giữa các phần thủy tinh.
+ */
+export function disposeBottle(bottle: Pick<InteractiveBottle, 'group' | 'haloMesh'>): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+
+  const collect = (obj: THREE.Object3D): void => {
+    obj.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (mesh.geometry) geometries.add(mesh.geometry);
+      if (Array.isArray(mesh.material)) {
+        for (const m of mesh.material) materials.add(m);
+      } else if (mesh.material) {
+        materials.add(mesh.material);
+      }
+    });
+  };
+
+  collect(bottle.group);
+  collect(bottle.haloMesh);
+
+  for (const geo of geometries) geo.dispose();
+  for (const mat of materials) mat.dispose();
 }
 
 /**

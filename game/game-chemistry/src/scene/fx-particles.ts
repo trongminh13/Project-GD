@@ -24,6 +24,15 @@ export class ChemistryFxSystem {
   private dropEnd = new THREE.Vector3();
   private dropElapsed = 0;
   private readonly dropDuration = 0.32;
+  private effectTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  private scheduleEffectTimeout(fn: () => void, delayMs: number): void {
+    const id = globalThis.setTimeout(() => {
+      this.effectTimers.delete(id);
+      fn();
+    }, delayMs);
+    this.effectTimers.add(id);
+  }
 
   constructor(glowLight: THREE.PointLight) {
     this.glowLight = glowLight;
@@ -155,7 +164,7 @@ export class ChemistryFxSystem {
       bubblePool.life[i] = 0.25 + Math.random() * 0.08;
     }
     posAttr.needsUpdate = true;
-    window.setTimeout(() => {
+    this.scheduleEffectTimeout(() => {
       bubblePool.active = false;
       bubblePool.points.visible = false;
     }, 320);
@@ -181,7 +190,7 @@ export class ChemistryFxSystem {
       bubblePool.life[i] = 0.25 + Math.random() * 0.2;
     }
     posAttr.needsUpdate = true;
-    window.setTimeout(() => {
+    this.scheduleEffectTimeout(() => {
       bubblePool.active = false;
       bubblePool.points.visible = false;
       (bubblePool.points.material as THREE.PointsMaterial).color.set(0xe0f2fe);
@@ -205,13 +214,17 @@ export class ChemistryFxSystem {
     posAttr.needsUpdate = true;
     this.glowTimer = 0.8;
     this.glowLight.color.set(0xfef08a);
-    window.setTimeout(() => {
+    this.scheduleEffectTimeout(() => {
       glowPool.active = false;
       glowPool.points.visible = false;
     }, 520);
   }
 
   public clearAll(): void {
+    for (const id of this.effectTimers) {
+      globalThis.clearTimeout(id);
+    }
+    this.effectTimers.clear();
     this.hidePourStream();
     this.litmusDrop.visible = false;
     this.dropElapsed = this.dropDuration;
@@ -220,6 +233,9 @@ export class ChemistryFxSystem {
     for (const pool of this.pools) {
       pool.active = false;
       pool.points.visible = false;
+      if (pool.mode === 'bubbles') {
+        (pool.points.material as THREE.PointsMaterial).color.set(0xe0f2fe);
+      }
     }
   }
 

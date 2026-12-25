@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   Easing,
+  InspectSpinner,
   type FirstPersonRig,
   type HandSide,
   type TweenManager,
@@ -14,8 +15,11 @@ import type { ChemistryFxSystem } from '../scene/fx-particles';
 import type { InteractiveBottle } from '../scene/glassware';
 import { getSocketLocalPosition } from '../scene/grip-transform';
 import {
+  computeLitmusLocalQuat,
   computeUprightBottleLocalQuat,
   getBottleGripLocal,
+  getPinchInspectQuat,
+  getPinchPickQuat,
   getSideGraspQuat,
 } from '../scene/hand-poses';
 import type { LabToolMesh, LabToolsRig } from '../scene/tools';
@@ -54,6 +58,8 @@ export interface HandController {
   releaseHeldTool: (epoch?: number) => Promise<void>;
   pickBottle: (bottle: InteractiveBottle, runAutoTestIfToolHeld?: boolean) => Promise<void>;
   pickToolLeft: (toolId: ToolId) => Promise<void>;
+  dragHeldItem: (dx: number, dy: number) => boolean;
+  resetHeldItemRotation: () => void;
 }
 
 export function createHandController(deps: HandControllerDeps): HandController {
@@ -73,6 +79,29 @@ export function createHandController(deps: HandControllerDeps): HandController {
   }
 
   const isPaused = deps.isPaused ?? (() => false);
+  const inspectSpinner = new InspectSpinner();
+
+  function getToolTargetObject(tool: LabToolMesh): THREE.Object3D {
+    return tool.pickGroup ?? tool.group;
+  }
+
+  function getSingleInspectTarget(): THREE.Object3D | null {
+    if (heldBottle && !heldTool) return heldBottle.group;
+    if (heldTool && !heldBottle) return getToolTargetObject(heldTool);
+    return null;
+  }
+
+  function resetHeldItemRotation(): void {
+    inspectSpinner.reset(heldBottle?.group ?? (heldTool ? getToolTargetObject(heldTool) : null));
+  }
+
+  function dragHeldItem(dx: number, dy: number): boolean {
+    if (isPaused() || busy) return false;
+    const target = getSingleInspectTarget();
+    if (!target) return false;
+    inspectSpinner.drag(dx, dy, target);
+    return true;
+  }
 
   function runPendingActionIfAny(): void {
     if (isPaused()) return;
@@ -84,6 +113,7 @@ export function createHandController(deps: HandControllerDeps): HandController {
   function forceRestoreAll(): void {
     deps.clearPendingCompletion();
     animator.stopStream(fx);
+    inspectSpinner.clear();
     deps.restorePropsToHome();
     heldBottle = null;
     heldBottleSide = null;
@@ -94,6 +124,9 @@ export function createHandController(deps: HandControllerDeps): HandController {
     const bottle = heldBottle;
     const side = heldBottleSide;
     if (!bottle || !side) return;
+    inspectSpinner.reset(bottle.group);
+    if (heldTool) inspectSpinner.capture(getToolTargetObject(heldTool));
+    else inspectSpinner.clear();
     heldBottle = null;
     heldBottleSide = null;
     bottle.setCapOpen(false);
@@ -125,12 +158,19 @@ export function createHandController(deps: HandControllerDeps): HandController {
   async function releaseHeldTool(epoch = actionEpoch): Promise<void> {
     const tool = heldTool;
     if (!tool) return;
+    const targetObj = getToolTargetObject(tool);
+    const homeParent = tool.pickHomeParent ?? toolsRig.group;
+    const homePos = tool.pickHomePos ?? tool.homePos;
+    const homeQuat = tool.pickHomeQuat ?? tool.homeQuat;
+    inspectSpinner.reset(targetObj);
+    if (heldBottle) inspectSpinner.capture(heldBottle.group);
+    else inspectSpinner.clear();
     heldTool = null;
 
-    toolsRig.group.attach(tool.group);
-    const startPos = tool.group.position.clone();
-    const startQuat = tool.group.quaternion.clone();
-    const startScale = tool.group.scale.clone();
+    homeParent.attach(targetObj);
+    const startPos = targetObj.position.clone();
+    const startQuat = targetObj.quaternion.clone();
+    const startScale = targetObj.scale.clone();
     const endScale = new THREE.Vector3(1, 1, 1);
 
     rig.getArm('left').hand.setPose('open', 0.14);
@@ -138,21 +178,23 @@ export function createHandController(deps: HandControllerDeps): HandController {
       0.28,
       (t) => {
         if (epoch !== actionEpoch) return;
-        tool.group.position.lerpVectors(startPos, tool.homePos, t);
-        tool.group.quaternion.slerpQuaternions(startQuat, tool.homeQuat, t);
-        tool.group.scale.lerpVectors(startScale, endScale, t);
+        targetObj.position.lerpVectors(startPos, homePos, t);
+        targetObj.quaternion.slerpQuaternions(startQuat, homeQuat, t);
+        targetObj.scale.lerpVectors(startScale, endScale, t);
       },
       Easing.easeOutCubic
     );
     await Promise.all([moveBack, rig.returnToRest('left')]);
     if (epoch !== actionEpoch) return;
-    tool.group.position.copy(tool.homePos);
-    tool.group.quaternion.copy(tool.homeQuat);
-    tool.group.scale.set(1, 1, 1);
+    targetObj.position.copy(homePos);
+    targetObj.quaternion.copy(homeQuat);
+    targetObj.scale.set(1, 1, 1);
     tool.setActive(false);
   }
 
   function putDownHeldItems(): void {
+    resetHeldItemRotation();
+    inspectSpinner.clear();
     cancelActiveAction({
       invalidate: () => { actionEpoch += 1; },
       clearPending: () => { pendingAction = null; deps.clearPendingCompletion(); },
@@ -197,6 +239,8 @@ export function createHandController(deps: HandControllerDeps): HandController {
         if (epoch !== actionEpoch) return;
       }
 
+      // Khi tay đối diện đang cầm dụng cụ -> reset góc xoay trước khi vào tư thế 2 tay
+      if (heldTool) inspectSpinner.reset(heldTool.group);
       const gripLocal = getBottleGripLocal(side);
       bottle.group.updateMatrixWorld(true);
       const gripWorld = gripLocal.clone().applyMatrix4(bottle.group.matrixWorld);
@@ -232,6 +276,7 @@ export function createHandController(deps: HandControllerDeps): HandController {
       ]);
       if (epoch !== actionEpoch) return;
 
+      inspectSpinner.capture(bottle.group);
       sm.select(bottle.kind, bottle.id);
       deps.syncHud();
 
@@ -260,26 +305,36 @@ export function createHandController(deps: HandControllerDeps): HandController {
       }
       if (heldTool?.id === toolId) return;
 
-      const gripLocal = toolId === 'litmus'
-        ? new THREE.Vector3(-0.0123, 0.015, -0.0338)
-        : tool.gripLocal.clone();
-      tool.group.updateMatrixWorld(true);
-      const gripWorld = gripLocal.clone().applyMatrix4(tool.group.matrixWorld);
+      // Khi tay phải đang cầm lọ -> reset góc xoay lọ trước khi vào tư thế 2 tay
+      if (heldBottle) inspectSpinner.reset(heldBottle.group);
+      const isLitmus = toolId === 'litmus';
+      const targetObj = getToolTargetObject(tool);
+      const gripLocal = tool.gripLocal.clone();
+      targetObj.updateMatrixWorld(true);
+      const gripWorld = gripLocal.clone().applyMatrix4(targetObj.matrixWorld);
       const arm = rig.getArm('left');
+      const socket = isLitmus ? arm.hand.pinchSocket : arm.hand.gripSocket;
+      const inspectQuat = isLitmus ? getPinchInspectQuat('left') : undefined;
       sfx.playGlassTap();
-      await rig.reachTo('left', gripWorld, toolId === 'litmus' ? 'pinch' : 'power', {
-        grabQuat: getSideGraspQuat('left'),
-        approachOffset: new THREE.Vector3(-0.04, 0.06, 0.02),
+      await rig.reachTo('left', gripWorld, isLitmus ? 'pinch' : 'power', {
+        grabQuat: isLitmus ? getPinchPickQuat('left') : getSideGraspQuat('left'),
+        gripOffsetLocal: socket.position.clone(),
+        approachOffset: isLitmus
+          ? new THREE.Vector3(-0.02, 0.055, 0.025)
+          : new THREE.Vector3(-0.04, 0.06, 0.02),
       });
       if (epoch !== actionEpoch) return;
 
-      arm.hand.gripSocket.attach(tool.group);
+      socket.attach(targetObj);
       heldTool = tool;
       tool.setActive(true);
 
-      const startPos = tool.group.position.clone();
-      const startQuat = tool.group.quaternion.clone();
-      const targetQuat = computeUprightBottleLocalQuat(rig, 'left');
+      const startPos = targetObj.position.clone();
+      const startQuat = targetObj.quaternion.clone();
+      socket.updateMatrixWorld(true);
+      const targetQuat = isLitmus
+        ? computeLitmusLocalQuat(inspectQuat!)
+        : computeUprightBottleLocalQuat(rig, 'left');
       const targetPos = getSocketLocalPosition(gripLocal, targetQuat);
 
       await Promise.all([
@@ -287,15 +342,16 @@ export function createHandController(deps: HandControllerDeps): HandController {
           0.24,
           (t) => {
             if (epoch !== actionEpoch) return;
-            tool.group.position.lerpVectors(startPos, targetPos, t);
-            tool.group.quaternion.slerpQuaternions(startQuat, targetQuat, t);
+            targetObj.position.lerpVectors(startPos, targetPos, t);
+            targetObj.quaternion.slerpQuaternions(startQuat, targetQuat, t);
           },
           Easing.easeOutCubic
         ),
-        toolId === 'litmus' ? Promise.resolve() : rig.liftToInspect('left'),
+        rig.liftToInspect('left', inspectQuat),
       ]);
       if (epoch !== actionEpoch) return;
 
+      if (!heldBottle) inspectSpinner.capture(targetObj);
       deps.syncHud();
       if (heldBottle && heldBottle.kind === 'sample') {
         await deps.runTwoHandTest(toolId, epoch);
@@ -327,5 +383,7 @@ export function createHandController(deps: HandControllerDeps): HandController {
     releaseHeldTool,
     pickBottle,
     pickToolLeft,
+    dragHeldItem,
+    resetHeldItemRotation,
   };
 }

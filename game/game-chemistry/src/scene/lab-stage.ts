@@ -128,14 +128,14 @@ export function createLabStage(container: HTMLElement): LabStage {
 
   // Thảm silicone chống trượt dưới cốc trung tâm
   const matMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.62, 0.004, 0.42),
+    new THREE.BoxGeometry(0.46, 0.004, 0.26),
     new THREE.MeshStandardMaterial({
       color: LAB_PALETTE.siliconeMat,
       roughness: 0.86,
       metalness: 0.05,
     })
   );
-  matMesh.position.set(0, LAB_TOP_Y + 0.002, -0.12);
+  matMesh.position.set(0, LAB_TOP_Y + 0.002, -0.15);
   matMesh.receiveShadow = true;
   scene.add(matMesh);
 
@@ -153,7 +153,7 @@ export function createLabStage(container: HTMLElement): LabStage {
   scene.add(backPanel);
 
   const ledStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.008, 0.01),
+    new THREE.BoxGeometry(3.2, 0.004, 0.01),
     new THREE.MeshBasicMaterial({ color: LAB_PALETTE.ledStrip })
   );
   ledStrip.position.set(0, LAB_TOP_Y + 0.06, -0.74);

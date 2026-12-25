@@ -48,8 +48,8 @@ export const HAND_POSES: Record<HandPoseName, HandPoseData> = {
     pinky: { spread: -0.05, curl: [0.98, 1.28, 0.95] },
   },
   pinch: {
-    thumb: { abduct: -0.3, yaw: 1.08, curl: [0.38, 0.52, 0.42] },
-    index: { spread: 0.04, curl: [0.68, 0.88, 0.65] },
+    thumb: { abduct: -0.35, yaw: -0.5, curl: [0.45, 0.5, 0.35] },
+    index: { spread: 0.04, curl: [0.78, 1.02, 0.68] },
     middle: { spread: -0.02, curl: [0.32, 0.4, 0.26] },
     ring: { spread: -0.04, curl: [0.48, 0.6, 0.4] },
     pinky: { spread: -0.07, curl: [0.58, 0.7, 0.48] },

@@ -15,9 +15,83 @@ export function getSideGraspQuat(side: HandSide): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(mat);
 }
 
-/** Contact the bottle wall from the outside so the palm does not land at its center. */
+export const DEFAULT_POUR_TILT_RAD = 1.6;
+
+/**
+ * Xây dựng basis cổ tay theo trực giác thế giới:
+ * - `yHint`: hướng ngón tay (+Y local)
+ * - `zHint`: hướng lòng bàn tay (+Z local)
+ * Tay trái có `Hand.root.scale.x = -1`, nên ngón cái thế giới là `(-1, 0, 0) * q = zOrtho x yAxis`.
+ */
+function buildHandBasisQuat(yHint: THREE.Vector3, zHint: THREE.Vector3): THREE.Quaternion {
+  const yAxis = yHint.clone().normalize();
+  const zOrtho = zHint.clone().addScaledVector(yAxis, -zHint.dot(yAxis)).normalize();
+  const xAxis = new THREE.Vector3().crossVectors(yAxis, zOrtho).normalize();
+  const mat = new THREE.Matrix4().makeBasis(xAxis, yAxis, zOrtho);
+  return new THREE.Quaternion().setFromRotationMatrix(mat);
+}
+
+/**
+ * Tư thế vươn tay nhón giấy quỳ từ trên xuống đĩa:
+ * - Tay trái: ngón chỉ tới trước–xuống bàn, lòng tay úp xuống đĩa, ngón cái hướng vào trong (+X).
+ */
+export function getPinchPickQuat(side: HandSide): THREE.Quaternion {
+  const sx = side === 'left' ? 1 : -1;
+  return buildHandBasisQuat(
+    new THREE.Vector3(0.28 * sx, -0.45, -0.85),
+    new THREE.Vector3(0.35 * sx, -0.9, 0.2)
+  );
+}
+
+/**
+ * Tư thế nâng giấy quỳ lên trước mắt để quan sát và đón giọt từ tay kia:
+ * - Tay trái: ngón chỉ tới trước–giữa, lòng tay hướng vào trong (+X), ngón cái ở phía trên (+Y).
+ */
+export function getPinchInspectQuat(side: HandSide): THREE.Quaternion {
+  const sx = side === 'left' ? 1 : -1;
+  return buildHandBasisQuat(
+    new THREE.Vector3(0.32 * sx, 0.12, -0.94),
+    new THREE.Vector3(0.92 * sx, -0.28, 0.25)
+  );
+}
+
+/**
+ * Xoay đồng thời cổ tay (và chai đang cầm) quanh trục +Z thế giới để đổ vào giữa bàn:
+ * - Tay phải: +tiltRad (nghiêng từ phải sang trái hướng xuống).
+ * - Tay trái: -tiltRad (nghiêng từ trái sang phải hướng xuống).
+ */
+export function computeWorldPourWristQuat(
+  baseWristQuat: THREE.Quaternion,
+  side: HandSide,
+  tiltRad = DEFAULT_POUR_TILT_RAD
+): THREE.Quaternion {
+  const sign = side === 'right' ? 1 : -1;
+  const worldTilt = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 0, 1),
+    sign * tiltRad
+  );
+  return worldTilt.multiply(baseWristQuat.clone());
+}
+
+/**
+ * Tính quaternion cục bộ cho dải giấy quỳ trong `pinchSocket` sao cho:
+ * - Mặt giấy (+Y của strip) ngửa lên trên để nhìn rõ đổi màu.
+ * - Đầu đổi màu (+Z / contactAnchor) hướng vào trong–tới trước để đón giọt.
+ */
+export function computeLitmusLocalQuat(socketWorldQuat: THREE.Quaternion): THREE.Quaternion {
+  const targetTipDir = new THREE.Vector3(0.88, -0.1, -0.46).normalize();
+  const targetUp = new THREE.Vector3(0, 1, 0);
+  const stripX = new THREE.Vector3().crossVectors(targetUp, targetTipDir).normalize();
+  const stripY = new THREE.Vector3().crossVectors(targetTipDir, stripX).normalize();
+  const stripWorldQuat = new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(stripX, stripY, targetTipDir)
+  );
+  return socketWorldQuat.clone().invert().multiply(stripWorldQuat);
+}
+
+/** Contact the bottle side snugly (~7mm palm gap) so the thumb clears the neck/cap. */
 export function getBottleGripLocal(side: HandSide): THREE.Vector3 {
-  return new THREE.Vector3(side === 'right' ? 0.045 : -0.045, 0.056, 0);
+  return new THREE.Vector3(side === 'right' ? 0.018 : -0.018, 0.056, 0);
 }
 
 /** Vị trí đưa vật lên kiểm tra, điều chỉnh độ rộng theo tỷ lệ màn hình. */

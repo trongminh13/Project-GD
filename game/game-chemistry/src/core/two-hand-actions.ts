@@ -13,7 +13,12 @@ import type { ChemistryStateMachine } from './state-machine';
 import type { LabAnimator } from '../scene/animations';
 import type { ChemistryFxSystem } from '../scene/fx-particles';
 import type { InteractiveBottle, TargetBeaker } from '../scene/glassware';
-import { getSideGraspQuat } from '../scene/hand-poses';
+import {
+  computeWorldPourWristQuat,
+  DEFAULT_POUR_TILT_RAD,
+  getSideGraspQuat,
+} from '../scene/hand-poses';
+import { returnWristUpright, syncArm, tiltWristAndAlignSpout } from './pour-kinematics';
 import type { LabToolsRig, LabToolMesh } from '../scene/tools';
 import type { ChemistryHud } from '../ui/hud';
 
@@ -32,6 +37,7 @@ export interface TwoHandActionDeps {
   getHeldTool: () => LabToolMesh | null;
   isEpochValid: (epoch: number) => boolean;
   releaseHeldTool: (epoch: number) => Promise<void>;
+  resetHeldItemRotation: () => void;
   syncHud: () => void;
 }
 
@@ -44,6 +50,7 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
   const { rig, tweens, beaker, toolsRig, animator, fx, sfx, sm, hud } = deps;
 
   async function pourSampleIntoBeakerIfNeeded(epoch: number): Promise<boolean> {
+    deps.resetHeldItemRotation();
     const mission = sm.getCurrentMission();
     const bottle = deps.getHeldBottle();
     if (mission.kind !== 'identify' || sm.hasSampleInBeaker() || !bottle) return true;
@@ -51,30 +58,41 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
     beaker.group.visible = true;
     beaker.resetLiquid();
 
-    // Tay phải đưa lọ mẫu tới phía trên miệng cốc rồi rót 1 ít mẫu ra cốc
+    // Tay phải đưa lọ mẫu tới phía trên miệng cốc rồi xoay đồng thời cổ tay + chai rót đúng tâm cốc
     bottle.setCapOpen(true);
+    const arm = rig.getArm('right');
+    const baseWristQuat = getSideGraspQuat('right');
+    const tiltWristQuat = computeWorldPourWristQuat(baseWristQuat, 'right', DEFAULT_POUR_TILT_RAD);
     const pourWorld = new THREE.Vector3(
-      beaker.group.position.x + 0.09,
-      beaker.group.position.y + 0.2,
+      beaker.group.position.x + 0.1,
+      beaker.group.position.y + 0.21,
       beaker.group.position.z + 0.02
+    );
+    const targetMouthPos = new THREE.Vector3(
+      beaker.group.position.x,
+      beaker.group.position.y + 0.21,
+      beaker.group.position.z
     );
     const streamBottom = new THREE.Vector3(
       beaker.group.position.x,
       beaker.group.position.y + 0.04,
       beaker.group.position.z
     );
-    await rig.reachTo('right', pourWorld, 'power', { grabQuat: getSideGraspQuat('right') });
+    await rig.reachTo('right', pourWorld, 'power', { grabQuat: baseWristQuat });
     if (!deps.isEpochValid(epoch)) return false;
+    if (!isPourAngleReady(DEFAULT_POUR_TILT_RAD)) return false;
 
-    const baseQ = bottle.group.quaternion.clone();
-    const tiltQ = baseQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 1.05)));
-    await tweens.to(0.22, (t) => {
-      const current = deps.getHeldBottle();
-      if (!deps.isEpochValid(epoch) || !current) return;
-      current.group.quaternion.slerpQuaternions(baseQ, tiltQ, t);
-    }, Easing.easeOutCubic);
+    await tiltWristAndAlignSpout({
+      arm,
+      tweens,
+      getBottle: () => deps.getHeldBottle(),
+      startWristQuat: baseWristQuat,
+      endWristQuat: tiltWristQuat,
+      targetMouthPos,
+      duration: 0.26,
+      isEpochValid: () => deps.isEpochValid(epoch),
+    });
     if (!deps.isEpochValid(epoch)) return false;
-    if (!isPourAngleReady(1.05)) return false;
 
     sfx.playPour();
     const pouringBottle = deps.getHeldBottle();
@@ -85,11 +103,14 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
     if (!deps.isEpochValid(epoch)) return false;
 
     animator.stopStream(fx);
-    await tweens.to(0.18, (t) => {
-      const current = deps.getHeldBottle();
-      if (!deps.isEpochValid(epoch) || !current) return;
-      current.group.quaternion.slerpQuaternions(tiltQ, baseQ, t);
-    }, Easing.easeOutCubic);
+    await returnWristUpright(
+      arm,
+      tweens,
+      tiltWristQuat,
+      baseWristQuat,
+      0.18,
+      () => deps.isEpochValid(epoch)
+    );
     deps.getHeldBottle()?.setCapOpen(false);
     sm.pourSampleToBeaker();
     await rig.liftToInspect('right');
@@ -97,6 +118,7 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
   }
 
   async function executeTwoHandTest(toolId: ToolId, epoch: number): Promise<void> {
+    deps.resetHeldItemRotation();
     const mission = sm.getCurrentMission();
     if (mission.kind !== 'identify' || !deps.getHeldBottle() || !deps.getHeldTool()) return;
     // Reassert the held sample as selected before the delayed contact commit.
@@ -105,15 +127,18 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
     const sample = findSample(mission.targetId);
 
     if (toolId === 'litmus') {
-      // Keep the paper hand steady; bring the bottle spout over it without crossing palms.
-      let bottleUprightQuat: THREE.Quaternion | null = null;
-      let bottleTiltQuat: THREE.Quaternion | null = null;
+      // Invariant: in identify missions, left = tool (litmus strip), right = sample bottle.
+      const pourSide = deps.getHeldBottleSide() ?? 'right';
+      const arm = rig.getArm(pourSide);
+      const basePourWristQuat = getSideGraspQuat(pourSide);
+      const tiltWristQuat = computeWorldPourWristQuat(basePourWristQuat, pourSide, DEFAULT_POUR_TILT_RAD);
+      let startWristQuat: THREE.Quaternion | null = null;
+
       const testRes = await runContactSequence(
         async () => {
           const bottle = deps.getHeldBottle();
           const tool = deps.getHeldTool();
           if (!bottle || !tool || !deps.isEpochValid(epoch)) return;
-          const arm = rig.getArm(deps.getHeldBottleSide() ?? 'right');
           const paper = new THREE.Vector3();
           const socket = new THREE.Vector3();
           const spout = new THREE.Vector3();
@@ -121,80 +146,38 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
           arm.hand.gripSocket.getWorldPosition(socket);
           bottle.spoutAnchor.getWorldPosition(spout);
 
+          startWristQuat = arm.wristOrientTarget.clone();
           // Switch the inspecting arm to manual mode without changing its current pose.
-          await rig.reachTo('right', socket, 'power', {
-            grabQuat: arm.wristOrientTarget.clone(),
+          await rig.reachTo(pourSide, socket, 'power', {
+            grabQuat: startWristQuat.clone(),
             gripOffsetLocal: arm.hand.gripSocket.position.clone(),
             approachOffset: new THREE.Vector3(),
           });
           const liveBottle = deps.getHeldBottle();
           const liveTool = deps.getHeldTool();
           if (!deps.isEpochValid(epoch) || !liveBottle || !liveTool) return;
+          if (!isPourAngleReady(DEFAULT_POUR_TILT_RAD)) return;
+
           liveTool.contactAnchor.getWorldPosition(paper);
-          arm.hand.gripSocket.getWorldPosition(socket);
-          liveBottle.spoutAnchor.getWorldPosition(spout);
-
-          const socketGoal = socket.clone().add(
-            paper.clone().add(new THREE.Vector3(0, 0.065, 0)).sub(spout)
-          );
-          const wristStart = arm.wristTarget.clone();
-          const wristGoal = wristStart.clone().add(socketGoal.sub(socket));
-          await tweens.to(0.34, (t) => {
-            if (deps.isEpochValid(epoch)) arm.wristTarget.lerpVectors(wristStart, wristGoal, t);
-          }, Easing.easeOutCubic);
-          const postMoveBottle = deps.getHeldBottle();
-          const postMoveTool = deps.getHeldTool();
-          if (!deps.isEpochValid(epoch) || !postMoveBottle || !postMoveTool) return;
-
-          bottleUprightQuat = postMoveBottle.group.quaternion.clone();
-          const pourTilt = 1.2;
-          bottleTiltQuat = bottleUprightQuat.clone().multiply(
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, pourTilt))
-          );
-          if (!isPourAngleReady(pourTilt)) return;
-          await tweens.to(0.2, (t) => {
-            if (deps.isEpochValid(epoch)) {
-              postMoveBottle.group.quaternion.slerpQuaternions(bottleUprightQuat!, bottleTiltQuat!, t);
-            }
-          }, Easing.easeOutCubic);
-          const postTiltBottle = deps.getHeldBottle();
-          const postTiltTool = deps.getHeldTool();
-          if (!deps.isEpochValid(epoch) || !postTiltBottle || !postTiltTool) return;
-
-          postTiltTool.contactAnchor.getWorldPosition(paper);
-          postTiltBottle.spoutAnchor.getWorldPosition(spout);
-          const socketAfterTilt = new THREE.Vector3();
-          arm.hand.gripSocket.getWorldPosition(socketAfterTilt);
-          const socketGoalAfterTilt = socketAfterTilt.clone().add(
-            paper.clone().add(new THREE.Vector3(0, 0.038, 0)).sub(spout)
-          );
-          const wristStartAfterTilt = arm.wristTarget.clone();
-          const wristGoalAfterTilt = wristStartAfterTilt.clone().add(socketGoalAfterTilt.sub(socketAfterTilt));
-          await tweens.to(0.12, (t) => {
-            if (deps.isEpochValid(epoch)) {
-              arm.wristTarget.lerpVectors(wristStartAfterTilt, wristGoalAfterTilt, t);
-            }
-          }, Easing.easeOutCubic);
+          const targetMouth = paper.clone().add(new THREE.Vector3(0, 0.032, 0));
+          await tiltWristAndAlignSpout({
+            arm,
+            tweens,
+            getBottle: () => deps.getHeldBottle(),
+            startWristQuat: startWristQuat!,
+            endWristQuat: tiltWristQuat,
+            targetMouthPos: targetMouth,
+            duration: 0.36,
+            isEpochValid: () => deps.isEpochValid(epoch),
+          });
         },
         async () => {
-          const bottle = deps.getHeldBottle();
-          const tool = deps.getHeldTool();
-          if (!deps.isEpochValid(epoch) || !bottle || !tool) return false;
-          const arm = rig.getArm(deps.getHeldBottleSide() ?? 'right');
-          const spout = new THREE.Vector3();
-          const stripPos = new THREE.Vector3();
-          bottle.spoutAnchor.getWorldPosition(spout);
-          tool.contactAnchor.getWorldPosition(stripPos);
-          const wristStart = arm.wristTarget.clone();
-          const wristGoal = wristStart.clone().add(
-            stripPos.clone().add(new THREE.Vector3(0, 0.025, 0)).sub(spout)
-          );
-          await tweens.to(0.14, (t) => {
-            if (deps.isEpochValid(epoch)) arm.wristTarget.lerpVectors(wristStart, wristGoal, t);
-          }, Easing.easeOutCubic);
           const dropBottle = deps.getHeldBottle();
           const dropTool = deps.getHeldTool();
           if (!deps.isEpochValid(epoch) || !dropBottle || !dropTool) return false;
+          syncArm(arm);
+          const spout = new THREE.Vector3();
+          const stripPos = new THREE.Vector3();
           dropBottle.spoutAnchor.getWorldPosition(spout);
           dropTool.contactAnchor.getWorldPosition(stripPos);
           dropBottle.setCapOpen(true);
@@ -221,21 +204,21 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
 
       const bottleAfter = deps.getHeldBottle();
       bottleAfter?.setCapOpen(false);
-      if (bottleUprightQuat && bottleTiltQuat) {
-        const tiltedStart = bottleAfter?.group.quaternion.clone();
-        if (tiltedStart) {
-          await tweens.to(0.18, (t) => {
-            const current = deps.getHeldBottle();
-            if (deps.isEpochValid(epoch) && current) {
-              current.group.quaternion.slerpQuaternions(tiltedStart, bottleUprightQuat!, t);
-            }
-          }, Easing.easeOutCubic);
-          if (!deps.isEpochValid(epoch)) return;
-        }
+      if (startWristQuat) {
+        const tiltedNow = arm.wristOrientTarget.clone();
+        await returnWristUpright(
+          arm,
+          tweens,
+          tiltedNow,
+          basePourWristQuat,
+          0.2,
+          () => deps.isEpochValid(epoch)
+        );
+        if (!deps.isEpochValid(epoch)) return;
       }
       hud.notify(FlaskConical, TOOL_LABELS.litmus, testRes.text);
       await deps.releaseHeldTool(epoch);
-      await rig.liftToInspect('right');
+      await rig.liftToInspect(pourSide);
       return;
     }
 

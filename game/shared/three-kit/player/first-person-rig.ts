@@ -229,9 +229,14 @@ export class FirstPersonRig {
     const grabQuat = opts.grabQuat
       ? opts.grabQuat.clone()
       : new THREE.Quaternion().setFromEuler(opts.grabEuler ?? getGrabEuler(side));
-    // Place wrist so the palm's gripSocket lands directly on worldTarget
+    // Place wrist so the palm's gripSocket lands directly on worldTarget.
+    // Left Hand.root has scale.x = -1, so negate caller-supplied local socket X.
     const baseGripOffset = opts.gripOffsetLocal
-      ? opts.gripOffsetLocal.clone()
+      ? new THREE.Vector3(
+          side === 'left' ? -opts.gripOffsetLocal.x : opts.gripOffsetLocal.x,
+          opts.gripOffsetLocal.y,
+          opts.gripOffsetLocal.z
+        )
       : new THREE.Vector3(side === 'right' ? 0.004 : -0.004, 0.056, 0.038);
     const gripOffsetWorld = baseGripOffset.applyQuaternion(grabQuat);
     const wristGoal = worldTarget.clone().sub(gripOffsetWorld);
@@ -263,7 +268,10 @@ export class FirstPersonRig {
     this.handBusy[side] = false;
   }
 
-  public async liftToInspect(side: HandSide): Promise<void> {
+  public async liftToInspect(
+    side: HandSide,
+    customInspectQuat?: THREE.Quaternion
+  ): Promise<void> {
     const arm = this.getArm(side);
     this.handBusy[side] = true;
     this.handMode[side] = 'manual';
@@ -272,7 +280,9 @@ export class FirstPersonRig {
     const startQuat = arm.wristOrientTarget.clone();
     const startLean = this.lean;
     const targetLocal = this.inspectPosLocal[side];
-    const targetQuatLocal = new THREE.Quaternion().setFromEuler(INSPECT_EULER[side]);
+    const targetQuatLocal = customInspectQuat
+      ? customInspectQuat.clone()
+      : new THREE.Quaternion().setFromEuler(INSPECT_EULER[side]);
 
     await this.tweens.to(
       0.34,

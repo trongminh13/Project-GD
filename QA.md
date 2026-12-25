@@ -1,3 +1,214 @@
+## [2026-12-25 15:52] Game Hóa học 3D — Sửa 2 mục P2 cuối (`tools.ts` timer + `main.ts` `onUnload`)
+- Phạm vi: `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/tools.test.ts` (mới), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-g/`.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `22/22` file test, `85/85` tests PASS (`5.76s`); `dist/index.html  670.52 kB │ gzip: 173.45 kB` (`670529` B, sha256 `c5afffad031c5b5933ea202bb252087c09c15edbef0fd7a40ca47d0eb3ec12fe`).
+  - `git diff --check` — Đạt (exit code 0).
+  - Copy bundle + `sha256sum` — Đạt — cả 3 bản `chemistry-lab` khớp `c5afffad...`.
+- Yêu cầu → test:
+  - Hủy timer `flashProbeRinse` và khôi phục màu halo gốc `0x38bdf8`/`0xfbbf24` khi `resetResults()` hoặc gọi lặp nhanh → `tests/tools.test.ts` (2/2 PASS).
+  - Dọn trọn vòng đời khi `onUnload()` (`pendingCompletion.clear()`, `fx.clearAll()`, `toolsRig.resetResults()`, `missionScene.clearReagentBottles()`, `stage.dispose()`) → `typecheck` & `build` Đạt.
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ.
+- Chưa kiểm chứng: không chụp lại ảnh vì không đổi hiển thị; chưa kiểm thử tay trên thiết bị iOS/Android WebView thật.
+- Kết luận: Đạt
+
+
+## [2026-12-25 15:47] Game Hóa học 3D — Đợt cuối: `spoutAnchor.y = 0.132`, hủy timer FX, `disposeBottle()` & QA chéo `game-tech`
+- Phạm vi: `game/game-chemistry/src/scene/glassware.ts`, `game/game-chemistry/src/scene/fx-particles.ts`, `game/game-chemistry/src/scene/mission-scene.ts`, `game/game-chemistry/tests/glassware.test.ts` (mới), `game/game-chemistry/tests/fx-particles.test.ts` (mới), `game/game-chemistry/tests/mission-scene.test.ts`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-f/`. Không sửa `game-tech` (bundle giữ nguyên `3c8c4178...`).
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, trình duyệt nhúng (`browser` subagent, `http://127.0.0.1:4182/` & `http://127.0.0.1:4183/`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `21/21` file test, `83/83` tests PASS (`6.03s`); `dist/index.html  670.17 kB │ gzip: 173.35 kB` (`670171` B, sha256 `1d2c04724f2961f2623b22e1695f4c6bc962fa51b254ab3f1375a47337b0dd93`).
+  - `git diff --check` — Đạt (exit code 0).
+  - Copy bundle + `sha256sum` — Đạt — cả 3 bản `chemistry-lab` khớp `1d2c0472...`.
+  - Visual QA song song qua `browser` subagent (`844×390`, `0` lỗi JS console ở cả 2 game):
+    - `game-chemistry` NV3 (`step_47_shot_1.png`) — Đạt — đỉnh dòng rót cam gắn khít vào miệng cổ chai thủy tinh mở (hết khe hở `~6–8 px`), nhãn ẩn hoàn toàn khi rót, dòng rơi thẳng chính giữa `Cốc phản ứng`.
+    - `game-tech` (`step_8_shot_1_tech_held.png`) — Đạt — cảnh lớp học, giáo viên, bàn linh kiện hiển thị sạch; tay phải cầm và nâng `Pin AA 1,5V (1)` tự nhiên, không hồi quy sau sửa `FirstPersonRig`.
+- Yêu cầu → test:
+  - `spoutAnchor.y = 0.132` → `tests/glassware.test.ts` + ảnh `step_47_shot_1.png`.
+  - Hủy 3 timer & reset màu `bubblePool` trong `ChemistryFxSystem.clearAll()` → `tests/fx-particles.test.ts` (3/3 PASS).
+  - `disposeBottle()` không double-dispose và không đụng `sampleBottle` → `tests/glassware.test.ts` + `tests/mission-scene.test.ts` (3/3 PASS sau khi cập nhật ID fixture `['vinegar_r', 'nahco3']`).
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ.
+- Chưa kiểm chứng: thiết bị iOS/Android WebView thật (audio unlock, cảm ứng, `pointer: coarse`).
+- Kết luận: Đạt
+
+
+## [2026-12-25 15:36] Game Hóa học 3D — Polish thiết kế `844×390` (ẩn nhãn khi thao tác, dịu viền tường, ngón cái `±0.018`)
+- Phạm vi: `game/game-chemistry/src/scene/lab-theme.ts`, `game/game-chemistry/src/scene/lab-stage.ts`, `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/hand-poses.test.ts`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-e/`.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, trình duyệt nhúng (`browser` subagent, `http://127.0.0.1:4181/`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `19/19` file test, `77/77` tests PASS (`3.49s`); `dist/index.html  669.57 kB │ gzip: 173.19 kB` (`669575` B, sha256 `e51716be28480a823e5ea1a35d764156306d73971976cba7925e81b4ecf30270`).
+  - `git diff --check` — Đạt (exit code 0).
+  - Copy bundle + `sha256sum` — Đạt — cả 3 bản chemistry khớp `e51716be...`.
+  - Visual QA qua `browser` subagent (`844×390`, `0` lỗi JS console):
+    - `step_2_shot_1_polish_nv1_idle.png` — Đạt — viền tường hậu mảnh, màu dịu `#839ec2`, không còn cắt gắt qua dải giấy hay chai thủy tinh.
+    - `step_18_shot_2_polish_nv1_busy.png` — Đạt — toàn bộ nhãn ẩn mượt trong lúc tay đang thao tác 2 tay; ngón cái tay phải thoát sạch khỏi cổ/nắp đen chai mẫu (`thumb clearance: +0.3 mm`).
+    - `step_51_shot_3_polish_nv3_pour_3.png` — Đạt — toàn bộ nhãn ẩn hoàn toàn khi rót (không còn `Bazơ + Phenolphtalein · NaOH` đè lên chai), dòng cam rơi thẳng chính giữa `Cốc phản ứng`.
+- Yêu cầu → test:
+  - Ẩn nhãn mượt khi `hands.isBusy()` → `hud.setLabelsDimmed` + `.labels-busy` + `step_18` & `step_51`.
+  - Làm dịu đường viền ngang `ledStrip` (`#2457c5` → `#839ec2`, `0.008` → `0.004`) → `step_2`, `step_18`, `step_51`.
+  - Nới `getBottleGripLocal` lên `±0.018` → `tests/hand-poses.test.ts` PASS + `step_18`.
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ. Ghi nhận nhỏ ở `step_51`: đầu dòng rót cách miệng chai nghiêng khoảng `6–8px` (do `spoutAnchor` ở `y = 0.148` phía ngoài nắp đang mở).
+- Chưa kiểm chứng: thiết bị iOS/Android WebView thật.
+- Kết luận: Đạt
+
+
+## [2026-12-25 15:26] Game Hóa học 3D — Sửa độ ôm tay–chai (`±0.014`), tách `pour-kinematics.ts` & khóa test
+- Phạm vi: `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/core/pour-kinematics.ts` (mới), `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/tests/hand-poses.test.ts`, `game/game-chemistry/tests/pour-kinematics.test.ts` (mới), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-d/`. Không đụng `game/shared/three-kit/` hay `game-tech`.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, trình duyệt nhúng (`browser` subagent, `http://127.0.0.1:4180/`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `19/19` file test, `77/77` tests PASS (`5.40s`); `dist/index.html  669.26 kB │ gzip: 173.12 kB` (`669261` B, sha256 `32a4500dd23e2bd633a46eba9121ff22a24328cbb0fcb4d9460e24f1c36f0e75`).
+  - `git diff --check` — Đạt (exit code 0).
+  - Copy bundle + `sha256sum` — Đạt — cả 3 bản chemistry khớp `32a4500d...`.
+  - Visual QA qua `browser` subagent (`844×390`, 0 JS console errors):
+    - `step_23.png` (NV1 cầm giấy quỳ + lọ mẫu) — Đạt — lòng bàn tay phải ôm sát thân chai (`palmGap = 3.0 mm`), 4 ngón tay cuộn khít quanh thành chai; tay trái nhón giấy quỳ phẳng ngửa mặt.
+    - `step_104_shot_1_nv3_held.png` & `step_104.png` (NV3 cầm & rót `CH₃COOH` vào cốc phản ứng) — Đạt — 4 ngón tay phải ôm gọn thân chai khi cầm lẫn khi xoay ngang rót, dòng chất lỏng rơi chính giữa cốc.
+- Yêu cầu → test:
+  - Giảm khoảng hở tay–chai từ `34 mm` xuống `3 mm` (`±0.014`) → `tests/hand-poses.test.ts` khóa `palmGap` trong `0..6 mm` + ảnh `step_23.png` & `step_104.png`.
+  - Tách helper `tiltWristAndAlignSpout` / `returnWristUpright` & kẹp tầm với `clampWristToReach` → `tests/pour-kinematics.test.ts` (3/3 PASS sau khi đổi assertion `angleTo === 0` sang `equals()` do sai số float `4.21e-8`).
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ. Ghi nhận nhẹ ở ảnh cận: đầu ngón cái tay phải hơi chạm nhẹ vào vai chai trong suốt gần nắp đen; lỗi đè nhãn ở `844×390` đã thống nhất tách đợt sau.
+- Chưa kiểm chứng: thiết bị iOS/Android WebView thật; `step_23.png` chụp ở tư thế cầm trước khi đưa lọ sang đầu giấy quỳ.
+- Kết luận: Đạt
+
+
+## [2026-12-25 15:14] Sửa động học cầm/thử giấy quỳ tím & xoay cổ tay rót đúng tâm cốc (`game-chemistry` + `three-kit`)
+- Phạm vi: `game/shared/three-kit/player/first-person-rig.ts`, `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/tests/hand-poses.test.ts`, `game/game-chemistry/dist/index.html`, `game/game-tech/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `frontend/assets/games/tech-lab/index.html`, `frontend/web/games/tech-lab.html`, `QA.md`. Sao lưu 4 bundle cũ trước khi copy tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261225-c/`.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, trình duyệt nhúng (`browser` subagent, `http://127.0.0.1:4179/`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `13/13` file test, `40/40` tests PASS (`4.58s`); `dist/index.html` (`1024364` B, sha256 `3c8c4178cda3ab8a36b0a4aa001ef15c10eb8383852109550207e67f958da424`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `18/18` file test, `74/74` tests PASS (`4.42s`); `dist/index.html  669.12 kB │ gzip: 172.94 kB` (`669126` B, sha256 `8f5640f75ad5067cd7b21fbef861e8a474337cef099da3606321e805c2c8e63c`).
+  - `git diff --check` — Đạt (exit code 0).
+  - Copy bundle + `sha256sum` — Đạt — cả 3 bản chemistry khớp `8f5640f7...` và cả 3 bản tech khớp `3c8c4178...`.
+  - Visual QA qua `browser` subagent (`844×390`, riêng ảnh nhỏ giọt `step_63` chụp ở `1280×800`, 0 JS console errors):
+    - `01_initial_nv1` & `02a_litmus_reaching` & `02b_litmus_held` — Đạt — tay trái nhón và nâng giấy quỳ lên trước mắt (ngón cái ở trên, lòng tay hướng vào trong, dải giấy phẳng ngửa mặt, đĩa xám nằm yên trên bàn).
+    - `03_after_1` (NV1 thử quỳ tím 2 tay) — Đạt — cổ tay phải xoay xuống ngang cùng chai mẫu, miệng chai hướng về đầu dải giấy, quỳ tím chuyển hồng/đỏ (`1/3`).
+    - `04_reaction_pour_center_5` (NV3 rót `CH₃COOH` vào cốc phản ứng) — Đạt — cổ tay phải xoay từ phải sang trái hướng xuống (`1.6 rad`), dòng chất lỏng rơi thẳng chính giữa cốc phản ứng.
+- Yêu cầu → test:
+  - Sửa dấu `X` của `gripOffsetLocal` tay trái trong `FirstPersonRig.reachTo()` và thêm `customInspectQuat` tùy chọn cho `liftToInspect()` → `game-tech` `40/40` PASS, `game-chemistry` `74/74` PASS.
+  - Chuẩn giải phẫu nhón/cầm giấy quỳ & xoay cổ tay rót 2 bên → 3 unit test mới trong `tests/hand-poses.test.ts` PASS + xác nhận ảnh browser 4 pha.
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ. Ghi nhận 2 điểm hiển thị nhỏ ngoài phạm vi để cân nhắc sau: (1) khi rót/nghiêng chai `1.6 rad`, các ngón tay phải hơi hở nhẹ phía trên thân chai thay vì ôm sát hoàn toàn; (2) ở `844×390`, nhãn `Lọ mẫu ?` che cổ tay trái khi cầm quỳ và nhãn `Bazơ + Phenolphtalein · NaOH` đè lên chai đang rót.
+- Chưa kiểm chứng: chưa kiểm tra tay trên thiết bị iOS/Android WebView thật; ảnh `step_63` chụp sau khoảnh khắc giọt lỏng chạm giấy (chưa bắt được frame giọt đang rơi giữa không trung).
+- Kết luận: Đạt (typecheck/test/build/bundle + visual QA 4 pha trên trình duyệt; thiết bị thật chưa kiểm chứng)
+
+
+## [2026-12-25 14:51] Game Hóa học 3D — Sửa nút "Tiếp tục"/"Chơi lại" vô hình trên thẻ tổng kết
+- Phạm vi: `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-summarycta-20261225/`; không đụng `core/*`, `scene/*`, `game/shared/*`, bridge; không commit/push.
+- Nguyên nhân: `initTactileButtons(root)` bọc `.summary-cta` thành `.t3d-btn > .t3d-base + .t3d-face("Tiếp tục")`; sau đó `showSummary()` gán `cta.textContent = ...` làm xóa `.t3d-face`, để lại chữ trắng `#fbfcff` trên nền thẻ trắng với `background: transparent` → nút vô hình (vẫn click được, cao 27px).
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, headless Chrome (`google-chrome --headless=new` + CDP), local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `18/18` file test, `71/71` tests PASS; `dist/index.html  668.80 kB │ gzip: 172.81 kB`.
+  - `cp dist/index.html` sang 2 bản frontend + `sha256sum` — Đạt — cả 3 file khớp `a49f6b7ac7a3f1b6f1b0aa1385b7d9ead05639246dba50564645e1ae325cd84a`.
+  - CDP headless Chrome reproduce (trước sửa) — Phát hiện lỗi — `.summary-cta` mất `.t3d-face`, `color: rgb(251,252,255)`, `background: rgba(0,0,0,0)`, `height: 27px`.
+  - CDP headless Chrome verify (sau sửa, luồng NV1: nhặt mẫu → Quan sát + Ngửi → chọn đáp án đúng) — Đạt — `.summary-cta` có `.t3d-base`, `.t3d-face`, `.t3d-sheen`; face text `Tiếp tục`, `background: rgb(36,87,197)` (Cobalt), `color: rgb(251,252,255)`, `height: 44px`, `bottom: 317/390` và `287/330` (không bị cắt); click CTA đóng summary.
+  - `node .../sloplint.mjs src/ui/hud.css index.html --genre playful --scope app` — Đạt cho phạm vi sửa — 0 FAIL/REFLEX/WARN trên `hud.css` + `index.html` (34 FAIL/3 REFLEX còn lại thuộc `game/shared/tactile-ui/tactile-ui.css`, ngoài phạm vi).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Nút tổng kết hiển thị rõ Cobalt + chữ trắng, không mất cấu trúc Tactile 3D → CDP verify `hasBase/hasFace/hasSheen = true`, `faceBg rgb(36,87,197)`, `faceText "Tiếp tục"`.
+  - Hit target >= 44px, không bị cắt ở 844×390 và 844×330 → CDP verify `faceH = 44`, `faceBottom <= winH`.
+  - Vẫn chuyển nhiệm vụ khi bấm nút → CDP click CTA → `summary-backdrop.open = false`; `71/71` tests PASS.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: render tier sloplint (thiếu `puppeteer-core`); nhãn "Chơi lại" ở nhiệm vụ cuối chưa đi hết 5 NV trong CDP (cùng cơ chế `ctaLabel`), chưa kiểm tra tay trên thiết bị thật.
+- Kết luận: Đạt (static/build/test + CDP render verify; thiết bị thật chưa kiểm chứng)
+
+
+## [2026-12-25 14:34] Game Hóa học 3D — Nhãn box nét đứt cho cốc phản ứng từ NV1
+- Phạm vi: `game/game-chemistry/src/scene/mission-scene.ts`, `game/game-chemistry/tests/mission-scene.test.ts`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-beakerlabel-20261225/`; chỉ thêm nhãn (không thêm `beaker.hitMesh` vào `getInteractMeshesForScene` ở nhánh `identify`, không đổi logic chạm/state machine/bridge, `hud.*`, `core/*`, `game/shared/*`); không commit/push.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `18/18` file test, `71/71` tests PASS; `dist/index.html  668.67 kB │ gzip: 172.79 kB`.
+  - `cp dist/index.html` sang 2 bản frontend + `sha256sum` — Đạt — cả 3 file khớp `daa3ccd73adc56ace196136a0d9e6d65aff09889c621463277734cd79ad2f047`.
+  - `node .../sloplint.mjs index.html --genre playful --scope app` — Đạt — `0 FAIL, 0 REFLEX, 0 WARN`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Cốc phản ứng có box nét đứt từ NV1 như các vật khác → `buildPartLabelsForScene` nhánh `identify` thêm `{ partId: 'target_beaker', text: 'Cốc phản ứng', isTool: true }`; `mission-scene.test.ts` cập nhật và PASS.
+  - Không đổi tập interact meshes / logic chạm NV1 → `mission-scene.test.ts` kỳ vọng interact meshes giữ nguyên, `71/71` tests PASS.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: render tier sloplint unverified (thiếu `puppeteer-core`); chưa kiểm tra tay trên thiết bị (vị trí nhãn mới tránh chồng với `Lọ mẫu ?` trên 844×390, bấm nhãn `Cốc phản ứng` ở NV1).
+- Kết luận: Đạt (static/build/test; render/thiết bị thật chưa kiểm chứng)
+
+
+## [2026-12-25 14:25] Game Hóa học 3D — Cốc phản ứng có sẵn NV1 + bố cục 2 hàng + góc nhìn đưa bàn lên
+- Phạm vi: `game/game-chemistry/src/scene/mission-scene.ts`, `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/main.ts` (chỉ `baseLookPitch`), `game/game-chemistry/src/scene/lab-stage.ts` (chỉ thảm silicone), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-layout-20261225/`; không đụng `core/*` logic/state/bridge, `hud.*`, `game/shared/*`, `game-music`, `game-tech`, Flutter; không thêm dependency; không commit/push.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `18/18` file test, `71/71` tests PASS; `dist/index.html  668.58 kB │ gzip: 172.78 kB`.
+  - `cp dist/index.html` sang 2 bản frontend + `sha256sum` — Đạt — cả 3 file khớp `ac7e24dad4ac0cce5fdf084ca16241d4a0ce9db411542fef87ffca191ee701f7`.
+  - `node .../sloplint.mjs index.html --genre playful --scope app` — Đạt — `0 FAIL, 0 REFLEX, 0 WARN`.
+  - `git diff --check` — Đạt (exit code 0).
+  - `diff -u` 4 file nguồn so với bản sao lưu — Đạt — chỉ đúng các thay đổi đã duyệt (không đổi logic chạm/rót/đun, nhãn hay bridge).
+- Yêu cầu → test:
+  - Cốc phản ứng có sẵn từ NV1 (rỗng, không tự bật ở NV3) → `mission-scene.ts` nhánh `identify` giữ `beaker.group.visible = true`; `lab-actions.test.ts`, `mission-scene.test.ts` PASS.
+  - “Lên trên 1 tí” không nâng vật khỏi bàn → `main.ts` `baseLookPitch: -0.31 → -0.38`, giữ `LAB_TOP_Y = 0.75` và bóng mét thật 1:1; typecheck/build PASS.
+  - Sắp xếp ngăn nắp 2 hàng, không chồng lấn → lọ mẫu `(-0.24, 0.75, -0.16)`, cốc `(0, 0.75, -0.14)`, 4 lọ thuốc thử `REAGENT_POSITIONS` dời ra Sau, 3 dụng cụ `z = 0.04`, đèn cồn `(0.26, 0.75, 0.04)`, thảm silicone `0.46 × 0.26` tại `z = -0.15`; `typecheck`/`71/71` tests PASS.
+  - Không đổi logic chạm/Quan sát/Ngửi/đo pH/rót/đun và nhãn → `18/18` file test, `71/71` tests PASS (kể cả `mission-scene.test.ts` kiểm tra nhãn/interact meshes).
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: render tier sloplint unverified (thiếu `puppeteer-core`, không cài dependency); chưa kiểm tra tay trên thiết bị thật (khung hình 844×390 sau đổi pitch, độ gọn chip đáp án/sense-bar, không chồng lấn vật NV1/NV3-NV5, cảm giác chạm/rót/đun).
+- Kết luận: Đạt (static/build/test; render/thiết bị thật chưa kiểm chứng)
+
+
+## [2026-12-25 14:25] Copy bundle mới `chemistry-lab` & `tech-lab` sang `frontend/`
+- Phạm vi: `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `frontend/assets/games/tech-lab/index.html`, `frontend/web/games/tech-lab.html`, `QA.md`. Backup 4 file cũ tại `/home/dotrongminh/.local/share/astra-games-bundle-backup-20261225-b/`. Không commit/push.
+- Môi trường: Linux local.
+- Lệnh đã chạy và kết quả:
+  - `sha256sum` 6 file (`dist/` = `assets/games/` = `web/games/`) — Đạt — khớp 100%:
+    - `chemistry-lab`: `ac7e24dad4ac0cce5fdf084ca16241d4a0ce9db411542fef87ffca191ee701f7` (`668587` B, rebuilt lúc `14:24`, chứa `#9db8db` và 5× `pinchSocket`).
+    - `tech-lab`: `eefe0b469c78050ac812c16ba5b12d7a25d16fbbb20c971b96f6f91f22ddfd83` (`1024277` B).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - Đồng bộ bundle sửa nền Cobalt dịu + `pinchSocket`/tách giấy quỳ + `InspectSpinner` vào `frontend/` → `sha256sum` 6/6 khớp & `grep` xác nhận `#9db8db` + `pinchSocket` có mặt trong `frontend/assets/games/chemistry-lab/index.html`.
+- Lỗi hoặc cảnh báo mới: Không. Ghi nhận trung thực: `game-chemistry/dist/index.html` lúc copy là `ac7e24da...` (`668587` B, 14:24) thay vì `bbbd1d46...` (`668588` B, 14:15) do chênh lệch rebuild bên ngoài.
+- Chưa kiểm chứng: Visual test trực tiếp sau khi hard-reload Flutter web/app.
+- Kết luận: Đạt.
+
+
+## [2026-12-25 14:16] Sửa nền cháy trắng `game-chemistry` & cầm giấy quỳ tím bằng 2 ngón cái – trỏ (`pinchSocket`)
+- Phạm vi: `game/shared/three-kit/player/hand-poses.ts`, `game/shared/three-kit/player/hand.ts`, `game/game-chemistry/src/scene/lab-theme.ts`, `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/scene/mission-scene.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/tests/pinch-pose.test.ts` (tạo mới), `game/game-chemistry/tests/hand-controller.test.ts`, `game/game-chemistry/dist/index.html`, `game/game-tech/dist/index.html` (**chưa copy** sang `frontend/`), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`), `game-tech` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`).
+- Lệnh đã chạy và kết quả:
+  - `rm -rf Project-GD/game/game-chemistry/node_modules && cd Project-GD/game/game-chemistry && npm ci --prefer-offline --no-audit --no-fund` — Đạt — `added 49 packages in 14s`.
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; **`18/18` file, `71/71` tests PASS** (`4.13s`); `dist/index.html 668.58 kB` (`668588` B, gzip `172.79 kB`, `2280 modules`, sha256 `bbbd1d465e6598a42bb2fb97c8cd25c3ceba949aa685ea22beae4b6a3623408a`).
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; **`13/13` file, `40/40` tests PASS** (`2.84s`); `dist/index.html 1,024.27 kB` (`1024277` B, gzip `266.38 kB`, `2277 modules`, sha256 `eefe0b469c78050ac812c16ba5b12d7a25d16fbbb20c971b96f6f91f22ddfd83`).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - `HAND_POSES.pinch` sửa `thumb.yaw` (`+1.08 → -0.5`), đưa khoảng cách 2 đầu ngón cái – trỏ từ `86.65mm` → **`15.00mm`** và thêm `Hand.pinchSocket` tại `(0.0254, 0.0906, 0.0699)` (`scale.x = -1` tay trái) → `game/game-chemistry/tests/pinch-pose.test.ts` (1/1 PASS).
+  - Tách dải giấy quỳ (`litmusStripGroup`) khỏi đĩa (`litmusGroup`), dùng `pinchSocket` + `getPinchQuat('left')` + `liftToInspect('left')`; `mission-scene.ts` & `releaseHeldTool` trả đúng `pickGroup` về `pickHomeParent` → `hand-controller.test.ts` (6/6 PASS).
+  - Hạ độ sáng & làm dịu bảng màu `LAB_PALETTE` (Cobalt dịu `#9db8db` / `#7ea2cf`, giảm `hemi`/`key`/`fill`/`env`/`exposure`) chống cháy trắng tường hậu → `build` đạt.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Kiểm thử trực quan (visual screenshot / thiết bị thật) sau khi sửa nền Cobalt dịu, tư thế nhón giấy quỳ tím, và `InspectSpinner`; chưa copy 2 bundle mới sang `frontend/{assets,web}/games/`.
+- Kết luận: Đạt (automated QA; chờ duyệt copy bundle & kiểm thử tay visual).
+
+
+## [2026-12-25 14:07] Tách `InspectSpinner` vào `three-kit/` & gắn xoay vật cho `game-tech` + `game-chemistry`
+- Phạm vi: `game/shared/three-kit/player/inspect-spinner.ts` (tạo mới), `game/shared/three-kit/index.ts`, `game/game-tech/src/game/game.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/inspect-spinner.test.ts` (tạo mới), `game/game-chemistry/tests/hand-controller.test.ts`, `game/game-tech/dist/index.html` (chưa copy sang `frontend/`), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-tech` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `13/13` file, `40/40` tests PASS; `dist/index.html 1,024.12 kB` (`1024125` B, gzip `266.34 kB`, `2277 modules`, sha256 `498e574618e7b3a7facd98e8e6ac1c666da92a9cfa73a6d0f13f3b90cd1ce83b`).
+  - `cd Project-GD/game/game-chemistry && npm ci --prefer-offline --no-audit --no-fund` — Không đạt — `ENOTEMPTY: directory not empty, rmdir '.../node_modules/lightningcss/node'`.
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Chưa kiểm chứng — `sh: dòng 1: tsc: command not found` (do `node_modules/` lỗi `ENOTEMPTY`).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - Tách `InspectSpinner` dùng chung trong `three-kit/` (không đưa vào `game-core/`), refactor thuần `game-tech` → `game-tech` `40/40` PASS & build đạt.
+  - Gắn xoay vật 1 tay cho cả 2 tay ở `game-chemistry` + tự reset góc trước rót/thử 2 tay/thả/đặt xuống → đã viết code + test (`inspect-spinner.test.ts`, mở rộng `hand-controller.test.ts`), **chưa chạy được** do lỗi `node_modules/`.
+- Lỗi hoặc cảnh báo mới: Lỗi môi trường `ENOTEMPTY` ở `game/game-chemistry/node_modules/lightningcss/node`.
+- Chưa kiểm chứng: `game-chemistry` (`typecheck`, `test`, `build`, bundle mới); chưa copy bundle `game-tech`/`game-chemistry` sang `frontend/`; chưa test tay trên WebView thật.
+- Kết luận: Đạt một phần (`game-tech` xanh 100%; `game-chemistry` chờ dọn `node_modules/` và chạy `npm ci`).
+
+
+## [2026-12-25 14:09] `InspectSpinner` dùng chung (`three-kit/`) cho `game-tech` & `game-chemistry`
+- Phạm vi: `game/shared/three-kit/player/inspect-spinner.ts` (tạo mới), `game/shared/three-kit/index.ts`, `game/game-tech/src/game/game.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/inspect-spinner.test.ts` (tạo mới), `game/game-chemistry/tests/hand-controller.test.ts`, `game/game-tech/dist/index.html` (**chưa copy** sang `frontend/`), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `13/13` file, `40/40` tests PASS; `dist/index.html 1,024.12 kB` (`1024125` B, gzip `266.34 kB`, sha256 `498e574618e7b3a7facd98e8e6ac1c666da92a9cfa73a6d0f13f3b90cd1ce83b`).
+  - `cd Project-GD/game/game-chemistry && npx vitest run tests/hand-controller.test.ts tests/inspect-spinner.test.ts` — Đạt — sau khi fix lỗi thật `pickToolLeft`/`pickBottle` chưa reset góc xoay vật trước khi vào tư thế 2 tay, `2/2` file, `8/8` tests PASS (`inspect-spinner.test.ts` 2/2, `hand-controller.test.ts` 6/6).
+  - Full `game-chemistry` `vitest run` trước đó: `15/17` (sau fix: `16/17` kỳ vọng); `tests/lab-actions.test.ts` fail môi trường: `Error: Failed to resolve entry for package "lucide"` do `node_modules/lucide` bị lỗi khi khôi phục.
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - `InspectSpinner` xoay 360° yaw, clamp pitch `±1.15 rad`, reset & clear → `inspect-spinner.test.ts` (2/2 PASS).
+  - Xoay 1 vật (trái hoặc phải), tắt xoay khi cầm 2 vật, tự reset góc trước khi nhặt vật thứ 2 / rót / thử 2 tay / thả → `hand-controller.test.ts` (6/6 PASS).
+- Lỗi hoặc cảnh báo mới: Môi trường `game/game-chemistry/node_modules/lucide` thiếu entry (chưa tự chạy `rm -rf node_modules` theo Quy tắc 15).
+- Chưa kiểm chứng: `tests/lab-actions.test.ts` và `vite build` của `game-chemistry` (cần người dùng chạy sạch `rm -rf node_modules && npm ci`); chưa copy bundle sang `frontend/`; chưa test tay WebGL/thiết bị thật.
+- Kết luận: Đạt cho `game-tech`; `game-chemistry` chờ cài sạch `node_modules` để khép `17/17` test & build.
+
+
 ## [2026-12-25 11:38] QA Senior — Audit commit `eed06c3`, chuyển backup ra thư mục cố định, full `flutter test` & test `UnifiedGameWebView`
 - Phạm vi: `frontend/test/widgets/unified_game_web_view_test.dart` (tạo mới), `QA.md`. Đã di chuyển 6 file backup từ `/tmp/games-bundle-backup-20261225/` → `/home/dotrongminh/.local/share/astra-games-bundle-backup-20261225/`. Chưa commit/push thay đổi mới này.
 - Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (`NO_PROXY=127.0.0.1,localhost`).
@@ -194,7 +405,7 @@
 - Kết luận: Đạt (cho phạm vi Phase 1b).
 
 
-## [2026-12-25 09:52] Game Hóa học 3D — Panel "Chọn chất phù hợp" (Tactile 3D + phản hồi sai)
+## [2026-12-25 09:52] Game Hóa học 3D — Panel "Hãy chọn đáp án đúng sau phản ứng :" (Tactile 3D + phản hồi sai)
 - Phạm vi: `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/main.ts` (chỉnh wiring nhỏ: trả `boolean` cho `onIdentifyChoice` để HUD biết chọn sai/đúng, không đổi logic state machine), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-identifybar-20261225/`; không đụng `core/*` logic/state/bridge, `scene/*`, `game/shared/*`, `game-music`, `game-tech`, Flutter; không commit/push.
 - Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, local.
 - Lệnh đã chạy và kết quả:
@@ -203,7 +414,7 @@
   - `node .../sloplint.mjs src/ui/hud.css index.html --genre playful --scope app` — Đạt cho phạm vi sửa — 0 FAIL/REFLEX/WARN trên `hud.css` + `index.html`; 34 FAIL/3 REFLEX còn lại thuộc `game/shared/tactile-ui/tactile-ui.css` (ngoài phạm vi).
   - `git diff --check` — Đạt (exit code 0).
 - Yêu cầu → test:
-  - Title `Chọn chất phù hợp` + subtitle `Chạm một chất bên dưới` trong identify bar → kiểm chứng code `hud.ts`/`hud.css` + build.
+  - Title `Hãy chọn đáp án đúng sau phản ứng :` + subtitle `Vậy chất đó là...` trong identify bar → kiểm chứng code `hud.ts`/`hud.css` + build.
   - Chip đáp án dùng Tactile 3D (`data-t3d`, init động qua `initTactileButtons`) → typecheck/build PASS.
   - Chọn sai có phản hồi đỏ nhẹ tạm thời + rung (`is-wrong`, bỏ qua animation khi `prefers-reduced-motion`) → kiểm chứng code/CSS; chưa có test DOM tự động.
   - Không đổi logic chọn đáp án/state machine → test suite 41/41 PASS.

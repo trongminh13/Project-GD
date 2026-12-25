@@ -7,15 +7,16 @@ import {
   type LabMission,
   type ToolId,
 } from '../core/chemistry-data';
-import { createBottle, type InteractiveBottle, type TargetBeaker } from './glassware';
+import { createBottle, disposeBottle, type InteractiveBottle, type TargetBeaker } from './glassware';
 import { LAB_TOP_Y } from './lab-stage';
 import type { LabToolsRig } from './tools';
 
+// Hàng sau ngăn nắp, cách đều cốc phản ứng ở tâm (0, LAB_TOP_Y, -0.14)
 const REAGENT_POSITIONS = [
-  new THREE.Vector3(-0.34, LAB_TOP_Y, -0.06),
-  new THREE.Vector3(-0.19, LAB_TOP_Y, -0.16),
-  new THREE.Vector3(0.19, LAB_TOP_Y, -0.16),
-  new THREE.Vector3(0.34, LAB_TOP_Y, -0.06),
+  new THREE.Vector3(-0.4, LAB_TOP_Y, -0.18),
+  new THREE.Vector3(-0.24, LAB_TOP_Y, -0.24),
+  new THREE.Vector3(0.24, LAB_TOP_Y, -0.24),
+  new THREE.Vector3(0.4, LAB_TOP_Y, -0.18),
 ];
 
 export interface MissionSceneRefs {
@@ -33,6 +34,7 @@ export function buildPartLabelsForScene(
   if (mission.kind === 'identify') {
     items.push(
       { partId: refs.sampleBottle.id, text: 'Lọ mẫu ?', isTool: false, anchor: refs.sampleBottle.labelAnchor },
+      { partId: 'target_beaker', text: 'Cốc phản ứng', isTool: true, anchor: refs.beaker.labelAnchor },
       { partId: 'litmus', text: 'Giấy quỳ tím', isTool: true, anchor: refs.toolsRig.tools.litmus.labelAnchor },
       { partId: 'ph', text: 'Đầu đo pH', isTool: true, anchor: refs.toolsRig.tools.ph.labelAnchor },
       { partId: 'conductivity', text: 'Đo dẫn điện', isTool: true, anchor: refs.toolsRig.tools.conductivity.labelAnchor }
@@ -100,7 +102,7 @@ export function createMissionScene(deps: MissionSceneDeps): MissionScene {
     label: 'Lọ mẫu ?',
     formula: 'Chưa rõ nhãn',
     color: '#38bdf8',
-    position: new THREE.Vector3(0, LAB_TOP_Y, -0.16),
+    position: new THREE.Vector3(-0.24, LAB_TOP_Y, -0.16),
   });
   deps.scene.add(sampleBottle.group, sampleBottle.haloMesh);
 
@@ -110,6 +112,7 @@ export function createMissionScene(deps: MissionSceneDeps): MissionScene {
   function clearReagentBottles(): void {
     for (const b of reagentBottleMap.values()) {
       deps.scene.remove(b.group, b.haloMesh);
+      disposeBottle(b);
     }
     reagentBottleMap.clear();
   }
@@ -125,6 +128,12 @@ export function createMissionScene(deps: MissionSceneDeps): MissionScene {
     }
     for (const id of ['litmus', 'ph', 'conductivity'] as ToolId[]) {
       const t = deps.toolsRig.tools[id];
+      if (t.pickGroup && t.pickHomeParent && t.pickHomePos && t.pickHomeQuat) {
+        if (t.pickGroup.parent !== t.pickHomeParent) t.pickHomeParent.attach(t.pickGroup);
+        t.pickGroup.position.copy(t.pickHomePos);
+        t.pickGroup.quaternion.copy(t.pickHomeQuat);
+        t.pickGroup.scale.set(1, 1, 1);
+      }
       if (t.group.parent !== deps.toolsRig.group) deps.toolsRig.group.attach(t.group);
       t.group.position.copy(t.homePos);
       t.group.quaternion.copy(t.homeQuat);
@@ -176,7 +185,8 @@ export function createMissionScene(deps: MissionSceneDeps): MissionScene {
       sampleBottle.setSelected(false);
       activeBottles.push(sampleBottle);
 
-      deps.beaker.group.visible = false;
+      // Cốc phản ứng có sẵn từ NV1 (rỗng, nằm cạnh lọ mẫu ?)
+      deps.beaker.group.visible = true;
       deps.toolsRig.burner.setVisible(false);
       deps.toolsRig.tools.litmus.setVisible(true);
       deps.toolsRig.tools.ph.setVisible(true);

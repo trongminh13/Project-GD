@@ -44,6 +44,15 @@ body {
   inset: 0;
   pointer-events: none;
   z-index: 10;
+  transition: opacity 0.18s ease;
+}
+
+#label-layer.labels-busy {
+  opacity: 0;
+}
+
+#label-layer.labels-busy .part-label {
+  pointer-events: none;
 }
 
 /* Nhãn vật thể nét đứt kế thừa từ game-tech */
@@ -527,6 +536,10 @@ body {
   width: 100%;
   --t3d-dx: 4px;
   --t3d-dy: 5px;
+}
+
+.summary-cta.t3d-btn .t3d-face {
+  min-height: 44px;
 }
 
 /* Cổng xoay màn hình ngang trên thiết bị cảm ứng cầm dọc (portrait AND pointer: coarse) */

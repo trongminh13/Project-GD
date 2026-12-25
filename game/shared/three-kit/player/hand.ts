@@ -49,6 +49,7 @@ export class Hand {
   public readonly side: HandSide;
   public readonly root = new THREE.Group();
   public readonly gripSocket = new THREE.Object3D();
+  public readonly pinchSocket = new THREE.Object3D();
 
   private thumbChain: FingerJointChain;
   private fingerChains: Record<'index' | 'middle' | 'ring' | 'pinky', FingerJointChain>;
@@ -90,6 +91,13 @@ export class Hand {
       this.gripSocket.scale.x = -1;
     }
     this.root.add(this.gripSocket);
+
+    // Pinch socket sits at the exact midpoint between thumb tip and index fingertip in HAND_POSES.pinch.
+    this.pinchSocket.position.set(0.0254, 0.0906, 0.0699);
+    if (side === 'left') {
+      this.pinchSocket.scale.x = -1;
+    }
+    this.root.add(this.pinchSocket);
 
     // Build 4 main fingers
     const chains = {} as Record<'index' | 'middle' | 'ring' | 'pinky', FingerJointChain>;
