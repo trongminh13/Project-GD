@@ -1,11 +1,19 @@
+import { createStorage, type GameStorage } from '../../../shared/game-core/src';
+
 /**
  * Web Audio API tổng hợp âm thanh thí nghiệm nhẹ nhàng — không cần asset ngoài.
  * Tự mở khóa an toàn sau cú chạm đầu tiên của người dùng trên WebView.
  */
 export class ChemistrySfx {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  private storage: GameStorage;
+  private muted: boolean;
   private activeOscillators = new Set<OscillatorNode>();
+
+  constructor(storage?: GameStorage) {
+    this.storage = storage ?? createStorage('chemistry');
+    this.muted = this.storage.getBoolean('muted', false);
+  }
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
@@ -60,6 +68,7 @@ export class ChemistrySfx {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    this.storage.setBoolean('muted', muted);
   }
 
   public playGlassTap(): void {

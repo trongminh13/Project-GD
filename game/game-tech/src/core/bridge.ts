@@ -1,3 +1,8 @@
+import {
+  createGameBridge,
+  type BridgeWindowLike,
+  type GameBridge,
+} from '../../../shared/game-core/src';
 import type { QualitySetting } from './quality-manager';
 
 export type KitId = 'circuit' | 'mechanic';
@@ -27,76 +32,58 @@ export type CommandHandler = (cmd: InCommand) => void;
 
 interface BridgeWindow {
   FlutterBridge?: { postMessage: (msg: string) => void };
+  parent?: { postMessage: (msg: unknown, targetOrigin: string) => void };
   RophimGame?: {
     command: (input: string | InCommand) => void;
     debug?: unknown;
   };
-  addEventListener?: (type: string, listener: (ev: any) => void) => void;
+  addEventListener?: (type: string, listener: (ev: Event) => void) => void;
+  removeEventListener?: (type: string, listener: (ev: Event) => void) => void;
 }
 
 export class Bridge {
-  private handler?: CommandHandler;
-  private win: BridgeWindow;
-  private errorHandlersInstalled = false;
+  private readonly inner: GameBridge<OutMessage, InCommand>;
 
   constructor(win?: BridgeWindow) {
-    this.win = win ?? (typeof window !== 'undefined' ? (window as unknown as BridgeWindow) : {});
+    this.inner = createGameBridge<OutMessage, InCommand>({
+      win: win as BridgeWindowLike | undefined,
+      globalKey: 'RophimGame',
+      validate: isValidCommand,
+      sendToParent: false,
+      onInvalidJson: (_raw, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh JSON không hợp lệ từ Flutter.' });
+      },
+      onInvalidCommand: (_parsed, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh điều khiển không đúng định dạng.' });
+      },
+      onDeliveryError: (channel, err) => {
+        console.debug(`[${channel} postMessage error]`, err);
+      },
+      onMissingFlutterChannel: (msg) => {
+        console.debug('[FlutterBridge]', msg);
+      },
+      installErrorListeners: true,
+      installUnhandledRejection: true,
+      onRuntimeError: (message, bridge) => {
+        bridge.send({ type: 'error', message });
+      },
+    });
   }
 
   public attach(handler: CommandHandler): void {
-    this.handler = handler;
-    const existing = this.win.RophimGame ?? {};
-    this.win.RophimGame = {
-      ...existing,
-      command: (input: string | InCommand) => this.receive(input),
-    };
-    this.installGlobalErrorListeners();
+    this.inner.attach(handler);
   }
 
   public send(msg: OutMessage): void {
-    const json = JSON.stringify(msg);
-    const channel = this.win.FlutterBridge;
-    if (channel && typeof channel.postMessage === 'function') {
-      try {
-        channel.postMessage(json);
-      } catch (err) {
-        console.debug('[FlutterBridge postMessage error]', err);
-      }
-    } else {
-      console.debug('[FlutterBridge]', msg);
-    }
+    this.inner.send(msg);
   }
 
   public receive(input: string | InCommand): void {
-    let parsed: unknown = input;
-    if (typeof input === 'string') {
-      try {
-        parsed = JSON.parse(input);
-      } catch {
-        this.send({ type: 'error', message: 'Lệnh JSON không hợp lệ từ Flutter.' });
-        return;
-      }
-    }
-
-    if (!isValidCommand(parsed)) {
-      this.send({ type: 'error', message: 'Lệnh điều khiển không đúng định dạng.' });
-      return;
-    }
-
-    this.handler?.(parsed);
+    this.inner.receive(input);
   }
 
-  private installGlobalErrorListeners(): void {
-    if (this.errorHandlersInstalled || !this.win.addEventListener) return;
-    this.errorHandlersInstalled = true;
-    this.win.addEventListener('error', (ev: any) => {
-      const message = ev?.message ? String(ev.message) : 'Lỗi runtime không xác định';
-      this.send({ type: 'error', message });
-    });
-    this.win.addEventListener('unhandledrejection', (ev: any) => {
-      const reason = ev?.reason?.message ?? ev?.reason ?? 'Promise rejection';
-      this.send({ type: 'error', message: String(reason) });
-    });
+  public dispose(): void {
+    this.inner.dispose();
   }
 }
 

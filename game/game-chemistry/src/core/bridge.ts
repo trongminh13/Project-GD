@@ -1,12 +1,17 @@
+import {
+  createGameBridge,
+  type BridgeWindowLike,
+  type GameBridge,
+  type LessonCompleteBase,
+} from '../../../shared/game-core/src';
+
 export type ChemistryOutMessage =
   | { type: 'ready'; version: string }
-  | {
-      type: 'lessonComplete';
+  | (LessonCompleteBase & {
       gameCode: 'chemistry';
-      score: number;
       maxScore: number;
       durationSeconds: number;
-    }
+    })
   | { type: 'reset' }
   | { type: 'error'; message: string };
 
@@ -22,12 +27,13 @@ interface BridgeChannel {
   postMessage: (msg: string) => void;
 }
 
-export interface BridgeWindow {
+export interface BridgeWindow extends BridgeWindowLike {
   FlutterBridge?: BridgeChannel;
   GameResult?: BridgeChannel;
   parent?: { postMessage: (msg: unknown, targetOrigin: string) => void };
   RophimGame?: {
     command: (input: string | ChemistryInCommand) => void;
+    [key: string]: unknown;
   };
 }
 
@@ -47,72 +53,44 @@ export function isValidCommand(val: unknown): val is ChemistryInCommand {
 }
 
 export class ChemistryBridge {
-  private handler?: CommandHandler;
-  private win: BridgeWindow;
+  private inner: GameBridge<ChemistryOutMessage, ChemistryInCommand>;
 
   constructor(win?: BridgeWindow) {
-    this.win =
-      win ??
-      (typeof window !== 'undefined' ? (window as unknown as BridgeWindow) : {});
+    this.inner = createGameBridge<ChemistryOutMessage, ChemistryInCommand>({
+      win,
+      globalKey: 'RophimGame',
+      validate: isValidCommand,
+      extraChannels: [
+        { name: 'GameResult', when: (msg) => msg.type === 'lessonComplete' },
+      ],
+      sendToParent: true,
+      installErrorListeners: true,
+      installUnhandledRejection: true,
+      onInvalidJson: (_raw, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh JSON không hợp lệ.' });
+      },
+      onInvalidCommand: (_parsed, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh điều khiển không đúng định dạng.' });
+      },
+      onRuntimeError: (message, bridge) => {
+        bridge.send({ type: 'error', message });
+      },
+    });
   }
 
   public attach(handler: CommandHandler): void {
-    this.handler = handler;
-    this.win.RophimGame = {
-      command: (input: string | ChemistryInCommand) => this.receive(input),
-    };
+    this.inner.attach(handler);
   }
 
   public receive(input: string | ChemistryInCommand): void {
-    let parsed: unknown = input;
-    if (typeof input === 'string') {
-      try {
-        parsed = JSON.parse(input);
-      } catch {
-        return;
-      }
-    }
-    if (isValidCommand(parsed)) {
-      this.handler?.(parsed);
-    }
+    this.inner.receive(input);
   }
 
   public send(msg: ChemistryOutMessage): void {
-    const json = JSON.stringify(msg);
-    const flutterChannel = this.win.FlutterBridge;
-    const gameResultChannel = this.win.GameResult;
+    this.inner.send(msg);
+  }
 
-    if (flutterChannel && typeof flutterChannel.postMessage === 'function') {
-      try {
-        flutterChannel.postMessage(json);
-      } catch {
-        // Ignore bridge delivery error
-      }
-    }
-
-    if (
-      msg.type === 'lessonComplete' &&
-      gameResultChannel &&
-      typeof gameResultChannel.postMessage === 'function'
-    ) {
-      try {
-        gameResultChannel.postMessage(json);
-      } catch {
-        // Ignore legacy channel error
-      }
-    }
-
-    if (
-      this.win.parent &&
-      typeof window !== 'undefined' &&
-      this.win.parent !== (window as unknown as BridgeWindow['parent']) &&
-      typeof this.win.parent.postMessage === 'function'
-    ) {
-      try {
-        this.win.parent.postMessage(msg, '*');
-      } catch {
-        // Ignore cross-origin iframe error
-      }
-    }
+  public dispose(): void {
+    this.inner.dispose();
   }
 }

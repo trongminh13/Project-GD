@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { computeCalibrationOffsetMs } from '../src/core/calibration';
+import {
+  CALIBRATION_MAX_MS,
+  CALIBRATION_MIN_MS,
+  computeCalibrationOffsetMs,
+  loadSavedCalibrationMs,
+  saveCalibrationMs,
+} from '../src/core/calibration';
 
 describe('calibration', () => {
   it('tính độ lệch trung bình sau 8 nhịp và loại bỏ outlier cực đoan', () => {
@@ -14,5 +20,16 @@ describe('calibration', () => {
 
   it('trả 0 khi chưa có nhịp nào', () => {
     expect(computeCalibrationOffsetMs([])).toBe(0);
+  });
+
+  it('lưu và đọc lại độ trễ đã bù qua storage (có giới hạn min/max)', () => {
+    expect(saveCalibrationMs(999)).toBe(CALIBRATION_MAX_MS);
+    expect(loadSavedCalibrationMs()).toBe(CALIBRATION_MAX_MS);
+
+    expect(saveCalibrationMs(-999)).toBe(CALIBRATION_MIN_MS);
+    expect(loadSavedCalibrationMs()).toBe(CALIBRATION_MIN_MS);
+
+    expect(saveCalibrationMs(42.4)).toBe(42);
+    expect(loadSavedCalibrationMs()).toBe(42);
   });
 });

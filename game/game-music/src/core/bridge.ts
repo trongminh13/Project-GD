@@ -1,3 +1,8 @@
+import {
+  createGameBridge,
+  type BridgeWindowLike,
+  type GameBridge,
+} from '../../../shared/game-core/src';
 import type { AttemptSummary, HapticLevel } from './types';
 
 export type OutMessage =
@@ -24,49 +29,44 @@ interface BridgeWindow {
   };
   self?: unknown;
   addEventListener?: (type: string, listener: (ev: Event) => void) => void;
+  removeEventListener?: (type: string, listener: (ev: Event) => void) => void;
 }
 
 export class Bridge {
-  private handler?: CommandHandler;
-  private win: BridgeWindow;
-  private errorHandlersInstalled = false;
+  private readonly inner: GameBridge<OutMessage, InCommand>;
 
   constructor(win?: BridgeWindow) {
-    this.win = win ?? (typeof window !== 'undefined' ? (window as unknown as BridgeWindow) : {});
+    this.inner = createGameBridge<OutMessage, InCommand>({
+      win: win as BridgeWindowLike | undefined,
+      globalKey: 'MusicRhythmGame',
+      validate: isValidCommand,
+      sendToParent: true,
+      transformParentMessage: (msg) => ({ source: 'daiviet-music-rhythm', ...msg }),
+      onInvalidJson: (_raw, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh JSON không hợp lệ.' });
+      },
+      onInvalidCommand: (_parsed, bridge) => {
+        bridge.send({ type: 'error', message: 'Lệnh điều khiển không đúng định dạng.' });
+      },
+      installErrorListeners: true,
+      installUnhandledRejection: false,
+      onRuntimeError: (message, bridge) => {
+        bridge.send({
+          type: 'error',
+          message: message && message !== 'Lỗi runtime không xác định'
+            ? message
+            : 'Lỗi runtime game âm nhạc',
+        });
+      },
+    });
   }
 
   public attach(handler: CommandHandler): void {
-    this.handler = handler;
-    this.win.MusicRhythmGame = {
-      command: (input: string | InCommand) => this.receive(input),
-    };
-    this.installErrorListeners();
+    this.inner.attach(handler);
   }
 
   public send(msg: OutMessage): void {
-    const json = JSON.stringify(msg);
-    const channel = this.win.FlutterBridge;
-    if (channel && typeof channel.postMessage === 'function') {
-      try {
-        channel.postMessage(json);
-      } catch {
-        // Bỏ qua lỗi postMessage trên môi trường không hỗ trợ
-      }
-    }
-
-    // Hỗ trợ Flutter Web nhúng qua iframe
-    const parentWin = this.win.parent;
-    if (
-      parentWin &&
-      parentWin !== this.win &&
-      typeof parentWin.postMessage === 'function'
-    ) {
-      try {
-        parentWin.postMessage({ source: 'daiviet-music-rhythm', ...msg }, '*');
-      } catch {
-        // Bỏ qua
-      }
-    }
+    this.inner.send(msg);
   }
 
   public sendHaptic(level: HapticLevel): void {
@@ -74,29 +74,11 @@ export class Bridge {
   }
 
   public receive(input: string | InCommand): void {
-    let parsed: unknown = input;
-    if (typeof input === 'string') {
-      try {
-        parsed = JSON.parse(input);
-      } catch {
-        this.send({ type: 'error', message: 'Lệnh JSON không hợp lệ.' });
-        return;
-      }
-    }
-    if (!isValidCommand(parsed)) {
-      this.send({ type: 'error', message: 'Lệnh điều khiển không đúng định dạng.' });
-      return;
-    }
-    this.handler?.(parsed);
+    this.inner.receive(input);
   }
 
-  private installErrorListeners(): void {
-    if (this.errorHandlersInstalled || !this.win.addEventListener) return;
-    this.errorHandlersInstalled = true;
-    this.win.addEventListener('error', (ev: Event) => {
-      const errEv = ev as ErrorEvent;
-      this.send({ type: 'error', message: errEv.message || 'Lỗi runtime game âm nhạc' });
-    });
+  public dispose(): void {
+    this.inner.dispose();
   }
 }
 

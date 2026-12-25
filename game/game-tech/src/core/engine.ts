@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { bindLifecycle, type LifecycleBinding } from '../../../shared/game-core/src';
 import { QualityManager, type QualityConfig, type QualitySetting } from './quality-manager';
 import { TweenManager } from './tween';
 import { getMaterials } from '../materials/materials';
@@ -34,7 +35,7 @@ export class Engine {
   private envRenderTarget: THREE.WebGLRenderTarget;
 
   private onResizeBound = () => this.resize();
-  private onVisChangeBound = () => this.handleVisibility();
+  private lifecycle: LifecycleBinding;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -94,7 +95,11 @@ export class Engine {
     this.resize();
     window.addEventListener('resize', this.onResizeBound);
     window.visualViewport?.addEventListener('resize', this.onResizeBound);
-    document.addEventListener('visibilitychange', this.onVisChangeBound);
+    this.lifecycle = bindLifecycle({
+      onPause: () => this.handleHiddenPause(),
+      onResume: () => this.handleHiddenResume(),
+      onUnload: () => this.renderer.setAnimationLoop(null),
+    });
   }
 
   public registerTeacherShadows(root: THREE.Object3D): void {
@@ -150,11 +155,14 @@ export class Engine {
     this.renderer.setSize(width, height, false);
   }
 
-  private handleVisibility(): void {
-    this.hiddenPaused = document.hidden;
-    if (this.hiddenPaused) {
-      this.renderer.setAnimationLoop(null);
-    } else if (!this.paused && this.running) {
+  private handleHiddenPause(): void {
+    this.hiddenPaused = true;
+    this.renderer.setAnimationLoop(null);
+  }
+
+  private handleHiddenResume(): void {
+    this.hiddenPaused = false;
+    if (!this.paused && this.running) {
       this.clock.getDelta();
       this.renderer.setAnimationLoop(() => this.tick());
     }
@@ -201,7 +209,7 @@ export class Engine {
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('resize', this.onResizeBound);
     window.visualViewport?.removeEventListener('resize', this.onResizeBound);
-    document.removeEventListener('visibilitychange', this.onVisChangeBound);
+    this.lifecycle.dispose();
     this.envRenderTarget.dispose();
     this.pmremGenerator.dispose();
     this.renderer.dispose();

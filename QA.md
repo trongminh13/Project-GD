@@ -1,3 +1,264 @@
+## [2026-12-25 11:22] Kiến trúc SOLID — Fix P2 (`autoResumeOnForeground: false` cho Âm nhạc) & P3 (test route Hóa học)
+- Phạm vi: `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart`, `frontend/test/widgets/game_registry_test.dart`, `QA.md`. Không commit/push.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (`NO_PROXY=127.0.0.1,localhost`).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub` — Đạt — `No issues found! (ran in 7.5s)`.
+  - `flutter test --no-pub test/widgets/game_registry_test.dart test/features/student/student_music_rhythm_game_test.dart` — Đạt — **`+7: All tests passed!`** (`18s` tổng cả analyze).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - `MusicRhythmGameView` không tự gửi `resume` khi app quay lại foreground trên mobile → `autoResumeOnForeground: false`.
+  - Test route `chemistry` trên Web (`StudentGameScreen`/`GameFrame`), Android (`StudentChemistryGameScreen` `showAppBar: true/false`), và Linux fallback (`StudentGameScreen`/`GameFrame`) → `test/widgets/game_registry_test.dart` (3/3 PASS).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm thử tay trên thiết bị iOS/Android thật (ẩn app rồi mở lại ở màn chơi Âm nhạc vẫn đứng ở Pause).
+- Kết luận: Đạt.
+
+
+## [2026-12-25 11:19] Kiến trúc SOLID — Copy 3 bundle mới sang `frontend/` & Phase 4 (Flutter `game_registry` + `UnifiedGameWebView`)
+- Phạm vi:
+  - Phần A (bundle copy, đã backup bản cũ tại `/tmp/games-bundle-backup-20261225/`): `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `frontend/assets/games/tech-lab/index.html`, `frontend/web/games/tech-lab.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/web/games/music-rhythm.html`.
+  - Phần B (Flutter refactor thuần): `frontend/lib/features/student/widgets/games/unified_game_web_view.dart` (tạo mới), `frontend/lib/features/student/widgets/games/game_registry.dart` (tạo mới), `frontend/lib/tech_lab_game_view.dart` (wrapper), `frontend/lib/features/student/widgets/games/music_rhythm_game_view.dart` (wrapper), `frontend/lib/features/student/widgets/games/student_portal_games_section.dart` (dùng `kPortalGames`), `frontend/test/widgets/game_registry_test.dart` (tạo mới), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Flutter `/home/dotrongminh/development/flutter/bin/flutter` (`NO_PROXY=127.0.0.1,localhost`).
+- Lệnh đã chạy và kết quả:
+  - `sha256sum` 9 file (3 `dist/` + 3 `assets/` + 3 `web/`) — Đạt — khớp 100% từng bộ ba:
+    - `game-chemistry`: `22bca8766cbcdba7a4aa99f1d6e5166bbd69fac5069aa83808bc337e8f6a672e`
+    - `game-tech`: `7e9a084e3d7be9713d4355e271f2bd6eef4a86fe8faca8e395720da6b6e2ce91`
+    - `game-music`: `542c5cf2f06108eed898dca80b030e62a0de8a49b8d9087e55e28b50d3c3bff3`
+  - `flutter analyze --no-pub` — Đạt — `No issues found! (ran in 9.7s)`.
+  - `flutter test --no-pub test/widgets/game_registry_test.dart test/widgets/student_portal_games_test.dart test/widgets/student_mobile_games_test.dart test/widgets/student_chemistry_game_test.dart test/widgets/student_game_screen_test.dart test/features/student/student_music_rhythm_game_test.dart` — Đạt — **`+21: All tests passed!`** (`2m53s`).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - 4 game trong `kPortalGames` đúng thứ tự, ID không trùng, route Web/Mobile & `showAppBar` đúng → `test/widgets/game_registry_test.dart` (2/2 PASS).
+  - Giữ nguyên wrapper `TechLabGameView` & `MusicRhythmGameView`, `Key`/`GlobalKey`, fallback Linux/Windows, và giao diện portal/dialog/mobile → 5 bộ widget test hiện có đều PASS (tổng `21/21`).
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: Kiểm thử tay trên Flutter Web & thiết bị iOS/Android thật (đèn cồn NV5, `localStorage` reload, `pause`/`resume` ở Âm nhạc).
+- Kết luận: Đạt (automated QA; khép trọn Phase 0 → Phase 4 + copy bundle).
+
+
+## [2026-12-25 10:57] Kiến trúc SOLID — `game-tech` `sendToParent: false`, test `localStorage` định dạng cũ & audit `rophim`
+- Phạm vi: `game/game-tech/src/core/bridge.ts`, `game/game-tech/tests/bridge.test.ts`, `game/game-tech/tests/legacy-storage.test.ts` (tạo mới), `game/game-music/tests/legacy-storage.test.ts` (tạo mới), `game/game-tech/dist/index.html` (chưa copy sang `frontend/`), `QA.md`. Không commit/push; chưa xóa hay đổi tên bất kỳ file `rophim` nào (chỉ báo cáo audit).
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-tech` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`), `game-music` (Vitest `3.2.7`, TS `5.8.3`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — lần đầu fail 1/3 trong `legacy-storage.test.ts` do thiếu `vi.stubGlobal('window', { localStorage: mem.backend })`; sau khi stub `window`, chạy lại đạt `tsc --noEmit` 0 lỗi; `13/13` file, `40/40` tests PASS (`2.40s`); `dist/index.html 1,023.61 kB` (`1023610` B, gzip `266.14 kB`, sha256 `7e9a084e3d7be9713d4355e271f2bd6eef4a86fe8faca8e395720da6b6e2ce91`).
+  - `cd Project-GD/game/game-music && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `9/9` file, `46/46` tests PASS (`3.21s`).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - `game-tech` đổi `sendToParent: false` (không forward sang `parent.postMessage`) → `game/game-tech/tests/bridge.test.ts` (5/5 PASS).
+  - Đọc dữ liệu định dạng cũ `rophim_tech_muted`, `rophim_tech_labels` với `{ raw: true }` → `game/game-tech/tests/legacy-storage.test.ts` (3/3 PASS).
+  - Đọc dữ liệu định dạng cũ `game_music_piano_prefs` (JSON hợp lệ & hỏng) với `{ raw: true }` → `game/game-music/tests/legacy-storage.test.ts` (2/2 PASS).
+  - Audit file liên quan phim / `rophim`: **0 file** có tên chứa `rophim`/`phim`/`movie`/`film`/`cinema` trong `Project-GD/`; toàn bộ `rophim` chỉ là tên cũ/tương thích trong `package.json`, `localStorage` keys, `window.RophimGame`, và đường dẫn cũ trong `ASSETS.md` — **không tự xóa/đổi tên**.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Chưa copy bundle cả 3 game sang `frontend/`; chưa test tay trên WebView/iOS thật.
+- Kết luận: Đạt (automated QA; chờ duyệt commit và quyết định đổi tên/copy bundle).
+
+
+## [2026-12-25 10:51] Kiến trúc SOLID — Phần 1 (Fix guard `epoch` ở `alcohol_burner`) & Phase 3 (`game-tech` + `game-music` tích hợp `game-core`)
+- Phạm vi:
+  - Phần 1 (`game-chemistry`): `src/core/lab-actions.ts`, `tests/lab-actions.test.ts` (tạo mới), `dist/index.html` (**chưa copy** sang `frontend/` chờ xác nhận hash).
+  - Phần 3a (`game-tech`): `src/core/bridge.ts`, `src/core/engine.ts`, `src/audio/sfx.ts`, `src/ui/hud.ts`, `tests/bridge.test.ts`, `dist/index.html` (**chưa copy** sang `frontend/`).
+  - Phần 3b (`game-music`): `src/core/bridge.ts`, `src/core/calibration.ts`, `src/main.ts`, `tests/bridge.test.ts`, `tests/calibration.test.ts`, `dist/index.html` (**chưa copy** sang `frontend/`).
+  - `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`), `game-tech` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`), `game-music` (Vite `6.4.6`, Vitest `3.2.7`, TS `5.8.3`).
+- Lệnh đã chạy và kết quả:
+  - TDD trước fix: `cd Project-GD/game/game-chemistry && npx vitest run tests/lab-actions.test.ts` — Không đạt (đúng kỳ vọng tái hiện lỗi) — `2 failed | 1 passed (3)` (`returnToRest` vẫn chạy khi `bumpEpoch` lúc `reachTo`; `setBusy(false)` và `runPendingActionIfAny` vẫn chạy khi `bumpEpoch` lúc `returnToRest`).
+  - Phần 1 (`game-chemistry`): `npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `16/16` file, `67/67` tests PASS (`3.54s`); `dist/index.html 666.28 kB` (`666288` B, gzip `172.03 kB`, sha256 `22bca8766cbcdba7a4aa99f1d6e5166bbd69fac5069aa83808bc337e8f6a672e`).
+  - Phần 3a (`game-tech`): `npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `12/12` file, `37/37` tests PASS (`2.14s`); `dist/index.html 1,023.61 kB` (`1023610` B, gzip `266.15 kB`, sha256 `df9b109fe23d17f4768d0f72e51a9f550e68249b6d5134380783971fed581f9e`).
+  - Phần 3b (`game-music`): `npm run typecheck && npm test && npm run build && wc -c dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `8/8` file, `44/44` tests PASS (`3.13s`); `dist/index.html 97.65 kB` (`97651` B, gzip `29.74 kB`, sha256 `542c5cf2f06108eed898dca80b030e62a0de8a49b8d9087e55e28b50d3c3bff3`).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test / kiểm chứng:
+  - Guard `epoch` ở `alcohol_burner` (cả lúc `reachTo` và lúc `returnToRest`) → `game/game-chemistry/tests/lab-actions.test.ts` (3/3 PASS).
+  - Xác nhận không kẹt tay: `putDownHeldItems()` (`hand-controller.ts`) và `resetCurrentMissionSmoothly()` (`mission-reset.ts`) đều gọi `cancelActiveAction` (tăng `epoch`), tự gọi `rig.returnToRest('left')` + `rig.returnToRest('right')`, và tự đặt `busy = false` khi `epoch` còn hiệu lực.
+  - `game-tech`: `createGameBridge` (`sendToParent: true`, raw `msg`, giữ `RophimGame.debug`, `error`/`unhandledrejection` 1 lần + `dispose()`) → `game/game-tech/tests/bridge.test.ts` (5/5 PASS); `bindLifecycle` trong `engine.ts`; `createStorage('tech')` với `{ raw: true }` cho `rophim_tech_muted` và `rophim_tech_labels`.
+  - `game-music`: `createGameBridge` (`source: 'daiviet-music-rhythm'`, `installUnhandledRejection: false`, `dispose()`) → `game/game-music/tests/bridge.test.ts` (5/5 PASS); `createStorage('music')` với `{ raw: true }` cho `daiviet_music_rhythm_calibration_ms` (`calibration.test.ts` 4/4 PASS) và `game_music_piano_prefs`; `bindLifecycle` có `dispose()`, **`onResume` KHÔNG tự chạy lại nốt rơi**.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Kiểm thử tay WebView/iOS thật (đèn cồn NV5, `localStorage` reload trên `game-tech`/`game-music`, ẩn/hiện tab `game-music` vẫn giữ `paused`); chưa copy bundle cả 3 game sang `frontend/{assets,web}/games/` (riêng `game-chemistry` tạm giữ chưa copy do yêu cầu *"chạy ... rồi báo hash, chưa copy"*).
+- Kết luận: Đạt (automated QA; chờ xác nhận hash để copy Phần 2 và kiểm thử tay trên thiết bị thật).
+
+
+## [2026-12-25 10:35] Kiến trúc SOLID — Phase 2b (Điều chỉnh từng bước: `two-hand-actions`, `pending-completion`, `mission-reset`, pause guard, chứng minh 0 import vòng)
+- Phạm vi: `game/game-chemistry/src/core/two-hand-actions.ts` (đổi tên từ `two-hand-tests.ts`), `game/game-chemistry/src/core/pending-completion.ts` (tạo mới), `game/game-chemistry/src/core/mission-reset.ts` (tạo mới), `game/game-chemistry/src/core/hand-controller.ts` (sửa), `game/game-chemistry/src/core/lab-actions.ts` (thêm `TODO` đèn cồn + dùng `pendingCompletion`), `game/game-chemistry/src/main.ts` (sửa), `game/game-chemistry/tests/hand-controller.test.ts` (tạo mới), `game/game-chemistry/dist/index.html` (build kiểm chứng, **chưa copy** sang `frontend/{assets,web}/games/`), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`).
+- Lệnh đã chạy và kết quả:
+  - Bước 1 (đổi tên `two-hand-tests.ts` → `two-hand-actions.ts`): `npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file, `59/59` tests PASS; `dist/index.html 665.65 kB` (`2277 modules`).
+  - Bước 2 (tách `pending-completion.ts` dùng chung `isEpochValid`): `npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file, `59/59` tests PASS; `dist/index.html 665.87 kB` (`2278 modules`).
+  - Bước 3 (tách `mission-reset.ts`, thêm `TODO` ở đèn cồn trong `lab-actions.ts`): `npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file, `59/59` tests PASS; `dist/index.html 666.12 kB` (`2279 modules`).
+  - Bước 4 (thêm `isPaused` guard trong `hand-controller.ts` nối `isEffectivelyPaused()` + thêm `tests/hand-controller.test.ts`): `npm run typecheck && npm test && npm run build` — Đạt — lần đầu lỗi đường dẫn import `../../../shared/three-kit` trong file test mới (TS2307), sửa thành `../../shared/three-kit`, chạy lại đạt `tsc --noEmit` 0 lỗi; `15/15` file, `64/64` tests PASS (`3.10s`); `dist/index.html 666.22 kB` (`666227` B, gzip `172.02 kB`, `2279 modules`, sha256 `ae388d6c4a12bff7ee40887836d3b9e8a02ad6df6d9e10be15e607a0aff64e1d`).
+  - Bước 5 (DFS kiểm tra import vòng trên `game/game-chemistry/src/` + `git diff --check`): Đạt — `Scanned files: 24`, `Total internal edges: 74`, `Cycles found: 0`; `git diff --check` exit code 0.
+- Yêu cầu → test:
+  - Hàng đợi 1-slot, hủy theo epoch (`pickBottle` + `pendingCompletion`), "Đặt xuống" giữa chừng, "Làm lại" giữa chừng, không thao tác khi tạm dừng → `game/game-chemistry/tests/hand-controller.test.ts` (5/5 PASS).
+  - Chứng minh không có import vòng → DFS script Node (`24` file, `74` cạnh nội bộ, `0` cycle).
+  - Giữ lỗi thiếu guard `epoch !== actionEpoch` ở `alcohol_burner` + ghi `TODO` → `game/game-chemistry/src/core/lab-actions.ts:208`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Kiểm thử tay WebGL/visual trên `dist/index.html` và trên iOS WebView thật; chưa copy bundle sang `frontend/{assets,web}/games/`.
+- Kết luận: Đạt (automated QA; chưa kiểm thử tay / chưa copy bundle).
+
+
+## [2026-12-25 10:24] Kiến trúc SOLID — Phase 2b (Tách `game-chemistry/src/main.ts` — Pure Refactor)
+- Phạm vi: `game/game-chemistry/src/scene/hand-poses.ts` (tạo mới), `game/game-chemistry/src/scene/mission-scene.ts` (tạo mới), `game/game-chemistry/src/core/two-hand-tests.ts` (tạo mới), `game/game-chemistry/src/core/hand-controller.ts` (tạo mới), `game/game-chemistry/src/core/lab-actions.ts` (tạo mới), `game/game-chemistry/src/main.ts` (sửa thành composition root), `game/game-chemistry/tests/hand-poses.test.ts` (tạo mới), `game/game-chemistry/tests/mission-scene.test.ts` (tạo mới), `game/game-chemistry/dist/index.html` (build kiểm chứng, **chưa copy** sang `frontend/{assets,web}/games/`), `QA.md`. Refactor thuần, giữ nguyên hành vi (kể cả nhánh `alcohol_burner` chưa guard `epoch`); không commit/push.
+- Môi trường: Linux local, Node `v22.23.1`, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build && wc -l ... && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file, `59/59` tests PASS (`3.42s`); `vite build` `2277 modules`, `dist/index.html 665.65 kB` (`665658` B, gzip `171.88 kB`, sha256 `e9bbfb2fe903fe0df7bd33e124507b0844fec78ca8920d66888c1d930b1a4407`). 2 bản `frontend/` giữ nguyên `ce1ab685414e01eae0544721ce65c2df993e4b838ee4fe685ca9e7a469941245`.
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Thu gọn `main.ts` thành composition root (1.234 → 385 dòng), tách 5 module không import vòng → `hand-poses.ts` (38 dòng), `mission-scene.ts` (225 dòng), `two-hand-tests.ts` (284 dòng), `hand-controller.ts` (394 dòng), `lab-actions.ts` (280 dòng); `typecheck` & `build` đạt.
+  - Khóa helper toán học/tư thế cầm (`getBottleGripLocal`, `getSideGraspQuat`, `computeInspectPos`) → `game/game-chemistry/tests/hand-poses.test.ts` (3/3 PASS).
+  - Khóa `buildPartLabelsForScene` & `getInteractMeshesForScene` (NV1–2 & NV3–5 có/không đèn cồn, loại trừ vật đang cầm) → `game/game-chemistry/tests/mission-scene.test.ts` (2/2 PASS).
+  - Giữ nguyên toàn bộ 12 file test cũ (54/54 PASS, không nới assertion).
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Kiểm thử tay luồng visual/WebGL trên `dist/index.html` (NV1–2 thử quỳ/pH/dẫn điện, NV3–5 rót cốc + đèn cồn + lerp màu NV5, Đặt xuống/Làm lại) và kiểm thử trên iOS WebView thật; chưa copy bundle sang `frontend/{assets,web}/games/`.
+- Ghi chú tồn đọng: Nhánh `alcohol_burner` trong `lab-actions.ts` giữ nguyên việc thiếu guard `epoch !== actionEpoch` trong `.then(...)` để đảm bảo Phase 2b là refactor thuần (có thể tách PR bugfix riêng nếu duyệt).
+- Kết luận: Đạt (automated QA; chưa kiểm thử tay WebGL/thiết bị thật / chưa copy bundle).
+
+
+## [2026-12-25 10:19] Kiến trúc SOLID — Phase 2a (Pilot `game-core` trên `game-chemistry` + 4 bugfix)
+- Phạm vi: `game/game-chemistry/src/core/bridge.ts`, `game/game-chemistry/src/core/sfx.ts`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/bridge.test.ts`, `game/game-chemistry/tests/sfx-mute.test.ts`, `game/game-chemistry/dist/index.html` (chỉ build kiểm chứng, **chưa copy** sang `frontend/{assets,web}/games/`), `QA.md`. Không commit/push.
+- Môi trường: Linux local, Node 22, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build && ls -la dist/index.html && sha256sum ...` — Đạt — `tsc --noEmit` 0 lỗi; `12/12` file, `54/54` tests PASS (`3.16s`); `dist/index.html 661.31 kB` (`661318` B, gzip `170.53 kB`, sha256 `33f21df0417ecdb57ce9dc3fa47b1c7c3d1f8f02e1368082c9e56aceef48eb0e`); 2 bản `frontend/` giữ nguyên `ce1ab685...`.
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - `ChemistryBridge` dùng `createGameBridge`: sửa `parent.postMessage` không phụ thuộc global `window`, phát `{ type: 'error' }` khi JSON/lệnh sai, gắn `error`/`unhandledrejection` 1 lần + `dispose()` gỡ listener → `game/game-chemistry/tests/bridge.test.ts` (7/7 PASS).
+  - Xác nhận Flutter không đóng game/không hiện màn lỗi khi nhận `type: 'error'` → đã kiểm chứng `tech_lab_game_view.dart:129-145` và `student_chemistry_game_screen.dart:23-43`.
+  - `ChemistrySfx` lưu bền vững key `chemistry:muted` qua `createStorage('chemistry')` và fallback an toàn khi storage throw → `game/game-chemistry/tests/sfx-mute.test.ts` (5/5 PASS).
+  - `hud.ts` dùng `createStorage('chemistry')` với `{ raw: true }` cho `chemistry_lab_labels`; `main.ts` gọi `hud.setMuted(sfx.isMuted())` lúc khởi động, dừng `rAF` khi pause, tách `pausedByHost` / `pausedByLifecycle` (Phương án A), mở lại âm thanh ở lần chạm kế tiếp nếu iOS chưa auto-resume, dọn listener khi `pagehide(persisted=false)` → `typecheck`/`build` đạt.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Kiểm thử tay trên iOS WebView/thiết bị thật (tự mở lại âm thanh khi quay lại nền, giữ mute sau reload, pause từ Flutter); chưa copy bundle mới sang `frontend/{assets,web}/games/`.
+- Kết luận: Đạt (automated QA; chưa kiểm thử tay trên thiết bị thật / chưa copy bundle).
+
+
+## [2026-12-25 10:14] Kiến trúc SOLID — Phase 1d (`input` & `tween` chuyển sang `game-core/`)
+- Phạm vi: `game/shared/game-core/src/input.ts` (tạo mới), `game/shared/game-core/src/tween.ts` (tạo mới), `game/shared/game-core/src/index.ts` (thêm export), `game/shared/three-kit/input.ts` (re-export mỏng), `game/shared/three-kit/tween.ts` (re-export mỏng), `game/game-chemistry/tests/game-core-tween.test.ts` (tạo mới), `QA.md`. Refactor thuần, giữ nguyên 100% hành vi; không sửa `src/` của cả 3 game; không copy bundle; không commit/push.
+- Môi trường: Linux local, Node 22, npm; `game-tech` (TS `7.0.2`, Vitest `5.1.2`), `game-chemistry` (TS `7.1.2`, Vitest `5.1.2`), `game-music` (TS `5.8.3`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `12/12` file, `35/35` tests PASS (`2.94s`).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `12/12` file, `53/53` tests PASS (`2.19s`, thêm `game-core-tween.test.ts` 4/4 PASS).
+  - `cd Project-GD/game/game-music && ./node_modules/.bin/tsc --noEmit --strict --isolatedModules --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --target ES2020 --module ESNext --moduleResolution bundler --lib ES2020,DOM,DOM.Iterable --skipLibCheck ../shared/game-core/src/index.ts` — Đạt — exit code 0 (tương thích TS 5.8).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Re-export `three-kit/input.ts` và `three-kit/tween.ts` tương thích ngược `game-tech` & `game-chemistry` → toàn bộ test `game-tech` (`35/35`) & `game-chemistry` (`53/53`) PASS.
+  - `TweenManager` (`to`, `delay`, `duration <= 0`, `update`, `clear`) và `Easing` → `game/game-chemistry/tests/game-core-tween.test.ts` (4/4 PASS).
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Chưa có DOM unit test riêng cho `InputController` (giữ nguyên nguyên bản từ `three-kit/input.ts`); chưa tích hợp `game-core` vào 3 game (Phase 2 & 3).
+- Kết luận: Đạt (khép toàn bộ Phase 1a–1d).
+
+
+## [2026-12-25 10:13] Kiến trúc SOLID — Phase 1c (`game/shared/game-core/storage`)
+- Phạm vi: `game/shared/game-core/src/storage.ts` (tạo mới), `game/shared/game-core/src/index.ts` (thêm export), `game/game-chemistry/tests/game-core-storage.test.ts` (tạo mới), `QA.md`. Không sửa `src/` của cả 3 game; không copy bundle; không commit/push.
+- Môi trường: Linux local, Node 22, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`), `game-music` (TS `5.8.3`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `11/11` file, `49/49` tests PASS (`2.42s`, thêm `game-core-storage.test.ts` 4/4 PASS).
+  - `cd Project-GD/game/game-music && ./node_modules/.bin/tsc --noEmit --strict --isolatedModules --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --target ES2020 --module ESNext --moduleResolution bundler --lib ES2020,DOM,DOM.Iterable --skipLibCheck ../shared/game-core/src/index.ts` — Đạt — exit code 0 (tương thích TS 5.8).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Phân tách namespace `${namespace}:${key}` và hỗ trợ `raw: true` cho key cũ → `game/game-chemistry/tests/game-core-storage.test.ts`.
+  - Đọc/ghi boolean, JSON và xử lý JSON hỏng/circular an toàn → `game-core-storage.test.ts`.
+  - Fallback in-memory `Map` khi thiếu `localStorage` hoặc backend throw `SecurityError`/`QuotaExceededError` → `game-core-storage.test.ts`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Chưa tích hợp `createStorage` vào 3 game (Phase 2 & 3).
+- Kết luận: Đạt.
+
+
+## [2026-12-25 10:11] Kiến trúc SOLID — Phase 1b (`game/shared/game-core/lifecycle`)
+- Phạm vi: `game/shared/game-core/src/lifecycle.ts` (tạo mới), `game/shared/game-core/src/index.ts` (thêm export), `game/game-chemistry/tests/game-core-lifecycle.test.ts` (tạo mới), `QA.md`. Lượt này không copy bundle, không sửa `src/` của cả 3 game, không commit/push. *(Lưu ý: phát hiện lượt ngoài lúc `09:52` đã sửa `hud.ts`/`hud.css`/`main.ts` và copy bundle hash `ce1ab685...` sang cả 2 bản `frontend/`.)*
+- Môi trường: Linux local, Node 22, npm; `game-chemistry` (Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`), `game-music` (TS `5.8.3`).
+- Đối chiếu lockfile `game-tech` (bản trước khi gỡ symlink) vs `game-chemistry` (sau khi tự cài độc lập):
+  - Khớp: `three` `0.187.0`, `@types/three` `0.187.0`, `vitest` `5.1.2`, `vite-plugin-singlefile` `2.3.4`.
+  - Khác (44 mục gồm cả platform bindings): `vite` `8.4.2 -> 8.4.6`, `rolldown` `1.4.0 -> 1.6.0`, `@oxc-project/types` `0.161.0 -> 0.164.0`, `lucide` `1.91.0 -> 1.96.0`, `typescript` `7.0.2 -> 7.1.2`, `magic-string` `1.4.5 -> 1.5.3`, `tinybench` `6.2.5 -> 6.2.6`, `tinyexec` `1.5.1 -> 1.6.0`.
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `10/10` file, `45/45` tests PASS (`1.89s`, thêm `game-core-lifecycle.test.ts` 4/4 PASS).
+  - `cd Project-GD/game/game-music && ./node_modules/.bin/tsc --noEmit --strict --isolatedModules --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --target ES2020 --module ESNext --moduleResolution bundler --lib ES2020,DOM,DOM.Iterable --skipLibCheck ../shared/game-core/src/index.ts` — Đạt — exit code 0 (tương thích TS 5.8).
+  - `sha256sum` 3 bản bundle `chemistry-lab` — hiện cả 3 đều mang hash `ce1ab685414e01eae0544721ce65c2df993e4b838ee4fe685ca9e7a469941245` (từ lượt `09:52`, không phải lượt này copy).
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chỉ gắn `visibilitychange`, `pagehide`, `pageshow` (bỏ `beforeunload`, bỏ `onMuteChange` & `stopAll`) → `game/game-chemistry/tests/game-core-lifecycle.test.ts`.
+  - `ẩn -> hiện -> ẩn lại` không bắn trùng `onPause`/`onResume`, `pageshow` lúc khởi tạo không gọi `onResume` → `game-core-lifecycle.test.ts`.
+  - `pagehide` với `persisted = true` chỉ tạm dừng (không gọi `onUnload`) và khôi phục `onResume` khi `pageshow`; `persisted = false` gọi `onUnload` đúng 1 lần; `visibilitychange(hidden)` trước `pagehide(persisted=false)` không double-pause; `dispose()` idempotent gỡ sạch listener → `game-core-lifecycle.test.ts`.
+  - `onResume` chỉ báo đã quay lại foreground, không tự chạy tiếp gameplay (quyết định ở từng game khi nối Phase 2/3) → đã ghi rõ JSDoc và contract.
+- Lỗi hoặc cảnh báo mới: Có lưu ý ngoài phạm vi — `git status -s` báo `D game/game-chemistry/node_modules` (symlink cũ từng được Git track) và lượt ngoài `09:52` đã copy `ce1ab685...` sang `frontend/`.
+- Chưa kiểm chứng: Chưa tích hợp `bindLifecycle` vào 3 game (Phase 2 & 3); chưa mở thử bản bundle trên trình duyệt/thiết bị.
+- Kết luận: Đạt (cho phạm vi Phase 1b).
+
+
+## [2026-12-25 09:52] Game Hóa học 3D — Panel "Chọn chất phù hợp" (Tactile 3D + phản hồi sai)
+- Phạm vi: `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/main.ts` (chỉnh wiring nhỏ: trả `boolean` cho `onIdentifyChoice` để HUD biết chọn sai/đúng, không đổi logic state machine), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-identifybar-20261225/`; không đụng `core/*` logic/state/bridge, `scene/*`, `game/shared/*`, `game-music`, `game-tech`, Flutter; không commit/push.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6`, Vitest `5.1.2`, TypeScript `7.0.2`, local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `9/9` file test, `41/41` tests PASS (bao gồm test hiện có trong repo); `dist/index.html  657.01 kB │ gzip: 169.04 kB`.
+  - `cp dist/index.html` sang 2 bản frontend + `sha256sum` — Đạt — cả 3 file khớp `ce1ab685414e01eae0544721ce65c2df993e4b838ee4fe685ca9e7a469941245`.
+  - `node .../sloplint.mjs src/ui/hud.css index.html --genre playful --scope app` — Đạt cho phạm vi sửa — 0 FAIL/REFLEX/WARN trên `hud.css` + `index.html`; 34 FAIL/3 REFLEX còn lại thuộc `game/shared/tactile-ui/tactile-ui.css` (ngoài phạm vi).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Title `Chọn chất phù hợp` + subtitle `Chạm một chất bên dưới` trong identify bar → kiểm chứng code `hud.ts`/`hud.css` + build.
+  - Chip đáp án dùng Tactile 3D (`data-t3d`, init động qua `initTactileButtons`) → typecheck/build PASS.
+  - Chọn sai có phản hồi đỏ nhẹ tạm thời + rung (`is-wrong`, bỏ qua animation khi `prefers-reduced-motion`) → kiểm chứng code/CSS; chưa có test DOM tự động.
+  - Không đổi logic chọn đáp án/state machine → test suite 41/41 PASS.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: render tier sloplint unverified (thiếu `puppeteer-core`); chưa kiểm tra tay trên thiết bị thật (độ gọn panel trên 844×390, cảm giác Tactile 3D, rung/đỏ khi sai, tương phản).
+- Kết luận: Đạt (static/build/test; render/thiết bị thật chưa kiểm chứng)
+
+
+## [2026-12-25 09:37] Kiến trúc SOLID — Phase 1a (`game/shared/game-core/bridge`) & xác nhận install độc lập `game-chemistry`
+- Phạm vi: `game/shared/game-core/src/bridge.ts` (tạo mới), `game/shared/game-core/src/index.ts` (tạo mới), `game/game-chemistry/tests/game-core-bridge.test.ts` (tạo mới), `QA.md`. Không sửa `src/` của cả 3 game; chưa copy bundle `game-chemistry/dist/index.html` sang `frontend/{assets,web}/games/`; không commit/push.
+- Môi trường: Linux local, Node 22, npm; `game-chemistry` (`node_modules` thật + `package-lock.json` `52,864` B, Vite `8.4.6`, Vitest `5.1.2`, TS `7.1.2`, `lucide` `1.96.0`, `three` `0.187.0`, `@types/three` `0.187.0`), `game-tech` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`, `lucide` `1.91.0`, `three` `0.187.0`, `@types/three` `0.187.0`), `game-music` (TS `5.8.3`).
+- Xác nhận sau khi người dùng tự cài `game-chemistry` (khép Phase 0):
+  - `ls -ld game/game-chemistry/node_modules game/game-chemistry/package-lock.json` — Đạt — thư mục thật (`drwxr-xr-x`), `package-lock.json` `52864` B.
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `8/8` file, `37/37` tests PASS (`2.32s`); `vite v8.4.6`, `2266 modules`, `dist/index.html 655.81 kB` (`655812` B, gzip `168.80 kB`), sha256 `e08e56e494b63e9a2f13abb65348584d3de05a7a580b4e3120dea039027746f7` (khác bản cũ `657390` B / `95537ff0...` do `lucide 1.96.0`, `vite 8.4.6`, `typescript 7.1.2`; **chưa copy** sang `frontend/{assets,web}/games/`).
+- Lệnh đã chạy và kết quả (Phase 1a):
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test` — Đạt — `tsc --noEmit` 0 lỗi; `9/9` file, `41/41` tests PASS (`1.83s`, thêm `game-core-bridge.test.ts` 4/4 PASS).
+  - `cd Project-GD/game/game-music && ./node_modules/.bin/tsc --noEmit --strict --isolatedModules --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --target ES2020 --module ESNext --moduleResolution bundler --lib ES2020,DOM,DOM.Iterable --skipLibCheck ../shared/game-core/src/index.ts` — Đạt — exit code 0, tương thích TypeScript 5.8.
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - `createGameBridge`: gửi `FlutterBridge`, `extraChannels` có điều kiện `when` (`GameResult`), `parent.postMessage` so sánh `parentWin !== win` (không phụ thuộc global `window`), `transformParentMessage`, `sendToParent: false`, nuốt lỗi qua `onDeliveryError` → `game/game-chemistry/tests/game-core-bridge.test.ts` (4/4 PASS).
+  - Giữ thuộc tính có sẵn trên global handle (`debug`), validate command + hook `onInvalidJson`/`onInvalidCommand` → `game-core-bridge.test.ts`.
+  - Gắn `error` + `unhandledrejection` đúng 1 lần, trích xuất message/reason an toàn, dọn sạch trên `dispose()` (idempotent) và ngừng gọi handler cũ → `game-core-bridge.test.ts`.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: Chưa tích hợp `game-core/src/bridge.ts` vào 3 game (thuộc Phase 2 & 3); bundle mới `game-chemistry/dist/index.html` chưa copy sang `frontend/{assets,web}/games/`.
+- Kết luận: Đạt (Phase 0 đã khép về phần dependency/lockfile; Phase 1a đạt).
+
+
+## [2026-12-25 09:27] Kiến trúc SOLID — Baseline Phase 0 & khóa test hành vi (chưa sửa `src/`)
+- Phạm vi: `game/game-chemistry/tests/sfx-mute.test.ts` (tạo mới), `game/game-chemistry/tests/bridge.test.ts` (bổ sung test khóa hành vi), `game/game-music/tests/bridge.test.ts` (bổ sung test khóa hành vi), `QA.md`. Không sửa file `src/` nào; không tách `main.ts`; không sửa `frontend/{assets,web}/games/`; không commit/push.
+- Môi trường: Linux local (sandbox không có mạng), Node 22, npm; `game-tech`/`game-chemistry` (Vite `8.4.2`, Vitest `5.1.2`, TS `7.0.2`), `game-music` (Vite `6.4.6`, Vitest `3.2.7`, TS `5.8.3`).
+- Bảng Baseline Phase 0:
+
+| Game | Test files | Tests | `dist/index.html` | `sha256sum` (`dist` / `frontend/assets` / `frontend/web`) | Trạng thái |
+|---|---|---|---|---|---|
+| `game-tech` | 12/12 | 35/35 PASS | 1,020.66 kB (`1020664` B, gzip `264.95 kB`) | `5c7acc67b01d701a884b9d89d124ef188d06ec4a4b1890bd7e70988b22102641` (khớp cả 3) | Đạt |
+| `game-chemistry` | 8/8 | 37/37 PASS | 657.39 kB (`657390` B, gzip `169.67 kB`) | `95537ff0e085c6247c211d41295531252e063f2ca64c2360150a5e343f5bdf7c` (khớp cả 3) | Đạt *(chạy qua symlink tạm)* |
+| `game-music` | 8/8 | 43/43 PASS | 93.96 kB (`93957` B, gzip `28.45 kB`) | `2cb91e4401e82dbb89488a256c54210470f74f93ce1fa87fb658eb5cbf5b9294` (khớp cả 3) | Đạt |
+
+- Lệnh đã chạy và kết quả:
+  - `test -L Project-GD/game/game-chemistry/node_modules && rm Project-GD/game/game-chemistry/node_modules && cd Project-GD/game/game-chemistry && (npm install --prefer-offline --no-audit --no-fund || (ln -sfn ../game-tech/node_modules node_modules && exit 1))` — Không đạt — `npm error code E403`, `403 Forbidden - GET https://registry.npmjs.org/@types%2fthree` (cache offline không đủ gói, sandbox chặn mạng). Đã tự khôi phục symlink `game/game-chemistry/node_modules -> ../game-tech/node_modules`.
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build && ls -la dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `12/12` file, `35/35` tests (`2.72s`); `dist/index.html 1,020.66 kB` (`1020664` B).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build && ls -la dist/index.html` — Đạt (trên symlink tạm) — `tsc --noEmit` 0 lỗi; `8/8` file, `37/37` tests (`2.05s`); `dist/index.html 657.39 kB` (`657390` B).
+  - `cd Project-GD/game/game-music && npm run typecheck && npm test && npm run build && ls -la dist/index.html && sha256sum dist/index.html` — Đạt — `tsc --noEmit` 0 lỗi; `8/8` file, `43/43` tests (`3.30s`); `dist/index.html 93.96 kB` (`93957` B); hash khớp `2cb91e44...`.
+  - `sha256sum` 9 file (`dist/index.html`, `frontend/assets/games/*/index.html`, `frontend/web/games/*.html`) — Đạt — cả 3 bộ đều khớp từng cặp 3/3.
+  - `cd Project-GD && git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Khóa `ChemistrySfx` hiện tại (mặc định unmuted, chưa lưu `localStorage`, safe khi thiếu `AudioContext`, `suspend`/`resume`/`stopAll`) → `game/game-chemistry/tests/sfx-mute.test.ts` (4/4 PASS).
+  - Khóa `ChemistryBridge` hiện tại (JSON sai/command sai không phát `error`, `GameResult` chỉ gửi khi `lessonComplete`, nuốt lỗi `postMessage`, khoảng trống `parent.postMessage` khi `window` undefined ở Node, chưa gắn `error`/`unhandledrejection`) → `game/game-chemistry/tests/bridge.test.ts` (7/7 PASS).
+  - Khóa `Bridge` của `game-music` (biên `selectLevel` `1..5`, `setMuted` boolean, JSON/lệnh sai phát `error` tới `FlutterBridge` + `parent` có `source: 'daiviet-music-rhythm'`, nuốt lỗi `postMessage`, bỏ qua khi `parent === self`, gắn listener `error` đúng 1 lần) → `game/game-music/tests/bridge.test.ts` (5/5 PASS).
+- Lỗi hoặc cảnh báo mới: Có — `[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ; lần chạy đầu của `game-music/tests/bridge.test.ts` báo 3 lỗi TS (`MusicRhythmGame.command` và cast `Event`), đã sửa ngay trong test rồi chạy lại xanh.
+- Chưa kiểm chứng: Gỡ symlink `game/game-chemistry/node_modules` và sinh `game/game-chemistry/package-lock.json` độc lập chưa hoàn tất do sandbox chặn truy cập `registry.npmjs.org` (`E403`).
+- Kết luận: Chưa đạt toàn bộ Phase 0 (Baseline + test khóa đã đạt; còn bước cài độc lập `package-lock.json` của `game-chemistry` chờ chạy ngoài sandbox).
+
+
+## [2026-12-25 08:52] Game Hóa học 3D — Chỉnh nền "Lab sáng Cobalt" bớt trắng, hoạt bát hơn
+- Phạm vi: `game/game-chemistry/src/scene/lab-theme.ts`, `game/game-chemistry/src/scene/lab-stage.ts`, `game/game-chemistry/src/ui/tokens.css`, `game/game-chemistry/index.html`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-chemistry-bgfix-20261225/`; không đụng `bridge.ts`, `main.ts` logic, `hud.ts` wiring, `game/shared/`, `game-music`, `game-tech`, Flutter; không commit/push.
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.2`, Vitest `5.1.2`, TypeScript `7.0.2`, local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `7/7` file test, `29/29` tests PASS (bao gồm test hiện có trong repo); `dist/index.html  657.39 kB │ gzip: 169.67 kB`.
+  - `cp dist/index.html` sang 2 bản frontend + `sha256sum` — Đạt — cả 3 file khớp `95537ff0e085c6247c211d41295531252e063f2ca64c2360150a5e343f5bdf7c`.
+  - `node .../sloplint.mjs src/ui/hud.css index.html --genre playful --scope app` — Đạt cho phạm vi sửa — 0 FAIL/REFLEX/WARN trên `hud.css` + `index.html`; 34 FAIL/3 REFLEX còn lại thuộc `game/shared/tactile-ui/tactile-ui.css` (ngoài phạm vi).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Nền bớt trắng, có sắc cobalt rõ và chiều sâu → đổi `LAB_PALETTE.background/fog/backPanel/tableTop/siliconeMat/shelf` + đồng bộ `--color-background`/`theme-color` (kiểm chứng bằng diff + build).
+  - Hoạt bát nhẹ hơn → tăng `emissiveIntensity` chất lỏng ống trang trí `0.2 -> 0.32`, tăng fill/rim nhẹ (kiểm chứng bằng diff + build/typecheck).
+  - Không đổi logic/geometry/camera/shadow/bridge → không sửa file logic ngoài palette/giá trị màu; test suite 29/29 PASS.
+- Lỗi hoặc cảnh báo mới: Không (`[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ).
+- Chưa kiểm chứng: render tier sloplint unverified (thiếu `puppeteer-core`); chưa kiểm tra mắt người trên thiết bị thật (độ rõ sắc cobalt, tương phản nhãn/lọ, cảm giác “hoạt bát” trên WebView).
+- Kết luận: Đạt (static/build/test; render/thiết bị thật chưa kiểm chứng)
+
+
 ## [2026-12-24 14:27] Game Hóa học 3D — Hallmark `redesign: restyle` (Lab sáng Cobalt) & toast lucide/ease-out
 - Phạm vi: `game/game-chemistry/src/ui/tokens.css` (tạo mới), `game/game-chemistry/src/scene/lab-theme.ts` (tạo mới), `game/game-chemistry/src/scene/lab-stage.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/toast-style.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/index.html`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-hallmark-chemistry-20261224/`; không đụng `bridge.ts`, `game/shared/tactile-ui/tactile-ui.css`, `game-music`, `game-tech`, Flutter; không thêm dependency; không commit/push.
 - Môi trường: Linux local, Node 22, npm, Vite `8.4.2`, Vitest `5.1.2`, TypeScript `7.0.2`, `sloplint.mjs` static tier; target local.

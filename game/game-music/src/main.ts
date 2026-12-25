@@ -1,6 +1,7 @@
 import '../../shared/tactile-ui/tactile-ui.css';
 import './ui/hud.css';
 import rawLevels from './charts/levels.json';
+import { bindLifecycle, createStorage, type LifecycleBinding } from '../../shared/game-core/src';
 import { getTactileFace, initTactileButtons } from '../../shared/tactile-ui/index';
 import { AudioClock } from './audio/audio-clock';
 import { SynthEngine } from './audio/synth-engine';
@@ -41,6 +42,15 @@ class MusicRhythmApp {
   private synth = new SynthEngine();
   private clock: AudioClock | null = null;
   private bridge = new Bridge();
+  private storage = createStorage('music');
+  private lifecycle: LifecycleBinding;
+  private rafId: number | null = null;
+  private disposed = false;
+  private onResizeBound = () => {
+    this.renderer.resize();
+    this.fitMenuStage();
+    this.handleOrientationChange();
+  };
   private renderer: RhythmCanvasRenderer;
   private mascot: MascotController;
 
@@ -149,21 +159,35 @@ class MusicRhythmApp {
     this.bridge.attach((cmd) => this.handleBridgeCommand(cmd));
     this.bridge.send({ type: 'ready', version: '1.0.0' });
 
-    window.addEventListener('resize', () => {
-      this.renderer.resize();
-      this.fitMenuStage();
-      this.handleOrientationChange();
-    });
+    window.addEventListener('resize', this.onResizeBound);
     this.portraitQuery?.addEventListener('change', this.handleOrientationChange);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && (this.state === 'playing' || this.state === 'countin')) {
-        this.pauseGame();
-      }
+    this.lifecycle = bindLifecycle({
+      onPause: () => {
+        if (this.state === 'playing' || this.state === 'countin') {
+          this.pauseGame();
+        }
+      },
+      // KHÔNG tự chạy tiếp nốt rơi khi quay lại game: giữ nguyên trạng thái tạm dừng.
+      onResume: () => {},
+      onUnload: () => this.dispose(),
     });
 
     this.lastFrameMs = performance.now();
     this.loop(this.lastFrameMs);
     void this.playEntryIntroOnce();
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    window.removeEventListener('resize', this.onResizeBound);
+    this.portraitQuery?.removeEventListener('change', this.handleOrientationChange);
+    this.bridge.dispose();
+    this.lifecycle.dispose();
   }
 
   private updateButtonFaceText(el: HTMLElement, text: string): void {
@@ -180,32 +204,28 @@ class MusicRhythmApp {
   }
 
   private loadPreferences(): void {
-    try {
-      const raw = window.localStorage.getItem('game_music_piano_prefs');
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as { waitMode?: boolean; noteLabelMode?: string };
-      if (typeof parsed.waitMode === 'boolean') this.waitMode = parsed.waitMode;
-      if (
-        parsed.noteLabelMode === 'finger' ||
-        parsed.noteLabelMode === 'beat' ||
-        parsed.noteLabelMode === 'none'
-      ) {
-        this.noteLabelMode = parsed.noteLabelMode;
-      }
-    } catch {
-      // Ignore storage errors in restricted WebView contexts
+    const parsed = this.storage.getJson<{ waitMode?: boolean; noteLabelMode?: string } | null>(
+      'game_music_piano_prefs',
+      null,
+      { raw: true }
+    );
+    if (!parsed) return;
+    if (typeof parsed.waitMode === 'boolean') this.waitMode = parsed.waitMode;
+    if (
+      parsed.noteLabelMode === 'finger' ||
+      parsed.noteLabelMode === 'beat' ||
+      parsed.noteLabelMode === 'none'
+    ) {
+      this.noteLabelMode = parsed.noteLabelMode;
     }
   }
 
   private savePreferences(): void {
-    try {
-      window.localStorage.setItem(
-        'game_music_piano_prefs',
-        JSON.stringify({ waitMode: this.waitMode, noteLabelMode: this.noteLabelMode })
-      );
-    } catch {
-      // Ignore storage errors
-    }
+    this.storage.setJson(
+      'game_music_piano_prefs',
+      { waitMode: this.waitMode, noteLabelMode: this.noteLabelMode },
+      { raw: true }
+    );
   }
 
   private syncSlowButtonUi(): void {
@@ -1229,7 +1249,9 @@ class MusicRhythmApp {
       });
     }
 
-    window.requestAnimationFrame(this.loop);
+    if (!this.disposed) {
+      this.rafId = window.requestAnimationFrame(this.loop);
+    }
   };
 }
 

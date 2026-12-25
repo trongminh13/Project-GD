@@ -10,6 +10,7 @@ import {
   Wind,
   type IconNode,
 } from 'lucide';
+import { createStorage } from '../../../shared/game-core/src';
 import { initTactileButtons } from '../../../shared/tactile-ui';
 import { PartLabels, type PartLabelInput, type Rect } from '../../../shared/three-kit';
 import { findSample, type LabMission, type SenseId } from '../core/chemistry-data';
@@ -22,7 +23,7 @@ export interface HudCallbacks {
   onToggleMute: () => void;
   onReset: () => void;
   onDrop: () => void;
-  onIdentifyChoice: (candidateId: string) => void;
+  onIdentifyChoice: (candidateId: string) => boolean | void;
   onSense: (sense: SenseId) => void;
   onLabelTap: (partId: string) => void;
   onSummaryContinue: () => void;
@@ -72,12 +73,9 @@ export function createChemistryHud(
   root.replaceChildren();
   labelLayer.replaceChildren();
 
+  const hudStorage = createStorage('chemistry');
   const partLabels = new PartLabels(labelLayer, (id) => callbacks.onLabelTap(id));
-  try {
-    partLabels.setVisible(localStorage.getItem(LABELS_STORAGE_KEY) !== '0');
-  } catch {
-    partLabels.setVisible(true);
-  }
+  partLabels.setVisible(hudStorage.getBoolean(LABELS_STORAGE_KEY, true, { raw: true }));
 
   const top = document.createElement('div');
   top.className = 'hud-top';
@@ -132,11 +130,7 @@ export function createChemistryHud(
   const labelBtn = makeIconBtn(Tag, 'neutral', 'Bật/tắt nhãn', () => {
     const next = !partLabels.isVisible();
     partLabels.setVisible(next);
-    try {
-      localStorage.setItem(LABELS_STORAGE_KEY, next ? '1' : '0');
-    } catch {
-      // ignore
-    }
+    hudStorage.setBoolean(LABELS_STORAGE_KEY, next, { raw: true });
   });
   const muteBtn = makeIconBtn(Volume2, 'neutral', 'Bật/tắt âm thanh', callbacks.onToggleMute);
   const dropBtn = makeIconBtn(ArrowDownToLine, 'neutral', 'Đặt xuống', callbacks.onDrop);
@@ -148,6 +142,15 @@ export function createChemistryHud(
   // Thanh đáp án ở phía trên (ngay dưới top HUD, cao >= 44px)
   const identifyBar = document.createElement('div');
   identifyBar.className = 'identify-bar';
+  const identifyTitle = document.createElement('p');
+  identifyTitle.className = 'identify-title';
+  identifyTitle.textContent = 'Chọn chất phù hợp';
+  const identifySubtitle = document.createElement('p');
+  identifySubtitle.className = 'identify-subtitle';
+  identifySubtitle.textContent = 'Chạm một chất bên dưới';
+  const identifyChips = document.createElement('div');
+  identifyChips.className = 'identify-chips';
+  identifyBar.append(identifyTitle, identifySubtitle, identifyChips);
 
   // Thanh Quan sát / Ngửi khi đang cầm lọ mẫu (NV1–2)
   const senseBar = document.createElement('div');
@@ -278,7 +281,7 @@ export function createChemistryHud(
     },
     notify,
     showIdentifyChoices: (mission, show) => {
-      identifyBar.replaceChildren();
+      identifyChips.replaceChildren();
       if (!show || mission.kind !== 'identify') {
         identifyBar.classList.remove('show');
         return;
@@ -288,10 +291,24 @@ export function createChemistryHud(
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'identify-chip';
+        chip.setAttribute('data-t3d', '');
+        chip.setAttribute('data-variant', 'primary');
+        chip.setAttribute('data-shape', 'pill');
         chip.textContent = `${s.shortName} (${s.formula})`;
-        chip.addEventListener('click', () => callbacks.onIdentifyChoice(id));
-        identifyBar.append(chip);
+
+        chip.addEventListener('click', () => {
+          const result = callbacks.onIdentifyChoice(id);
+          if (result === false) {
+            chip.classList.remove('is-wrong');
+            // restart animation
+            void chip.offsetWidth;
+            chip.classList.add('is-wrong');
+            window.setTimeout(() => chip.classList.remove('is-wrong'), 420);
+          }
+        });
+        identifyChips.append(chip);
       }
+      initTactileButtons(identifyChips, { getAudioContext, isMuted });
       identifyBar.classList.add('show');
     },
     showSummary: (outcome, isSessionEnd, totalScore, maxScore) => {

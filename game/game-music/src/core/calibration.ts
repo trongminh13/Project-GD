@@ -1,7 +1,11 @@
+import { createStorage } from '../../../shared/game-core/src';
+
 export const CALIBRATION_STORAGE_KEY = 'daiviet_music_rhythm_calibration_ms';
 export const CALIBRATION_TAPS_REQUIRED = 8;
 export const CALIBRATION_MIN_MS = -300;
 export const CALIBRATION_MAX_MS = 450;
+
+const calibrationStorage = createStorage('music');
 
 /**
  * Tính độ lệch âm thanh trung bình từ mảng các độ lệch (ms) thu được khi gõ 8 nhịp.
@@ -23,15 +27,11 @@ export function computeCalibrationOffsetMs(rawOffsetsMs: number[]): number {
 }
 
 export function loadSavedCalibrationMs(): number {
-  try {
-    const raw = localStorage.getItem(CALIBRATION_STORAGE_KEY);
-    if (!raw) return 0;
-    const val = Number(raw);
-    if (!Number.isFinite(val)) return 0;
-    return Math.max(CALIBRATION_MIN_MS, Math.min(CALIBRATION_MAX_MS, Math.round(val)));
-  } catch {
-    return 0;
-  }
+  const raw = calibrationStorage.get(CALIBRATION_STORAGE_KEY, { raw: true });
+  if (!raw) return 0;
+  const val = Number(raw);
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(CALIBRATION_MIN_MS, Math.min(CALIBRATION_MAX_MS, Math.round(val)));
 }
 
 export function saveCalibrationMs(offsetMs: number): number {
@@ -39,10 +39,6 @@ export function saveCalibrationMs(offsetMs: number): number {
     CALIBRATION_MIN_MS,
     Math.min(CALIBRATION_MAX_MS, Math.round(offsetMs))
   );
-  try {
-    localStorage.setItem(CALIBRATION_STORAGE_KEY, String(clamped));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage
-  }
+  calibrationStorage.set(CALIBRATION_STORAGE_KEY, String(clamped), { raw: true });
   return clamped;
 }

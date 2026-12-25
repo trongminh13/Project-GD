@@ -1,13 +1,8 @@
-import 'dart:convert';
-
+import 'package:ashadeep/features/student/widgets/games/unified_game_web_view.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
-import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
-/// Widget nhúng game 3D Bàn thực hành Công nghệ (single-file HTML asset)
-/// vào ứng dụng Flutter qua `webview_flutter`.
+/// Widget wrapper tương thích ngược nhúng game 3D Bàn thực hành Công nghệ
+/// (và Hóa học 3D) qua [UnifiedGameWebView].
 class TechLabGameView extends StatefulWidget {
   const TechLabGameView({
     super.key,
@@ -53,137 +48,35 @@ class TechLabGameView extends StatefulWidget {
   State<TechLabGameView> createState() => TechLabGameViewState();
 }
 
-class TechLabGameViewState extends State<TechLabGameView>
-    with WidgetsBindingObserver {
-  late final WebViewController _controller;
-  bool _isReady = false;
-  final List<Map<String, dynamic>> _pendingCommands = [];
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-
-    if (widget.lockLandscape) {
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    }
-
-    late final PlatformWebViewControllerCreationParams params;
-    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
-      params = WebKitWebViewControllerCreationParams(
-        allowsInlineMediaPlayback: true,
-        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
-      );
-    } else {
-      params = const PlatformWebViewControllerCreationParams();
-    }
-
-    final controller = WebViewController.fromPlatformCreationParams(params);
-    controller
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(widget.backgroundColor)
-      ..addJavaScriptChannel(
-        widget.channelName,
-        onMessageReceived: (JavaScriptMessage message) {
-          _handleGameMessage(message.message);
-        },
-      );
-    for (final extra in widget.extraChannels) {
-      if (extra != widget.channelName) {
-        controller.addJavaScriptChannel(
-          extra,
-          onMessageReceived: (JavaScriptMessage message) {
-            _handleGameMessage(message.message);
-          },
-        );
-      }
-    }
-    if (widget.onLoadingChanged != null || widget.onLoadError != null) {
-      controller.setNavigationDelegate(
-        NavigationDelegate(
-          onPageStarted: (_) => widget.onLoadingChanged?.call(true),
-          onPageFinished: (_) => widget.onLoadingChanged?.call(false),
-          onWebResourceError: (error) {
-            if (error.isForMainFrame == true) {
-              widget.onLoadError?.call('Không tải được trò chơi 3D.');
-            }
-          },
-        ),
-      );
-    }
-    controller.loadFlutterAsset(widget.assetPath);
-
-    if (controller.platform is AndroidWebViewController) {
-      AndroidWebViewController.enableDebugging(false);
-      (controller.platform as AndroidWebViewController)
-          .setMediaPlaybackRequiresUserGesture(false);
-    }
-
-    _controller = controller;
-  }
-
-  void _handleGameMessage(String raw) {
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        if (decoded['type'] == 'ready') {
-          _isReady = true;
-          for (final cmd in _pendingCommands) {
-            _dispatchNow(cmd);
-          }
-          _pendingCommands.clear();
-        }
-        widget.onEvent?.call(decoded);
-      }
-    } catch (_) {
-      // Bỏ qua message không đúng JSON
-    }
-  }
+class TechLabGameViewState extends State<TechLabGameView> {
+  final GlobalKey<UnifiedGameWebViewState> _innerKey =
+      GlobalKey<UnifiedGameWebViewState>();
 
   /// Gửi lệnh điều khiển từ Flutter vào game.
   /// Ví dụ: `sendCommand({'type': 'setKit', 'kit': 'mechanic'})`
   void sendCommand(Map<String, dynamic> cmd) {
-    if (!_isReady) {
-      _pendingCommands.add(cmd);
-      return;
-    }
-    _dispatchNow(cmd);
-  }
-
-  void _dispatchNow(Map<String, dynamic> cmd) {
-    final payload = jsonEncode(jsonEncode(cmd));
-    _controller.runJavaScript('window.RophimGame?.command($payload);');
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      sendCommand({'type': 'pause'});
-    } else if (state == AppLifecycleState.resumed) {
-      sendCommand({'type': 'resume'});
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    if (widget.lockLandscape) {
-      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
-    super.dispose();
+    _innerKey.currentState?.sendCommand(cmd);
   }
 
   /// Tải lại asset game hiện tại.
-  Future<void> reload() => _controller.reload();
+  Future<void> reload() =>
+      _innerKey.currentState?.reload() ?? Future<void>.value();
 
   @override
   Widget build(BuildContext context) {
-    return WebViewWidget(key: widget.webViewKey, controller: _controller);
+    return UnifiedGameWebView(
+      key: _innerKey,
+      assetPath: widget.assetPath,
+      commandGlobal: 'RophimGame',
+      channelName: widget.channelName,
+      extraChannels: widget.extraChannels,
+      backgroundColor: widget.backgroundColor,
+      lockLandscape: widget.lockLandscape,
+      autoResumeOnForeground: true,
+      webViewKey: widget.webViewKey,
+      onEvent: widget.onEvent,
+      onLoadingChanged: widget.onLoadingChanged,
+      onLoadError: widget.onLoadError,
+    );
   }
 }

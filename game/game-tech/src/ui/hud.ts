@@ -21,6 +21,7 @@ import {
   createElement,
   type IconNode,
 } from 'lucide';
+import { createStorage } from '../../../shared/game-core/src';
 import { Sfx } from '../audio/sfx';
 import type { KitId } from '../core/bridge';
 import type { ChecklistItem } from '../sim/recipes';
@@ -33,6 +34,7 @@ import { getTactileFace, initTactileButtons } from '../../../shared/tactile-ui/i
 import './hud.css';
 
 const LABELS_STORAGE_KEY = 'rophim_tech_labels';
+const hudStorage = createStorage('tech');
 
 export interface HudCallbacks {
   onSelectKit: (kit: KitId) => void;
@@ -119,12 +121,7 @@ export class Hud {
   }
 
   private initLabelPreference(): void {
-    let visible = true;
-    try {
-      visible = localStorage.getItem(LABELS_STORAGE_KEY) !== '0';
-    } catch {
-      visible = true;
-    }
+    const visible = hudStorage.get(LABELS_STORAGE_KEY, { raw: true }) !== '0';
     this.setLabelsVisible(visible, false);
   }
 
@@ -490,11 +487,7 @@ export class Hud {
     this.partLabels.setVisible(visible);
     this.btnLabels.classList.toggle('dimmed', !visible);
     if (persist) {
-      try {
-        localStorage.setItem(LABELS_STORAGE_KEY, visible ? '1' : '0');
-      } catch {
-        // ignore storage failure
-      }
+      hudStorage.set(LABELS_STORAGE_KEY, visible ? '1' : '0', { raw: true });
     }
   }
 

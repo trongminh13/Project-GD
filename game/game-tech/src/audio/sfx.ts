@@ -1,3 +1,4 @@
+import { createStorage } from '../../../shared/game-core/src';
 import { getSfxOverrideUrl } from '../assets/overrides';
 
 export type SfxKind = 'pop' | 'snap' | 'buzz' | 'chime' | 'whoosh' | 'ratchet';
@@ -8,13 +9,10 @@ class SfxEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
   private overrideBuffers = new Map<SfxKind, AudioBuffer>();
+  private storage = createStorage('tech');
 
   constructor() {
-    try {
-      this.muted = localStorage.getItem(STORAGE_KEY) === '1';
-    } catch {
-      this.muted = false;
-    }
+    this.muted = this.storage.get(STORAGE_KEY, { raw: true }) === '1';
   }
 
   public isMuted(): boolean {
@@ -27,11 +25,7 @@ class SfxEngine {
 
   public setMuted(val: boolean): void {
     this.muted = val;
-    try {
-      localStorage.setItem(STORAGE_KEY, val ? '1' : '0');
-    } catch {
-      // ignore storage failure in private webviews
-    }
+    this.storage.set(STORAGE_KEY, val ? '1' : '0', { raw: true });
   }
 
   public unlock(): void {
