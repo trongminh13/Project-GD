@@ -9,6 +9,7 @@ void main() {
       expect(ApiTimeoutPolicy.mutation.duration, equals(const Duration(seconds: 15)));
       expect(ApiTimeoutPolicy.upload.duration, equals(const Duration(seconds: 60)));
       expect(ApiTimeoutPolicy.transactional.duration, equals(const Duration(seconds: 30)));
+      expect(ApiTimeoutPolicy.authColdStart.duration, equals(const Duration(seconds: 45)));
     });
 
     test('TC-IDEM-01: FeeService.generateIdempotencyKey produces valid RFC4122 v4 UUID', () {

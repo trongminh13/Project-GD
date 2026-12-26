@@ -19,7 +19,7 @@
 - [ ] **Khóa bí mật & Credentials:** Không có mật khẩu, JWT Secret, API Key (Razorpay, Fast2SMS) nào bị ghi cứng trong mã nguồn hoặc commit vào git
 - [ ] **Vô hiệu hóa Route Debug:** Đã tắt endpoint `/api/test/sms` hoặc bọc `@Profile("dev")` để không xuất hiện trên production
 - [ ] **HTTPS Enforced:** 100% lưu lượng truy cập qua giao thức HTTPS có chứng chỉ SSL hợp lệ (TLS 1.2 / 1.3)
-- [ ] **Bảo vệ dữ liệu trẻ em:** Kiểm tra log hệ thống (`application.log`) không in thô số CCCD/Aadhaar, địa chỉ nhà hoặc mật khẩu
+- [ ] **Bảo vệ dữ liệu trẻ em:** Kiểm tra log hệ thống (`application.log`) không in thô số CCCD, địa chỉ nhà hoặc mật khẩu
 - [ ] **Chống tấn công Brute-force:** Khóa tài khoản sau 5 lần nhập sai trong 15 phút hoạt động ổn định
 
 ---

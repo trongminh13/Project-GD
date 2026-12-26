@@ -156,7 +156,7 @@ public class DataSeeder implements CommandLineRunner {
         Teacher devTeacher = teacherRepository.findByUserId(teacherUser1.getId()).orElseGet(() -> {
             Teacher t = new Teacher();
             t.setUser(teacherUser1);
-            t.setName("Rajesh Sharma");
+            t.setName("Nguyễn Minh Quang");
             t.setEmail("teacher@ashadeep.edu");
             t.setPhone("9876543210");
             t.setQualification("M.Sc Mathematics, B.Ed");
@@ -198,8 +198,8 @@ public class DataSeeder implements CommandLineRunner {
         Teacher teacher2 = teacherRepository.findByUserId(teacherUser2.getId()).orElseGet(() -> {
             Teacher t = new Teacher();
             t.setUser(teacherUser2);
-            t.setName("Priya Singh");
-            t.setEmail("priya@ashadeep.edu");
+            t.setName("Trần Thu Hà");
+            t.setEmail("ha.tran@ashadeep.edu");
             t.setPhone("9876543211");
             t.setQualification("M.A English, B.Ed");
             t.setSubjectSpecialization("English");
@@ -232,8 +232,8 @@ public class DataSeeder implements CommandLineRunner {
         Teacher teacher3 = teacherRepository.findByUserId(teacherUser3.getId()).orElseGet(() -> {
             Teacher t = new Teacher();
             t.setUser(teacherUser3);
-            t.setName("Amit Patel");
-            t.setEmail("amit@ashadeep.edu");
+            t.setName("Lê Quốc Huy");
+            t.setEmail("huy.le@ashadeep.edu");
             t.setPhone("9876543212");
             t.setQualification("M.Sc Physics, B.Ed");
             t.setSubjectSpecialization("Science");

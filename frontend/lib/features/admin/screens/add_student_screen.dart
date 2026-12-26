@@ -144,7 +144,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
         className: _selectedGrade!,
         fatherName: _fatherNameController.text,
         motherName: _motherNameController.text,
-        aadhaar: 'PENDING', // Default for now
+        cccd: 'PENDING', // Default for now
         gender: _selectedGender,
         photoUrl: _selectedGender == 'Male'
             ? 'assets/student_boy.png'

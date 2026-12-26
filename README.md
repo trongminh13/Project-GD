@@ -56,9 +56,9 @@ Hệ thống được cấu hình sẵn các tài khoản thử nghiệm cho to�
 | Vai trò (Role) | Username / Số ĐT | Mật khẩu | Cấp học & Khối lớp | Họ tên & Phạm vi kiểm thử (Scope) |
 | --- | --- | --- | --- | --- |
 | **ADMIN** | `admin` | `admin123` | Toàn trường | **Quản trị viên Đại Việt** — Toàn quyền quản trị hệ thống, quản lý giáo viên, phân công lớp, gửi thông báo toàn trường, cấu hình học phí, nhập liệu Excel |
-| **TEACHER** | `T001` | `teacher123` | Lớp 1A (Tiểu học) | **Thầy Rajesh Sharma** — GV Chủ nhiệm & GV bộ môn Toán Lớp 1A. Điểm danh học sinh, tạo/chấm bài tập, duyệt đơn xin nghỉ, xem danh sách lớp |
-| **TEACHER** | `T002` | `teacher123` | Lớp 1A (Tiểu học) | **Cô Priya Singh** — GV bộ môn Tiếng Anh Lớp 1A. Quản lý và giao bài tập bộ môn |
-| **TEACHER** | `T003` | `teacher123` | Chưa phân công | **Thầy Amit Patel** — GV bộ môn Khoa học (Dùng để kiểm thử phân quyền IDOR khi giáo viên truy cập lớp chưa được phân công) |
+| **TEACHER** | `T001` | `teacher123` | Lớp 1A (Tiểu học) | **Thầy Nguyễn Minh Quang** — GV Chủ nhiệm & GV bộ môn Toán Lớp 1A. Điểm danh học sinh, tạo/chấm bài tập, duyệt đơn xin nghỉ, xem danh sách lớp |
+| **TEACHER** | `T002` | `teacher123` | Lớp 1A (Tiểu học) | **Cô Trần Thu Hà** — GV bộ môn Tiếng Anh Lớp 1A. Quản lý và giao bài tập bộ môn |
+| **TEACHER** | `T003` | `teacher123` | Chưa phân công | **Thầy Lê Quốc Huy** — GV bộ môn Khoa học (Dùng để kiểm thử phân quyền IDOR khi giáo viên truy cập lớp chưa được phân công) |
 | **STUDENT (Cấp 1)** | `student01` | `student123` | **Cấp 1 - Lớp 1A** (Tiểu học) | **Em Nguyễn Minh Anh** (Mã HS: `STU001`) — Badge **Tiểu học**, nạp động môn học GDPT 2018 Cấp 1 (*Toán, Tiếng Việt, Đạo đức, TN&XH…*), xếp loại theo **Thông tư 27/2020/TT-BGDĐT** (*Hoàn thành xuất sắc/tốt/hoàn thành*) |
 | **STUDENT (Cấp 2)** | `student02` | `student123` | **Cấp 2 - Lớp 6A** (THCS) | **Em Trần Bảo Nam** (Mã HS: `STU002`) — Badge **THCS**, nạp động môn học GDPT 2018 Cấp 2 (*Toán, Ngữ văn, KHTN, Lịch sử & Địa lí, GDCD…*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |
 | **STUDENT (Cấp 3)** | `student03` | `student123` | **Cấp 3 - Lớp 10A** (THPT) | **Em Lê Hoàng Long** (Mã HS: `STU003`) — Badge **THPT**, nạp động môn học GDPT 2018 Cấp 3 (*Toán, Ngữ văn, Vật lí, Hóa học, Sinh học, Lịch sử, Địa lí, Tin học, GDKT&PL…*), xếp loại theo **Thông tư 22/2021/TT-BGDĐT** (*Tốt, Khá, Đạt, Chưa đạt*) |

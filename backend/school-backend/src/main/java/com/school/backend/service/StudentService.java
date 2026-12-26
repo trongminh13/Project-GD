@@ -110,7 +110,7 @@ public class StudentService {
         student.setDob(req.getDob());
         student.setAddress(req.getAddress());
         student.setPhotoUrl(req.getPhotoUrl());
-        student.setAadhaarMasked(req.getAadhaar());
+        student.setCccdMasked(req.getCccd());
 
         // Resolve SchoolClass
         if (req.getClassId() != null) {

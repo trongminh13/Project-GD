@@ -207,6 +207,7 @@ class _AdminAppState extends State<AdminApp> {
             ),
             home: IntroGate(
               ready: _bootstrapFuture,
+              skipOnWeb: true,
               appName: 'Giáo Dục Đại Việt',
               tagline: 'Luôn đi cùng con đến trường',
               semanticsLabel: 'Ứng dụng nhà trường. Chạm để bỏ qua phần giới thiệu',

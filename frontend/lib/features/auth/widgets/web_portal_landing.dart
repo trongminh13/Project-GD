@@ -210,7 +210,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             top: 0,
             left: 0,
             right: 0,
-            child: _buildStickyTwoTierHeader(),
+            child: _buildStickyTwoTierHeader(context),
           ),
           if (ResponsiveWebFrame.isDesktop(context))
             Positioned(
@@ -228,110 +228,214 @@ class _WebPortalLandingState extends State<WebPortalLanding>
     );
   }
 
+  void _openMobileNavMenu(BuildContext context) {
+    final items = <({String label, IconData icon, GlobalKey target})>[
+      (label: 'Trang chủ', icon: Icons.home_outlined, target: _heroKey),
+      (label: 'Chương trình', icon: Icons.menu_book_outlined, target: _programsKey),
+      (label: 'Tư vấn', icon: Icons.support_agent_outlined, target: _consultKey),
+      (label: 'Sự kiện', icon: Icons.event_outlined, target: _eventsKey),
+      (label: 'Tin tức', icon: Icons.newspaper_outlined, target: _newsKey),
+      (label: 'Liên hệ', icon: Icons.call_outlined, target: _contactKey),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _kNavySurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final item in items)
+                  ListTile(
+                    leading: Icon(item.icon, color: Colors.white70),
+                    title: Text(
+                      item.label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          _scrollToSection(item.target);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// Tầng 1: Header 2 tầng (thanh thông tin trên + thanh menu sticky bên dưới).
-  Widget _buildStickyTwoTierHeader() {
+  Widget _buildStickyTwoTierHeader(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 768;
+    final isCompactNav = width < 1024;
+
+    final brandWidget = InkWell(
+      onTap: () => _scrollToSection(_heroKey),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppBrandLogo(
+            size: isMobile ? 28 : 32,
+            borderRadius: BorderRadius.circular(6),
+            backgroundColor: Colors.white,
+            padding: const EdgeInsets.all(3),
+            fit: BoxFit.contain,
+            fallbackIconColor: _kPrimary,
+          ),
+          SizedBox(width: isMobile ? 8 : 10),
+          Flexible(
+            child: Text(
+              'GIÁO DỤC ĐẠI VIỆT',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: isMobile ? 13.5 : 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: isMobile ? 0.6 : 1.1,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
     final mainNavBar = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 16 : 28,
+        vertical: isMobile ? 10 : 12,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _kMaxContainerWidth),
           child: SizedBox(
             width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 10,
-              children: [
-                InkWell(
-                  onTap: () => _scrollToSection(_heroKey),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+            child: isCompactNav
+                ? Row(
                     children: [
-                      AppBrandLogo(
-                        size: 32,
-                        borderRadius: BorderRadius.circular(6),
-                        backgroundColor: Colors.white,
-                        padding: const EdgeInsets.all(3),
-                        fit: BoxFit.contain,
-                        fallbackIconColor: _kPrimary,
+                      Expanded(child: brandWidget),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: () => widget.onOpenLogin(),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _kPrimary,
+                          foregroundColor: Colors.white,
+                          overlayColor: _kPrimaryHover,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        child: const Text(
+                          'Đăng nhập',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'GIÁO DỤC ĐẠI VIỆT',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey('landing-mobile-menu-btn'),
+                        tooltip: 'Menu',
+                        onPressed: () => _openMobileNavMenu(context),
+                        icon: const Icon(
+                          Icons.menu_rounded,
                           color: Colors.white,
                         ),
                       ),
                     ],
+                  )
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 10,
+                    children: [
+                      brandWidget,
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        runSpacing: 6,
+                        children: [
+                          _HeaderNavItem(
+                            label: 'Trang chủ',
+                            onTap: () => _scrollToSection(_heroKey),
+                          ),
+                          _HeaderNavItem(
+                            label: 'Chương trình',
+                            onTap: () => _scrollToSection(_programsKey),
+                          ),
+                          _HeaderNavItem(
+                            label: 'Tư vấn',
+                            onTap: () => _scrollToSection(_consultKey),
+                          ),
+                          _HeaderNavItem(
+                            label: 'Sự kiện',
+                            onTap: () => _scrollToSection(_eventsKey),
+                          ),
+                          _HeaderNavItem(
+                            label: 'Tin tức',
+                            onTap: () => _scrollToSection(_newsKey),
+                          ),
+                          _HeaderNavItem(
+                            label: 'Liên hệ',
+                            onTap: () => _scrollToSection(_contactKey),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: () => widget.onOpenLogin(),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _kPrimary,
+                              foregroundColor: Colors.white,
+                              overlayColor: _kPrimaryHover,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            child: const Text(
+                              'Đăng nhập cổng trường',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
-                  runSpacing: 6,
-                  children: [
-                    _HeaderNavItem(
-                      label: 'Trang chủ',
-                      onTap: () => _scrollToSection(_heroKey),
-                    ),
-                    _HeaderNavItem(
-                      label: 'Chương trình',
-                      onTap: () => _scrollToSection(_programsKey),
-                    ),
-                    _HeaderNavItem(
-                      label: 'Tư vấn',
-                      onTap: () => _scrollToSection(_consultKey),
-                    ),
-                    _HeaderNavItem(
-                      label: 'Sự kiện',
-                      onTap: () => _scrollToSection(_eventsKey),
-                    ),
-                    _HeaderNavItem(
-                      label: 'Tin tức',
-                      onTap: () => _scrollToSection(_newsKey),
-                    ),
-                    _HeaderNavItem(
-                      label: 'Liên hệ',
-                      onTap: () => _scrollToSection(_contactKey),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: () => widget.onOpenLogin(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _kPrimary,
-                        foregroundColor: Colors.white,
-                        overlayColor: _kPrimaryHover,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      child: const Text(
-                        'Đăng nhập cổng trường',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
         ),
       ),
     );
 
     return RepaintBoundary(
+      key: const ValueKey('landing-sticky-header'),
       child: ValueListenableBuilder<bool>(
         valueListenable: _isHeaderScrolled,
         child: mainNavBar,
@@ -364,10 +468,11 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _HeaderTopBar(
-                  onNewsTap: () => _scrollToSection(_newsKey),
-                  onHelpTap: () => _scrollToSection(_contactKey),
-                ),
+                if (!isMobile)
+                  _HeaderTopBar(
+                    onNewsTap: () => _scrollToSection(_newsKey),
+                    onHelpTap: () => _scrollToSection(_contactKey),
+                  ),
                 navChild!,
               ],
             ),
@@ -424,6 +529,12 @@ class _WebPortalLandingState extends State<WebPortalLanding>
 
   /// Tầng 2 + Tầng 3: Hero banner căn trái + dải 3 thẻ tính năng gối mép đáy Hero.
   Widget _buildHeroAndFeaturesSection(BuildContext context, double heroHeight) {
+    final isMobile = MediaQuery.sizeOf(context).width < 768;
+    final horizontalPad = isMobile ? 18.0 : 28.0;
+    final topPad = isMobile ? 96.0 : 128.0;
+    final bottomPad = isMobile ? 72.0 : 86.0;
+    final titleFontSize = isMobile ? 30.0 : 44.0;
+
     return Column(
       key: _heroKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,7 +544,12 @@ class _WebPortalLandingState extends State<WebPortalLanding>
           child: Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(28, 128, 28, 86),
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                topPad,
+                horizontalPad,
+                bottomPad,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -453,6 +569,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             slidePx: 14,
                             child: Text(
                               'Cổng Thông Tin 2026',
+                              key: ValueKey('landing-hero-eyebrow'),
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
@@ -462,14 +579,15 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const WebScrollReveal(
+                          WebScrollReveal(
                             immediate: true,
-                            delay: Duration(milliseconds: 90),
+                            delay: const Duration(milliseconds: 90),
                             slidePx: 18,
                             child: Text(
                               'NỀN TẢNG GIÁO DỤC TỐT HƠN\nCHO TƯƠNG LAI VỮNG BỀN',
+                              key: const ValueKey('landing-hero-title'),
                               style: TextStyle(
-                                fontSize: 44,
+                                fontSize: titleFontSize,
                                 fontWeight: FontWeight.w800,
                                 height: 1.16,
                                 letterSpacing: -0.5,
