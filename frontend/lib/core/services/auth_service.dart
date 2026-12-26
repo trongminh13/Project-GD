@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -13,14 +14,28 @@ class AuthService {
   final _storage = const FlutterSecureStorage();
   final http.Client? _httpClient;
   final bool? _isDemoModeOverride;
+  final Duration _authTimeout;
+  final Duration _wakeupPollInterval;
+  final Duration _wakeupMaxWait;
   String? _verificationId;
+
+  static const Duration defaultWakeupPollInterval = Duration(seconds: 8);
+  static const Duration defaultWakeupMaxWait = Duration(minutes: 4);
 
   /// Bộ nhớ đệm phiên đăng nhập hiện tại giúp Dashboard nạp dữ liệu đồng bộ tức thì
   static Map<String, dynamic>? currentSessionUser;
 
-  AuthService({http.Client? client, bool? isDemoMode})
-    : _httpClient = client,
-      _isDemoModeOverride = isDemoMode;
+  AuthService({
+    http.Client? client,
+    bool? isDemoMode,
+    Duration? authTimeout,
+    Duration? wakeupPollInterval,
+    Duration? wakeupMaxWait,
+  }) : _httpClient = client,
+       _isDemoModeOverride = isDemoMode,
+       _authTimeout = authTimeout ?? ApiTimeoutPolicy.authColdStart.duration,
+       _wakeupPollInterval = wakeupPollInterval ?? defaultWakeupPollInterval,
+       _wakeupMaxWait = wakeupMaxWait ?? defaultWakeupMaxWait;
 
   bool get _canUseDemo => kDebugMode || ApiConstants.isDemoMode;
 
@@ -53,13 +68,179 @@ class AuthService {
     }
   }
 
+  Map<String, dynamic>? _tryDecodeJsonMap(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  bool _isColdStartRetryableStatus(int statusCode) =>
+      statusCode == 502 || statusCode == 503 || statusCode == 504;
+
+  bool _isColdStartRetryableError(Object error) {
+    if (error is TimeoutException) return true;
+    // Trên Mobile (!kIsWeb), bỏ SocketException để mất mạng thật báo network_offline ngay.
+    // Trên Web (kIsWeb), giữ retry cho ClientException (đề phòng Render proxy trả lỗi thiếu CORS khi đang boot).
+    if (kIsWeb && error is http.ClientException) return true;
+    return false;
+  }
+
+  Map<String, dynamic> _classifyAuthException(
+    Object error, {
+    String fallbackNetworkMessage =
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Wi-Fi/4G và thử lại.',
+  }) {
+    if (error is TimeoutException) {
+      return {
+        'success': false,
+        'errorCode': 'server_timeout',
+        'message':
+            'Không thể kết nối đến máy chủ do phản hồi quá lâu. Máy chủ có thể đang khởi động, vui lòng thử lại sau.',
+      };
+    }
+    if (error is FormatException) {
+      return {
+        'success': false,
+        'errorCode': 'server_error',
+        'message':
+            'Máy chủ đang bảo trì hoặc gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.',
+      };
+    }
+    if (error is http.ClientException ||
+        error.runtimeType.toString().contains('SocketException')) {
+      return {
+        'success': false,
+        'errorCode': 'network_offline',
+        'message':
+            'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Wi-Fi/4G và thử lại.',
+      };
+    }
+    return {
+      'success': false,
+      'errorCode': 'unknown_error',
+      'message': fallbackNetworkMessage,
+    };
+  }
+
+  /// Đánh thức máy chủ ngầm (fire-and-forget) ngay khi mở màn Đăng nhập.
+  Future<void> prewarmServer() async {
+    if (isDemoMode) return;
+    final url = Uri.parse('${ApiConstants.baseUrl}/public/plans');
+    try {
+      await _client.get(url).timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  }
+
+  /// Polling GET /api/public/plans cho đến khi nhận 200 OK, hết hạn hoặc bị hủy.
+  Future<bool> _waitForServerReady({
+    required bool Function()? isCancelled,
+  }) async {
+    final url = Uri.parse('${ApiConstants.baseUrl}/public/plans');
+    final deadline = DateTime.now().add(_wakeupMaxWait);
+
+    while (DateTime.now().isBefore(deadline)) {
+      if (isCancelled?.call() == true) return false;
+      try {
+        final res = await _client.get(url).timeout(const Duration(seconds: 10));
+        if (res.statusCode == 200) return true;
+      } catch (_) {}
+
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) break;
+      final wait = remaining < _wakeupPollInterval
+          ? remaining
+          : _wakeupPollInterval;
+
+      // Chia nhỏ giấc ngủ để nút Hủy phản hồi tức thì
+      const step = Duration(milliseconds: 200);
+      var slept = Duration.zero;
+      while (slept < wait) {
+        if (isCancelled?.call() == true) return false;
+        final chunk = (wait - slept) < step ? (wait - slept) : step;
+        await Future<void>.delayed(chunk);
+        slept += chunk;
+      }
+    }
+    return false;
+  }
+
+  bool _isDemoFallbackAllowed() =>
+      _canUseDemo &&
+      (isDemoMode ||
+          (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
+
   // --- Backend Login (Admin/Teacher/Student) ---
-  Future<Map<String, dynamic>> login(String username, String password) async {
+  Future<Map<String, dynamic>> login(
+    String username,
+    String password, {
+    bool enableColdStartRetry = false,
+    bool Function()? isCancelled,
+  }) async {
     // Nếu môi trường demo (chưa cấu hình domain backend thật)
     if (isDemoMode) {
       return _tryDemoLogin(username, password);
     }
 
+    final allowFallback = _isDemoFallbackAllowed();
+    final firstResult = await _performLoginAttempt(
+      username,
+      password,
+      allowFallback: allowFallback,
+    );
+
+    if (firstResult['success'] == true ||
+        firstResult['shouldWakeupRetry'] != true ||
+        !enableColdStartRetry ||
+        allowFallback) {
+      firstResult.remove('shouldWakeupRetry');
+      return firstResult;
+    }
+
+    if (isCancelled?.call() == true) {
+      return {
+        'success': false,
+        'cancelled': true,
+        'errorCode': 'cancelled',
+        'message': 'Đã hủy đăng nhập.',
+      };
+    }
+
+    final ready = await _waitForServerReady(isCancelled: isCancelled);
+    if (isCancelled?.call() == true) {
+      return {
+        'success': false,
+        'cancelled': true,
+        'errorCode': 'cancelled',
+        'message': 'Đã hủy đăng nhập.',
+      };
+    }
+    if (!ready) {
+      return {
+        'success': false,
+        'errorCode': 'server_timeout',
+        'message':
+            'Không thể kết nối đến máy chủ sau thời gian chờ. Vui lòng kiểm tra mạng hoặc thử lại sau.',
+      };
+    }
+
+    final retryResult = await _performLoginAttempt(
+      username,
+      password,
+      allowFallback: false,
+    );
+    retryResult.remove('shouldWakeupRetry');
+    return retryResult;
+  }
+
+  Future<Map<String, dynamic>> _performLoginAttempt(
+    String username,
+    String password, {
+    required bool allowFallback,
+  }) async {
     final url = Uri.parse('${ApiConstants.baseUrl}/auth/signin');
     try {
       final response = await _client
@@ -68,16 +249,31 @@ class AuthService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'username': username, 'password': password}),
           )
-          .timeout(ApiTimeoutPolicy.mutation.duration);
+          .timeout(_authTimeout);
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = _tryDecodeJsonMap(response.body);
+        if (data == null) {
+          return {
+            'success': false,
+            'errorCode': 'server_error',
+            'message':
+                'Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại sau ít phút.',
+          };
+        }
         final user = User.fromJson(data);
 
         if (user.token != null) {
           try {
             await _storage.write(key: 'jwt_token', value: user.token);
-          } catch (_) {}
+          } catch (_) {
+            return {
+              'success': false,
+              'errorCode': 'storage_error',
+              'message':
+                  'Không thể lưu phiên đăng nhập trên thiết bị. Vui lòng thử lại.',
+            };
+          }
         }
         currentSessionUser = data;
         final prefs = await SharedPreferences.getInstance();
@@ -92,20 +288,17 @@ class AuthService {
           'mustChangePassword': user.mustChangePassword,
         };
       } else if (response.statusCode == 423) {
-        final data = jsonDecode(response.body);
+        final data = _tryDecodeJsonMap(response.body);
         return {
           'success': false,
           'locked': true,
+          'errorCode': 'account_locked',
           'message':
-              data['message'] ??
+              data?['message'] ??
               'Tài khoản đã bị tạm khóa do nhập sai mật khẩu 5 lần. Vui lòng thử lại sau 15 phút.',
         };
-      } else {
+      } else if (response.statusCode == 401) {
         // Trong môi trường debug/demo fallback, nếu tài khoản demo chuẩn chưa kịp nạp vào DB
-        final allowFallback =
-            _canUseDemo &&
-            (isDemoMode ||
-                (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
         if (allowFallback) {
           final u = username.trim().toLowerCase();
           if (u == 'student01' ||
@@ -120,28 +313,57 @@ class AuthService {
             }
           }
         }
-        final data = jsonDecode(response.body);
+        final data = _tryDecodeJsonMap(response.body);
         return {
           'success': false,
+          'errorCode': 'invalid_credentials',
           'message':
-              data['message'] ?? 'Tài khoản hoặc mật khẩu không chính xác.',
+              data?['message'] ?? 'Tên đăng nhập hoặc mật khẩu không chính xác.',
+        };
+      } else if (response.statusCode == 400 || response.statusCode == 422) {
+        final data = _tryDecodeJsonMap(response.body);
+        return {
+          'success': false,
+          'errorCode': 'bad_request',
+          'message': data?['message'] ?? 'Thông tin đăng nhập chưa hợp lệ.',
+        };
+      } else if (response.statusCode == 403) {
+        final data = _tryDecodeJsonMap(response.body);
+        return {
+          'success': false,
+          'errorCode': 'forbidden',
+          'message': data?['message'] ?? 'Tài khoản không có quyền truy cập.',
+        };
+      } else if (response.statusCode >= 500) {
+        final retryable = _isColdStartRetryableStatus(response.statusCode);
+        return {
+          'success': false,
+          'errorCode': 'server_error',
+          if (retryable) 'shouldWakeupRetry': true,
+          'message':
+              'Máy chủ đang tạm gián đoạn hoặc đang khởi động (${response.statusCode}). Vui lòng thử lại sau ít phút.',
+        };
+      } else {
+        final data = _tryDecodeJsonMap(response.body);
+        return {
+          'success': false,
+          'errorCode': 'http_${response.statusCode}',
+          'message':
+              data?['message'] ??
+              'Đăng nhập không thành công (${response.statusCode}).',
         };
       }
     } catch (e) {
       // TUYỆT ĐỐI KHÔNG SILENT FALLBACK TRÊN BẢN PRODUCTION:
       // Chỉ kích hoạt demo login trong môi trường debug hoặc khi biên dịch tường minh --dart-define=DEMO_MODE=true
-      final allowFallback =
-          _canUseDemo &&
-          (isDemoMode ||
-              (_isDemoModeOverride != false && FeatureFlags.useDemoFallback));
       if (allowFallback) {
         return _tryDemoLogin(username, password);
       }
-      return {
-        'success': false,
-        'message':
-            'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.',
-      };
+      final classified = _classifyAuthException(e);
+      if (_isColdStartRetryableError(e)) {
+        classified['shouldWakeupRetry'] = true;
+      }
+      return classified;
     }
   }
 
@@ -382,22 +604,47 @@ class AuthService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'phone': phone}),
           )
-          .timeout(ApiTimeoutPolicy.mutation.duration);
+          .timeout(_authTimeout);
 
+      final data = _tryDecodeJsonMap(response.body);
       if (response.statusCode == 200) {
-        return {'success': true, 'message': 'Mã OTP đã được gửi.'};
-      } else {
-        final data = jsonDecode(response.body);
+        return {
+          'success': true,
+          'message': data?['message'] ?? 'Mã OTP đã được gửi.',
+        };
+      } else if (response.statusCode == 429) {
         return {
           'success': false,
-          'message': data['message'] ?? 'Không thể gửi mã OTP.',
+          'errorCode': 'rate_limited',
+          'message':
+              data?['message'] ??
+              'Bạn thao tác quá nhanh. Vui lòng đợi ít phút trước khi gửi lại OTP.',
+        };
+      } else if (response.statusCode == 400 || response.statusCode == 422) {
+        return {
+          'success': false,
+          'errorCode': 'bad_request',
+          'message': data?['message'] ?? 'Số điện thoại không hợp lệ.',
+        };
+      } else if (response.statusCode >= 500) {
+        return {
+          'success': false,
+          'errorCode': 'server_error',
+          'message':
+              'Máy chủ gửi OTP đang tạm gián đoạn (${response.statusCode}). Vui lòng thử lại sau.',
+        };
+      } else {
+        return {
+          'success': false,
+          'errorCode': 'http_${response.statusCode}',
+          'message': data?['message'] ?? 'Không thể gửi mã OTP.',
         };
       }
-    } catch (_) {
-      return {
-        'success': false,
-        'message': 'Không thể kết nối đến máy chủ gửi OTP.',
-      };
+    } catch (e) {
+      return _classifyAuthException(
+        e,
+        fallbackNetworkMessage: 'Không thể kết nối đến máy chủ gửi OTP.',
+      );
     }
   }
 
@@ -417,16 +664,31 @@ class AuthService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'phone': phone, 'otp': otp}),
           )
-          .timeout(ApiTimeoutPolicy.mutation.duration);
+          .timeout(_authTimeout);
 
+      final data = _tryDecodeJsonMap(response.body);
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        if (data == null) {
+          return {
+            'success': false,
+            'errorCode': 'server_error',
+            'message':
+                'Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại sau ít phút.',
+          };
+        }
         final user = User.fromJson(data);
 
         if (user.token != null) {
           try {
             await _storage.write(key: 'jwt_token', value: user.token);
-          } catch (_) {}
+          } catch (_) {
+            return {
+              'success': false,
+              'errorCode': 'storage_error',
+              'message':
+                  'Không thể lưu phiên đăng nhập trên thiết bị. Vui lòng thử lại.',
+            };
+          }
         }
         currentSessionUser = Map<String, dynamic>.from(data);
         final prefs = await SharedPreferences.getInstance();
@@ -436,15 +698,37 @@ class AuthService {
         );
 
         return {'success': true, 'user': user};
-      } else {
-        final data = jsonDecode(response.body);
+      } else if (response.statusCode == 423) {
         return {
           'success': false,
-          'message': data['message'] ?? 'Mã OTP không hợp lệ',
+          'locked': true,
+          'errorCode': 'account_locked',
+          'message':
+              data?['message'] ??
+              'Tài khoản đang bị tạm khóa. Vui lòng thử lại sau.',
+        };
+      } else if (response.statusCode == 400 || response.statusCode == 422) {
+        return {
+          'success': false,
+          'errorCode': 'bad_request',
+          'message': data?['message'] ?? 'Mã OTP chưa hợp lệ.',
+        };
+      } else if (response.statusCode >= 500) {
+        return {
+          'success': false,
+          'errorCode': 'server_error',
+          'message':
+              'Máy chủ đang tạm gián đoạn hoặc đang khởi động (${response.statusCode}). Vui lòng thử lại sau.',
+        };
+      } else {
+        return {
+          'success': false,
+          'errorCode': 'invalid_otp',
+          'message': data?['message'] ?? 'Mã OTP không hợp lệ.',
         };
       }
     } catch (e) {
-      return {'success': false, 'message': 'Lỗi kết nối máy chủ: $e'};
+      return _classifyAuthException(e);
     }
   }
 

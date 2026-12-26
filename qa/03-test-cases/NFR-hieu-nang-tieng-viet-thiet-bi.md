@@ -69,7 +69,7 @@
 - **Tham chiếu:** Mục 6.11 & Quy tắc số 8 ("Dữ liệu cá nhân của trẻ: không xuất hiện trong log hay phản hồi lỗi")
 - **Endpoint / Màn hình:** Toàn bộ hệ thống backend (Log files: `application.log`, Console)
 - **Tiền điều kiện:** Thực hiện import học sinh hoặc truy vấn thông tin học sinh
-- **Dữ liệu vào:** Hồ sơ học sinh chứa CCCD/Aadhaar, địa chỉ nhà, số điện thoại phụ huynh
+- **Dữ liệu vào:** Hồ sơ học sinh chứa CCCD, địa chỉ nhà, số điện thoại phụ huynh
 - **Các bước:**
   1. Gọi API lấy thông tin học sinh và import học sinh
   2. Kiểm tra log backend tại `backend/school-backend/logs` hoặc console stdout

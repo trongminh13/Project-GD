@@ -141,7 +141,7 @@ void main() {
         expect(find.text('Lê Thu Hà'), findsWidgets);
         expect(find.textContaining('GVCN lớp 3-A'), findsWidgets);
         expect(find.text('Teacher Dashboard'), findsNothing);
-        expect(find.text('Amit Verma'), findsNothing);
+        expect(find.text('Lê Quốc Huy'), findsNothing);
       },
     );
 

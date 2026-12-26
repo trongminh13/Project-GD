@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import "package:ashadeep/features/student/screens/student_dashboard_screen.dart";
 import "package:ashadeep/features/auth/screens/force_change_password_screen.dart";
@@ -10,6 +11,7 @@ import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/widgets/app_brand_logo.dart';
 import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
 import 'package:ashadeep/core/intro/post_login_splash_gate.dart';
+import 'package:ashadeep/core/intro/server_wakeup_overlay.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/features/auth/widgets/web_portal_landing.dart';
@@ -43,6 +45,13 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isClosingDialogForResize = false;
   bool _hasPresetRole = false;
   String? _loginErrorMessage;
+  String? _loginErrorCode;
+  Timer? _wakeupTicker;
+  DateTime? _loginStartedAt;
+  bool _isLoginCancelled = false;
+  bool _didShowWakeupOverlay = false;
+  Duration _wakeupElapsed = Duration.zero;
+  OverlayEntry? _wakeupOverlayEntry;
   BuildContext? _dialogContext;
   void Function(VoidCallback)? _modalSetState;
   UserRole _selectedRole =
@@ -54,7 +63,68 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // Pre-warm máy chủ Render ngầm ngay khi mở trang đăng nhập (fire-and-forget)
+    unawaited(_authService.prewarmServer());
+  }
+
+  void _stopWakeupTimer() {
+    _wakeupTicker?.cancel();
+    _wakeupTicker = null;
+    _loginStartedAt = null;
+  }
+
+  void _showOrUpdateWakeupOverlay() {
+    if (!mounted) return;
+    _didShowWakeupOverlay = true;
+    final entry = _wakeupOverlayEntry;
+    if (entry != null) {
+      entry.markNeedsBuild();
+      return;
+    }
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _wakeupOverlayEntry = OverlayEntry(
+      builder: (_) {
+        final copy = ServerWakeupOverlay.copyForElapsed(_wakeupElapsed);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ServerWakeupOverlay(
+              title: copy.title,
+              subtitle: copy.subtitle,
+              elapsed: _wakeupElapsed,
+              onCancel: _cancelLogin,
+            ),
+          ],
+        );
+      },
+    );
+    overlay.insert(_wakeupOverlayEntry!);
+  }
+
+  void _hideWakeupOverlay() {
+    _wakeupElapsed = Duration.zero;
+    _wakeupOverlayEntry?.remove();
+    _wakeupOverlayEntry = null;
+  }
+
+  void _cancelLogin() {
+    _isLoginCancelled = true;
+    _stopWakeupTimer();
+    _hideWakeupOverlay();
+    if (!mounted) return;
+    _updateUi(() {
+      _isLoading = false;
+    });
+  }
+
+  @override
   void dispose() {
+    _isLoginCancelled = true;
+    _stopWakeupTimer();
+    _hideWakeupOverlay();
     _idController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -67,16 +137,52 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _loginWithPassword() async {
+    _stopWakeupTimer();
+    _hideWakeupOverlay();
+    _isLoginCancelled = false;
+    _didShowWakeupOverlay = false;
+    _loginStartedAt = DateTime.now();
     _updateUi(() {
       _isLoading = true;
       _loginErrorMessage = null;
+      _loginErrorCode = null;
     });
+
+    _wakeupTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      final started = _loginStartedAt;
+      if (!mounted || !_isLoading || _isLoginCancelled || started == null) {
+        _stopWakeupTimer();
+        _hideWakeupOverlay();
+        return;
+      }
+      final elapsed = DateTime.now().difference(started);
+      if (elapsed.inSeconds >= 5) {
+        _wakeupElapsed = elapsed;
+        _showOrUpdateWakeupOverlay();
+      }
+    });
+
     final result = await _authService.login(
       _idController.text.trim(),
-      _passwordController.text.trim(),
+      _passwordController.text,
+      enableColdStartRetry: true,
+      isCancelled: () => _isLoginCancelled || !mounted,
     );
-    if (!mounted) return;
-    _updateUi(() => _isLoading = false);
+
+    _stopWakeupTimer();
+    _hideWakeupOverlay();
+    if (!mounted || _isLoginCancelled || result['cancelled'] == true) {
+      if (mounted) {
+        _updateUi(() {
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
+    _updateUi(() {
+      _isLoading = false;
+    });
 
     _handleLoginResult(result);
   }
@@ -135,12 +241,13 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      // Splash chỉ chạy sau đăng nhập mới (không chạy khi khôi phục phiên).
-      // Lần đầu Mượt, các lần sau Nhanh (policy lưu local).
+      // Nếu người dùng đã chờ qua màn đánh thức máy chủ (>5s), vào thẳng trang chủ
+      // để tránh phải xem thêm 5.9s PostLoginSplashGate.
+      final nextScreen = _didShowWakeupOverlay
+          ? destination
+          : PostLoginSplashGate(next: destination);
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => PostLoginSplashGate(next: destination),
-        ),
+        MaterialPageRoute(builder: (context) => nextScreen),
       );
     } else {
       if (!mounted) return;
@@ -155,6 +262,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       _updateUi(() {
         _loginErrorMessage = result['message'] ?? 'Đăng nhập không thành công';
+        _loginErrorCode = result['errorCode']?.toString();
       });
     }
   }
@@ -253,6 +361,10 @@ class _LoginScreenState extends State<LoginScreen> {
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) async {
         if (didPop) return;
+        if (_wakeupOverlayEntry != null) {
+          _cancelLogin();
+          return;
+        }
         final now = DateTime.now();
         final maxDuration = const Duration(seconds: 2);
         final isWarning =
@@ -641,7 +753,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               validator: (value) {
-                if (value == null || value.isEmpty) {
+                if (value == null || value.trim().isEmpty) {
                   return 'Vui lòng nhập mật khẩu';
                 }
                 return null;
@@ -729,39 +841,58 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 16),
             ],
 
-            // Inline Error Banner: hiển thị rõ ngay trên Modal và Mobile khi sai thông tin
+            // Inline Error Banner: phân biệt màu/icon theo loại lỗi (mạng / timeout / máy chủ / xác thực)
             if (_loginErrorMessage != null) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 18,
-                      color: _kErrColor,
+              Builder(
+                builder: (_) {
+                  final isWarning =
+                      _loginErrorCode == 'server_timeout' ||
+                      _loginErrorCode == 'server_error';
+                  final isOffline = _loginErrorCode == 'network_offline';
+                  final bgColor = isWarning
+                      ? const Color(0xFFFFFBEB)
+                      : const Color(0xFFFEF2F2);
+                  final borderColor = isWarning
+                      ? const Color(0xFFFCD34D)
+                      : const Color(0xFFFCA5A5);
+                  final fgColor = isWarning
+                      ? const Color(0xFFB45309)
+                      : _kErrColor;
+                  final icon = isOffline
+                      ? Icons.wifi_off_rounded
+                      : isWarning
+                      ? Icons.cloud_off_rounded
+                      : Icons.error_outline_rounded;
+
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _loginErrorMessage!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _kErrColor,
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(icon, size: 18, color: fgColor),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _loginErrorMessage!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: fgColor,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 14),
             ],
