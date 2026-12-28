@@ -5,6 +5,7 @@ import com.school.backend.entity.*;
 import com.school.backend.payload.request.MaterialCreateRequest;
 import com.school.backend.repository.*;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 @Service
@@ -131,28 +135,7 @@ public class MaterialService {
         if (!originalName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ định dạng tệp PDF (.pdf).");
         }
-        byte[] pdfBytes = file.getBytes();
-        if (pdfBytes.length < 5
-                || pdfBytes[0] != '%'
-                || pdfBytes[1] != 'P'
-                || pdfBytes[2] != 'D'
-                || pdfBytes[3] != 'F'
-                || pdfBytes[4] != '-') {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung tệp không phải định dạng PDF hợp lệ.");
-        }
-
-        int totalPages;
-        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
-            totalPages = doc.getNumberOfPages();
-            if (totalPages <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF không có trang hợp lệ.");
-            }
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF bị hỏng hoặc không thể đọc cấu trúc.");
-        }
-
+        // Kiểm tra quyền trước khi ghi file tạm để tránh tốn I/O đĩa cho request không hợp lệ
         Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -173,51 +156,84 @@ public class MaterialService {
             }
         }
 
-        Material m = new Material();
-        m.setSubject(subject);
-        m.setCreatedByTeacher(teacher);
-        m.setTitle(title != null ? title.trim() : originalName);
-        m.setDescription(description);
-        m.setStatus("PUBLISHED");
-        Material saved = materialRepository.save(m);
-
-        String levelFolder = resolveStorageLevelFolder(authorizedClasses, requestedEducationLevel);
-        String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(originalName);
-        MaterialFile mf = new MaterialFile();
-        mf.setMaterial(saved);
-        mf.setFileName(safeFileName);
-        mf.setEducationLevel(levelFolder);
-        mf.setFileUrl("blob://materials/raw/" + levelFolder + "/" + safeFileName);
-        mf.setPageCount(totalPages);
-        mf.setRenderStatus("PROCESSING");
-        mf.setVersion(1);
-        mf = materialFileRepository.save(mf);
-        if (saved.getFiles() != null) {
-            saved.getFiles().add(mf);
-        }
-
-        final Long uploadedFileId = mf.getId();
+        // Stream MultipartFile ra file tạm để không nạp nguyên PDF 30–150MB vào Java Heap
+        Path tmpFile = Files.createTempFile("astra-upload-", ".pdf");
         try {
-            blobStore().saveRawPdf(uploadedFileId, levelFolder, safeFileName, pdfBytes);
-        } catch (StorageException ex) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Không thể lưu tệp PDF lên Google Cloud Storage. Vui lòng kiểm tra cấu hình quyền bucket.");
-        }
-
-        registerRollbackBlobCleanup(uploadedFileId, levelFolder);
-        for (SchoolClass sc : authorizedClasses) {
-            MaterialClass mc = new MaterialClass();
-            mc.setMaterial(saved);
-            mc.setSchoolClass(sc);
-            MaterialClass savedMc = materialClassRepository.save(mc);
-            if (saved.getTargetClasses() != null) {
-                saved.getTargetClasses().add(savedMc);
+            file.transferTo(tmpFile);
+            byte[] header = new byte[5];
+            int readHeader;
+            try (InputStream in = Files.newInputStream(tmpFile)) {
+                readHeader = in.readNBytes(header, 0, 5);
             }
-        }
-        schedulePreRenderAfterCommit(uploadedFileId);
+            if (readHeader < 5
+                    || header[0] != '%'
+                    || header[1] != 'P'
+                    || header[2] != 'D'
+                    || header[3] != 'F'
+                    || header[4] != '-') {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nội dung tệp không phải định dạng PDF hợp lệ.");
+            }
 
-        return materialRepository.findById(saved.getId()).orElse(saved);
+            int totalPages;
+            try (PDDocument doc = Loader.loadPDF(tmpFile.toFile(), IOUtils.createTempFileOnlyStreamCache())) {
+                totalPages = doc.getNumberOfPages();
+                if (totalPages <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF không có trang hợp lệ.");
+                }
+            } catch (ResponseStatusException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp PDF bị hỏng hoặc không thể đọc cấu trúc.");
+            }
+
+            Material m = new Material();
+            m.setSubject(subject);
+            m.setCreatedByTeacher(teacher);
+            m.setTitle(title != null ? title.trim() : originalName);
+            m.setDescription(description);
+            m.setStatus("PUBLISHED");
+            Material saved = materialRepository.save(m);
+
+            String levelFolder = resolveStorageLevelFolder(authorizedClasses, requestedEducationLevel);
+            String safeFileName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(originalName);
+            MaterialFile mf = new MaterialFile();
+            mf.setMaterial(saved);
+            mf.setFileName(safeFileName);
+            mf.setEducationLevel(levelFolder);
+            mf.setFileUrl("blob://materials/raw/" + levelFolder + "/" + safeFileName);
+            mf.setPageCount(totalPages);
+            mf.setRenderStatus("PROCESSING");
+            mf.setVersion(1);
+            mf = materialFileRepository.save(mf);
+            if (saved.getFiles() != null) {
+                saved.getFiles().add(mf);
+            }
+
+            final Long uploadedFileId = mf.getId();
+            try {
+                blobStore().saveRawPdfFromFile(uploadedFileId, levelFolder, safeFileName, tmpFile);
+            } catch (StorageException ex) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Không thể lưu tệp PDF lên Google Cloud Storage. Vui lòng kiểm tra cấu hình quyền bucket.");
+            }
+
+            registerRollbackBlobCleanup(uploadedFileId, levelFolder);
+            for (SchoolClass sc : authorizedClasses) {
+                MaterialClass mc = new MaterialClass();
+                mc.setMaterial(saved);
+                mc.setSchoolClass(sc);
+                MaterialClass savedMc = materialClassRepository.save(mc);
+                if (saved.getTargetClasses() != null) {
+                    saved.getTargetClasses().add(savedMc);
+                }
+            }
+            schedulePreRenderAfterCommit(uploadedFileId);
+
+            return materialRepository.findById(saved.getId()).orElse(saved);
+        } finally {
+            Files.deleteIfExists(tmpFile);
+        }
     }
 
     /**

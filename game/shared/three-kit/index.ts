@@ -10,6 +10,13 @@ export { HAND_POSES } from './player/hand-poses';
 export type { HandPoseData, HandPoseName } from './player/hand-poses';
 export { createDefaultNailMaterial, createDefaultSkinMaterial, Hand } from './player/hand';
 export type { HandSide } from './player/hand';
+export {
+  LAB_HAND_BOUNDS,
+  LAB_HAND_CHAINS,
+  LAB_TO_THREEKIT_QUAT,
+  LabHandAdapter,
+} from './player/lab-hand';
+export type { HandLike, LabHandOptions, LabHandPoseInput, LabHandPoseName } from './player/lab-hand';
 export { Arm } from './player/arm';
 export type { ArmStyle } from './player/arm';
 export { FirstPersonRig, getGrabEuler, INSPECT_EULER } from './player/first-person-rig';

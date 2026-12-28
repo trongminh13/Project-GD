@@ -49,17 +49,19 @@ class TextbookService {
     return [];
   }
 
-  Future<void> updateReadingProgress(int textbookId, int currentPage) async {
+  Future<bool> updateReadingProgress(int textbookId, int currentPage) async {
     if (_isDemoMode || textbookId <= 0 || currentPage < 1) {
-      return;
+      return false;
     }
     try {
       await _apiClient.put(
         '/student/textbooks/$textbookId/progress',
         body: {'currentPage': currentPage},
       );
+      return true;
     } catch (_) {
       // Non-blocking progress sync; reader remains responsive offline.
+      return false;
     }
   }
 

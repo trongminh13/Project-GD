@@ -11,6 +11,7 @@ import com.school.backend.controller.MaterialPageController;
 import com.school.backend.entity.MaterialFile;
 import com.school.backend.security.SchoolAccessPolicy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -19,6 +20,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -247,5 +250,42 @@ class GcsMaterialBlobStoreTest {
         verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/pages/primary/42/"));
         verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/raw/42/"));
         verify(storage).list("astra-private-materials", Storage.BlobListOption.prefix("materials/pages/42/"));
+    }
+
+    @Test
+    void gcsMaterialBlobStore_downloadRawPdfToFile_streamsViaDownloadToWithoutGetContent(@TempDir Path tempDir) {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        Blob rawBlob = mock(Blob.class);
+        when(rawBlob.exists()).thenReturn(true);
+        when(storage.get(BlobId.of("astra-private-materials", "materials/raw/secondary/42/source.pdf")))
+                .thenReturn(rawBlob);
+
+        Path targetFile = tempDir.resolve("downloaded.pdf");
+        boolean found = store.downloadRawPdfToFile(42L, "secondary", "toan_6.pdf", targetFile);
+
+        assertTrue(found);
+        verify(rawBlob, times(1)).downloadTo(targetFile);
+        verify(rawBlob, never()).getContent();
+    }
+
+    @Test
+    void gcsMaterialBlobStore_saveRawPdfFromFile_streamsViaCreateFrom(@TempDir Path tempDir) throws Exception {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        Path sourceFile = tempDir.resolve("upload.pdf");
+        Files.write(sourceFile, new byte[]{1, 2, 3, 4});
+
+        store.saveRawPdfFromFile(42L, "primary", "toan_5.pdf", sourceFile);
+
+        ArgumentCaptor<BlobInfo> infoCaptor = ArgumentCaptor.forClass(BlobInfo.class);
+        verify(storage, times(1)).createFrom(infoCaptor.capture(), eq(sourceFile));
+        verify(storage, never()).create(any(BlobInfo.class), any(byte[].class));
+        assertEquals(
+                BlobId.of("astra-private-materials", "materials/raw/primary/42/source.pdf"),
+                infoCaptor.getValue().getBlobId());
+        assertEquals("application/pdf", infoCaptor.getValue().getContentType());
     }
 }

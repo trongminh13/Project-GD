@@ -230,14 +230,13 @@ export class FirstPersonRig {
       ? opts.grabQuat.clone()
       : new THREE.Quaternion().setFromEuler(opts.grabEuler ?? getGrabEuler(side));
     // Place wrist so the palm's gripSocket lands directly on worldTarget.
-    // Left Hand.root has scale.x = -1, so negate caller-supplied local socket X.
-    const baseGripOffset = opts.gripOffsetLocal
-      ? new THREE.Vector3(
-          side === 'left' ? -opts.gripOffsetLocal.x : opts.gripOffsetLocal.x,
-          opts.gripOffsetLocal.y,
-          opts.gripOffsetLocal.z
-        )
-      : new THREE.Vector3(side === 'right' ? 0.004 : -0.004, 0.056, 0.038);
+    // Classic left Hand.root has scale.x = -1, so negate local socket X only when mirrorsViaScale is true.
+    const rawOffset = opts.gripOffsetLocal ?? arm.hand.gripSocket.position;
+    const baseGripOffset = new THREE.Vector3(
+      arm.hand.mirrorsViaScale && side === 'left' ? -rawOffset.x : rawOffset.x,
+      rawOffset.y,
+      rawOffset.z
+    );
     const gripOffsetWorld = baseGripOffset.applyQuaternion(grabQuat);
     const wristGoal = worldTarget.clone().sub(gripOffsetWorld);
     const approachWorld = wristGoal.clone().add(approachOffset);
@@ -422,5 +421,10 @@ export class FirstPersonRig {
 
     this.leftArm.solve(dt);
     this.rightArm.solve(dt);
+  }
+
+  public dispose(): void {
+    this.leftArm.dispose();
+    this.rightArm.dispose();
   }
 }

@@ -202,7 +202,7 @@ export function createChemistryHud(
     el.style.background = prevToastColor;
     el.style.clipPath = toastPolygon();
     toastStack.prepend(el);
-    while (toastStack.children.length > 3) {
+    while (toastStack.children.length > 2) {
       toastStack.lastElementChild?.remove();
     }
     window.setTimeout(() => {
@@ -291,6 +291,7 @@ export function createChemistryHud(
       identifyChips.replaceChildren();
       if (!show || mission.kind !== 'identify') {
         identifyBar.classList.remove('show');
+        root.classList.remove('has-identify');
         return;
       }
       for (const id of mission.candidateIds) {
@@ -317,6 +318,7 @@ export function createChemistryHud(
       }
       initTactileButtons(identifyChips, { getAudioContext, isMuted });
       identifyBar.classList.add('show');
+      root.classList.add('has-identify');
     },
     showSummary: (outcome, isSessionEnd, totalScore, maxScore) => {
       summaryLabel.textContent = isSessionEnd ? 'Hoàn thành phòng thí nghiệm' : 'Phản ứng thành công';

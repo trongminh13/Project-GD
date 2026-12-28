@@ -21,6 +21,7 @@ import org.springframework.util.StringUtils;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -74,6 +75,29 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
                 .setContentType("application/pdf")
                 .build();
         storage.create(blobInfo, pdfBytes);
+    }
+
+    @Override
+    public void saveRawPdfFromFile(Long fileId, String educationLevel, String safeFileName, Path sourceFile) throws IOException {
+        String key = rawPdfObjectKey(fileId, educationLevel);
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, key))
+                .setContentType("application/pdf")
+                .build();
+        storage.createFrom(blobInfo, sourceFile);
+    }
+
+    @Override
+    public boolean downloadRawPdfToFile(Long fileId, String educationLevel, String safeFileName, Path targetFile) {
+        Optional<String> existingKey = resolveExistingRawPdfKey(fileId, educationLevel, safeFileName);
+        if (existingKey.isEmpty()) {
+            return false;
+        }
+        Blob blob = storage.get(BlobId.of(privateBucket, existingKey.get()));
+        if (blob == null || !blob.exists()) {
+            return false;
+        }
+        blob.downloadTo(targetFile);
+        return true;
     }
 
     @Override

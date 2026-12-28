@@ -4,6 +4,7 @@ import com.school.backend.entity.MaterialFile;
 import com.school.backend.repository.MaterialFileRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -22,6 +23,8 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Iterator;
 import java.util.List;
@@ -33,7 +36,6 @@ import java.util.concurrent.Semaphore;
 @Service
 public class PdfPreRenderJob {
 
-    private static final int RENDER_DPI   = 150; // Độ phân giải sắc nét khi zoom công thức Toán/Lý/Hóa
     private static final int MAX_FILE_MB  = 200; // Giới hạn kích thước file an toàn
     private static final int MAX_PAGES    = 400; // Giới hạn số trang xử lý
     private static final int JPEG_QUALITY = 85;  // 85% chất lượng cân bằng dung lượng và độ sắc nét
@@ -42,8 +44,11 @@ public class PdfPreRenderJob {
     private final Semaphore pdfRenderSemaphore;
     private final Executor pdfRenderExecutor;
 
-    @Value("${school.pdf.prerender-on-startup:true}")
-    private boolean prerenderOnStartup = true;
+    @Value("${school.pdf.prerender-on-startup:false}")
+    private boolean prerenderOnStartup = false;
+
+    @Value("${school.pdf.render-dpi:115}")
+    private int renderDpi = 115;
 
     public PdfPreRenderJob(
             MaterialFileRepository materialFileRepository,
@@ -101,30 +106,32 @@ public class PdfPreRenderJob {
 
         MaterialBlobStore store = blobStore();
         final String educationLevel = mf.getEducationLevel();
-        byte[] pdfBytes;
+        Path tmpFile = null;
         try {
-            pdfBytes = store.loadRawPdf(materialFileId, educationLevel, mf.getFileName()).orElse(null);
-        } catch (Exception ex) {
-            log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
-            markFailed(mf, "Đường dẫn tệp PDF không hợp lệ: " + ex.getMessage());
-            return;
-        }
+            tmpFile = Files.createTempFile("astra-prerender-", ".pdf");
+            boolean found;
+            try {
+                found = store.downloadRawPdfToFile(materialFileId, educationLevel, mf.getFileName(), tmpFile);
+            } catch (Exception ex) {
+                log.warn("[PreRender] Từ chối đường dẫn tệp không hợp lệ cho materialFileId={}: {}", materialFileId, ex.getMessage());
+                markFailed(mf, "Đường dẫn tệp PDF không hợp lệ: " + ex.getMessage());
+                return;
+            }
 
-        if (pdfBytes == null || pdfBytes.length == 0) {
-            log.warn("[PreRender] Tệp PDF không tồn tại cho materialFileId={}", materialFileId);
-            markFailed(mf, "Không tìm thấy tệp PDF gốc trên kho lưu trữ.");
-            return;
-        }
+            if (!found || !Files.exists(tmpFile) || Files.size(tmpFile) == 0L) {
+                log.warn("[PreRender] Tệp PDF không tồn tại cho materialFileId={}", materialFileId);
+                markFailed(mf, "Không tìm thấy tệp PDF gốc trên kho lưu trữ.");
+                return;
+            }
 
-        try {
-            long fileMb = pdfBytes.length / (1024L * 1024L);
+            long fileMb = Files.size(tmpFile) / (1024L * 1024L);
             if (fileMb > MAX_FILE_MB) {
                 log.warn("[PreRender] File {} dung lượng {}MB vượt ngưỡng cho phép {}MB", materialFileId, fileMb, MAX_FILE_MB);
                 markFailed(mf, "Dung lượng tệp vượt ngưỡng xử lý (" + MAX_FILE_MB + "MB).");
                 return;
             }
 
-            try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            try (PDDocument doc = Loader.loadPDF(tmpFile.toFile(), IOUtils.createTempFileOnlyStreamCache())) {
                 int totalPages = doc.getNumberOfPages();
                 if (totalPages > MAX_PAGES) {
                     log.warn("[PreRender] File {} có {} trang vượt giới hạn {} trang", materialFileId, totalPages, MAX_PAGES);
@@ -133,6 +140,8 @@ public class PdfPreRenderJob {
                 }
 
                 PDFRenderer renderer = new PDFRenderer(doc);
+                renderer.setSubsamplingAllowed(true);
+                int effectiveDpi = Math.max(72, Math.min(150, renderDpi));
                 int renderedSuccessCount = 0;
                 for (int i = 0; i < totalPages; i++) {
                     if (!materialFileRepository.existsById(materialFileId)) {
@@ -150,7 +159,7 @@ public class PdfPreRenderJob {
                         pdfRenderSemaphore.acquire();
                         BufferedImage img = null;
                         try {
-                            img = renderer.renderImageWithDPI(i, RENDER_DPI, ImageType.RGB);
+                            img = renderer.renderImageWithDPI(i, effectiveDpi, ImageType.RGB);
                             byte[] jpegBytes = encodeJpegBytes(img, JPEG_QUALITY);
                             store.saveRenderedPage(materialFileId, educationLevel, pageNum, jpegBytes);
                             renderedSuccessCount++;
@@ -177,16 +186,23 @@ public class PdfPreRenderJob {
                     mf.setErrorMessage(null);
                     mf.setRenderedAt(LocalDateTime.now());
                     materialFileRepository.save(mf);
-                    log.info("[PreRender] Hoàn thành pre-render {}/{} trang cho fileId={} (cloud={})",
-                            renderedSuccessCount, totalPages, materialFileId, store.isCloudEnabled());
+                    log.info("[PreRender] Hoàn thành pre-render {}/{} trang cho fileId={} (dpi={}, cloud={})",
+                            renderedSuccessCount, totalPages, materialFileId, effectiveDpi, store.isCloudEnabled());
                 } else {
                     markFailed(mf, "Không thể render trang nào từ tệp PDF.");
                 }
             }
-
         } catch (Exception e) {
             log.error("[PreRender] Lỗi trong quá trình pre-render fileId={}: {}", materialFileId, e.getMessage(), e);
             markFailed(mf, "Lỗi đọc/tách trang PDF: " + e.getMessage());
+        } finally {
+            if (tmpFile != null) {
+                try {
+                    Files.deleteIfExists(tmpFile);
+                } catch (IOException ex) {
+                    log.warn("[PreRender] Không thể xóa file tạm {}: {}", tmpFile, ex.getMessage());
+                }
+            }
         }
     }
 

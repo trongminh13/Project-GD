@@ -22,6 +22,7 @@ export interface MissionResetDeps {
     | 'isEpochValid'
     | 'setBusy'
     | 'getHeldBottle'
+    | 'getHeldBottleSide'
     | 'getHeldTool'
     | 'releaseHeldBottle'
     | 'releaseHeldTool'
@@ -47,11 +48,13 @@ export function createMissionResetter(deps: MissionResetDeps) {
     const epoch = hands.getEpoch();
     const resetSession = resetEntireSession || sm.isSessionCompleted();
     hands.setBusy(true);
+    const bottleSide = hands.getHeldBottle() ? hands.getHeldBottleSide() : null;
+    const hasLeftTool = Boolean(hands.getHeldTool());
     await Promise.all([
-      hands.getHeldBottle() ? hands.releaseHeldBottle(epoch) : Promise.resolve(),
-      hands.getHeldTool() ? hands.releaseHeldTool(epoch) : Promise.resolve(),
-      rig.returnToRest('left'),
-      rig.returnToRest('right'),
+      bottleSide ? hands.releaseHeldBottle(epoch) : Promise.resolve(),
+      hasLeftTool ? hands.releaseHeldTool(epoch) : Promise.resolve(),
+      bottleSide !== 'left' && !hasLeftTool ? rig.returnToRest('left') : Promise.resolve(),
+      bottleSide !== 'right' ? rig.returnToRest('right') : Promise.resolve(),
     ]);
     if (!hands.isEpochValid(epoch)) return;
 

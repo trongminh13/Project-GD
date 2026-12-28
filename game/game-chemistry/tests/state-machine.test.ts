@@ -7,7 +7,7 @@ describe('ChemistryStateMachine', () => {
     expect(ORIGINAL_SAMPLES.length).toBe(6);
     const formulas = ORIGINAL_SAMPLES.map((s) => s.formula);
     expect(formulas).toContain('C₆H₈O₇');
-    expect(formulas).toContain('NaOH (mô phỏng)');
+    expect(formulas).toContain('NaOH · mô phỏng');
     expect(formulas).toContain('NaCl');
     expect(formulas).toContain('H₂O');
     expect(formulas).toContain('CH₃COOH');

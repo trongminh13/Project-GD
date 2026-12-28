@@ -63,7 +63,7 @@ export function createLabTools(): LabToolsRig {
 
   // 1) Giấy quỳ tím
   const litmusGroup = new THREE.Group();
-  litmusGroup.position.set(-0.22, LAB_TOP_Y, 0.04);
+  litmusGroup.position.set(-0.22, LAB_TOP_Y, -0.01);
   const dish = new THREE.Mesh(
     new THREE.CylinderGeometry(0.052, 0.046, 0.012, 22),
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 })
@@ -103,7 +103,7 @@ export function createLabTools(): LabToolsRig {
 
   // 2) Đầu đo pH
   const phGroup = new THREE.Group();
-  phGroup.position.set(0, LAB_TOP_Y, 0.04);
+  phGroup.position.set(0, LAB_TOP_Y, -0.01);
   const phBase = new THREE.Mesh(
     new THREE.BoxGeometry(0.076, 0.02, 0.05),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.45 })
@@ -119,13 +119,13 @@ export function createLabTools(): LabToolsRig {
   phScreen.position.set(0, 0.021, -0.003);
   phGroup.add(phScreen);
   const phProbe = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0045, 0.0035, 0.078, 10),
+    new THREE.CylinderGeometry(0.0045, 0.0035, 0.095, 10),
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.25 })
   );
-  phProbe.position.set(0.046, 0.04, 0);
+  phProbe.position.set(0.046, 0.048, 0);
   phGroup.add(phProbe);
   const phContactAnchor = new THREE.Object3D();
-  phContactAnchor.position.set(0.046, 0.001, 0);
+  phContactAnchor.position.set(0.046, 0.095, 0);
   phGroup.add(phContactAnchor);
   const phHalo = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
@@ -145,7 +145,7 @@ export function createLabTools(): LabToolsRig {
 
   // 3) Bộ đo độ dẫn điện
   const condGroup = new THREE.Group();
-  condGroup.position.set(0.22, LAB_TOP_Y, 0.04);
+  condGroup.position.set(0.22, LAB_TOP_Y, -0.01);
   const condBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.07, 0.026, 0.054),
     new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.45, metalness: 0.35 })
@@ -262,7 +262,7 @@ export function createLabTools(): LabToolsRig {
       haloMat: phHalo,
       labelAnchor: phLabel,
       contactAnchor: phContactAnchor,
-      gripLocal: new THREE.Vector3(0, 0.025, 0),
+      gripLocal: new THREE.Vector3(0, 0.012, 0),
       homePos: phGroup.position.clone(),
       homeQuat: phGroup.quaternion.clone(),
       setActive: (active) => {
@@ -281,7 +281,7 @@ export function createLabTools(): LabToolsRig {
       haloMat: condHalo,
       labelAnchor: condLabel,
       contactAnchor: conductivityContactAnchor,
-      gripLocal: new THREE.Vector3(0, 0.028, 0),
+      gripLocal: new THREE.Vector3(0, 0.015, 0),
       homePos: condGroup.position.clone(),
       homeQuat: condGroup.quaternion.clone(),
       setActive: (active) => {
