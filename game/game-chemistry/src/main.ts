@@ -5,6 +5,7 @@ import { bindLifecycle } from '../../shared/game-core/src';
 import {
   FirstPersonRig,
   InputController,
+  LabHandAdapter,
   TweenManager,
 } from '../../shared/three-kit';
 import { ChemistryBridge } from './core/bridge';
@@ -47,10 +48,18 @@ stage.scene.add(fx.group);
 const animator = new LabAnimator();
 const tweens = new TweenManager();
 const labCoatSleeve = new THREE.MeshStandardMaterial({
-  color: 0xe8edf5,
-  roughness: 0.78,
+  color: 0xf1f4fb,
+  roughness: 0.85,
   metalness: 0.02,
 });
+
+const isTouchDevice =
+  typeof navigator !== 'undefined' &&
+  ((navigator.maxTouchPoints ?? 0) > 0 ||
+    (typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches)));
+
+const handVoxelStep = isTouchDevice ? 0.036 : 0.024;
 
 const rig = new FirstPersonRig(stage.camera, stage.scene, tweens, {
   baseCamPos: new THREE.Vector3(0, 1.25, 0.58),
@@ -58,7 +67,19 @@ const rig = new FirstPersonRig(stage.camera, stage.scene, tweens, {
   upperLength: 0.36,
   foreLength: 0.34,
   lookYawLimit: Math.PI / 4,
-  armStyle: { sleeveMaterial: labCoatSleeve, scale: 1.0 },
+  armStyle: {
+    sleeveMaterial: labCoatSleeve,
+    scale: 1.0,
+    handVariant: 'organic',
+    handFactory: (side) =>
+      new LabHandAdapter(side, {
+        gloves: true,
+        voxelStep: handVoxelStep,
+        sleeveColor: 0xf1f4fb,
+        includeSleeve: false,
+      }),
+    handSleeveColor: 0xf1f4fb,
+  },
   inspectPosLocal: {
     left: computeInspectPos('left', window.innerWidth, window.innerHeight),
     right: computeInspectPos('right', window.innerWidth, window.innerHeight),
@@ -360,6 +381,8 @@ const lifecycle = bindLifecycle({
     fx.clearAll();
     toolsRig.resetResults();
     missionScene.clearReagentBottles();
+    rig.dispose();
+    labCoatSleeve.dispose();
     stage.dispose();
     stage.renderer.domElement.removeEventListener('pointerdown', onPointerAudioUnlock);
     window.removeEventListener('resize', onResize);

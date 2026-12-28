@@ -245,5 +245,80 @@ void main() {
       expect(streamCalls, 0);
       expect(delays, isEmpty);
     });
+
+    test('stream fallback gặp 503 có Retry-After thì đợi đúng header rồi retry thành công', () async {
+      var streamCalls = 0;
+      final delays = <Duration>[];
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/pages/signed-urls')) {
+          return http.Response(jsonEncode({'version': 1, 'urls': {}}), 200);
+        }
+        streamCalls++;
+        if (streamCalls == 1) {
+          return http.Response(
+            'busy',
+            503,
+            headers: {'Retry-After': '2'},
+          );
+        }
+        return http.Response.bytes(_validPngBytes, 200);
+      });
+
+      final source = MaterialPdfPageImageSource(
+        fileId: 13,
+        baseUrl: 'https://api.example.com/api',
+        bookData: const {'id': 6},
+        demoMode: false,
+        tokenProvider: () async => 'tok',
+        httpClient: client,
+        allowStreamFallback: true,
+        delayFn: (d) async => delays.add(d),
+      );
+
+      final bytes = await source.loadPageBytes(1);
+      expect(bytes, isNotEmpty);
+      expect(streamCalls, 2);
+      expect(delays, const <Duration>[Duration(seconds: 2)]);
+    });
+
+    test('stream fallback gặp 503 liên tiếp thiếu header thì dùng mặc định 3s và clamp tối đa 5s', () async {
+      var streamCalls = 0;
+      final delays = <Duration>[];
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/pages/signed-urls')) {
+          return http.Response(jsonEncode({'version': 1, 'urls': {}}), 200);
+        }
+        streamCalls++;
+        if (streamCalls == 1) {
+          return http.Response('busy', 503, headers: {'retry-after': '99'});
+        }
+        return http.Response('busy', 503);
+      });
+
+      final source = MaterialPdfPageImageSource(
+        fileId: 14,
+        baseUrl: 'https://api.example.com/api',
+        bookData: const {'id': 7},
+        demoMode: false,
+        tokenProvider: () async => 'tok',
+        httpClient: client,
+        allowStreamFallback: true,
+        delayFn: (d) async => delays.add(d),
+      );
+
+      await expectLater(
+        () => source.loadPageBytes(1),
+        throwsA(
+          isA<BookPageLoadException>().having((e) => e.statusCode, 'statusCode', 503),
+        ),
+      );
+      expect(streamCalls, 3);
+      expect(delays, const <Duration>[
+        Duration(seconds: 5),
+        Duration(seconds: 3),
+      ]);
+    });
   });
 }

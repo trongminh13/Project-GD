@@ -198,7 +198,12 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'subject': {'id': 1, 'name': 'Toán'},
             'createdAt': '2026-12-14',
             'files': [
-              {'id': 1101, 'educationLevel': 'primary', 'pageCount': 118, 'renderStatus': 'READY'},
+              {
+                'id': 1101,
+                'educationLevel': 'primary',
+                'pageCount': 118,
+                'renderStatus': 'READY',
+              },
             ],
           },
           {
@@ -208,7 +213,12 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
             'subject': {'id': 2, 'name': 'Tiếng Việt'},
             'createdAt': '2026-12-12',
             'files': [
-              {'id': 1102, 'educationLevel': 'secondary', 'pageCount': 40, 'renderStatus': 'READY'},
+              {
+                'id': 1102,
+                'educationLevel': 'secondary',
+                'pageCount': 40,
+                'renderStatus': 'READY',
+              },
             ],
           },
         ];
@@ -235,8 +245,9 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           policy: ApiTimeoutPolicy.fastRead,
         );
         if (storageRes is Map) {
-          detectedStorageMode =
-              storageRes['cloudEnabled'] == true ? 'GCS' : 'LOCAL';
+          detectedStorageMode = storageRes['cloudEnabled'] == true
+              ? 'GCS'
+              : 'LOCAL';
           final parsedMax = int.tryParse(
             storageRes['maxUploadMb']?.toString() ?? '',
           );
@@ -291,7 +302,9 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 classList.add({
                   'id': id,
                   'name': name,
-                  'educationLevel': _inferEducationLevelFromText(grade.isNotEmpty ? grade : name),
+                  'educationLevel': _inferEducationLevelFromText(
+                    grade.isNotEmpty ? grade : name,
+                  ),
                 });
               }
             }
@@ -301,7 +314,10 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
 
       if (!mounted) return;
       final loadedMaterials = res is List
-          ? res.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          ? res
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
           : <Map<String, dynamic>>[];
 
       final subjectsByDisplay = <String, Map<String, dynamic>>{};
@@ -337,7 +353,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     } catch (e) {
       if (!mounted) return;
       final errText = e.toString();
-      final isUnauthorized = errText.contains('401') || errText.contains('UnauthorizedException');
+      final isUnauthorized =
+          errText.contains('401') || errText.contains('UnauthorizedException');
       setState(() {
         _errorMessage = isUnauthorized
             ? 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.'
@@ -362,7 +379,10 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         ? int.tryParse(initialSubjects.first['id'].toString())
         : null;
     final initialFilteredClasses = _classes
-        .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
+        .where(
+          (c) =>
+              (c['educationLevel']?.toString() ?? 'primary') == selectedLevel,
+        )
         .toList();
     int? selectedClassId = initialFilteredClasses.isNotEmpty
         ? int.tryParse(initialFilteredClasses.first['id'].toString())
@@ -382,7 +402,11 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
               ? selectedSubjectId
               : (validSubjectIds.isNotEmpty ? validSubjectIds.first : null);
           final filteredClasses = _classes
-              .where((c) => (c['educationLevel']?.toString() ?? 'primary') == selectedLevel)
+              .where(
+                (c) =>
+                    (c['educationLevel']?.toString() ?? 'primary') ==
+                    selectedLevel,
+              )
               .toList();
           final targetFolderPreview = _storageMode == 'GCS'
               ? 'materials/raw/$selectedLevel/...'
@@ -428,7 +452,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                             ),
                           )
                           .toList(),
-                      onChanged: (v) => setDialogState(() => selectedSubjectId = v),
+                      onChanged: (v) =>
+                          setDialogState(() => selectedSubjectId = v),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -461,7 +486,12 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                                 : null;
                           }
                           final nextClasses = _classes
-                              .where((c) => (c['educationLevel']?.toString() ?? 'primary') == lvl)
+                              .where(
+                                (c) =>
+                                    (c['educationLevel']?.toString() ??
+                                        'primary') ==
+                                    lvl,
+                              )
                               .toList();
                           selectedClassId = nextClasses.isNotEmpty
                               ? int.tryParse(nextClasses.first['id'].toString())
@@ -486,7 +516,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                               ),
                             )
                             .toList(),
-                        onChanged: (v) => setDialogState(() => selectedClassId = v),
+                        onChanged: (v) =>
+                            setDialogState(() => selectedClassId = v),
                       )
                     else
                       Container(
@@ -677,28 +708,32 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
           http.MultipartFile.fromBytes('file', bytes, filename: pickedPdf.name),
         );
       } else if (filePath != null) {
-        request.files.add(
-          await http.MultipartFile.fromPath('file', filePath),
-        );
+        request.files.add(await http.MultipartFile.fromPath('file', filePath));
       } else {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.'),
+            content: Text(
+              'Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.',
+            ),
             backgroundColor: AppColors.error,
           ),
         );
         return;
       }
 
-      final streamed = await request.send().timeout(const Duration(seconds: 300));
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 300),
+      );
       final response = await http.Response.fromStream(streamed);
       if (!mounted) return;
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đã tải lên PDF vào lưu trữ cục bộ và khởi chạy tách trang!'),
+            content: Text(
+              'Đã tải lên PDF vào lưu trữ cục bộ và khởi chạy tách trang!',
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -785,7 +820,9 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.'),
+          content: Text(
+            'Không đọc được dữ liệu tệp PDF đã chọn. Vui lòng chọn lại.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -1026,11 +1063,16 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     final visibleMaterials = _selectedLevelFilter == 'all'
         ? _materials
         : _materials
-            .where((m) => _resolveMaterialLevel(m) == _selectedLevelFilter)
-            .toList();
+              .where((m) => _resolveMaterialLevel(m) == _selectedLevelFilter)
+              .toList();
 
     return ListView.builder(
-      padding: EdgeInsets.fromLTRB(16, isEmbedded ? 8 : 16, 16, isEmbedded ? 24 : 88),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        isEmbedded ? 8 : 16,
+        16,
+        isEmbedded ? 24 : 88,
+      ),
       itemCount: visibleMaterials.isEmpty ? 2 : visibleMaterials.length + 1,
       itemBuilder: (context, rawIndex) {
         if (rawIndex == 0) {
@@ -1050,7 +1092,8 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                     key: ValueKey('teacher_level_filter_${entry.$1}'),
                     label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
                     selected: _selectedLevelFilter == entry.$1,
-                    onSelected: (_) => setState(() => _selectedLevelFilter = entry.$1),
+                    onSelected: (_) =>
+                        setState(() => _selectedLevelFilter = entry.$1),
                   ),
               ],
             ),
@@ -1075,18 +1118,21 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         final files = item['files'];
         final firstFile =
             files is List && files.isNotEmpty && files.first is Map
-                ? files.first as Map
-                : null;
+            ? files.first as Map
+            : null;
         final pageCount = firstFile?['pageCount'] ?? item['pageCount'];
-        final renderStatus = firstFile?['renderStatus']?.toString().toUpperCase();
-        final isRendered = renderStatus == 'READY' ||
+        final renderStatus = firstFile?['renderStatus']
+            ?.toString()
+            .toUpperCase();
+        final isRendered =
+            renderStatus == 'READY' ||
             (renderStatus == null && firstFile?['renderedAt'] != null);
         final statusSuffix = firstFile != null
             ? (renderStatus == 'FAILED'
-                ? ' • Lỗi tách trang${firstFile['errorMessage'] != null ? ': ${firstFile['errorMessage']}' : ''}'
-                : (isRendered
-                    ? ' • ${pageCount ?? '?'} trang · Sẵn sàng'
-                    : ' • ${pageCount != null ? '$pageCount trang · ' : ''}Đang tách trang...'))
+                  ? ' | Lỗi tách trang${firstFile['errorMessage'] != null ? ': ${firstFile['errorMessage']}' : ''}'
+                  : (isRendered
+                        ? ' | ${pageCount ?? '?'} trang · Sẵn sàng'
+                        : ' | ${pageCount != null ? '$pageCount trang · ' : ''}Đang tách trang...'))
             : '';
         final primary = AppColors.primaryOf(context);
         final storageInfo = _buildStorageInfo(item, firstFile, pageCount);
@@ -1114,7 +1160,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$subjName${levelBadge.isNotEmpty ? ' · $levelBadge' : ''}${item['description'] != null && item['description'].toString().isNotEmpty ? ' • ${item['description']}' : ''}$statusSuffix',
+                    '$subjName${levelBadge.isNotEmpty ? ' · $levelBadge' : ''}${item['description'] != null && item['description'].toString().isNotEmpty ? ' | ${item['description']}' : ''}$statusSuffix',
                   ),
                   if (storageInfo != null)
                     Padding(

@@ -1,6 +1,8 @@
 package com.school.backend.service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -16,7 +18,27 @@ public interface MaterialBlobStore {
         saveRawPdf(fileId, null, safeFileName, pdfBytes);
     }
 
+    /**
+     * Lưu tệp PDF gốc từ file tạm trên đĩa để tránh nạp toàn bộ tệp vào Java Heap.
+     */
+    default void saveRawPdfFromFile(Long fileId, String educationLevel, String safeFileName, Path sourceFile) throws IOException {
+        saveRawPdf(fileId, educationLevel, safeFileName, Files.readAllBytes(sourceFile));
+    }
+
     Optional<byte[]> loadRawPdf(Long fileId, String educationLevel, String safeFileName) throws IOException;
+
+    /**
+     * Tải trực tiếp tệp PDF gốc xuống targetFile để tránh nạp toàn bộ tệp vào Java Heap.
+     * Trả về false nếu tệp không tồn tại trên kho lưu trữ.
+     */
+    default boolean downloadRawPdfToFile(Long fileId, String educationLevel, String safeFileName, Path targetFile) throws IOException {
+        Optional<byte[]> bytes = loadRawPdf(fileId, educationLevel, safeFileName);
+        if (bytes.isEmpty()) {
+            return false;
+        }
+        Files.write(targetFile, bytes.get());
+        return true;
+    }
 
     default Optional<byte[]> loadRawPdf(Long fileId, String safeFileName) throws IOException {
         return loadRawPdf(fileId, null, safeFileName);

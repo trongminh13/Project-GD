@@ -21,7 +21,7 @@ export const DEFAULT_POUR_TILT_RAD = 1.6;
  * Xây dựng basis cổ tay theo trực giác thế giới:
  * - `yHint`: hướng ngón tay (+Y local)
  * - `zHint`: hướng lòng bàn tay (+Z local)
- * Tay trái có `Hand.root.scale.x = -1`, nên ngón cái thế giới là `(-1, 0, 0) * q = zOrtho x yAxis`.
+ * - Cả `Hand` (`scale.x = -1`) lẫn `LabHandAdapter` (lật hình học `m = -1`) đều có ngón cái trái ở `-X` local, nên hướng ngón cái thế giới là `(-1, 0, 0) * q = zOrtho x yAxis`.
  */
 function buildHandBasisQuat(yHint: THREE.Vector3, zHint: THREE.Vector3): THREE.Quaternion {
   const yAxis = yHint.clone().normalize();
@@ -89,9 +89,9 @@ export function computeLitmusLocalQuat(socketWorldQuat: THREE.Quaternion): THREE
   return socketWorldQuat.clone().invert().multiply(stripWorldQuat);
 }
 
-/** Contact the bottle side snugly (~7mm palm gap) so the thumb clears the neck/cap. */
-export function getBottleGripLocal(side: HandSide): THREE.Vector3 {
-  return new THREE.Vector3(side === 'right' ? 0.018 : -0.018, 0.056, 0);
+/** Organic lab-hand gripSocket already centers the r=36mm cylinder; keep Y height along bottle body. */
+export function getBottleGripLocal(_side: HandSide): THREE.Vector3 {
+  return new THREE.Vector3(0, 0.056, 0);
 }
 
 /** Vị trí đưa vật lên kiểm tra, điều chỉnh độ rộng theo tỷ lệ màn hình. */

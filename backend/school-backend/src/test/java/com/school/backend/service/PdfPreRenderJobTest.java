@@ -9,10 +9,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -44,12 +48,24 @@ class PdfPreRenderJobTest {
 
         PdfPreRenderJob job = new PdfPreRenderJob(
                 materialFileRepository, new Semaphore(2), pdfRenderExecutor);
+        ReflectionTestUtils.setField(job, "prerenderOnStartup", true);
 
         job.backfillUnrenderedMaterials();
 
         // Chỉ 1 tác vụ PUBLISHED được đẩy vào pdfRenderExecutor, không chạy đồng bộ trên luồng gọi
         verify(pdfRenderExecutor, times(1)).execute(any(Runnable.class));
         verify(materialFileRepository, never()).findById(any());
+    }
+
+    @Test
+    void backfillUnrenderedMaterials_defaultsToDisabled() {
+        PdfPreRenderJob job = new PdfPreRenderJob(
+                materialFileRepository, new Semaphore(2), pdfRenderExecutor);
+
+        job.backfillUnrenderedMaterials();
+
+        verifyNoInteractions(materialFileRepository);
+        verifyNoInteractions(pdfRenderExecutor);
     }
 
     @Test
@@ -71,7 +87,12 @@ class PdfPreRenderJobTest {
         mf.setFileName("missing.pdf");
         when(materialFileRepository.findById(501L)).thenReturn(java.util.Optional.of(mf));
         MaterialBlobStore emptyStore = mock(MaterialBlobStore.class);
-        when(emptyStore.loadRawPdf(501L, null, "missing.pdf")).thenReturn(java.util.Optional.empty());
+        AtomicReference<Path> tempRef = new AtomicReference<>();
+        when(emptyStore.downloadRawPdfToFile(eq(501L), isNull(), eq("missing.pdf"), any(Path.class)))
+                .thenAnswer(inv -> {
+                    tempRef.set(inv.getArgument(3, Path.class));
+                    return false;
+                });
 
         PdfPreRenderJob job = new PdfPreRenderJob(
                 materialFileRepository, new Semaphore(2), pdfRenderExecutor);
@@ -79,6 +100,9 @@ class PdfPreRenderJobTest {
 
         job.renderFileInternal(501L);
 
+        assertNotNull(tempRef.get());
+        assertTrue(Files.notExists(tempRef.get()), "Phải xóa file tạm khi PDF gốc không tồn tại");
+        verify(emptyStore, never()).loadRawPdf(anyLong(), any(), anyString());
         verify(materialFileRepository).save(argThat(saved ->
                 "FAILED".equals(saved.getRenderStatus()) && saved.getErrorMessage() != null));
     }
@@ -102,7 +126,14 @@ class PdfPreRenderJobTest {
         when(materialFileRepository.existsById(601L)).thenReturn(true, false);
 
         MaterialBlobStore store = mock(MaterialBlobStore.class);
-        when(store.loadRawPdf(601L, "secondary", "deleted_mid_render.pdf")).thenReturn(java.util.Optional.of(pdfBytes));
+        AtomicReference<Path> tempRef = new AtomicReference<>();
+        when(store.downloadRawPdfToFile(eq(601L), eq("secondary"), eq("deleted_mid_render.pdf"), any(Path.class)))
+                .thenAnswer(inv -> {
+                    Path target = inv.getArgument(3, Path.class);
+                    tempRef.set(target);
+                    Files.write(target, pdfBytes);
+                    return true;
+                });
 
         PdfPreRenderJob job = new PdfPreRenderJob(
                 materialFileRepository, new Semaphore(2), pdfRenderExecutor);
@@ -110,6 +141,9 @@ class PdfPreRenderJobTest {
 
         job.renderFileInternal(601L);
 
+        assertNotNull(tempRef.get());
+        assertTrue(Files.notExists(tempRef.get()), "Phải xóa file tạm sau khi dừng pre-render giữa chừng");
+        verify(store, never()).loadRawPdf(anyLong(), any(), anyString());
         verify(store, times(1)).saveRenderedPage(eq(601L), eq("secondary"), anyInt(), any(byte[].class));
         verify(store, times(1)).saveRenderedPage(eq(601L), eq("secondary"), eq(1), any(byte[].class));
         verify(materialFileRepository, never()).save(any());

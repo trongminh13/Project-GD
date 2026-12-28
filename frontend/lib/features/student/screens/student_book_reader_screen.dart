@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/adaptive_portal_modal.dart';
@@ -18,12 +20,18 @@ class StudentBookReaderScreen extends StatefulWidget {
   final Map<String, dynamic> data;
   final int initialPage;
   final bool? demoMode;
+  final TextbookService? textbookService;
+  final MaterialPdfPageImageSource? pageSource;
+  final Future<String?> Function()? tokenProvider;
 
   const StudentBookReaderScreen({
     super.key,
     required this.data,
     this.initialPage = 1,
     this.demoMode,
+    this.textbookService,
+    this.pageSource,
+    this.tokenProvider,
   });
 
   @override
@@ -41,10 +49,22 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   bool _isBookmarked = false;
   final Map<int, int> _bookmarkedNoteIds = {};
   bool _isZoomMode = false;
-  String? _jwtToken;
   bool _tokenReady = false;
   final Set<int> _zoomFailedPages = <int>{};
   int _zoomRetryVersion = 0;
+  int? _sliderPreviewPage;
+  final Map<int, int> _busyRetrySecondsByPage = <int, int>{};
+  Timer? _progressSaveTimer;
+  int? _lastSavedPage;
+  int? _lastFlushedPage;
+  bool _isSavingProgress = false;
+  bool _saveFailed = false;
+
+  TextbookService get _textbookService =>
+      widget.textbookService ?? TextbookService();
+
+  Future<String?> _resolveAuthToken() =>
+      (widget.tokenProvider ?? () => AuthService().getToken())();
 
   bool get _demoMode => widget.demoMode ?? ApiConstants.isDemoMode;
 
@@ -94,7 +114,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   Future<void> _loadBookNotes() async {
     final bookId = widget.data['id'];
     if (bookId is! int || bookId <= 0) return;
-    final notes = await TextbookService().getBookNotes(bookId);
+    final notes = await _textbookService.getBookNotes(bookId);
     if (!mounted) return;
     setState(() {
       for (final n in notes) {
@@ -109,33 +129,122 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   }
 
   void _initPageSource() {
+    if (widget.pageSource != null) {
+      _pageSource = widget.pageSource!;
+      return;
+    }
     _pageSource = MaterialPdfPageImageSource(
       fileId: widget.data['fileId'] ?? (_demoMode && widget.data['id'] == 101 ? 1 : null),
-      tokenProvider: () => AuthService().getToken(),
+      tokenProvider: _resolveAuthToken,
       bookData: widget.data,
       isDarkMode: _isDarkMode,
       demoMode: _demoMode,
+      onBusyRetry: (pageNum, retryInSeconds) {
+        if (!mounted) return;
+        setState(() {
+          _busyRetrySecondsByPage[pageNum] = retryInSeconds;
+        });
+      },
+      onBusyCleared: (pageNum) {
+        if (!mounted || !_busyRetrySecondsByPage.containsKey(pageNum)) return;
+        setState(() {
+          _busyRetrySecondsByPage.remove(pageNum);
+        });
+      },
     );
   }
 
   Future<void> _loadToken() async {
-    String? token;
     try {
-      token = await AuthService().getToken();
+      await _resolveAuthToken();
     } catch (_) {
-      token = null;
+      // Token provider handles refresh/null on subsequent requests.
     }
     if (!mounted) return;
     setState(() {
-      _jwtToken = token;
       _tokenReady = true;
     });
   }
 
   @override
   void dispose() {
+    _progressSaveTimer?.cancel();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _scheduleProgressSave() {
+    if (_demoMode) return;
+    final bookId = widget.data['id'];
+    if (bookId is! int || bookId <= 0) return;
+    _progressSaveTimer?.cancel();
+    final targetPage = _currentPage;
+    if (_lastSavedPage == targetPage) return;
+    _progressSaveTimer = Timer(const Duration(milliseconds: 1500), () {
+      _persistReadingProgress(targetPage);
+    });
+  }
+
+  void _flushReadingProgress() {
+    _progressSaveTimer?.cancel();
+    final bookId = widget.data['id'];
+    if (_demoMode || bookId is! int || bookId <= 0) return;
+    final page = _currentPage;
+    if (_lastSavedPage == page || _lastFlushedPage == page) return;
+    _lastFlushedPage = page;
+    _textbookService.updateReadingProgress(bookId, page);
+  }
+
+  Future<void> _persistReadingProgress(int page) async {
+    final bookId = widget.data['id'];
+    if (_demoMode || bookId is! int || bookId <= 0) return;
+    if (mounted) {
+      setState(() {
+        _isSavingProgress = true;
+        _saveFailed = false;
+      });
+    }
+    final ok = await _textbookService.updateReadingProgress(bookId, page);
+    if (!mounted) return;
+    setState(() {
+      _isSavingProgress = false;
+      if (ok) {
+        _lastSavedPage = page;
+        _lastFlushedPage = page;
+        _saveFailed = false;
+      } else {
+        if (_lastFlushedPage == page) _lastFlushedPage = null;
+        _saveFailed = true;
+      }
+    });
+  }
+
+  void _jumpToPage(int targetPage) {
+    final clamped = targetPage.clamp(1, _totalPages);
+    setState(() {
+      _currentPage = clamped;
+      _sliderPreviewPage = null;
+      _isBookmarked = _bookmarkedNoteIds.containsKey(clamped);
+    });
+    _flipController.jumpTo(clamped - 1);
+    if (_isZoomMode && _pageController.hasClients) {
+      _pageController.jumpToPage(clamped - 1);
+    }
+    _scheduleProgressSave();
+  }
+
+  Future<void> _showJumpToPageDialog() async {
+    final target = await showDialog<int>(
+      context: context,
+      builder: (_) => _JumpToPageDialog(
+        initialPage: _currentPage,
+        totalPages: _totalPages,
+        isDarkMode: _isDarkMode,
+      ),
+    );
+    if (target != null && mounted) {
+      _jumpToPage(target);
+    }
   }
 
   void _nextPage() {
@@ -165,18 +274,23 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   }
 
   void _showTableOfContents() {
+    final surfaceColor = _isDarkMode ? const Color(0xFF1E1E1E) : Colors.white;
+    final textColor = _isDarkMode ? Colors.white : AppColors.textMain;
+    final subTextColor = _isDarkMode ? Colors.grey[400]! : AppColors.textSub;
+    final borderColor = _isDarkMode ? const Color(0xFF333333) : AppColors.border;
+
     AdaptivePortalModal.show(
       context: context,
       maxWidth: 520,
       maxHeight: 520,
-      mobileBackgroundColor: Colors.white,
+      mobileBackgroundColor: surfaceColor,
       mobileShape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       builder: (ctx, isDesktop) => Material(
-        color: Colors.white,
+        color: surfaceColor,
         shape: isDesktop
-            ? const RoundedRectangleBorder(
+            ? RoundedRectangleBorder(
                 borderRadius: BorderRadius.zero,
-                side: BorderSide(color: AppColors.border),
+                side: BorderSide(color: borderColor),
               )
             : null,
         child: ConstrainedBox(
@@ -193,39 +307,39 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                   children: [
                     const Icon(Icons.list_alt, color: AppColors.primary),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Mục lục sách điện tử',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textMain,
+                          color: textColor,
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 20),
+                      icon: Icon(Icons.close, size: 20, color: textColor),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, thickness: 1, color: AppColors.border),
+              Divider(height: 1, thickness: 1, color: borderColor),
               Expanded(
                 child: _chapters.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(16),
                           child: Text(
                             'Chưa có dữ liệu',
-                            style: TextStyle(fontSize: 13, color: AppColors.textSub),
+                            style: TextStyle(fontSize: 13, color: subTextColor),
                           ),
                         ),
                       )
                     : ListView.separated(
                         itemCount: _chapters.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 1, color: AppColors.border),
+                            Divider(height: 1, color: borderColor),
                         itemBuilder: (_, idx) {
                           final ch = _chapters[idx];
                     final isCurrent =
@@ -235,7 +349,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                       dense: true,
                       leading: Icon(
                         isCurrent ? Icons.bookmark : Icons.bookmark_border,
-                        color: isCurrent ? AppColors.primary : AppColors.textSub,
+                        color: isCurrent ? AppColors.primary : subTextColor,
                       ),
                       title: Text(
                         ch['title'],
@@ -244,28 +358,20 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                           fontWeight: isCurrent
                               ? FontWeight.bold
                               : FontWeight.w500,
-                          color: isCurrent
-                              ? AppColors.primary
-                              : AppColors.textMain,
+                          color: isCurrent ? AppColors.primary : textColor,
                         ),
                       ),
                       trailing: Text(
                         'Tr. ${ch['startPage']}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSub,
+                          color: subTextColor,
                         ),
                       ),
                       onTap: () {
                         Navigator.pop(ctx);
                         final targetPage = ch['startPage'] as int;
-                        setState(() {
-                          _currentPage = targetPage;
-                        });
-                        _flipController.jumpTo(targetPage - 1);
-                        if (_isZoomMode && _pageController.hasClients) {
-                          _pageController.jumpToPage(targetPage - 1);
-                        }
+                        _jumpToPage(targetPage);
                       },
                     );
                   },
@@ -458,11 +564,12 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   }) {
     final presentation = mapErrorPresentation(error);
     if (presentation != null) {
-      // 401/423 là hộp thoại chặn; 403/404 dùng nút "Quay lại" đúng nghĩa.
+      // 401/423 là hộp thoại chặn; 503 thử lại tại chỗ; 403/404 dùng nút "Quay lại" đúng nghĩa.
       final VoidCallback onAction = switch (errorStatusCode(error)) {
         401 => () =>
             showSessionExpiredDialog(context, onReLogin: _reloginFromReader),
         423 => () => showAccountLockedDialog(context),
+        503 => onRetry,
         _ => () => Navigator.of(context).pop(),
       };
       return SizedBox(
@@ -522,7 +629,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   }
 
   void _logZoomPageError(int pageNum, Object error) {
-    debugPrint('[BookReader] zoom page load error page=$pageNum network/CORS (không xác định) error=${error.runtimeType}');
+    debugPrint('[BookReader] zoom page load error page=$pageNum error=${error.runtimeType}');
   }
 
   Widget _buildPageItem(int pageNum) {
@@ -552,44 +659,20 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
         });
       }, error: null);
     } else {
-      final pageUrl =
-          '${ApiConstants.baseUrl}/materials/files/$fileId/pages/$pageNum?dpi=115&_r=$_zoomRetryVersion';
-      content = Image.network(
-        pageUrl,
+      content = _ZoomPdfPageImage(
         key: ValueKey('book-page-$fileId-$pageNum-$_zoomRetryVersion'),
-        headers: _jwtToken != null ? {'Authorization': 'Bearer $_jwtToken'} : null,
-        fit: BoxFit.contain,
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return SizedBox(
-            height: 480,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SpokesSpinner(size: 40, color: AppColors.primary),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Đang tải trang $pageNum...',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-        errorBuilder: (context, error, stackTrace) {
+        source: _pageSource,
+        pageNum: pageNum,
+        retryVersion: _zoomRetryVersion,
+        isDarkMode: _isDarkMode,
+        busyRetrySeconds: _busyRetrySecondsByPage[pageNum],
+        errorBuilder: (error, retry) {
           _logZoomPageError(pageNum, error);
-          // Không cache lỗi: cho phép Thử lại gọi lại thật bằng cách đổi key/version.
-          return _buildPageError(pageNum, onRetry: () {
-            setState(() {
-              _zoomFailedPages.remove(pageNum);
-              _zoomRetryVersion++;
-            });
-          });
+          return _buildPageError(
+            pageNum,
+            error: error,
+            onRetry: retry,
+          );
         },
       );
     }
@@ -624,10 +707,102 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
     );
   }
 
+  Future<void> _toggleBookmark() async {
+    final targetPage = _currentPage;
+    final adding = !_isBookmarked;
+    final bookId = widget.data['id'];
+    setState(() {
+      _isBookmarked = adding;
+    });
+
+    if (_demoMode || bookId is! int || bookId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            adding
+                ? 'Đã đánh dấu trang $targetPage'
+                : 'Đã bỏ đánh dấu trang $targetPage',
+          ),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+
+    if (adding) {
+      final saved = await _textbookService.addBookNote(
+        textbookId: bookId,
+        pageNumber: targetPage,
+        noteType: 'BOOKMARK',
+      );
+      if (!mounted) return;
+      final id = saved?['id'];
+      if (id is int) {
+        _bookmarkedNoteIds[targetPage] = id;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã đánh dấu trang $targetPage'),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      } else {
+        setState(() {
+          if (_currentPage == targetPage) _isBookmarked = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể đánh dấu trang. Vui lòng thử lại.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    final existingId = _bookmarkedNoteIds.remove(targetPage);
+    if (existingId != null) {
+      final ok = await _textbookService.deleteBookNote(existingId);
+      if (!mounted) return;
+      if (!ok) {
+        _bookmarkedNoteIds[targetPage] = existingId;
+        setState(() {
+          if (_currentPage == targetPage) _isBookmarked = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể bỏ đánh dấu trang. Vui lòng thử lại.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Đã bỏ đánh dấu trang $targetPage'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  String get _progressStatusText {
+    if (_demoMode) return 'Đã tự động lưu trang $_currentPage';
+    if (_isSavingProgress) return 'Đang lưu trang $_currentPage...';
+    if (_lastSavedPage == _currentPage) return 'Đã lưu trang $_currentPage';
+    if (_saveFailed) return 'Chưa lưu được tiến độ — sẽ thử lại';
+    return 'Sẽ lưu trang $_currentPage';
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.data['title'] ?? 'Sách học';
     final subject = widget.data['subjectName'] ?? 'Toán';
+    final displayPage = _sliderPreviewPage ?? _currentPage;
+    final progressSaved = _demoMode || _lastSavedPage == _currentPage;
+    final progressColor = _saveFailed
+        ? AppColors.warning
+        : (progressSaved ? AppColors.success : (_isDarkMode ? Colors.grey[400]! : AppColors.textSub));
 
     final scaffold = Scaffold(
       backgroundColor: _isDarkMode
@@ -643,10 +818,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
             color: _isDarkMode ? Colors.white : AppColors.textMain,
           ),
           onPressed: () {
-            final bookId = widget.data['id'];
-            if (bookId is int && bookId > 0) {
-              TextbookService().updateReadingProgress(bookId, _currentPage);
-            }
+            // PopScope.onPopInvokedWithResult đảm nhiệm flush tiến độ duy nhất khi thoát.
             Navigator.of(context).pop(_currentPage);
           },
           tooltip: 'Thoát trình đọc',
@@ -664,11 +836,16 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                 color: _isDarkMode ? Colors.white : AppColors.textMain,
               ),
             ),
-            Text(
-              '$subject · Đang đọc trang $_currentPage / $_totalPages',
-              style: TextStyle(
-                fontSize: 11,
-                color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
+            InkWell(
+              onTap: _showJumpToPageDialog,
+              child: Text(
+                '$subject · Đang đọc trang $displayPage / $_totalPages',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: _isDarkMode ? Colors.grey[400] : AppColors.textSub,
+                  decoration: TextDecoration.underline,
+                  decorationStyle: TextDecorationStyle.dotted,
+                ),
               ),
             ),
           ],
@@ -682,43 +859,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                   : (_isDarkMode ? Colors.white : AppColors.textMain),
             ),
             tooltip: 'Đánh dấu trang',
-            onPressed: () {
-              setState(() {
-                _isBookmarked = !_isBookmarked;
-              });
-              final bookId = widget.data['id'];
-              if (bookId is int && bookId > 0) {
-                if (_isBookmarked) {
-                  TextbookService()
-                      .addBookNote(
-                        textbookId: bookId,
-                        pageNumber: _currentPage,
-                        noteType: 'BOOKMARK',
-                      )
-                      .then((saved) {
-                        final id = saved?['id'];
-                        if (id is int && mounted) {
-                          _bookmarkedNoteIds[_currentPage] = id;
-                        }
-                      });
-                } else {
-                  final existingId = _bookmarkedNoteIds.remove(_currentPage);
-                  if (existingId != null) {
-                    TextbookService().deleteBookNote(existingId);
-                  }
-                }
-              }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _isBookmarked
-                        ? 'Đã đánh dấu trang $_currentPage'
-                        : 'Đã bỏ đánh dấu trang $_currentPage',
-                  ),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            },
+            onPressed: _toggleBookmark,
           ),
           IconButton(
             icon: Icon(
@@ -863,10 +1004,13 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                     physics: const BouncingScrollPhysics(),
                     itemCount: _totalPages,
                     onPageChanged: (index) {
+                      final nextPage = index + 1;
                       setState(() {
-                        _currentPage = index + 1;
+                        _currentPage = nextPage;
+                        _isBookmarked = _bookmarkedNoteIds.containsKey(nextPage);
                       });
                       _flipController.jumpTo(index);
+                      _scheduleProgressSave();
                     },
                     itemBuilder: (context, index) {
                       return _buildPageItem(index + 1);
@@ -886,6 +1030,11 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         : const Color(0xFFF8F9FA),
                     shadow: true,
                     hintOnOpen: true,
+                    loadingBuilder: (context) => ReaderPageLoadingSkeleton(
+                      pageNum: _currentPage,
+                      isDarkMode: _isDarkMode,
+                      busyRetrySeconds: _busyRetrySecondsByPage[_currentPage],
+                    ),
                     detailedErrorBuilder: (context, pageIndex, error, retry) {
                       return _buildPageError(
                         pageIndex + 1,
@@ -894,12 +1043,15 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                       );
                     },
                     onPageChanged: (pageIndex) {
+                      final nextPage = pageIndex + 1;
                       setState(() {
-                        _currentPage = pageIndex + 1;
+                        _currentPage = nextPage;
+                        _isBookmarked = _bookmarkedNoteIds.containsKey(nextPage);
                       });
                       if (_pageController.hasClients) {
                         _pageController.jumpToPage(pageIndex);
                       }
+                      _scheduleProgressSave();
                     },
                   ),
           ),
@@ -950,19 +1102,20 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         child: Slider(
                           min: 1.0,
                           max: _totalPages.toDouble(),
-                          value: _currentPage.toDouble(),
+                          value: displayPage.toDouble(),
                           divisions: _totalPages > 1 ? _totalPages - 1 : 1,
+                          label: 'Trang $displayPage',
                           onChanged: (val) {
-                            final target = val.toInt();
-                            if (target != _currentPage) {
+                            final preview = val.round().clamp(1, _totalPages);
+                            if (preview != _sliderPreviewPage) {
                               setState(() {
-                                _currentPage = target;
+                                _sliderPreviewPage = preview;
                               });
-                              _flipController.jumpTo(target - 1);
-                              if (_isZoomMode && _pageController.hasClients) {
-                                _pageController.jumpToPage(target - 1);
-                              }
                             }
+                          },
+                          onChangeEnd: (val) {
+                            final target = val.round().clamp(1, _totalPages);
+                            _jumpToPage(target);
                           },
                         ),
                       ),
@@ -983,7 +1136,7 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Tiến độ: ${((_currentPage / _totalPages) * 100).toInt()}%',
+                        'Tiến độ: ${((displayPage / _totalPages) * 100).toInt()}%',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -994,19 +1147,23 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.check_circle_outline,
+                            Icon(
+                              _saveFailed
+                                  ? Icons.cloud_off_outlined
+                                  : (progressSaved
+                                      ? Icons.check_circle_outline
+                                      : Icons.schedule_outlined),
                               size: 12,
-                              color: AppColors.success,
+                              color: progressColor,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Đã tự động lưu trang $_currentPage',
+                                _progressStatusText,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.success,
+                                  color: progressColor,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -1024,6 +1181,268 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
       ),
     );
 
-    return ResponsiveWebFrame.wrap(context, ClipRect(child: scaffold));
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) _flushReadingProgress();
+      },
+      child: ResponsiveWebFrame.wrap(context, ClipRect(child: scaffold)),
+    );
+  }
+}
+
+/// Hộp thoại nhảy nhanh tới số trang, tự quản và dispose TextEditingController đúng lifecycle.
+class _JumpToPageDialog extends StatefulWidget {
+  const _JumpToPageDialog({
+    required this.initialPage,
+    required this.totalPages,
+    required this.isDarkMode,
+  });
+
+  final int initialPage;
+  final int totalPages;
+  final bool isDarkMode;
+
+  @override
+  State<_JumpToPageDialog> createState() => _JumpToPageDialogState();
+}
+
+class _JumpToPageDialogState extends State<_JumpToPageDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.initialPage}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = int.tryParse(_controller.text.trim());
+    if (parsed == null || parsed < 1 || parsed > widget.totalPages) {
+      setState(() {
+        _errorText = 'Nhập số trang từ 1 đến ${widget.totalPages}';
+      });
+      return;
+    }
+    Navigator.pop(context, parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaceColor = widget.isDarkMode ? const Color(0xFF1E1E1E) : Colors.white;
+    final textColor = widget.isDarkMode ? Colors.white : AppColors.textMain;
+    return AlertDialog(
+      backgroundColor: surfaceColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      title: Text(
+        'Chuyển nhanh tới trang',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        style: TextStyle(color: textColor),
+        decoration: InputDecoration(
+          hintText: '1 – ${widget.totalPages}',
+          errorText: _errorText,
+          border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Đi tới'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Skeleton tải trang sách theo giai đoạn (0–3s, >3s và khi backend retry HTTP 503).
+class ReaderPageLoadingSkeleton extends StatefulWidget {
+  const ReaderPageLoadingSkeleton({
+    super.key,
+    required this.pageNum,
+    required this.isDarkMode,
+    this.busyRetrySeconds,
+  });
+
+  final int pageNum;
+  final bool isDarkMode;
+  final int? busyRetrySeconds;
+
+  @override
+  State<ReaderPageLoadingSkeleton> createState() =>
+      _ReaderPageLoadingSkeletonState();
+}
+
+class _ReaderPageLoadingSkeletonState extends State<ReaderPageLoadingSkeleton> {
+  Timer? _slowTimer;
+  bool _isSlow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _slowTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      setState(() {
+        _isSlow = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    super.dispose();
+  }
+
+  String get _statusMessage {
+    final retrySec = widget.busyRetrySeconds;
+    if (retrySec != null) {
+      return 'Hệ thống đang bận, tự thử lại sau $retrySec giây...';
+    }
+    if (_isSlow) {
+      return 'Trang này đang được xử lý, vui lòng đợi chút...';
+    }
+    return 'Đang mở trang ${widget.pageNum}...';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = widget.isDarkMode
+        ? const Color(0xFF232323)
+        : const Color(0xFFF4F1E8);
+    final barColor = widget.isDarkMode
+        ? const Color(0xFF333333)
+        : const Color(0xFFE5E0D3);
+    final textColor = widget.isDarkMode ? Colors.grey[300] : AppColors.textSub;
+
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1 / 1.4142,
+        child: Container(
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: bgColor,
+            border: Border.all(color: barColor),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SpokesSpinner(size: 38, color: AppColors.primary),
+              const SizedBox(height: 14),
+              Text(
+                _statusMessage,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: textColor, height: 1.4),
+              ),
+              const SizedBox(height: 20),
+              FractionallySizedBox(
+                widthFactor: 0.72,
+                child: Container(height: 8, color: barColor),
+              ),
+              const SizedBox(height: 10),
+              FractionallySizedBox(
+                widthFactor: 0.56,
+                child: Container(height: 8, color: barColor),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hiển thị ảnh trang ở chế độ Phóng to (Zoom) dùng chung cache/Signed URL/retry 503 từ [MaterialPdfPageImageSource].
+class _ZoomPdfPageImage extends StatefulWidget {
+  const _ZoomPdfPageImage({
+    super.key,
+    required this.source,
+    required this.pageNum,
+    required this.retryVersion,
+    required this.isDarkMode,
+    required this.busyRetrySeconds,
+    required this.errorBuilder,
+  });
+
+  final MaterialPdfPageImageSource source;
+  final int pageNum;
+  final int retryVersion;
+  final bool isDarkMode;
+  final int? busyRetrySeconds;
+  final Widget Function(Object error, VoidCallback retry) errorBuilder;
+
+  @override
+  State<_ZoomPdfPageImage> createState() => _ZoomPdfPageImageState();
+}
+
+class _ZoomPdfPageImageState extends State<_ZoomPdfPageImage> {
+  late Future<Uint8List> _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytesFuture = widget.source.loadPageBytes(widget.pageNum, fallbackDpi: 115);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomPdfPageImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageNum != widget.pageNum ||
+        oldWidget.retryVersion != widget.retryVersion ||
+        oldWidget.source != widget.source) {
+      _reload();
+    }
+  }
+
+  void _reload() {
+    _bytesFuture = widget.source.loadPageBytes(widget.pageNum, fallbackDpi: 115);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _bytesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return ReaderPageLoadingSkeleton(
+            pageNum: widget.pageNum,
+            isDarkMode: widget.isDarkMode,
+            busyRetrySeconds: widget.busyRetrySeconds,
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          final err = snapshot.error ??
+              const BookPageLoadException(
+                kind: BookPageLoadFailureKind.unknown,
+                userMessage: 'Không thể tải trang sách lúc này. Vui lòng thử lại.',
+                logMessage: 'zoom-empty-bytes',
+              );
+          return widget.errorBuilder(err, () {
+            setState(_reload);
+          });
+        }
+        return Image.memory(
+          snapshot.data!,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+        );
+      },
+    );
   }
 }

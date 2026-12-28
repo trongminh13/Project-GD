@@ -12,22 +12,15 @@ import {
 } from '../src/scene/hand-poses';
 
 describe('hand-poses helpers', () => {
-  it('places bottle grip contact snugly against the palm symmetrically', () => {
+  it('centers bottle grip contact for the organic lab hand socket symmetrically', () => {
     const left = getBottleGripLocal('left');
     const right = getBottleGripLocal('right');
-    expect(left.x).toBeCloseTo(-0.018, 5);
-    expect(right.x).toBeCloseTo(0.018, 5);
-    expect(left.y).toBeCloseTo(right.y, 5);
+    expect(left.x).toBeCloseTo(0, 5);
+    expect(right.x).toBeCloseTo(0, 5);
+    expect(left.y).toBeCloseTo(0.056, 5);
+    expect(right.y).toBeCloseTo(0.056, 5);
     expect(left.z).toBeCloseTo(0, 5);
     expect(right.z).toBeCloseTo(0, 5);
-
-    // Palm inner surface is +0.013m, gripSocket is +0.038m, bottle bottom radius is 0.036m
-    const gripSocketZ = 0.038;
-    const palmInnerZ = 0.013;
-    const bottleRadius = 0.036;
-    const palmGapMm = (gripSocketZ + right.x - bottleRadius - palmInnerZ) * 1000;
-    expect(palmGapMm).toBeGreaterThanOrEqual(0);
-    expect(palmGapMm).toBeLessThanOrEqual(9);
   });
 
   it('produces normalized side-grasp quaternions with inward-facing palm (+Z)', () => {

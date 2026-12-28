@@ -3,6 +3,7 @@ package com.school.backend.service;
 import com.school.backend.util.MaterialPathUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,5 +62,22 @@ class LocalMaterialBlobStoreTest {
         Optional<byte[]> loaded = store.loadRenderedPage(TEST_FILE_ID, "high_school", 1);
         assertTrue(loaded.isPresent());
         assertArrayEquals(legacyBytes, loaded.orElseThrow());
+    }
+
+    @Test
+    void saveRawPdfFromFileAndDownloadRawPdfToFile_streamsViaFilesCopy(@TempDir Path tempDir) throws Exception {
+        byte[] pdfBytes = "%PDF-1.4\nstream-local-test".getBytes();
+        Path source = tempDir.resolve("src.pdf");
+        Files.write(source, pdfBytes);
+
+        store.saveRawPdfFromFile(TEST_FILE_ID, "secondary", "toan_6.pdf", source);
+
+        Path target = tempDir.resolve("dst.pdf");
+        assertTrue(store.downloadRawPdfToFile(TEST_FILE_ID, "secondary", "toan_6.pdf", target));
+        assertArrayEquals(pdfBytes, Files.readAllBytes(target));
+
+        Path missingTarget = tempDir.resolve("missing.pdf");
+        assertFalse(store.downloadRawPdfToFile(TEST_FILE_ID, "high_school", "khong_ton_tai.pdf", missingTarget));
+        assertTrue(Files.notExists(missingTarget));
     }
 }

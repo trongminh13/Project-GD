@@ -89,7 +89,7 @@ export const ORIGINAL_SAMPLES: readonly ChemicalSample[] = [
     id: 'base',
     name: 'Dung dịch bazơ mô phỏng',
     shortName: 'Bazơ',
-    formula: 'NaOH (mô phỏng)',
+    formula: 'NaOH · mô phỏng',
     category: 'Bazơ',
     ph: 12.5,
     litmus: 'xanh',

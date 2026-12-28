@@ -62,6 +62,15 @@ const accountLockedPresentation = ErrorPresentation(
   display: ErrorDisplay.dialog,
 );
 
+/// Server bận render (503): cảnh báo, trình bày inline, nút thử lại tại chỗ.
+const serverBusyPresentation = ErrorPresentation(
+  tone: StatusTone.warning,
+  title: 'Trang sách đang được xử lý',
+  message: 'Hệ thống đang bận tách ảnh trang này, vui lòng thử lại sau vài giây.',
+  actionLabel: 'Thử lại',
+  display: ErrorDisplay.inline,
+);
+
 /// Trích mã HTTP từ các ngoại lệ đã biết. Trả `null` cho lỗi không phân loại.
 int? errorStatusCode(Object? error) {
   if (error is ApiException) return error.statusCode;
@@ -76,6 +85,7 @@ ErrorPresentation? mapHttpErrorPresentation(int? statusCode) =>
       403 => forbiddenPresentation,
       404 => notFoundPresentation,
       423 => accountLockedPresentation,
+      503 => serverBusyPresentation,
       _ => null,
     };
 

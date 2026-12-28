@@ -1,3 +1,120 @@
+## [2026-12-28 11:08] Sửa vòng đời `_JumpToPageDialog`, `_lastFlushedPage` và bổ sung 3 test UX trình đọc
+- Phạm vi: `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_reader_ux_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter CLI (`BypassSandbox`), biến proxy môi trường `HTTP_PROXY`/`HTTPS_PROXY` chặn WebSocket loopback `127.0.0.1`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub` (5 file nguồn & test reader, lần 1) — Không đạt — `1` cảnh báo `unused_element_parameter`: `deleteNoteResult` trong `_FakeTextbookService`.
+  - `flutter analyze --no-pub` (5 file, lần 2, sau khi xóa tham số thừa) — Đạt — `No issues found! (ran in 8.4s)`.
+  - `git diff --check` — Đạt (exit code `0`).
+- Yêu cầu → test:
+  - Tách `_JumpToPageDialog` tự quản & `dispose()` `TextEditingController` trong `State.dispose()` → `student_book_reader_ux_test.dart` (`Hủy` + `Đi tới` + `pumpAndSettle` + `expect(tester.takeException(), isNull)`).
+  - Bỏ gọi trùng `_flushReadingProgress()` ở nút back `AppBar` (chỉ để `PopScope`), thêm `_lastFlushedPage` (reset khi `!ok`) → `student_book_reader_ux_test.dart` (test debounce `1.5s` + flush 1 lần khi bấm back).
+  - Bổ sung test `_ZoomPdfPageImage` (dùng chung `pageSource`, `503` → `"Trang sách đang được xử lý"`, thử lại `200`), test rollback bookmark khi API lỗi (`!_demoMode`), thêm 3 dependency injection tùy chọn (`textbookService`, `pageSource`, `tokenProvider`) giữ tương thích ngược 100% → `flutter analyze` 0 issue.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: runtime `flutter test` cho 5 file test reader/source (chưa chạy được do proxy môi trường chặn WebSocket `127.0.0.1` — `403`); kiểm tra trực quan Web/Mobile sau sửa.
+- Kết luận: Đạt static analysis (`No issues found!`) và `git diff --check`; còn cần chạy `flutter test` trên máy local không qua proxy chặn `127.0.0.1` để đóng gate runtime.
+
+
+## [2026-12-28 10:59] Hoàn thiện UX Trình đọc sách điện tử (`StudentBookReaderScreen`)
+- Phạm vi: `frontend/lib/core/widgets/app_error_presentation.dart`, `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/core/services/textbook_service.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_reader_ux_test.dart` (mới), `QA.md`.
+- Môi trường: Linux local, Flutter CLI (`BypassSandbox`), biến proxy môi trường `HTTP_PROXY`/`HTTPS_PROXY` chặn WebSocket loopback `127.0.0.1`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub` (9 file nguồn & test liên quan, lần 1) — Không đạt — `1 issue`: `_logZoomPageError` chưa được gọi sau khi bỏ `Image.network`.
+  - `flutter analyze --no-pub` (9 file, lần 2, sau khi gọi lại `_logZoomPageError(pageNum, error)` trong `_ZoomPdfPageImage`) — Đạt — `No issues found! (ran in 7.3s)`.
+  - `git diff --check` — Đạt (exit code `0`).
+  - `flutter test` — Chưa kiểm chứng trong môi trường này — do cùng lỗi môi trường đã ghi nhận ở lượt `10:53` (`WebSocketException ... 403` trên `127.0.0.1` vì `HTTP_PROXY`/`HTTPS_PROXY` không có `NO_PROXY` loopback).
+- Yêu cầu → test:
+  - `503` dùng `serverBusyPresentation` (`StatusTone.warning`, nút `"Thử lại"` tại chỗ) → `student_book_reader_ux_test.dart` (chưa chạy runtime do proxy).
+  - `Slider` preview ở `onChanged`, chỉ nhảy trang ở `onChangeEnd` → `student_book_reader_ux_test.dart` (chưa chạy runtime do proxy).
+  - `ReaderPageLoadingSkeleton` đổi copy sau `3s` và hiện đếm giây retry `503` qua `onBusyRetry`/`onBusyCleared` → `student_book_reader_ux_test.dart` (chưa chạy runtime do proxy).
+  - Zoom mode dùng chung `_pageSource.loadPageBytes(...)`, Dark Mode cho Mục lục, nhảy số trang nhanh, rollback bookmark khi `!_demoMode`, auto-save tiến độ thật (debounce `1.5s` + `PopScope`, `updateReadingProgress` trả `Future<bool>`) → `flutter analyze` 0 issue; giữ nguyên `"Chưa có dữ liệu"` để không phá `student_book_reader_a1_test.dart:106`.
+- Lỗi hoặc cảnh báo mới: Không.
+- Chưa kiểm chứng: chạy `flutter test` cho 5 file test reader/source (do proxy môi trường chặn loopback `127.0.0.1`); chưa kiểm tra giao diện trực quan Web/Mobile sau sửa (Dark Mode mục lục, hộp thoại nhảy trang, kéo slider thực tế, chuyển 3D ↔ Zoom).
+- Kết luận: Chưa đạt kiểm chứng runtime đầy đủ (đã đạt `flutter analyze` 0 lỗi trên 9 file và `git diff --check` sạch; cần chạy `flutter test` trên máy local trước khi merge/deploy).
+
+
+## [2026-12-28 10:53] Vá luồng PDF QA Senior — nhả semaphore trước lưu GCS, singleflight/version `RawPdfTempCache`, CORS & retry `503`
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/RawPdfTempCache.java`, `MaterialPageService.java`, `MaterialService.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialPageController.java`, `backend/school-backend/src/main/java/com/school/backend/security/WebSecurityConfig.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialPageServiceMemoryTest.java`, `LocalMaterialBlobStoreTest.java`, `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/test/core/page_flip/material_pdf_page_image_source_test.dart`, `QA.md`.
+- Môi trường: Linux local, OpenJDK Temurin `21.0.13+9` (`javac --release 17`), Maven Wrapper `./mvnw`, Flutter CLI (`BypassSandbox`), môi trường shell có biến proxy `HTTP_PROXY`/`HTTPS_PROXY`.
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=PdfPreRenderJobTest,MaterialPageServiceMemoryTest,GcsMaterialBlobStoreTest,LocalMaterialBlobStoreTest,MaterialServiceDirectUploadTest,MaterialUploadAndDeleteSecurityTest,MaterialBlobCleanupListenerTest,EducationLevelTest` (lần 1) — Không đạt — `58/59` PASS; 1 lỗi thứ tự đóng `Lease` trong test mới `MaterialPageServiceMemoryTest.rawPdfTempCache_concurrentLeasesDeferEvictionUntilRelease:354` (khối `try` đóng `l3` trước `l1.close()` nên `evictIfNeeded()` đã đẩy `l3` ra ngay).
+  - `./mvnw test -Dtest=MaterialPageServiceMemoryTest` (lần 2, sau khi sửa test đóng `l1` trước `l3`) — Đạt — `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`, `17.863 s`). Tổng hợp 8 test class Backend: `59/59` PASS.
+  - `flutter analyze --no-pub lib/core/page_flip/material_pdf_page_image_source.dart test/core/page_flip/material_pdf_page_image_source_test.dart` — Đạt — `No issues found! (ran in 6.8s)`.
+  - `flutter test test/core/page_flip/material_pdf_page_image_source_test.dart` — Chưa kiểm chứng đầy đủ do môi trường — `WebSocketException: Connection to 'http://127.0.0.1:45129#' was not upgraded to websocket, HTTP status code: 403` (biến môi trường `HTTP_PROXY`/`HTTPS_PROXY` không có `NO_PROXY` loopback).
+  - `git diff --check` — Đạt (exit code `0`).
+- Yêu cầu → test:
+  - Nhả `pdfRenderSemaphore` trước khi gọi `saveRenderedPage`, bỏ `renderedPageExists` thừa, `version` trong key `RawPdfTempCache`, `pageCount` stream đĩa, singleflight `RawPdfTempCache`, evict ngay khi `release()`, file cache mất tự tải lại, CORS expose `Retry-After`, `ETag` dùng `clampedDpi` → `MaterialPageServiceMemoryTest` (`12/12` PASS).
+  - `LocalMaterialBlobStore` stream qua `saveRawPdfFromFile`/`downloadRawPdfToFile` → `LocalMaterialBlobStoreTest` PASS.
+  - Validate quyền trước `file.transferTo(tmpFile)` trong `uploadMaterialPdf` → `MaterialUploadAndDeleteSecurityTest` (`10/10` PASS).
+  - Flutter `streamFallbackTimeout = 20s` + auto-retry riêng `503 Retry-After` (clamp `1..5s`, mặc định `3s`) → `flutter analyze` PASS; `flutter test` chưa chạy được do proxy `403` trên `127.0.0.1`.
+- Lỗi hoặc cảnh báo mới: Không có cảnh báo mới ngoài `@Builder` cũ (`Notification.java`), deprecation (`WebSecurityConfig.java`), `-Xlint:unchecked` (`MaterialPageServiceMemoryTest.java`).
+- Chưa kiểm chứng: `flutter test test/core/page_flip/material_pdf_page_image_source_test.dart` (bị chặn proxy `403` trên WebSocket `127.0.0.1`); 5 test `@SpringBootTest` (`MaterialPageStreamingTest`, `WebNetworkEtagTest` cần PostgreSQL local); Zoom mode `student_book_reader_screen.dart` và 3 mục P2 phụ đã tách ra ngoài đợt này theo kế hoạch.
+- Kết luận: Đạt phía Backend (`59/59` PASS) và `flutter analyze` (0 lỗi); cần chạy lại `flutter test` trên máy không bị proxy chặn loopback trước khi merge/deploy.
+
+
+## [2026-12-28 10:46] Backend PDF OOM fix — stream đĩa, cache `/tmp` LRU, `Semaphore(1)` + `503 Retry-After`, font Dockerfile
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/service/PdfRenderBusyException.java` (mới), `RawPdfTempCache.java` (mới), `MaterialBlobStore.java`, `GcsMaterialBlobStore.java`, `LocalMaterialBlobStore.java`, `MaterialPageService.java`, `PdfPreRenderJob.java`, `MaterialService.java`, `backend/school-backend/src/main/java/com/school/backend/config/AsyncConfig.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialPageController.java`, `backend/school-backend/Dockerfile`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`, `MaterialUploadAndDeleteSecurityTest.java`, `GcsMaterialBlobStoreTest.java`, `MaterialPageServiceMemoryTest.java` (mới), `QA.md`.
+- Môi trường: Linux local, OpenJDK Temurin `21.0.13+9` (`javac` `--release 17`), Maven Wrapper `./mvnw`, PDFBox `3.0.3`, GCS `2.45.0`.
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=PdfPreRenderJobTest,MaterialPageServiceMemoryTest,GcsMaterialBlobStoreTest,LocalMaterialBlobStoreTest,MaterialServiceDirectUploadTest,MaterialUploadAndDeleteSecurityTest` (lần 1) — Không đạt — biên dịch `225` file main Đạt; `MaterialPageServiceMemoryTest.java:136` thiếu `throws Exception` (`IOException`).
+  - Cùng lệnh trên (lần 2, sau khi thêm `throws Exception`) — Không đạt — `38/39` PASS; lỗi `MaterialPageServiceMemoryTest.renderPage_clampsDpiTo115ByDefault:111 expected: <978> but was: <977>` (PDFBox ép kiểu `(int)(612 * 115 / 72) = 977`, không dùng `Math.round`).
+  - `./mvnw test -Dtest=MaterialPageServiceMemoryTest` (lần 3, sau khi sửa công thức kỳ vọng sang `(int)`) — Đạt — `Tests run: 6, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`, `20.610 s`). Tổng hợp 6 test class liên quan: `39/39` PASS (`MaterialServiceDirectUploadTest` 5/5, `GcsMaterialBlobStoreTest` 11/11, `LocalMaterialBlobStoreTest` 2/2, `MaterialPageServiceMemoryTest` 6/6, `MaterialUploadAndDeleteSecurityTest` 10/10, `PdfPreRenderJobTest` 5/5).
+  - Benchmark `PdfBench` (`-Xmx256m -Xms128m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC`, `IOUtils.createTempFileOnlyStreamCache()`, `setSubsamplingAllowed(true)`, `ImageType.RGB`, `img.flush()`, `dpi=115`, exit code `0` cả 3 lượt):
+    - `sgk_ngu_van_6_tap_1.pdf` (`110.54 MiB` / `115.9 MB`, `138` trang, không reserve): `OPEN_MS=458`, `HEAP_AFTER_OPEN=9.96MB`, trang 1/2/10/50 (`1747–1777×2453–2454` px, `143.2–541.7 KB` JPEG, `288–898 ms`), `HEAP_USED=29.80–98.53MB`, `SUM_POOL_PEAK_HEAP=134.95MB`, `SUM_POOL_PEAK_NONHEAP=10.86MB`.
+    - `sgk_toan_6_tap_1.pdf` (`75.12 MiB`, `126` trang, không reserve): `OPEN_MS=318`, `HEAP_AFTER_OPEN=9.96MB`, trang 1/2/10 (`1745–1747×2453` px, `133.1–385.0 KB` JPEG, `206–687 ms`), `HEAP_USED=29.86–99.17MB`, `SUM_POOL_PEAK_HEAP=119.34MB`, `SUM_POOL_PEAK_NONHEAP=10.80MB`.
+    - `sgk_ngu_van_6_tap_1.pdf` (`-Dbench.reserveMb=110` giả lập nền Spring Boot + Caffeine `16MB`, 8 trang `1,2,10,30,50,80,110,138`): `OPEN_MS=286`, `HEAP_AFTER_OPEN=118.25MB`, `HEAP_USED=159.48–230.83MB / 247.50MB`, `HEAP_COMMITTED=247.50MB`, `SUM_POOL_PEAK_HEAP=247.50MB`, `406–1009 ms/trang`, exit code `0`.
+  - `git diff --check && ls -la /tmp/astra-*` — Đạt — exit code `0`, `NO_ASTRA_TMP_LEFT`.
+- Yêu cầu → test:
+  - `prerender-on-startup` mặc định `false`, `downloadRawPdfToFile` & xóa file tạm ở `finally` → `PdfPreRenderJobTest` (`5/5` PASS).
+  - `uploadMaterialPdf` stream qua file tạm & xóa file tạm ở `finally` → `MaterialUploadAndDeleteSecurityTest` (`10/10` PASS).
+  - `GcsMaterialBlobStore` stream qua `downloadTo(Path)` và `storage.createFrom(BlobInfo, Path)` → `GcsMaterialBlobStoreTest` (`11/11` PASS).
+  - `renderPage` dùng `downloadRawPdfToFile`, clamp `dpi=115`, `Semaphore(1)` timeout → `PdfRenderBusyException` / HTTP `503` + `Retry-After`, double-check L2 sau acquire, `RawPdfTempCache` LRU `maxFiles=2`, `pageCache` `≤ 16MB` → `MaterialPageServiceMemoryTest` (`6/6` PASS).
+  - Render thật PDF nặng nhất ở `-Xmx256m` → `PdfBench` exit code `0` (không OOM).
+- Lỗi hoặc cảnh báo mới: Cảnh báo cũ `@Builder` tại `Notification.java`, deprecation tại `WebSecurityConfig.java`, cảnh báo `-Xlint:unchecked` trong `MaterialPageServiceMemoryTest.java` (chưa xác định dòng cụ thể, không ảnh hưởng kết quả test). **Lưu ý bộ nhớ thực tế:** `-Xmx256m` + `-XX:MaxMetaspaceSize=160m` = `416m` trước thread stacks + native memory (~`512MB` trần Render), và với trang lớn `1777×2454` px ở `dpi=115` + nền `110MB`, heap chạm `230.83 / 247.50MB`.
+- Chưa kiểm chứng: chưa chạy `MaterialOptimizationTest` (cần PostgreSQL local + `@SpringBootTest`); chưa build Docker image thực tế (`fontconfig` + `fonts-dejavu-core`); chưa đo RSS/memory thực tế trên container Render 512MB sau deploy.
+- Kết luận: Đạt (unit test `39/39` PASS + benchmark `-Xmx256m` exit `0`; còn cần theo dõi RSS thực tế trên Render sau deploy và kiểm tra `fontconfig` lúc Docker build).
+
+
+## [2026-12-28 10:05] Game Hóa học 3D — Khắc phục lỗi QA senior đợt tay SDF (Đợt 1 & Đợt 2)
+- Phạm vi: `game/shared/three-kit/player/lab-hand.ts`, `game/shared/three-kit/player/arm.ts`, `game/shared/three-kit/index.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/src/core/mission-reset.ts`, `game/game-chemistry/src/core/chemistry-data.ts`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/ui/hud.css`, `game/game-chemistry/tests/lab-hands.test.ts`, `game/game-chemistry/tests/state-machine.test.ts`, `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle `chemistry-lab` cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261228-sdf-fixes/`. Giữ nguyên `frontend/assets/games/tech-lab/index.html` và `frontend/web/games/tech-lab.html` (`3c8c4178...`).
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.2` (`game-tech`) / `8.4.6` (`game-chemistry`), Vitest `5.1.2`, trình duyệt nhúng (`browser` subagent).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `13/13` file test, `40/40` tests PASS (`2.66s`); `dist/index.html  1,026.46 kB │ gzip: 267.21 kB` (`sha256: 839ea42b41fa03e170edeb0f8c276d00574974464ccaf446a71c64b05cbdd9ef`); `grep -c "lab-hand\|3897560\|uPore" dist/index.html` → `0` (tree-shaking sạch 100%).
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `23/23` file test, `91/91` tests PASS (`4.80s`); `dist/index.html  699.12 kB │ gzip: 183.16 kB` (`sha256: 9d5936f44c6fa821a15b6b01a9d118cf6a71bc7c78388a18615421ec75aba597`).
+  - `git diff --check` & `sha256sum` — Đạt (exit code `0`; cả 3 bản `chemistry-lab` khớp `9d5936f4...`).
+  - Benchmark dựng SDF sau tối ưu `nearest()` (Node 22 desktop, AABB mở rộng `[-0.95,-0.52,-2.14] → [0.72,0.48,1.72]`):
+    - `h = 0.036`: `7,391` đỉnh / `14,788` tam giác, `432.7 ms` (tay 1) + `21.1 ms` (tay 2) = `453.8 ms`.
+    - `h = 0.024`: `16,811` đỉnh / `33,628` tam giác, `774.4 ms` (tay 1) + `25.3 ms` (tay 2) = `799.7 ms`.
+    - Phần lớn thời gian còn lại nằm ở `polygonize()` (đánh giá `sdf()` trên lưới voxel), không còn ở `nearest()`.
+  - Visual QA `game-tech` (`http://localhost:4177/`, `844×390`, `final_step_6.png`) — Đạt — `0` lỗi console, `0` request lỗi; tay `classic`, cô giáo và cầm `Pin AA 1` bình thường.
+  - Visual QA `game-chemistry` (`http://localhost:4176/`) — Chưa kiểm chứng đầy đủ — subagent browser chạy quá 20 phút ở bước script nên đã chủ động dừng (`kill`) và hủy server tạm theo yêu cầu người dùng; chưa có ảnh chụp sau sửa.
+- Yêu cầu → test:
+  - Mọi khớp/đầu ngón tay và đuôi cẳng tay `PALM_C` nằm gọn trong `LAB_HAND_BOUNDS` ở cả `h = 0.024` và `0.036` → `tests/lab-hands.test.ts` (6/6 PASS).
+  - `includeSleeve: false` + `Arm.dispose()` + `handFactory` tree-shaking sạch cho `game-tech` → `tests/lab-hands.test.ts` + `grep = 0` trên `game-tech/dist/index.html` Đạt.
+  - Đổi `'NaOH (mô phỏng)'` → `'NaOH · mô phỏng'` → `tests/state-machine.test.ts` (8/8 PASS).
+  - Dời `tools.ts` về `z = -0.01`, xoay đầu dò `pH` chúc xuống cốc, toast dưới `mission-pill`/tránh hộp đáp án, tránh `returnToRest` trùng ở `mission-reset.ts` → `typecheck`/`test`/`build` Đạt (cần kiểm chứng trực quan trên trình duyệt).
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ. Thời gian dựng `polygonize()` ở `h = 0.024` vẫn ~`774 ms` trên desktop do số voxel tăng sau khi nới AABB.
+- Chưa kiểm chứng: chưa chụp kiểm chứng trực quan `game-chemistry` sau sửa (đầu ngón tay, tay áo `foreBone`, cầm/nhúng `pH`/`conductivity`, toast, `667×375` sau `Làm lại`, `1024×768`, NV3 rót tay trái); chưa đo FPS/startup trên điện thoại iOS/Android WebView thật.
+- Kết luận: Chưa đạt kiểm chứng hình ảnh đầy đủ (đã đạt unit test, typecheck, build, tree-shaking `game-tech` và smoke QA `game-tech`; còn chờ kiểm chứng trực quan `game-chemistry`).
+
+
+## [2026-12-28 09:12] Game Hóa học 3D — Tích hợp bàn tay SDF + Surface Nets găng xanh (`handVariant: 'organic'`)
+- Phạm vi: `game/shared/three-kit/player/lab-hand.ts` (mới), `game/shared/three-kit/player/hand.ts`, `game/shared/three-kit/player/arm.ts`, `game/shared/three-kit/player/first-person-rig.ts`, `game/shared/three-kit/index.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/tests/hand-poses.test.ts`, `game/game-chemistry/tests/lab-hands.test.ts` (mới), `game/game-chemistry/dist/index.html`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`, `QA.md`. Sao lưu 2 bundle cũ tại `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup-20261228-sdf/`. Giữ nguyên `game-tech` ở `'classic'` (không copy bundle `game-tech` sang `frontend/`).
+- Môi trường: Linux local, Node 22, npm, Vite `8.4.6` (`game-chemistry`) / `8.4.2` (`game-tech`), Vitest `5.1.2`, trình duyệt nhúng (`browser` subagent, `http://localhost:4173/` & `http://localhost:4174/`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - `cd Project-GD/game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `13/13` file test, `40/40` tests PASS (`2.45s`); `dist/index.html  1,039.24 kB │ gzip: 272.16 kB` (sha256 `c5417e564566768bf2797a20dc78521f687fc6c7ab4db84c8f3a0442b88b1a5e`). Bundle `frontend/` giữ nguyên `3c8c4178...`.
+  - `cd Project-GD/game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `23/23` file test, `89/89` tests PASS (`9.47s`); `dist/index.html  696.45 kB │ gzip: 182.33 kB` (sha256 `6e4772fd2856214f58f569513cf9e5920748fc68c1b958ee8cf2f18acd078544`).
+  - `git diff --check` & `sha256sum` — Đạt (cả 3 bản `chemistry-lab` khớp `6e4772fd...`).
+  - Visual QA `game-chemistry` (`http://localhost:4173/`, `844×390`) — Đạt — `0` console error, `0` failed request; găng xanh nitrile `#3b78d8` + áo blouse hiển thị tốt ở idle, cầm chai đúng tỉ lệ 1:1 (4 ngón ôm thân, ngón cái đỡ vai), nhón giấy quỳ 2 tay chuẩn và chuyển màu hồng `1/3`.
+  - Visual QA `game-tech` (`http://localhost:4174/`, `844×390`) — Đạt — `0` console error, `0` failed request; bàn tay `classic` và cô giáo không đổi, cầm `Pin AA 1` bình thường.
+- Yêu cầu → test:
+  - Phép biến đổi `LAB_TO_THREEKIT_QUAT` (`det = +1`), `mirrorsViaScale = false`, `root.scale = (1,1,1)`, `gripSocket` tại `(0, 0.078, 0.049)`, `pinchSocket` đối xứng, `dispose()` → `tests/lab-hands.test.ts` (4/4 PASS).
+  - Căn giữa điểm cầm chai cho tay SDF (`(0, 0.056, 0)`) → `tests/hand-poses.test.ts` (6/6 PASS).
+  - Mặc định găng xanh `gloves: true`, bước lưới thích ứng (`0.024` desktop / `0.036` `pointer: coarse`), gọi `rig.dispose()` khi `onUnload` → Visual QA `game-chemistry` + `typecheck`/`build` Đạt.
+- Lỗi hoặc cảnh báo mới: `[THREE_CJS_DEPRECATED]` là cảnh báo cũ. Ghi nhận 4 điểm hoàn thiện nhỏ (không chặn): (1) da cẳng tay trần còn hơi nhiễu hạt do `vnoise`/`n3` tần số cao; (2) tư thế nghỉ ở `844×390` đầu ngón hơi chạm mép đĩa quỳ và đế dẫn điện; (3) khi nâng tay phải có đoạn `upperMesh` trắng ló nhẹ góc dưới phải; (4) thanh `Quan sát`/`Ngửi` đè một phần `Đầu đo pH` ở `844×390`.
+- Chưa kiểm chứng: chưa thử `h = 0.036` và đo thời gian khởi tạo/FPS trên thiết bị cảm ứng iOS/Android WebView thật; chưa thử NV3 rót dung dịch trực tiếp bằng tay SDF trên trình duyệt.
+- Kết luận: Đạt
+
+
 ## [2026-12-25 16:48] Sửa điều hướng `splash_screen.dart` & cập nhật `README.md`
 - Phạm vi: `frontend/lib/features/auth/screens/splash_screen.dart`, `README.md`, `QA.md`.
 - Môi trường: Linux local, Flutter CLI (`BypassSandbox`), Git read-only check.

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -42,6 +43,31 @@ public class LocalMaterialBlobStore implements MaterialBlobStore {
         Files.createDirectories(baseDir);
         Path target = MaterialPathUtils.resolveSafeMaterialPath(safeFileName);
         Files.write(target, pdfBytes);
+    }
+
+    @Override
+    public void saveRawPdfFromFile(Long fileId, String educationLevel, String safeFileName, Path sourceFile) throws IOException {
+        String normalizedLevel = EducationLevel.normalizeStorageFolder(educationLevel);
+        if (normalizedLevel != null && fileId != null) {
+            Path target = resolveLevelRawPdfPath(fileId, normalizedLevel);
+            Files.createDirectories(target.getParent());
+            Files.copy(sourceFile, target, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
+        Path baseDir = MaterialPathUtils.getMaterialsBaseDir();
+        Files.createDirectories(baseDir);
+        Path target = MaterialPathUtils.resolveSafeMaterialPath(safeFileName);
+        Files.copy(sourceFile, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    @Override
+    public boolean downloadRawPdfToFile(Long fileId, String educationLevel, String safeFileName, Path targetFile) throws IOException {
+        Path target = resolveExistingRawPdfPath(fileId, educationLevel, safeFileName);
+        if (target == null) {
+            return false;
+        }
+        Files.copy(target, targetFile, StandardCopyOption.REPLACE_EXISTING);
+        return true;
     }
 
     @Override

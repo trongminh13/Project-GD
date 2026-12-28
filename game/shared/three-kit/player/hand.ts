@@ -50,6 +50,7 @@ export class Hand {
   public readonly root = new THREE.Group();
   public readonly gripSocket = new THREE.Object3D();
   public readonly pinchSocket = new THREE.Object3D();
+  public readonly mirrorsViaScale = true;
 
   private thumbChain: FingerJointChain;
   private fingerChains: Record<'index' | 'middle' | 'ring' | 'pinky', FingerJointChain>;
@@ -205,6 +206,10 @@ export class Hand {
     if (raw >= 1) {
       this.transition = null;
     }
+  }
+
+  public dispose(): void {
+    // Geometry/materials on classic Hand are lightweight and managed by scene lifecycle.
   }
 
   private applyPose(pose: HandPoseData): void {

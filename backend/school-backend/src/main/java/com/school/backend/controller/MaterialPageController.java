@@ -3,9 +3,11 @@ package com.school.backend.controller;
 import com.school.backend.entity.MaterialFile;
 import com.school.backend.security.SchoolAccessPolicy;
 import com.school.backend.service.MaterialPageService;
+import com.school.backend.service.PdfRenderBusyException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -98,14 +100,22 @@ public class MaterialPageController {
 
         MaterialFile mf = accessPolicy.verifyCanDownloadMaterialFile(auth, fileId);
         validateSafeFileName(mf);
+        int effectiveDpi = pageService.resolveEffectiveDpi(dpi);
         byte[] jpg = pageService.renderPage(mf, page, dpi);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
                 .cacheControl(CacheControl.maxAge(Duration.ofMinutes(15)).cachePrivate())
                 .header("X-Content-Type-Options", "nosniff")
-                .eTag("\"" + mf.getId() + "-" + mf.getVersion() + "-" + page + "-" + dpi + "\"")
+                .eTag("\"" + mf.getId() + "-" + mf.getVersion() + "-" + page + "-" + effectiveDpi + "\"")
                 .body(jpg);
+    }
+
+    @ExceptionHandler(PdfRenderBusyException.class)
+    public ResponseEntity<Map<String, Object>> handleRenderBusy(PdfRenderBusyException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(Map.of("message", ex.getMessage()));
     }
 
     public record PageInfo(int totalPages) {}

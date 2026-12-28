@@ -48,7 +48,8 @@ class BookPageLoadException implements Exception {
 ///   để thumbnail và full dùng chung 1 lần tải byte, chỉ khác kích thước decode.
 /// - Ưu tiên batch V4 Signed URLs (cache RAM 55 phút, timeout 8s + 1 retry),
 ///   tải byte ảnh (timeout 15s + tối đa 2 retry backoff 1s/3s), fallback stream
-///   `/pages/{pageNum}` (1 lần, timeout 12s, bật/tắt qua `--dart-define=ALLOW_STREAM_FALLBACK`).
+///   `/pages/{pageNum}` (timeout 20s, tự retry tối đa 2 lần riêng cho HTTP 503 theo `Retry-After`,
+///   bật/tắt qua `--dart-define=ALLOW_STREAM_FALLBACK`).
 /// - Sách thật (`demoMode=false`): lỗi tải trang phải ném lỗi để UI hiển thị "Thử lại", KHÔNG fallback mock.
 class MaterialPdfPageImageSource implements PageImageSource {
   static const bool defaultAllowStreamFallback = bool.fromEnvironment(
@@ -61,7 +62,9 @@ class MaterialPdfPageImageSource implements PageImageSource {
 
   static const Duration signedUrlsTimeout = Duration(seconds: 8);
   static const Duration imageBytesTimeout = Duration(seconds: 15);
-  static const Duration streamFallbackTimeout = Duration(seconds: 12);
+  static const Duration streamFallbackTimeout = Duration(seconds: 20);
+  static const int maxStreamBusyRetries = 2;
+  static const int defaultRetryAfterSeconds = 3;
 
   static const List<Duration> signedUrlsBackoffs = <Duration>[
     Duration(seconds: 1),
@@ -82,6 +85,8 @@ class MaterialPdfPageImageSource implements PageImageSource {
   final http.Client? _customHttpClient;
   final DateTime Function() _clock;
   final Future<void> Function(Duration) _delay;
+  final void Function(int pageNum, int retryInSeconds)? onBusyRetry;
+  final void Function(int pageNum)? onBusyCleared;
 
   // Cache batch Signed URLs trong phiên đọc (TTL 55 phút) để tránh gọi lại khi lật tới lật lui.
   final Map<int, String> _signedUrlCache = {};
@@ -107,6 +112,8 @@ class MaterialPdfPageImageSource implements PageImageSource {
     http.Client? httpClient,
     DateTime Function()? clock,
     Future<void> Function(Duration)? delayFn,
+    this.onBusyRetry,
+    this.onBusyCleared,
   })  : _staticJwtToken = jwtToken,
         baseUrl = baseUrl ?? ApiConstants.baseUrl,
         demoMode = demoMode ?? ApiConstants.isDemoMode,
@@ -491,45 +498,70 @@ class MaterialPdfPageImageSource implements PageImageSource {
     );
   }
 
+  int _parseRetryAfterSeconds(Map<String, String> headers) {
+    final raw = headers.entries
+        .firstWhere(
+          (e) => e.key.toLowerCase() == 'retry-after',
+          orElse: () => const MapEntry('', ''),
+        )
+        .value
+        .trim();
+    final parsed = int.tryParse(raw);
+    if (parsed == null) return defaultRetryAfterSeconds;
+    return parsed.clamp(1, 5);
+  }
+
   Future<Uint8List?> _fetchBytesFromBackend(int pageNum, int dpi) async {
     final url = '$baseUrl/materials/files/$fileId/pages/$pageNum?dpi=$dpi';
-    final startedAt = _clock();
-    final headers = await _authHeaders();
-    try {
-      final res = await _httpGet(
-        Uri.parse(url),
-        headers: headers,
-      ).timeout(streamFallbackTimeout);
+    for (var attempt = 0; attempt <= maxStreamBusyRetries; attempt++) {
+      final startedAt = _clock();
+      final headers = await _authHeaders();
+      try {
+        final res = await _httpGet(
+          Uri.parse(url),
+          headers: headers,
+        ).timeout(streamFallbackTimeout);
 
-      _logPageEvent(
-        pageNum: pageNum,
-        path: 'stream-fallback',
-        status: res.statusCode,
-        elapsedMs: _elapsedMsSince(startedAt),
-      );
+        _logPageEvent(
+          pageNum: pageNum,
+          path: 'stream-fallback',
+          status: res.statusCode,
+          elapsedMs: _elapsedMsSince(startedAt),
+        );
 
-      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-        return res.bodyBytes;
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          onBusyCleared?.call(pageNum);
+          return res.bodyBytes;
+        }
+        if (res.statusCode == 503 && attempt < maxStreamBusyRetries) {
+          final waitSec = _parseRetryAfterSeconds(res.headers);
+          onBusyRetry?.call(pageNum, waitSec);
+          await _delay(Duration(seconds: waitSec));
+          continue;
+        }
+        onBusyCleared?.call(pageNum);
+        throw _httpStatusException(
+          statusCode: res.statusCode,
+          source: 'backend-page',
+          pageNum: pageNum,
+        );
+      } catch (e) {
+        if (e is BookPageLoadException) rethrow;
+        onBusyCleared?.call(pageNum);
+        _logPageEvent(
+          pageNum: pageNum,
+          path: 'stream-fallback',
+          status: e.runtimeType,
+          elapsedMs: _elapsedMsSince(startedAt),
+        );
+        throw _networkException(
+          error: e,
+          source: 'backend-page',
+          pageNum: pageNum,
+        );
       }
-      throw _httpStatusException(
-        statusCode: res.statusCode,
-        source: 'backend-page',
-        pageNum: pageNum,
-      );
-    } catch (e) {
-      if (e is BookPageLoadException) rethrow;
-      _logPageEvent(
-        pageNum: pageNum,
-        path: 'stream-fallback',
-        status: e.runtimeType,
-        elapsedMs: _elapsedMsSince(startedAt),
-      );
-      throw _networkException(
-        error: e,
-        source: 'backend-page',
-        pageNum: pageNum,
-      );
     }
+    return null;
   }
 
   /// Lấy byte ảnh nén của 1 trang (dùng chung cho PageFlipView ở 1a và Zoom Mode ở 1b).

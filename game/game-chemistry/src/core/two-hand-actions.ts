@@ -13,6 +13,7 @@ import type { ChemistryStateMachine } from './state-machine';
 import type { LabAnimator } from '../scene/animations';
 import type { ChemistryFxSystem } from '../scene/fx-particles';
 import type { InteractiveBottle, TargetBeaker } from '../scene/glassware';
+import { getSocketLocalPosition } from '../scene/grip-transform';
 import {
   computeWorldPourWristQuat,
   DEFAULT_POUR_TILT_RAD,
@@ -228,37 +229,74 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
     const ok = await pourSampleIntoBeakerIfNeeded(epoch);
     if (!ok || !deps.isEpochValid(epoch)) return;
 
+    const tool = deps.getHeldTool();
+    const isPh = toolId === 'ph';
+    // Tay trái giữ hộp đo pH ngay bên trái miệng cốc (x = -0.046) để đầu điện cực (+0.046 local)
+    // chúc thẳng xuống chính giữa cốc và ngập vào dung dịch (~7mm dưới mặt thoáng).
     const dipWorld = new THREE.Vector3(
-      beaker.group.position.x - 0.04,
-      beaker.group.position.y + 0.14,
-      beaker.group.position.z + 0.01
+      beaker.group.position.x + (isPh ? -0.046 : -0.02),
+      beaker.group.position.y + (isPh ? 0.135 : 0.138),
+      beaker.group.position.z + 0.018
     );
-    await rig.reachTo('left', dipWorld, 'power', { grabQuat: getSideGraspQuat('left') });
-    if (!deps.isEpochValid(epoch)) return;
+    const dipWristQuat = getSideGraspQuat('left');
+    const savedToolLocalPos = tool ? tool.group.position.clone() : null;
+    const savedToolLocalQuat = tool ? tool.group.quaternion.clone() : null;
+    const restoreToolPose = (): void => {
+      if (tool && savedToolLocalPos && savedToolLocalQuat) {
+        tool.group.position.copy(savedToolLocalPos);
+        tool.group.quaternion.copy(savedToolLocalQuat);
+      }
+    };
+    if (isPh && tool) {
+      // Tính quaternion & vị trí cục bộ trong gripSocket để trục +Y của pH chúc xuống (-Y thế giới)
+      const worldToolDown = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0));
+      const dipLocalQuat = dipWristQuat.clone().invert().multiply(worldToolDown);
+      tool.group.quaternion.copy(dipLocalQuat);
+      tool.group.position.copy(getSocketLocalPosition(tool.gripLocal, dipLocalQuat));
+    }
+    await rig.reachTo('left', dipWorld, 'power', { grabQuat: dipWristQuat });
+    if (!deps.isEpochValid(epoch)) {
+      restoreToolPose();
+      return;
+    }
 
-    if (toolId === 'ph') {
+    const rinsePos = new THREE.Vector3();
+    if (tool) {
+      tool.contactAnchor.getWorldPosition(rinsePos);
+    } else {
+      rinsePos.copy(dipWorld);
+    }
+
+    if (isPh) {
       sfx.playPhBeep();
       toolsRig.setPhResult(sample.ph);
       await tweens.to(0.55, () => {}, Easing.linear);
-      if (!deps.isEpochValid(epoch)) return;
+      if (!deps.isEpochValid(epoch)) {
+        restoreToolPose();
+        return;
+      }
       hud.notify(Gauge, TOOL_LABELS.ph, testRes.text);
     } else {
       const level = sm.getConductivityLevel();
       sfx.playConductivityBuzz(level);
       toolsRig.setConductivityLevel(level);
-      if (level === 'high') fx.triggerElectricSpark(dipWorld);
+      if (level === 'high') fx.triggerElectricSpark(rinsePos);
       await tweens.to(0.6, () => {}, Easing.linear);
       if (!deps.isEpochValid(epoch)) return;
       hud.notify(Zap, TOOL_LABELS.conductivity, testRes.text);
     }
 
-    // Rửa đầu dò tự động 300ms + giọt nước + chữ "Đã rửa đầu dò"
+    // Rửa đầu dò tự động 300ms + giọt nước ngay tại đầu dò + chữ "Đã rửa đầu dò"
     toolsRig.flashProbeRinse(toolId);
-    fx.triggerProbeRinse(dipWorld);
+    fx.triggerProbeRinse(rinsePos);
     await tweens.to(0.3, () => {}, Easing.linear);
-    if (!deps.isEpochValid(epoch)) return;
+    if (!deps.isEpochValid(epoch)) {
+      restoreToolPose();
+      return;
+    }
     hud.notify(Droplets, 'Vệ sinh dụng cụ', 'Đã rửa đầu dò');
 
+    restoreToolPose();
     await deps.releaseHeldTool(epoch);
     deps.syncHud();
   }

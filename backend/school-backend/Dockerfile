@@ -11,7 +11,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 
-RUN mkdir -p /app/uploads/materials
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/uploads/materials
 COPY --from=build /workspace/target/*.jar /app/app.jar
 
 ENV SERVER_PORT=8080
