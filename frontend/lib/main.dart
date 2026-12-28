@@ -4,13 +4,10 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
-<<<<<<< HEAD
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
-=======
 import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
 import 'package:ashadeep/core/intro/intro_gate.dart';
->>>>>>> main
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -21,9 +18,9 @@ void main() async {
   AppTypography.initialize();
   if (!kIsWeb) {
     try {
-    await Firebase.initializeApp();
-  } catch (e) {
-    debugPrint('Firebase initializeApp skipped/error: $e');
+      await Firebase.initializeApp();
+    } catch (e) {
+      debugPrint('Firebase initializeApp skipped/error: $e');
     }
   }
   if (kDebugMode) {
@@ -50,7 +47,9 @@ class _AdminAppState extends State<AdminApp> {
   @override
   void initState() {
     super.initState();
-    _bootstrapFuture = AppBootstrapService.resolveInitialScreen().then((screen) {
+    _bootstrapFuture = AppBootstrapService.resolveInitialScreen().then((
+      screen,
+    ) {
       if (mounted) {
         setState(() {
           _resolvedScreen = screen;
@@ -70,15 +69,9 @@ class _AdminAppState extends State<AdminApp> {
             title: 'Cổng Thông Tin Giáo Dục Đại Việt',
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
-<<<<<<< HEAD
-              return ResponsiveWebFrame.wrap(
-                context,
-                child ?? const SizedBox.shrink(),
-=======
               return WebChristmasSnowOverlay(
                 enabled: WebChristmasSnowOverlay.shouldEnableByDefault(),
                 child: child ?? const SizedBox.shrink(),
->>>>>>> main
               );
             },
             themeMode: themeManager.mode,
@@ -86,7 +79,9 @@ class _AdminAppState extends State<AdminApp> {
               brightness: Brightness.light,
               primaryColor: AppColors.lightPrimary,
               scaffoldBackgroundColor: const Color(0xFFECE2C9),
-              fontFamily: AppTypography.getBodyFontFamily(themeManager.educationLevel),
+              fontFamily: AppTypography.getBodyFontFamily(
+                themeManager.educationLevel,
+              ),
               textTheme: AppTypography.buildTextTheme(
                 themeManager.educationLevel,
                 isDark: false,
@@ -133,7 +128,10 @@ class _AdminAppState extends State<AdminApp> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.lightPrimary, width: 2),
+                  borderSide: const BorderSide(
+                    color: AppColors.lightPrimary,
+                    width: 2,
+                  ),
                 ),
               ),
               dividerTheme: const DividerThemeData(
@@ -153,7 +151,9 @@ class _AdminAppState extends State<AdminApp> {
               brightness: Brightness.dark,
               primaryColor: AppColors.darkPrimary,
               scaffoldBackgroundColor: AppColors.darkBackground,
-              fontFamily: AppTypography.getBodyFontFamily(themeManager.educationLevel),
+              fontFamily: AppTypography.getBodyFontFamily(
+                themeManager.educationLevel,
+              ),
               textTheme: AppTypography.buildTextTheme(
                 themeManager.educationLevel,
                 isDark: true,
@@ -200,7 +200,10 @@ class _AdminAppState extends State<AdminApp> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.darkPrimary, width: 2),
+                  borderSide: const BorderSide(
+                    color: AppColors.darkPrimary,
+                    width: 2,
+                  ),
                 ),
               ),
               dividerTheme: const DividerThemeData(
@@ -216,23 +219,19 @@ class _AdminAppState extends State<AdminApp> {
                 },
               ),
             ),
-<<<<<<< HEAD
-            home: _resolvedScreen ??
-                FutureBuilder<Widget>(
-=======
             home: IntroGate(
               ready: _bootstrapFuture,
               skipOnWeb: true,
               appName: 'Giáo Dục Đại Việt',
               tagline: 'Luôn đi cùng con đến trường',
-              semanticsLabel: 'Ứng dụng nhà trường. Chạm để bỏ qua phần giới thiệu',
+              semanticsLabel:
+                  'Ứng dụng nhà trường. Chạm để bỏ qua phần giới thiệu',
               skipHint: 'Chạm để bỏ qua',
               builder: (context) {
                 if (_resolvedScreen != null) {
                   return _resolvedScreen!;
                 }
                 return FutureBuilder<Widget>(
->>>>>>> main
                   future: _bootstrapFuture,
                   builder: (context, snapshot) {
                     if (snapshot.hasData) {
@@ -253,7 +252,9 @@ class _AdminAppState extends State<AdminApp> {
                       ),
                     );
                   },
-                ),
+                );
+              },
+            ),
           );
         },
       ),
