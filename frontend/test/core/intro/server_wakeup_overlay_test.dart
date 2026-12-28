@@ -1,6 +1,6 @@
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
 import 'package:ashadeep/core/intro/server_wakeup_overlay.dart';
-import 'package:ashadeep/core/widgets/app_shell/app_shell_backdrop.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +24,7 @@ void main() {
     });
 
     testWidgets(
-      'uses PortalPaperBackdrop + BookMascotPainter, shows hint, and invokes onCancel',
+      'uses SplashBackdrop + BookMascotPainter (royalBlue), shows hint, and invokes onCancel',
       (tester) async {
         bool cancelled = false;
         final copy = ServerWakeupOverlay.copyForElapsed(
@@ -48,7 +48,7 @@ void main() {
           ),
         );
 
-        expect(find.byType(PortalPaperBackdrop), findsOneWidget);
+        expect(find.byType(SplashBackdrop), findsOneWidget);
         final mascotPaint = tester.widgetList<CustomPaint>(
           find.byType(CustomPaint),
         );
@@ -56,6 +56,14 @@ void main() {
           mascotPaint.any((p) => p.painter is BookMascotPainter),
           isTrue,
         );
+        final painter = mascotPaint
+            .map((p) => p.painter)
+            .whereType<BookMascotPainter>()
+            .first;
+        expect(painter.palette, equals(IntroPalette.royalBlue));
+        expect(painter.palette.line, equals(const Color(0xFF5C72AA)));
+        expect(painter.palette.outlineColor, equals(const Color(0xFFF5F6F7)));
+        expect(painter.palette.outlineWidth, greaterThan(0));
         expect(find.text(copy.title), findsOneWidget);
         expect(find.text(copy.subtitle), findsOneWidget);
         expect(find.text('Đã chờ 12s'), findsOneWidget);

@@ -66,7 +66,7 @@ class _StudentChemistryGameScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xff0e1116),
+    backgroundColor: const Color(0xFFAFC8E8),
     appBar: widget.showAppBar
         ? AppBar(
             title: const Text(
@@ -74,8 +74,8 @@ class _StudentChemistryGameScreenState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            backgroundColor: const Color(0xff0e1116),
-            foregroundColor: Colors.white,
+            backgroundColor: const Color(0xFFAFC8E8),
+            foregroundColor: const Color(0xFF16223D),
           )
         : null,
     body: Stack(
@@ -86,24 +86,24 @@ class _StudentChemistryGameScreenState
           webViewKey: const Key('student_chemistry_3d_webview'),
           assetPath: 'assets/games/chemistry-lab/index.html',
           extraChannels: const ['GameResult'],
-          backgroundColor: const Color(0xff0e1116),
+          backgroundColor: const Color(0xFFAFC8E8),
           onEvent: _handleEvent,
           onLoadingChanged: _handleLoadingChanged,
           onLoadError: _handleLoadError,
         ),
         if (_isLoading)
           const ColoredBox(
-            color: Color(0xff0e1116),
+            color: Color(0xFFAFC8E8),
             child: Center(
               child: SpokesSpinner(
                 size: 32,
-                color: Color(0xff5eead4),
+                color: Color(0xFF2457C5),
               ),
             ),
           ),
         if (_loadError != null)
           ColoredBox(
-            color: const Color(0xff0e1116),
+            color: const Color(0xFFAFC8E8),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -113,19 +113,23 @@ class _StudentChemistryGameScreenState
                     const Icon(
                       Icons.cloud_off_outlined,
                       size: 42,
-                      color: Color(0xffffc968),
+                      color: Color(0xFFB42318),
                     ),
                     const SizedBox(height: 12),
                     Text(
                       _loadError!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: Color(0xFF16223D)),
                     ),
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
                       onPressed: _retry,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Thử tải lại'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF16223D),
+                        side: const BorderSide(color: Color(0xFF2457C5)),
+                      ),
                     ),
                   ],
                 ),
