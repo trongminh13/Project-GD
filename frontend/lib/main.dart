@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
-import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
 import 'package:ashadeep/core/intro/intro_gate.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -226,12 +226,12 @@ class _AdminAppState extends State<AdminApp> {
                     return const Scaffold(
                       body: Stack(
                         children: [
-                          Positioned.fill(child: PortalPaperBackdrop()),
+                          Positioned.fill(child: SplashBackdrop()),
                           Center(
                             child: SpokesSpinner(
                               size: 24,
                               strokeWidth: 2,
-                              color: AppColors.lightPrimary,
+                              color: Color(0xFF8AB4F8),
                             ),
                           ),
                         ],

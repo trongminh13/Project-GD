@@ -68,6 +68,35 @@ void main() {
     }
   });
 
+  testWidgets('vẽ được trên IntroPalette.royalBlue với viền sticker mà không ảnh hưởng bảng màu cũ', (tester) async {
+    expect(IntroPalette.standard.outlineColor, isNull);
+    expect(IntroPalette.standard.outlineWidth, 0.0);
+    expect(IntroPalette.dark.outlineColor, isNull);
+    expect(IntroPalette.dark.outlineWidth, 0.0);
+    expect(IntroPalette.royalBlue.outlineColor, const Color(0xFFF5F6F7));
+    expect(IntroPalette.royalBlue.outlineWidth, greaterThan(0));
+    expect(IntroPalette.royalBlue.line, const Color(0xFF5C72AA));
+
+    for (final t in <double>[0, 0.4, 0.55, 1]) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 390,
+            height: 844,
+            child: CustomPaint(
+              painter: BookMascotPainter(
+                progress: AlwaysStoppedAnimation<double>(t),
+                palette: IntroPalette.royalBlue,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   group('optional params cho status card', () {
     test('shouldRepaint phản ứng đúng 3 param mới', () {
       final progress = AlwaysStoppedAnimation<double>(0.55);

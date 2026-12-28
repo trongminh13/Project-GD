@@ -33,33 +33,39 @@
      * built: the project · redesign: polish · v2.0.0 */
     /* Hallmark · waive 80 · SVG mascot có role="img" và aria-label · giữ aria-label mascot trong bản redesign polish của dự án */
     :root {
-      --bg-color: #ECE2C9;
-      --backdrop-gradient: linear-gradient(180deg, #EBDDBA 0px, #EBDDBA 275px, #D8CFB2 277px, #D8CFB2 278px, #ECE2C9 281px, #ECE2C9 100%);
-      --primary-color: #2457C5;
-      --primary-dark: #1D479F;
-      --limb-color: #202124;
-      --pupil-color: #202124;
+      --bg-color: #0A0F22;
+      --backdrop-gradient: radial-gradient(circle at 50% 44%, #26376B 0%, #121A38 55%, #0A0F22 100%);
+      --primary-color: #4C8DFF;
+      --primary-dark: #2563EB;
+      --limb-color: #E8EAED;
+      --pupil-color: #0A0F22;
       --paper-color: #F5F6F7;
-      --line-color: #DADCE0;
-      --text-main: #202124;
-      --text-muted: #5F6368;
-      --slogan-color: #4A5568;
+      --line-color: #5C72AA;
+      --text-main: #F1F5F9;
+      --text-muted: #B8C7E6;
+      --slogan-color: #CBD5E1;
+      --outline-color: #F5F6F7;
+      --retry-bg: #8AB4F8;
+      --retry-ink: #0A0F22;
       --font-ui: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg-color: #16171D;
-        --backdrop-gradient: linear-gradient(180deg, #1B1C22 0px, #1B1C22 275px, #121318 277px, #121318 278px, #16171D 281px, #16171D 100%);
-        --primary-color: #8AB4F8;
-        --primary-dark: #669DF6;
+        --bg-color: #0A0F22;
+        --backdrop-gradient: radial-gradient(circle at 50% 44%, #26376B 0%, #121A38 55%, #0A0F22 100%);
+        --primary-color: #4C8DFF;
+        --primary-dark: #2563EB;
         --limb-color: #E8EAED;
-        --pupil-color: #202124;
-        --paper-color: #303134;
-        --line-color: #3C4043;
-        --text-main: #F1F3F4;
-        --text-muted: #9AA0A6;
-        --slogan-color: #BDC1C6;
+        --pupil-color: #0A0F22;
+        --paper-color: #F5F6F7;
+        --line-color: #5C72AA;
+        --text-main: #F1F5F9;
+        --text-muted: #B8C7E6;
+        --slogan-color: #CBD5E1;
+        --outline-color: #F5F6F7;
+        --retry-bg: #8AB4F8;
+        --retry-ink: #0A0F22;
       }
     }
 
@@ -118,18 +124,15 @@
       user-select: none;
       -webkit-user-select: none;
       width: 100%;
-      max-width: 480px;
       height: 100%;
-      max-height: 900px;
       position: relative;
       overflow: hidden;
       margin: 0 auto;
     }
 
-    /* Sân khấu đường chạy ngang: Cố định gọn gàng trong khung điện thoại */
+    /* Sân khấu đường chạy ngang: Trải rộng toàn màn hình */
     .mascot-track {
       width: 100%;
-      max-width: 480px;
       height: 175px;
       position: relative;
       overflow: hidden;
@@ -138,7 +141,7 @@
       justify-content: center;
     }
 
-    /* Đường mặt đất phẳng kéo dài theo bề ngang khung điện thoại */
+    /* Đường mặt đất phẳng kéo dài hết bề ngang màn hình */
     .track-ground-line {
       position: absolute;
       left: 0;
@@ -179,6 +182,10 @@
       width: 100%;
       height: 100%;
       overflow: visible;
+      filter: drop-shadow(2px 0 0 var(--outline-color))
+              drop-shadow(-2px 0 0 var(--outline-color))
+              drop-shadow(0 2px 0 var(--outline-color))
+              drop-shadow(0 -2px 0 var(--outline-color));
     }
 
     /* Mascot Animations Đồng Bộ Theo Timeline 4.5s */
@@ -235,21 +242,21 @@
 
       /* 24% - 49.5%: Sải bước tăng tốc và THOÁT HOÀN TOÀN 100% RA KHỎI MÉP PHẢI (nửa màn hình + nửa thân chú sách) */
       49.5% {
-        transform: translateX(calc(min(50vw, 240px) + 90px));
+        transform: translateX(calc(50vw + 90px));
         opacity: 1;
       }
 
       /* 49.6% - 53.5%: Đã khuất hoàn toàn 100% sau mép phải, ẩn ngầm và đổi vị trí sang ngoài mép trái */
       49.6%,
       53.5% {
-        transform: translateX(calc(-1 * min(50vw, 240px) - 90px));
+        transform: translateX(calc(-50vw - 90px));
         opacity: 0;
         animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); /* Curves.easeOutCubic chuẩn Pha 2 */
       }
 
       /* 54%: Xuất hiện sẵn sàng ở vị trí ngoài mép trái màn hình */
       54% {
-        transform: translateX(calc(-1 * min(50vw, 240px) - 90px));
+        transform: translateX(calc(-50vw - 90px));
         opacity: 1;
       }
 
@@ -1544,8 +1551,8 @@
       padding: 0 16px;
       border: none;
       border-radius: 12px;
-      background: var(--primary-color);
-      color: var(--paper-color);
+      background: var(--retry-bg);
+      color: var(--retry-ink);
       font-family: var(--font-ui);
       font-size: 14px;
       font-weight: 700;

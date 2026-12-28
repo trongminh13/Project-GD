@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/intro/post_login_splash.dart';
 import 'package:ashadeep/core/intro/post_login_splash_policy.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 
 /// Gate riêng cho splash sau đăng nhập mới.
 ///
@@ -45,17 +46,7 @@ class _PostLoginSplashGateState extends State<PostLoginSplashGate> {
     final speed = _speed;
     if (speed == null) {
       // Giữ nền đồng bộ với splash để tránh nháy nền trống khi resolve policy.
-      return const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.12),
-            radius: 1.0,
-            colors: [Color(0xFF26376B), Color(0xFF121A38), Color(0xFF0A0F22)],
-            stops: [0.0, 0.55, 1.0],
-          ),
-        ),
-        child: SizedBox.expand(),
-      );
+      return const SplashBackdrop();
     }
     return PostLoginSplash(
       next: widget.next,

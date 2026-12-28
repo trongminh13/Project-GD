@@ -1,5 +1,5 @@
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
-import 'package:ashadeep/core/widgets/app_shell/app_shell_backdrop.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Nội dung hiển thị trên màn chờ linh vật sách theo thời gian chờ máy chủ.
@@ -79,10 +79,7 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
   }
 
   IntroPalette _paletteOf(BuildContext context) =>
-      widget.palette ??
-      (Theme.of(context).brightness == Brightness.dark
-          ? IntroPalette.dark
-          : IntroPalette.standard);
+      widget.palette ?? IntroPalette.royalBlue;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +94,7 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const Positioned.fill(child: PortalPaperBackdrop()),
+            const Positioned.fill(child: SplashBackdrop()),
             SafeArea(
               child: Center(
                 child: Padding(
@@ -126,7 +123,7 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
                                         : _waveProgress,
                                     palette: palette,
                                     showWaveLines: true,
-                                    showGround: true,
+                                    showGround: false,
                                   ),
                                 ),
                               ),
@@ -186,8 +183,14 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
                           icon: const Icon(Icons.close_rounded, size: 18),
                           label: const Text('Hủy'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: palette.primary,
-                            side: BorderSide(color: palette.primary),
+                            foregroundColor: palette == IntroPalette.royalBlue
+                                ? const Color(0xFF8AB4F8)
+                                : palette.primary,
+                            side: BorderSide(
+                              color: palette == IntroPalette.royalBlue
+                                  ? const Color(0xFF8AB4F8)
+                                  : palette.primary,
+                            ),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
                               vertical: 12,

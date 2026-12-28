@@ -1,3 +1,58 @@
+## [2026-12-28 16:48] Tinh chỉnh tương phản nút `Hủy` (`#8AB4F8`), thứ tự vẽ viền sticker `BookMascotPainter` & thêm test `IntroPalette.royalBlue`
+- Phạm vi: `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/lib/core/intro/book_mascot_painter.dart`, `frontend/test/core/intro/book_mascot_painter_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK, local/test.
+- Lệnh đã chạy và kết quả:
+  - `cd frontend && flutter analyze --no-pub lib/core/intro/server_wakeup_overlay.dart lib/core/intro/book_mascot_painter.dart test/core/intro/book_mascot_painter_test.dart && flutter test test/core/intro/book_mascot_painter_test.dart test/core/intro/server_wakeup_overlay_test.dart && git -C .. diff --check -- <3 files>` — Đạt — `No issues found! (ran in 5.8s)`, **`+11: All tests passed!`**, `git diff --check` exit code 0.
+- Yêu cầu → test:
+  - Nút `Hủy` ở `ServerWakeupOverlay` dùng `#8AB4F8` khi `palette == IntroPalette.royalBlue` (contrast **5.41:1** trên `#26376B`, giữ `palette.primary` nếu override palette khác) → `server_wakeup_overlay_test.dart`.
+  - Gom pass `_rOutline` cho ruy-băng & thân sách ra trước tay trái tránh vạch trắng cắt ngang vai → `book_mascot_painter_test.dart` (thêm test `IntroPalette.royalBlue` + kiểm tra `standard`/`dark` không bị ảnh hưởng).
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: hiển thị trực quan `BookMascotPainter` (`royalBlue`) và nút `Hủy` trên thiết bị thật.
+- Kết luận: **Đạt**
+
+
+## [2026-12-28 16:45] Đồng bộ nền xanh đêm `PostLoginSplash` (`#26376B → #121A38 → #0A0F22`), thêm viền sticker `IntroPalette.royalBlue` & chuyển `StudentChemistryGameScreen` sang `#AFC8E8`
+- Phạm vi: `frontend/lib/core/intro/splash_backdrop.dart` *(tạo mới)*, `frontend/lib/core/intro/{book_mascot_painter.dart,post_login_splash_gate.dart,post_login_splash.dart,intro_gate.dart,server_wakeup_overlay.dart}`, `frontend/lib/main.dart`, `frontend/lib/features/student/screens/student_chemistry_game_screen.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `frontend/web/index.html`, `game/game-tech/index.html`, build/sync `game/game-tech/dist/index.html` + `frontend/web/games/tech-lab.html` + `frontend/assets/games/tech-lab/index.html` + `frontend/build/{flutter_assets,unit_test_assets}/assets/games/tech-lab/index.html`, `QA.md`.
+- Môi trường: Linux local, Node 22, Vite `8.4.2`, Vitest `5.1.2`, `sloplint.mjs`, headless Chrome + CDP, Flutter SDK, local/test.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file / `47/47` tests PASS; `dist/index.html  1,031.57 kB │ gzip: 269.02 kB`.
+  - Đồng bộ 5 bản `game-tech` & `sha256sum` — Đạt — cả 5 khớp `decac38143a1fdf261c157bc276b10cc87103e16088c6cfcb4b34a9d6e62444d`.
+  - `node ~/.agents/skills/hallmark/scripts/sloplint.mjs frontend/web/index.html --genre playful --scope app && git diff --check` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` *(sau khi đổi `--pupil-color` từ `#0F172A` sang `#0A0F22` để bỏ 2 `WARN 74`)*.
+  - `cd frontend && flutter analyze --no-pub lib/core/intro/ lib/main.dart lib/features/student/screens/student_chemistry_game_screen.dart test/core/intro/server_wakeup_overlay_test.dart && flutter test test/core/intro/ test/widgets/student_loading_ui_test.dart test/core/widgets/app_status_card_test.dart` — Đạt — `No issues found! (ran in 9.9s)` *(sau khi bỏ import thừa `app_shell.dart` ở `main.dart`)*; **`+45: All tests passed!`**.
+  - CDP headless Chrome (`qa_blue_backdrop.mjs` & `qa_game_tech_loading.mjs`) — Đạt:
+    - `web_loading_blue_1440x900.png` & `web_loading_blue_360x800.png`: nền `radial-gradient(circle at 50% 44%, rgb(38, 55, 107) 0%, rgb(18, 26, 56) 55%, rgb(10, 15, 34) 100%)`, bỏ sạch dải kẻ ngang `275–281px`, đường đất `#5C72AA` chạy kín `100%`, viền sticker trắng `#F5F6F7` (2px) tách gáy sách `#2563EB` sắc nét, nút `Thử lại` `#8AB4F8` / `#0A0F22` rõ nét.
+    - `game_tech_blue_1280x720.png` & `game_tech_loading_blue_1280x720.png`: nền `#loading` đúng gradient xanh đêm, `scrollWidth=1280`, không tràn ngang.
+- Yêu cầu → test:
+  - Đồng bộ nền xanh đêm `PostLoginSplash`, tách `SplashBackdrop` không sửa `PortalPaperBackdrop` → `server_wakeup_overlay_test.dart` + `intro_gate_test.dart` + `post_login_splash_test.dart` + `app_status_card_test.dart`.
+  - `IntroPalette.royalBlue` (`line: #5C72AA`, `outlineColor: #F5F6F7`, `outlineWidth: 2.2`, mặc định tắt cho `standard`/`dark`) → `server_wakeup_overlay_test.dart` + `book_mascot_painter_test.dart` + CDP screenshots.
+  - `StudentChemistryGameScreen` PA2 (`#AFC8E8`) tránh nháy tối→sáng → `student_loading_ui_test.dart` + `flutter analyze`.
+  - `game-tech/index.html` đồng bộ 5 bản bundle → `npm test` + `sha256sum` + CDP.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: kiểm tra trực quan `IntroGate` / `ServerWakeupOverlay` trên thiết bị thật (đã kiểm chứng widget test + phân tích code) và hiệu ứng chuyển tiếp WebView thực tế của `StudentChemistryGameScreen`.
+- Kết luận: **Đạt**
+
+
+## [2026-12-28 16:28] Bỏ bó khung điện thoại `480px` trên `frontend/web/index.html` (`#loading-screen`) & tắt mặt đất cắt cụt ở `ServerWakeupOverlay`
+- Phạm vi: `frontend/web/index.html`, `frontend/lib/core/intro/server_wakeup_overlay.dart`, `QA.md`.
+- Môi trường: Linux local, Node 22, `sloplint.mjs`, headless Chrome (`google-chrome --headless=new` + CDP), Flutter SDK, local/test.
+- Áp dụng mặc định đề xuất trong plan: PA1 (`calc(50vw + 90px)` full-bleed), `showGround: false` ở `ServerWakeupOverlay`, giữ nguyên `--backdrop-gradient`.
+- Lệnh đã chạy và kết quả:
+  - `node ~/.agents/skills/hallmark/scripts/sloplint.mjs frontend/web/index.html --genre playful --scope app && git diff --check -- frontend/web/index.html frontend/lib/core/intro/server_wakeup_overlay.dart` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).`, `git diff --check` exit code 0.
+  - `cd frontend && flutter analyze --no-pub lib/core/intro/server_wakeup_overlay.dart && flutter test test/core/intro/server_wakeup_overlay_test.dart test/core/intro/book_mascot_painter_test.dart` — Đạt — `No issues found! (ran in 5.6s)`, `+10: All tests passed!`.
+  - CDP headless Chrome (`qa_web_loading.mjs` trên `file://.../frontend/web/index.html`) — Đạt:
+    - `360×800`: `stageW=360, trackW=360, groundW=360, bricksW=360, scrollWidth=360, hasOverflowX=false, retryH=44`.
+    - `1280×720`: `stageW=1280, trackW=1280, groundW=1280, bricksW=1280, scrollWidth=1280, hasOverflowX=false, retryH=44`.
+    - `1440×900`: `stageW=1440, trackW=1440, groundW=1440, bricksW=1440, scrollWidth=1440, hasOverflowX=false, retryH=44`.
+    - `1920×1080`: `stageW=1920, trackW=1920, groundW=1920, bricksW=1920, scrollWidth=1920, hasOverflowX=false, retryH=44`.
+    - Ảnh chụp `loading_1440x900.png` và `loading_360x800.png` xác nhận đường mặt đất và gạch nền kéo dài sát 2 mép màn hình, trạng thái lỗi `has-error` và nút `Thử lại` (`44px`) rõ ràng.
+- Yêu cầu → test:
+  - Bỏ `max-width: 480px`/`max-height: 900px` khỏi `.loader-stage` & `.mascot-track`, đổi `runnerTrackMotion` sang `calc(50vw + 90px)` → CDP 4 viewport + `sloplint.mjs`.
+  - Bỏ đường mặt đất `180px` bị cắt cụt trong `ServerWakeupOverlay` (`showGround: false`) → `flutter analyze` + `server_wakeup_overlay_test.dart` + `book_mascot_painter_test.dart`.
+- Lỗi hoặc cảnh báo mới: không. (Ghi chú trực quan ngoài phạm vi: đường kẻ ngang cố định `275–281px` của `--backdrop-gradient` cắt qua đầu chú sách trên `360×800`; giữ nguyên theo phương án tối thiểu.)
+- Chưa kiểm chứng: animation `runnerTrackMotion` thực tế ở `1920×1080` khi phục vụ qua HTTP kèm `flutter_bootstrap.js` (trên `file://` guard `has-error` kích hoạt tự động do thiếu `flutter_bootstrap.js`).
+- Kết luận: **Đạt**
+
+
 ## [2026-12-28 15:53] Khắc phục triệt để lỗi sloplint FAIL 34 (`overflow-x: clip`) cho `game-music`
 - Phạm vi: `game/game-music/index.html`, build/sync `game/game-music/dist/index.html` + `frontend/web/games/music-rhythm.html` + `frontend/assets/games/music-rhythm/index.html` + `frontend/build/flutter_assets/assets/games/music-rhythm/index.html` + `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`, `QA.md`.
 - Môi trường: Linux local, Node 22, Vite `6.4.6`, Vitest `3.2.7`, `sloplint.mjs`, Flutter SDK, local/test.

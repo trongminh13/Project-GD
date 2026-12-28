@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
 import 'package:ashadeep/core/intro/intro_policy.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 
 /// Bọc màn đầu tiên của app. Hiện intro "sách đi bộ" nếu quy tắc cho phép,
 /// xong thì dựng `builder`.
@@ -193,9 +194,7 @@ class _IntroGateState extends State<IntroGate>
 
   IntroPalette _resolvePalette(BuildContext context) {
     if (widget.palette != null) return widget.palette!;
-    final isDark = Theme.of(context).brightness == Brightness.dark ||
-        MediaQuery.maybeOf(context)?.platformBrightness == Brightness.dark;
-    return isDark ? IntroPalette.dark : IntroPalette.standard;
+    return IntroPalette.royalBlue;
   }
 
   @override
@@ -203,7 +202,7 @@ class _IntroGateState extends State<IntroGate>
     if (_finished) return widget.builder(context);
 
     final p = _resolvePalette(context);
-    if (_deciding) return ColoredBox(color: p.background);
+    if (_deciding) return const SplashBackdrop();
 
     final media = MediaQuery.maybeOf(context);
     final bottomInset = media?.padding.bottom ?? 0;
@@ -224,6 +223,7 @@ class _IntroGateState extends State<IntroGate>
                 final s = BookMascotPainter.scaleFor(constraints.maxWidth);
                 return Stack(
                   children: <Widget>[
+                    const Positioned.fill(child: SplashBackdrop()),
                     Positioned.fill(
                       child: RepaintBoundary(
                         child: CustomPaint(

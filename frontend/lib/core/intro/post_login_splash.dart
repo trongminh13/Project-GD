@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:ashadeep/core/intro/splash_backdrop.dart';
 
 /// Splash sau đăng nhập mới (spec "splash-sach-demo-v2").
 ///
@@ -50,9 +51,7 @@ class _PostLoginSplashState extends State<PostLoginSplash>
   bool _navigated = false;
 
   // Bảng màu từ spec.
-  static const Color _bg0 = Color(0xFF26376B);
-  static const Color _bg1 = Color(0xFF121A38);
-  static const Color _bg2 = Color(0xFF0A0F22);
+  static const Color _bg2 = kSplashBackdropEdge;
   static const Color _glow = Color(0xFF4C8DFF);
   static const Color _goldLight = Color(0xFFFFE9A3);
   static const Color _goldMid = Color(0xFFFFC83D);
@@ -276,17 +275,7 @@ class _PostLoginSplashState extends State<PostLoginSplash>
   }
 
   Widget _buildBackground(Size size, Offset center, double s) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0, -0.12), // roughly 44% height
-          radius: 1.0,
-          colors: [_bg0, _bg1, _bg2],
-          stops: [0.0, 0.55, 1.0],
-        ),
-      ),
-      child: const SizedBox.expand(),
-    );
+    return const SplashBackdrop();
   }
 
   Widget _buildGlow(double s) {

@@ -14,6 +14,8 @@ class IntroPalette {
     this.line = const Color(0xFFDADCE0),
     this.paper = const Color(0xFFF5F6F7),
     this.white = const Color(0xFFFFFFFF),
+    this.outlineColor,
+    this.outlineWidth = 0.0,
   }) : limb = limb ?? ink,
        pupil = pupil ?? ink;
 
@@ -28,6 +30,10 @@ class IntroPalette {
   final Color paper;
   final Color white;
 
+  /// Viền sticker ngoài cùng quanh linh vật (mặc định tắt để giữ nguyên các bảng màu cũ).
+  final Color? outlineColor;
+  final double outlineWidth;
+
   static const IntroPalette standard = IntroPalette();
 
   static const IntroPalette dark = IntroPalette(
@@ -41,6 +47,22 @@ class IntroPalette {
     line: Color(0xFF3C4043),
     paper: Color(0xFF303134),
     white: Color(0xFFFFFFFF),
+  );
+
+  /// Bảng màu dành riêng cho nền xanh đêm `SplashBackdrop` (`#26376B → #121A38 → #0A0F22`).
+  static const IntroPalette royalBlue = IntroPalette(
+    background: Color(0xFF0A0F22),
+    primary: Color(0xFF4C8DFF),
+    primaryDark: Color(0xFF2563EB),
+    ink: Color(0xFFF1F5F9),
+    limb: Color(0xFFE8EAED),
+    pupil: Color(0xFF0A0F22),
+    muted: Color(0xFFB8C7E6),
+    line: Color(0xFF5C72AA),
+    paper: Color(0xFFF5F6F7),
+    white: Color(0xFFFFFFFF),
+    outlineColor: Color(0xFFF5F6F7),
+    outlineWidth: 2.2,
   );
 }
 
@@ -92,6 +114,10 @@ class BookMascotPainter extends CustomPainter {
   late final Paint _white = _flat(palette.white);
   late final Paint _line = _flat(palette.line);
   late final Paint _muted = _flat(palette.muted);
+  late final Paint? _outline =
+      (palette.outlineColor != null && palette.outlineWidth > 0)
+          ? _flat(palette.outlineColor!)
+          : null;
 
   static Paint _flat(Color c) => Paint()
     ..color = c
@@ -125,6 +151,22 @@ class BookMascotPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(x, y, w, h), paint);
   }
 
+  void _rOutline(
+    Canvas canvas,
+    double x,
+    double y,
+    double w,
+    double h,
+  ) {
+    final p = _outline;
+    if (p == null) return;
+    final pad = palette.outlineWidth;
+    canvas.drawRect(
+      Rect.fromLTWH(x - pad, y - pad, w + pad * 2, h + pad * 2),
+      p,
+    );
+  }
+
   void _arm(
     Canvas canvas,
     double armX,
@@ -137,6 +179,13 @@ class BookMascotPainter extends CustomPainter {
     canvas.rotate(degrees * math.pi / 180);
     canvas.translate(-pivotX, -34);
 
+    // Viền sticker (nếu có) tách tay khỏi nền xanh đậm
+    final thumbX = armX < 48 ? handX + 10 : handX - 3;
+    _rOutline(canvas, armX - 1, 30, 10, 6);
+    _rOutline(canvas, armX, 34, 8, 22);
+    _rOutline(canvas, handX, 54, 12, 12);
+    _rOutline(canvas, thumbX, 58, 3, 5);
+
     // Khớp vai áo & cánh tay
     _r(canvas, _primaryDark, armX - 1, 30, 10, 6);
     _r(canvas, _limbSmooth, armX, 34, 8, 22);
@@ -144,7 +193,6 @@ class BookMascotPainter extends CustomPainter {
     // Cổ tay trắng & bàn tay có ngón cái tách rời
     _r(canvas, _white, handX + 1, 54, 10, 3);
     _r(canvas, _limbSmooth, handX, 57, 12, 9);
-    final thumbX = armX < 48 ? handX + 10 : handX - 3;
     _r(canvas, _limbSmooth, thumbX, 58, 3, 5);
 
     canvas.restore();
@@ -230,6 +278,12 @@ class BookMascotPainter extends CustomPainter {
     final strideA = walking ? -3.0 * step : 0.0;
     final strideB = walking ? 3.0 * step : 0.0;
 
+    // Viền sticker cho chân (nếu có)
+    _rOutline(canvas, 29 + strideA, 84 - liftA, 8, 18);
+    _rOutline(canvas, 25 + strideA, 102 - liftA, 18, 6);
+    _rOutline(canvas, 57 + strideB, 84 - liftB, 8, 18);
+    _rOutline(canvas, 53 + strideB, 102 - liftB, 18, 6);
+
     // Chân trái
     _r(canvas, _limb, 29 + strideA, 84 - liftA, 8, 18);
     _r(canvas, _white, 29 + strideA, 96 - liftA, 8, 3); // Cổ tất trắng
@@ -248,11 +302,19 @@ class BookMascotPainter extends CustomPainter {
     canvas.rotate(tilt);
     canvas.translate(-48, -84);
 
+    // Pass viền sticker chung cho ruy-băng & thân sách đặt TRƯỚC tay trái để không tạo vạch cắt ngang vai
+    final ribbonSwing = (step * 3).roundToDouble();
+    _rOutline(canvas, 46 + ribbonSwing, 84, 6, 9);
+    _rOutline(canvas, 46 + ribbonSwing, 91, 2, 4);
+    _rOutline(canvas, 50 + ribbonSwing, 91, 2, 4);
+    _rOutline(canvas, 16, 6, 70, 78);
+    _rOutline(canvas, 12, 8, 68, 72);
+    _rOutline(canvas, 14, 78, 68, 8);
+
     // 4. Tay trái (ở lớp sau thân sách)
     _arm(canvas, 4, 2, 9, swing);
 
     // 5. Dây ruy-băng đánh dấu sách (Bookmark) đung đưa dưới đáy
-    final ribbonSwing = (step * 3).roundToDouble();
     _r(canvas, _primaryDark, 46 + ribbonSwing, 84, 6, 9);
     _r(canvas, _primary, 46 + ribbonSwing, 91, 2, 4);
     _r(canvas, _primary, 50 + ribbonSwing, 91, 2, 4);
