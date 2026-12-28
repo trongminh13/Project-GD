@@ -96,7 +96,6 @@ describe('loading-overlay bridge and DOM adapter', () => {
 
   it('renders state classes and wires retry/exit buttons', () => {
     const classes = new Set<string>();
-    const listeners = new Map<string, () => void>();
     const makeEl = () => ({
       style: { width: '' },
       textContent: '',
