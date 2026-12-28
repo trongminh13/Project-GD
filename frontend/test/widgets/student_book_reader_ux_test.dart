@@ -237,12 +237,14 @@ void main() {
       expect(find.text('Trang sách đang được xử lý'), findsOneWidget);
       expect(streamCalls, 3);
 
-      // Bấm "Thử lại" tại chỗ -> tải thành công và hiển thị Image.memory
+      // Bấm "Thử lại" tại chỗ -> tải thành công và hiển thị đúng byte PNG từ Image.memory
       await tester.tap(find.text('Thử lại'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(streamCalls, 4);
-      expect(find.byType(Image), findsOneWidget);
+      final imgWidget = tester.widget<Image>(find.byType(Image));
+      expect(imgWidget.image, isA<MemoryImage>());
+      expect((imgWidget.image as MemoryImage).bytes, equals(_validPngBytes));
     });
 
     testWidgets('Bookmark ở chế độ sách thật hoàn tác icon và báo lỗi khi API thất bại', (tester) async {
@@ -320,5 +322,69 @@ void main() {
 
       expect(service.progressCalls, [12, 20]);
     });
+
+    testWidgets('Khi debounce đang bay mà bấm back AppBar thì không gửi trùng PUT /progress', (tester) async {
+      final completer = Completer<bool>();
+      final calls = <int>[];
+      final service = _InFlightTextbookService(calls: calls, pending: completer);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => StudentBookReaderScreen(
+                      data: const {'id': 88, 'title': 'Toán 10', 'pageCount': 50},
+                      initialPage: 1,
+                      demoMode: false,
+                      textbookService: service,
+                      tokenProvider: () async => 'tok',
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Mở sách'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Mở sách'));
+      await tester.pumpAndSettle();
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChangeEnd!(12);
+      // Kích hoạt debounce nhưng CHƯA hoàn tất response PUT trang 12
+      await tester.pump(const Duration(milliseconds: 1600));
+      expect(calls, [12]);
+
+      // Bấm back đúng lúc request PUT trang 12 đang bay -> PopScope không được bắn trùng
+      await tester.tap(find.byTooltip('Thoát trình đọc'));
+      await tester.pumpAndSettle();
+      expect(calls, [12]);
+
+      completer.complete(true);
+      await tester.pump();
+      expect(calls, [12]);
+    });
   });
+}
+
+class _InFlightTextbookService extends TextbookService {
+  _InFlightTextbookService({required this.calls, required this.pending})
+      : super.forTesting(forceDemoMode: false);
+
+  final List<int> calls;
+  final Completer<bool> pending;
+
+  @override
+  Future<List<Map<String, dynamic>>> getBookNotes(int textbookId) async => [];
+
+  @override
+  Future<bool> updateReadingProgress(int textbookId, int currentPage) {
+    calls.add(currentPage);
+    return pending.future;
+  }
 }

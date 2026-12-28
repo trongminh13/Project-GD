@@ -6,6 +6,8 @@ void main() {
   group('WebPortalLanding Responsive Layout', () {
     for (final size in const [
       Size(360, 800),
+      Size(640, 900),
+      Size(767, 900),
       Size(768, 1024),
       Size(820, 1180),
       Size(1024, 768),
@@ -26,17 +28,21 @@ void main() {
             tester.view.resetDevicePixelRatio();
           });
 
-          tester.view.devicePixelRatio = 1.0;
-          tester.view.physicalSize = size;
+          try {
+            tester.view.devicePixelRatio = 1.0;
+            tester.view.physicalSize = size;
 
-          await tester.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: WebPortalLanding(onOpenLogin: ({presetRole}) {}),
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: WebPortalLanding(onOpenLogin: ({presetRole}) {}),
+                ),
               ),
-            ),
-          );
-          await tester.pump(const Duration(milliseconds: 600));
+            );
+            await tester.pump(const Duration(milliseconds: 600));
+          } finally {
+            FlutterError.onError = originalOnError;
+          }
 
           expect(
             errors,

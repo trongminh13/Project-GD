@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/app_loading_button.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart' show AppThemedBackdrop;
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/features/student/screens/student_book_reader_screen.dart';
 
 class StudentBookDetailScreen extends StatefulWidget {
@@ -713,13 +715,10 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: AppColors.primary,
-                        ),
+                      const SpokesSpinner(
+                        size: 18,
+                        strokeWidth: 2.2,
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
@@ -875,30 +874,20 @@ class _StudentBookDetailScreenState extends State<StudentBookDetailScreen> {
                   ),
                 )
               : (_isDownloading
-                    ? ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey[400],
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.zero,
-                          ),
-                        ),
+                    ? AppLoadingButton(
+                        text: 'Đang tải... ${(_downloadProgress * 100).toInt()}%',
+                        loadingText:
+                            'Đang tải... ${(_downloadProgress * 100).toInt()}%',
+                        isLoading: true,
                         onPressed: null,
-                        icon: const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        label: Text(
-                          'Đang tải... ${(_downloadProgress * 100).toInt()}%',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        backgroundColor: Colors.grey[400],
+                        textColor: Colors.white,
+                        loadingIndicatorColor: Colors.white,
+                        borderRadius: BorderRadius.zero,
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
                         ),
                       )
                     : ElevatedButton.icon(

@@ -14,6 +14,7 @@ import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/appearance_settings_modal.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/floating_support_dialogs.dart';
+import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/utils/format_utils.dart';
 import 'package:ashadeep/features/student/screens/student_take_homework_screen.dart';
@@ -649,11 +650,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         const DemoModeBanner(),
         Expanded(
           child: _isLoading
-              ? Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primaryOf(context),
-                  ),
-                )
+              ? const _StudentDashboardSkeleton()
               : FadeInListItem.portal(
                   key: ValueKey('student_tab_$_currentIndex'),
                   index: 0,
@@ -1223,5 +1220,65 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   void _showThemeCustomizationSheet() {
     setState(() => _showInlineAppearance = true);
+  }
+}
+
+/// Skeleton cho tab Trang chủ theo shape: tiêu đề + thẻ thống kê + danh sách bài học.
+class _StudentDashboardSkeleton extends StatelessWidget {
+  const _StudentDashboardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppShimmerBox(width: 160, height: 20),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: AppShimmerBox(
+                    width: double.infinity,
+                    height: 84,
+                    borderRadius: 8,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppShimmerBox(
+                    width: double.infinity,
+                    height: 84,
+                    borderRadius: 8,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const AppShimmerBox(width: 120, height: 16),
+            const SizedBox(height: 12),
+            AppShimmerBox(
+              width: double.infinity,
+              height: 72,
+              borderRadius: 8,
+            ),
+            const SizedBox(height: 10),
+            AppShimmerBox(
+              width: double.infinity,
+              height: 72,
+              borderRadius: 8,
+            ),
+            const SizedBox(height: 10),
+            AppShimmerBox(
+              width: double.infinity,
+              height: 72,
+              borderRadius: 8,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

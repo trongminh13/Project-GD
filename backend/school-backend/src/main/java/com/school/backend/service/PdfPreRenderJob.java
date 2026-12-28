@@ -50,6 +50,9 @@ public class PdfPreRenderJob {
     @Value("${school.pdf.render-dpi:115}")
     private int renderDpi = 115;
 
+    @Value("${school.pdf.fallback-max-dpi:115}")
+    private int maxRenderDpi = 115;
+
     public PdfPreRenderJob(
             MaterialFileRepository materialFileRepository,
             @Qualifier("pdfRenderSemaphore") Semaphore pdfRenderSemaphore,
@@ -141,7 +144,7 @@ public class PdfPreRenderJob {
 
                 PDFRenderer renderer = new PDFRenderer(doc);
                 renderer.setSubsamplingAllowed(true);
-                int effectiveDpi = Math.max(72, Math.min(150, renderDpi));
+                int effectiveDpi = Math.max(72, Math.min(Math.max(72, maxRenderDpi), renderDpi));
                 int renderedSuccessCount = 0;
                 for (int i = 0; i < totalPages; i++) {
                     if (!materialFileRepository.existsById(materialFileId)) {

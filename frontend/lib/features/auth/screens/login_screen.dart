@@ -26,7 +26,9 @@ const Color _kTextSub = Color(0xFF5F6368); // Màu chữ phụ #5F6368
 const Color _kErrColor = Color(0xFFC62828); // Màu đỏ báo lỗi #C62828
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService? authService;
+
+  const LoginScreen({super.key, this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -38,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _idController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  final _authService = AuthService();
+  late final AuthService _authService = widget.authService ?? AuthService();
   bool _isLoading = false;
   bool _isPasswordVisible = false;
   bool _isLoginDialogOpen = false;

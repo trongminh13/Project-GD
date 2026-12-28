@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -319,6 +320,50 @@ void main() {
         Duration(seconds: 5),
         Duration(seconds: 3),
       ]);
+    });
+
+    test('dispose() khi đang chờ retry 503 thì hủy ngay và không gửi request thứ 2', () async {
+      var streamCalls = 0;
+      final retryStarted = Completer<void>();
+      final delayCompleter = Completer<void>();
+      late final MaterialPdfPageImageSource source;
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/pages/signed-urls')) {
+          return http.Response(jsonEncode({'version': 1, 'urls': {}}), 200);
+        }
+        streamCalls++;
+        return http.Response('busy', 503, headers: {'Retry-After': '4'});
+      });
+
+      source = MaterialPdfPageImageSource(
+        fileId: 15,
+        baseUrl: 'https://api.example.com/api',
+        bookData: const {'id': 8},
+        demoMode: false,
+        tokenProvider: () async => 'tok',
+        httpClient: client,
+        allowStreamFallback: true,
+        delayFn: (_) {
+          retryStarted.complete();
+          return delayCompleter.future;
+        },
+      );
+
+      final future = source.loadPageBytes(1);
+      await retryStarted.future;
+      expect(streamCalls, 1);
+
+      source.dispose();
+      delayCompleter.complete();
+
+      await expectLater(
+        () => future,
+        throwsA(
+          isA<BookPageLoadException>().having((e) => e.logMessage, 'logMessage', contains('cancelled')),
+        ),
+      );
+      expect(streamCalls, 1);
     });
   });
 }

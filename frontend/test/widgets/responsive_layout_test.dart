@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
@@ -165,13 +167,19 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
+        final offlineAuthService = AuthService(
+          client: MockClient(
+            (_) async => throw http.ClientException('Connection refused'),
+          ),
+        );
+
         await tester.pumpWidget(
           ChangeNotifierProvider(
             create: (_) => ThemeManager(),
             child: MaterialApp(
               themeMode: ThemeMode.dark,
               darkTheme: ThemeData.dark(),
-              home: const LoginScreen(),
+              home: LoginScreen(authService: offlineAuthService),
             ),
           ),
         );

@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <title>Âm nhạc — Gõ nhịp</title>
+    <link rel="stylesheet" href="./src/ui/loading-overlay.css" />
   </head>
   <body>
     <div id="game-root">
@@ -160,6 +161,70 @@
       </div>
     </div>
 
+    <div id="loading" role="status" aria-live="polite">
+      <div class="loading-panel">
+        <div class="loading-emblem" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+        <div class="loading-title">Âm nhạc — Gõ nhịp</div>
+        <div class="loading-bar"><div class="loading-fill" data-loading-fill></div></div>
+        <div class="loading-sub" data-loading-sub>Đang chuẩn bị nhịp điệu…</div>
+        <div class="loading-error" role="alert">
+          <div class="loading-error-title">Không thể mở trò chơi âm nhạc</div>
+          <div class="loading-error-message" data-error-message></div>
+          <div class="loading-error-actions">
+            <button type="button" class="loading-error-btn" data-action="retry" data-retry>Thử lại</button>
+            <button type="button" class="loading-error-btn" data-action="exit" data-exit>Thoát</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Guard sớm: nếu lỗi xảy ra trước khi bundle chạy, vẫn hiện được lỗi + nút Thử lại/Thoát
+      (function () {
+        var overlay = document.getElementById('loading');
+        var fail = function (message) {
+          if (!overlay || overlay.classList.contains('has-error') || overlay.classList.contains('hidden')) return;
+          var text = String(message || '').trim().slice(0, 240) ||
+            'Không thể khởi tạo trò chơi âm nhạc. Vui lòng thử lại.';
+          window.__loadingFailure = text;
+          overlay.classList.add('has-error');
+          var box = overlay.querySelector('[data-error-message]');
+          if (box) box.textContent = text;
+        };
+        // Capture để bắt cả lỗi tải <script> (không bubble)
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+          fail(e.message || 'Không tải được mã nguồn trò chơi.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          fail(e.reason && e.reason.message ? e.reason.message : 'Không tải được tài nguyên trò chơi.');
+        });
+        // Fallback khi bundle chưa chạy: vẫn cho phép Thử lại / Thoát
+        var onGuardClick = function (e) {
+          var btn = e.target && e.target.closest ? e.target.closest('[data-retry],[data-exit]') : null;
+          if (!btn || !overlay.classList.contains('has-error')) return;
+          if (btn.hasAttribute('data-retry')) {
+            window.location.reload();
+          } else if (btn.hasAttribute('data-exit')) {
+            if (window.FlutterBridge && window.FlutterBridge.postMessage) {
+              window.FlutterBridge.postMessage(JSON.stringify({ type: 'exit' }));
+            } else if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: 'exit' }, '*');
+            }
+          }
+        };
+        overlay.addEventListener('click', onGuardClick);
+        window.__clearLoadingGuard = function () {
+          overlay.removeEventListener('click', onGuardClick);
+          window.__clearLoadingGuard = null;
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

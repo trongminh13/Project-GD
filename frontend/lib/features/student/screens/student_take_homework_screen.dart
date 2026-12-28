@@ -11,7 +11,9 @@ import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
 import 'package:ashadeep/core/widgets/app_error_dialogs.dart';
 import 'package:ashadeep/core/widgets/app_loading_button.dart';
+import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -595,9 +597,7 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
           ),
           elevation: 0,
         ),
-        body: const Center(
-          child: CircularProgressIndicator(color: _kPrimaryBlue),
-        ),
+        body: const _TakeHomeworkSkeleton(),
       );
     }
 
@@ -762,13 +762,10 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
                           if (_isAutoSaving)
                             const Row(
                               children: [
-                                SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: _kPrimaryBlue,
-                                  ),
+                                SpokesSpinner(
+                                  size: 12,
+                                  strokeWidth: 2,
+                                  color: _kPrimaryBlue,
                                 ),
                                 SizedBox(width: 6),
                                 Text(
@@ -1153,6 +1150,46 @@ class _StudentTakeHomeworkScreenState extends State<StudentTakeHomeworkScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Skeleton đúng shape cho màn làm bài: tiêu đề đề + khung câu hỏi + thanh thao tác.
+class _TakeHomeworkSkeleton extends StatelessWidget {
+  const _TakeHomeworkSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const AppShimmerBox(width: 200, height: 20),
+          const SizedBox(height: 10),
+          const AppShimmerBox(width: 140, height: 14),
+          const SizedBox(height: 16),
+          AppShimmerBox(
+            width: double.infinity,
+            height: 80,
+            borderRadius: 8,
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < 3; i++) ...[
+            AppShimmerBox(
+              width: double.infinity,
+              height: 140,
+              borderRadius: 8,
+            ),
+            const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 8),
+          AppShimmerBox(
+            width: double.infinity,
+            height: 48,
+            borderRadius: 8,
+          ),
+        ],
       ),
     );
   }

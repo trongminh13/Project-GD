@@ -479,4 +479,50 @@ class MaterialPageServiceMemoryTest {
             service.cleanupTempCache();
         }
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evictFileCaches_removesOnlyTargetFileFromL1AndTempCache() throws Exception {
+        byte[] pdfBytes = createSinglePagePdfBytes();
+        MaterialPageService service = new MaterialPageService(new Semaphore(1, true));
+        ReflectionTestUtils.setField(service, "materialBlobStore", materialBlobStore);
+        try {
+            MaterialFile f1 = new MaterialFile();
+            f1.setId(81L);
+            f1.setVersion(1);
+            f1.setEducationLevel("secondary");
+            f1.setFileName("a.pdf");
+
+            MaterialFile f2 = new MaterialFile();
+            f2.setId(82L);
+            f2.setVersion(1);
+            f2.setEducationLevel("secondary");
+            f2.setFileName("b.pdf");
+
+            when(materialBlobStore.loadRenderedPage(anyLong(), eq("secondary"), eq(1)))
+                    .thenReturn(Optional.empty());
+            when(materialBlobStore.downloadRawPdfToFile(anyLong(), eq("secondary"), anyString(), any(Path.class)))
+                    .thenAnswer(inv -> {
+                        Files.write(inv.getArgument(3, Path.class), pdfBytes);
+                        return true;
+                    });
+
+            service.renderPage(f1, 1, 115);
+            service.renderPage(f2, 1, 115);
+
+            Cache<String, byte[]> l1 = (Cache<String, byte[]>) ReflectionTestUtils.getField(service, "pageCache");
+            assertNotNull(l1);
+            assertNotNull(l1.getIfPresent("81_v1_p1_dpi115"));
+            assertNotNull(l1.getIfPresent("82_v1_p1_dpi115"));
+            assertEquals(2, service.getTempCache().cachedEntryCount());
+
+            service.evictFileCaches(81L);
+
+            assertNull(l1.getIfPresent("81_v1_p1_dpi115"));
+            assertNotNull(l1.getIfPresent("82_v1_p1_dpi115"));
+            assertEquals(1, service.getTempCache().cachedEntryCount());
+        } finally {
+            service.cleanupTempCache();
+        }
+    }
 }

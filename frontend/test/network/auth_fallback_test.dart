@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/models/user.dart';
@@ -9,12 +11,10 @@ void main() {
 
   group('AuthService Demo & Offline Fallback Tests', () {
     late AuthService demoAuthService;
-    late AuthService prodAuthService;
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       demoAuthService = AuthService(isDemoMode: true);
-      prodAuthService = AuthService(isDemoMode: false);
     });
 
     test('TC-AUTH-FB-01: student01 logs in successfully in demo mode', () async {
@@ -99,7 +99,13 @@ void main() {
     });
 
     test('TC-AUTH-FB-06: Production mode NEVER falls back silently on network failure', () async {
-      final res = await prodAuthService.login('student01', 'student123');
+      final failingProdAuthService = AuthService(
+        isDemoMode: false,
+        client: MockClient(
+          (_) async => throw http.ClientException('Connection refused'),
+        ),
+      );
+      final res = await failingProdAuthService.login('student01', 'student123');
 
       expect(res['success'], isFalse);
       expect(res['message'], contains('Không thể kết nối đến máy chủ'));

@@ -149,4 +149,50 @@ class PdfPreRenderJobTest {
         verify(materialFileRepository, never()).save(any());
         verify(store, times(1)).deleteFileBlobs(601L, "secondary");
     }
+
+    @Test
+    void renderFileInternal_clampsRenderDpiToConfiguredMaxRenderDpi() throws Exception {
+        byte[] pdfBytes;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage(
+                    org.apache.pdfbox.pdmodel.common.PDRectangle.LETTER));
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+
+        MaterialFile mf = new MaterialFile();
+        mf.setId(701L);
+        mf.setEducationLevel("secondary");
+        mf.setFileName("clamp_dpi.pdf");
+        when(materialFileRepository.findById(701L)).thenReturn(java.util.Optional.of(mf));
+        when(materialFileRepository.existsById(701L)).thenReturn(true);
+
+        MaterialBlobStore store = mock(MaterialBlobStore.class);
+        AtomicReference<byte[]> savedJpeg = new AtomicReference<>();
+        when(store.downloadRawPdfToFile(eq(701L), eq("secondary"), eq("clamp_dpi.pdf"), any(Path.class)))
+                .thenAnswer(inv -> {
+                    Files.write(inv.getArgument(3, Path.class), pdfBytes);
+                    return true;
+                });
+        doAnswer(inv -> {
+            savedJpeg.set(inv.getArgument(3, byte[].class));
+            return null;
+        }).when(store).saveRenderedPage(eq(701L), eq("secondary"), eq(1), any(byte[].class));
+
+        PdfPreRenderJob job = new PdfPreRenderJob(
+                materialFileRepository, new Semaphore(1), pdfRenderExecutor);
+        ReflectionTestUtils.setField(job, "materialBlobStore", store);
+        ReflectionTestUtils.setField(job, "renderDpi", 150);
+        ReflectionTestUtils.setField(job, "maxRenderDpi", 115);
+
+        job.renderFileInternal(701L);
+
+        assertNotNull(savedJpeg.get());
+        java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(
+                new java.io.ByteArrayInputStream(savedJpeg.get()));
+        assertNotNull(img);
+        int expectedWidthAt115 = (int) (org.apache.pdfbox.pdmodel.common.PDRectangle.LETTER.getWidth() * 115f / 72f);
+        assertEquals(expectedWidthAt115, img.getWidth());
+    }
 }

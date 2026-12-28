@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Eye, Lightbulb, Wind, XCircle } from 'lucide';
 import './ui/hud.css';
+import './ui/loading-overlay.css';
 import { bindLifecycle } from '../../shared/game-core/src';
 import {
   FirstPersonRig,
@@ -25,12 +26,26 @@ import { createLabStage, LAB_TOP_Y } from './scene/lab-stage';
 import { createMissionScene } from './scene/mission-scene';
 import { createLabTools } from './scene/tools';
 import { createChemistryHud, type ChemistryHud } from './ui/hud';
+import {
+  attachLoadingView,
+  createLoadingController,
+  normalizeErrorMessage,
+  sendBridgeEvent,
+} from './ui/loading-overlay';
+
+const loading = createLoadingController('Đang chuẩn bị phòng thí nghiệm…');
+const loadingEl = document.getElementById('loading');
+if (loadingEl) attachLoadingView(loading, loadingEl);
+
+try {
+loading.setProgress(15, 'Khởi tạo phòng thí nghiệm...');
 
 const worldEl = document.getElementById('world')!;
 const labelLayer = document.getElementById('label-layer')!;
 const hudRoot = document.getElementById('hud-root')!;
 
 const stage = createLabStage(worldEl);
+loading.setProgress(35, 'Dựng bàn thí nghiệm...');
 const beaker = createTargetBeaker(new THREE.Vector3(0, LAB_TOP_Y, -0.14));
 stage.scene.add(beaker.group);
 
@@ -47,6 +62,7 @@ stage.scene.add(fx.group);
 
 const animator = new LabAnimator();
 const tweens = new TweenManager();
+loading.setProgress(55, 'Chuẩn bị dụng cụ & hiệu ứng...');
 const labCoatSleeve = new THREE.MeshStandardMaterial({
   color: 0xf1f4fb,
   roughness: 0.85,
@@ -88,6 +104,7 @@ const rig = new FirstPersonRig(stage.camera, stage.scene, tweens, {
 
 const sm = new ChemistryStateMachine();
 const sfx = new ChemistrySfx();
+loading.setProgress(75, 'Kết nối giao diện...');
 const bridge = new ChemistryBridge();
 
 let hud!: ChemistryHud;
@@ -394,6 +411,10 @@ const lifecycle = bindLifecycle({
 
 missionScene.setupMissionScene(sm.getCurrentMission());
 syncHud();
+loading.setProgress(90, 'Hoàn thiện khung hình...');
+stage.renderer.render(stage.scene, stage.camera);
+loading.setProgress(100, 'Sẵn sàng!');
+loading.hide();
 bridge.send({ type: 'ready', version: '1.0.0' });
 
 let lastLabelsBusy = false;
@@ -443,4 +464,9 @@ function loop(nowMs: number): void {
 }
 if (!isEffectivelyPaused()) {
   rafId = requestAnimationFrame(loop);
+}
+} catch (err) {
+  const message = normalizeErrorMessage(err);
+  loading.showError(message);
+  sendBridgeEvent({ type: 'error', message });
 }

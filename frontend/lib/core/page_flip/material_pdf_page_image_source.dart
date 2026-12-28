@@ -84,9 +84,12 @@ class MaterialPdfPageImageSource implements PageImageSource {
   final bool allowStreamFallback;
   final http.Client? _customHttpClient;
   final DateTime Function() _clock;
-  final Future<void> Function(Duration) _delay;
+  final Future<void> Function(Duration)? _customDelayFn;
   final void Function(int pageNum, int retryInSeconds)? onBusyRetry;
   final void Function(int pageNum)? onBusyCleared;
+  bool _isDisposed = false;
+  final Map<Timer, Completer<void>> _pendingRetryTimers =
+      <Timer, Completer<void>>{};
 
   // Cache batch Signed URLs trong phiên đọc (TTL 55 phút) để tránh gọi lại khi lật tới lật lui.
   final Map<int, String> _signedUrlCache = {};
@@ -120,7 +123,45 @@ class MaterialPdfPageImageSource implements PageImageSource {
         allowStreamFallback = allowStreamFallback ?? defaultAllowStreamFallback,
         _customHttpClient = httpClient,
         _clock = clock ?? DateTime.now,
-        _delay = delayFn ?? Future<void>.delayed;
+        _customDelayFn = delayFn;
+
+  bool get isDisposed => _isDisposed;
+
+  /// Hủy ngay các timer chờ retry HTTP 503 khi rời màn đọc.
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    final timers = _pendingRetryTimers.entries.toList();
+    _pendingRetryTimers.clear();
+    for (final entry in timers) {
+      entry.key.cancel();
+      if (!entry.value.isCompleted) {
+        entry.value.complete();
+      }
+    }
+  }
+
+  Future<void> _delay(Duration duration) {
+    final custom = _customDelayFn;
+    if (custom != null) return custom(duration);
+    if (_isDisposed) return Future<void>.value();
+    final completer = Completer<void>();
+    late final Timer timer;
+    timer = Timer(duration, () {
+      _pendingRetryTimers.remove(timer);
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    });
+    _pendingRetryTimers[timer] = completer;
+    return completer.future;
+  }
+
+  BookPageLoadException _cancelledException(int pageNum) => BookPageLoadException(
+        kind: BookPageLoadFailureKind.unknown,
+        userMessage: 'Đã hủy tải trang.',
+        logMessage: 'cancelled page=$pageNum',
+      );
 
   int get cachedPageCount => _byteCache.length;
   int get cachedByteTotal => _cachedBytesTotal;
@@ -514,13 +555,23 @@ class MaterialPdfPageImageSource implements PageImageSource {
   Future<Uint8List?> _fetchBytesFromBackend(int pageNum, int dpi) async {
     final url = '$baseUrl/materials/files/$fileId/pages/$pageNum?dpi=$dpi';
     for (var attempt = 0; attempt <= maxStreamBusyRetries; attempt++) {
+      if (_isDisposed) {
+        throw _cancelledException(pageNum);
+      }
       final startedAt = _clock();
       final headers = await _authHeaders();
+      if (_isDisposed) {
+        throw _cancelledException(pageNum);
+      }
       try {
         final res = await _httpGet(
           Uri.parse(url),
           headers: headers,
         ).timeout(streamFallbackTimeout);
+
+        if (_isDisposed) {
+          throw _cancelledException(pageNum);
+        }
 
         _logPageEvent(
           pageNum: pageNum,
@@ -537,6 +588,9 @@ class MaterialPdfPageImageSource implements PageImageSource {
           final waitSec = _parseRetryAfterSeconds(res.headers);
           onBusyRetry?.call(pageNum, waitSec);
           await _delay(Duration(seconds: waitSec));
+          if (_isDisposed) {
+            throw _cancelledException(pageNum);
+          }
           continue;
         }
         onBusyCleared?.call(pageNum);
@@ -547,6 +601,9 @@ class MaterialPdfPageImageSource implements PageImageSource {
         );
       } catch (e) {
         if (e is BookPageLoadException) rethrow;
+        if (_isDisposed) {
+          throw _cancelledException(pageNum);
+        }
         onBusyCleared?.call(pageNum);
         _logPageEvent(
           pageNum: pageNum,

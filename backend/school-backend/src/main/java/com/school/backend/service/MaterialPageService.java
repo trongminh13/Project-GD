@@ -86,6 +86,21 @@ public class MaterialPageService {
     }
 
     /**
+     * Xóa ngay cache L1 (pageCache) và /tmp (RawPdfTempCache) cho một fileId sau khi tài liệu bị xóa.
+     */
+    public void evictFileCaches(Long fileId) {
+        if (fileId == null) {
+            return;
+        }
+        String pagePrefix = fileId + "_";
+        pageCache.asMap().keySet().removeIf(k -> k.startsWith(pagePrefix));
+        RawPdfTempCache cache = rawPdfTempCache;
+        if (cache != null) {
+            cache.invalidateByPrefix(fileId + "|");
+        }
+    }
+
+    /**
      * Caffeine In-Memory Cache (L1 Cache) giới hạn theo dung lượng byte (≤ 16MB)
      * để tránh tràn RAM trên Render 512MB khi ảnh trang có độ phức tạp cao.
      */

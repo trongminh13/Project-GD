@@ -2,6 +2,7 @@ package com.school.backend.service;
 
 import com.school.backend.enums.EducationLevel;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -18,6 +19,8 @@ public class MaterialBlobCleanupListener {
     private static final int MAX_RETRIES = 2;
 
     private final MaterialBlobStore materialBlobStore;
+    @Autowired(required = false)
+    private MaterialPageService materialPageService;
     long retryDelayMs = 1500L;
 
     public MaterialBlobCleanupListener(MaterialBlobStore materialBlobStore) {
@@ -35,6 +38,13 @@ public class MaterialBlobCleanupListener {
                 continue;
             }
             deleteWithRetry(event.materialId(), target.fileId(), target.educationLevel());
+            if (materialPageService != null) {
+                try {
+                    materialPageService.evictFileCaches(target.fileId());
+                } catch (Exception ex) {
+                    log.warn("[GcsCleanup] Không thể dọn cache nội bộ cho fileId={}: {}", target.fileId(), ex.getMessage());
+                }
+            }
         }
     }
 

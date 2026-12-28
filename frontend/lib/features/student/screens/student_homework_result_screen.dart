@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
 import 'package:ashadeep/core/services/homework_mock_content_provider.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+import 'package:ashadeep/core/widgets/app_shimmer.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/utils/constants.dart' show ApiConstants;
@@ -93,9 +94,7 @@ class _StudentHomeworkResultScreenState
           ),
           elevation: 0,
         ),
-        body: const Center(
-          child: CircularProgressIndicator(color: _kPrimaryBlue),
-        ),
+        body: const _HomeworkResultSkeleton(),
       );
     }
 
@@ -621,6 +620,38 @@ class _StudentHomeworkResultScreenState
                 ),
               ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Skeleton đúng shape cho màn kết quả: tiêu đề, banner điểm, danh sách câu hỏi.
+class _HomeworkResultSkeleton extends StatelessWidget {
+  const _HomeworkResultSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const AppShimmerBox(width: 180, height: 20),
+          const SizedBox(height: 14),
+          AppShimmerBox(
+            width: double.infinity,
+            height: 120,
+            borderRadius: 8,
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < 3; i++) ...[
+            AppShimmerBox(
+              width: double.infinity,
+              height: 84,
+              borderRadius: 8,
+            ),
+            const SizedBox(height: 10),
           ],
         ],
       ),

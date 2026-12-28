@@ -176,6 +176,24 @@ class RawPdfTempCache {
         return entries.size();
     }
 
+    synchronized void invalidateByPrefix(String keyPrefix) {
+        if (keyPrefix == null || keyPrefix.isEmpty()) {
+            return;
+        }
+        Iterator<Map.Entry<String, Entry>> it = entries.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Entry> pair = it.next();
+            if (pair.getKey().startsWith(keyPrefix)) {
+                Entry entry = pair.getValue();
+                it.remove();
+                entry.evicted = true;
+                if (entry.refCount == 0) {
+                    deleteQuietly(entry.path);
+                }
+            }
+        }
+    }
+
     synchronized void cleanupAll() {
         for (Entry entry : entries.values()) {
             entry.evicted = true;
