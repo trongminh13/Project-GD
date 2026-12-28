@@ -7,17 +7,23 @@ import { buildClassroom } from './scene/classroom';
 import { Desk } from './scene/desk';
 import { Teacher } from './teacher/teacher';
 import { Hud } from './ui/hud';
+import {
+  attachLoadingView,
+  createLoadingController,
+  normalizeErrorMessage,
+  sendBridgeEvent,
+} from './ui/loading-overlay';
 import { Game } from './game/game';
+
+let bridge: Bridge | undefined;
 
 async function bootstrap(): Promise<void> {
   const loadingEl = document.getElementById('loading');
-  const loadingFill = document.getElementById('loading-fill');
-  const loadingSub = document.getElementById('loading-sub');
-  const setProgress = (pct: number, msg: string) => {
-    if (loadingFill) loadingFill.style.width = `${pct}%`;
-    if (loadingSub) loadingSub.textContent = msg;
-  };
+  const loading = createLoadingController('Đang chuẩn bị dụng cụ…');
+  if (loadingEl) attachLoadingView(loading, loadingEl);
+  const setProgress = (pct: number, msg: string) => loading.setProgress(pct, msg);
 
+  try {
   setProgress(25, 'Khởi tạo không gian 3D...');
   const appEl = document.getElementById('app')!;
   const hudEl = document.getElementById('hud')!;
@@ -40,7 +46,7 @@ async function bootstrap(): Promise<void> {
   engine.registerTeacherShadows(teacher.root);
 
   setProgress(85, 'Chuẩn bị dụng cụ & giao diện...');
-  const bridge = new Bridge();
+  const activeBridge = (bridge = new Bridge());
 
   let game!: Game;
   const hud = new Hud(hudEl, engine.renderer.domElement, {
@@ -63,7 +69,7 @@ async function bootstrap(): Promise<void> {
     bridge,
   });
 
-  bridge.attach((cmd) => game.handleCommand(cmd));
+  activeBridge.attach((cmd) => game.handleCommand(cmd));
 
   const isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
   if (isDebug) {
@@ -78,8 +84,17 @@ async function bootstrap(): Promise<void> {
   engine.start();
 
   setProgress(100, 'Sẵn sàng!');
-  loadingEl?.classList.add('hidden');
-  bridge.send({ type: 'ready', version: '1.0.0' });
+  loading.hide();
+  activeBridge.send({ type: 'ready', version: '1.0.0' });
+  } catch (err) {
+    const message = normalizeErrorMessage(err);
+    loading.showError(message);
+    if (bridge) {
+      bridge.send({ type: 'error', message });
+    } else {
+      sendBridgeEvent({ type: 'error', message });
+    }
+  }
 }
 
 void bootstrap();

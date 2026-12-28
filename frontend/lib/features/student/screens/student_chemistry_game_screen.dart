@@ -1,4 +1,5 @@
 import 'package:ashadeep/core/services/game_progress_service.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/tech_lab_game_view.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,7 +95,10 @@ class _StudentChemistryGameScreenState
           const ColoredBox(
             color: Color(0xff0e1116),
             child: Center(
-              child: CircularProgressIndicator(color: Color(0xff5eead4)),
+              child: SpokesSpinner(
+                size: 32,
+                color: Color(0xff5eead4),
+              ),
             ),
           ),
         if (_loadError != null)

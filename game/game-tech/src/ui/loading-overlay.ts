@@ -1,25 +1,27 @@
 /** Điều khiển trạng thái loading/error tách khỏi bootstrap và DOM (SRP/DIP/ISP). */
 export type LoadingPhase = 'loading' | 'error' | 'hidden';
 
-export interface LoadingSink {
+export interface LoadingState {
   readonly phase: LoadingPhase;
   readonly progress: number;
   readonly message: string;
   readonly errorMessage: string | null;
+}
+
+export interface LoadingSink extends LoadingState {
   setProgress(pct: number, message: string): void;
-  showError(message: string): void;
+  showError(err: unknown): void;
   hide(): void;
 }
 
 export interface LoadingController extends LoadingSink {
-  subscribe(listener: (sink: LoadingSink) => void): () => void;
+  subscribe(listener: (state: LoadingState) => void): () => void;
 }
 
-export interface LoadingBridgeWindow extends Window {
+export type LoadingBridgeWindow = Window & {
   __loadingFailure?: string;
   FlutterBridge?: { postMessage: (msg: string) => void };
-  parent?: { postMessage: (msg: unknown, targetOrigin: string) => void } | Window;
-}
+};
 
 const MAX_ERROR_LENGTH = 240;
 const FALLBACK_ERROR = 'Không thể khởi tạo trò chơi. Vui lòng thử lại.';
@@ -51,9 +53,9 @@ export function createLoadingController(
   let progress = 0;
   let message = initialMessage;
   let errorMessage: string | null = early;
-  const listeners = new Set<(sink: LoadingSink) => void>();
+  const listeners = new Set<(state: LoadingState) => void>();
 
-  const snapshot = (): LoadingSink => ({
+  const snapshot = (): LoadingState => ({
     phase,
     progress,
     message,
@@ -82,9 +84,9 @@ export function createLoadingController(
       message = msg;
       notify();
     },
-    showError(msg) {
+    showError(err) {
       phase = 'error';
-      errorMessage = normalizeErrorMessage(msg);
+      errorMessage = normalizeErrorMessage(err);
       notify();
     },
     hide() {
@@ -134,11 +136,11 @@ export function attachLoadingView(
   const retryBtn = root.querySelector<HTMLButtonElement>('[data-retry]');
   const exitBtn = root.querySelector<HTMLButtonElement>('[data-exit]');
 
-  const render = (sink: LoadingSink): void => {
+  const render = (sink: LoadingState): void => {
     root.classList.toggle('has-error', sink.phase === 'error');
     root.classList.toggle('hidden', sink.phase === 'hidden');
     root.setAttribute('aria-hidden', sink.phase === 'hidden' ? 'true' : 'false');
-    if (fill) fill.style.width = `${sink.progress}%`;
+    if (fill) fill.style.transform = `scaleX(${sink.progress / 100})`;
     if (sub) sub.textContent = sink.message;
     if (errorText && sink.errorMessage) errorText.textContent = sink.errorMessage;
   };

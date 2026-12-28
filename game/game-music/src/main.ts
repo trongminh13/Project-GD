@@ -1,5 +1,6 @@
 import '../../shared/tactile-ui/tactile-ui.css';
 import './ui/hud.css';
+import './ui/loading-overlay.css';
 import rawLevels from './charts/levels.json';
 import { bindLifecycle, createStorage, type LifecycleBinding } from '../../shared/game-core/src';
 import { getTactileFace, initTactileButtons } from '../../shared/tactile-ui/index';
@@ -24,6 +25,13 @@ import type { ChartDefinition, PlayMode } from './core/types';
 import { MascotController } from './mascot/mascot-controller';
 import { PIANO_BLACK_KEY_INDICES, PIANO_KEY_LABELS, pitchToKeyIndex } from './render/projection';
 import { assignNoteColors, RhythmCanvasRenderer } from './render/rhythm-canvas-renderer';
+import {
+  attachLoadingView,
+  createLoadingController,
+  normalizeErrorMessage,
+  sendBridgeEvent,
+  type LoadingSink,
+} from './ui/loading-overlay';
 
 const MENU_CARD_COLORS = ['#c4294a', '#1c66c4', '#7436c2'] as const;
 const DEMO_COLORS = ['#3ea8ff', '#ff4d6d', '#a86bff'] as const;
@@ -130,7 +138,8 @@ class MusicRhythmApp {
   };
   private canvasPointerSides = new Map<number, 'left' | 'right'>();
 
-  constructor() {
+  constructor(loadingSink: LoadingSink) {
+    loadingSink.setProgress(25, 'Kiểm tra bản nhạc…');
     for (const lvl of levels) {
       const check = validateChart(lvl);
       if (!check.valid) {
@@ -141,6 +150,7 @@ class MusicRhythmApp {
     const canvas = document.getElementById('rhythm-canvas') as HTMLCanvasElement;
     this.renderer = new RhythmCanvasRenderer(canvas);
     this.mascot = new MascotController(document.getElementById('mascot-slot')!);
+    loadingSink.setProgress(55, 'Chuẩn bị nhịp điệu…');
 
     this.calValEl.textContent = String(this.calibrationOffsetMs);
     this.loadPreferences();
@@ -157,7 +167,7 @@ class MusicRhythmApp {
     this.syncLabelModeButtonUi();
     this.bindEvents(canvas);
     this.bridge.attach((cmd) => this.handleBridgeCommand(cmd));
-    this.bridge.send({ type: 'ready', version: '1.0.0' });
+    loadingSink.setProgress(85, 'Kết nối giao diện…');
 
     window.addEventListener('resize', this.onResizeBound);
     this.portraitQuery?.addEventListener('change', this.handleOrientationChange);
@@ -175,6 +185,10 @@ class MusicRhythmApp {
     this.lastFrameMs = performance.now();
     this.loop(this.lastFrameMs);
     void this.playEntryIntroOnce();
+
+    loadingSink.setProgress(100, 'Sẵn sàng!');
+    loadingSink.hide();
+    this.bridge.send({ type: 'ready', version: '1.0.0' });
   }
 
   public dispose(): void {
@@ -1255,4 +1269,14 @@ class MusicRhythmApp {
   };
 }
 
-new MusicRhythmApp();
+const loading = createLoadingController('Đang chuẩn bị nhịp điệu…');
+const loadingEl = document.getElementById('loading');
+if (loadingEl) attachLoadingView(loading, loadingEl);
+
+try {
+  new MusicRhythmApp(loading);
+} catch (err) {
+  const message = normalizeErrorMessage(err);
+  loading.showError(message);
+  sendBridgeEvent({ type: 'error', message });
+}

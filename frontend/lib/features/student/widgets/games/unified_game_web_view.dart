@@ -23,6 +23,7 @@ class UnifiedGameWebView extends StatefulWidget {
     this.onEvent,
     this.onLoadingChanged,
     this.onLoadError,
+    this.onExit,
   });
 
   /// Đường dẫn asset HTML trong `pubspec.yaml`
@@ -57,6 +58,9 @@ class UnifiedGameWebView extends StatefulWidget {
 
   /// Callback báo lỗi tải frame chính
   final void Function(String message)? onLoadError;
+
+  /// Callback khi game yêu cầu thoát; mặc định đóng màn hình hiện tại
+  final VoidCallback? onExit;
 
   @override
   State<UnifiedGameWebView> createState() => UnifiedGameWebViewState();
@@ -147,6 +151,13 @@ class UnifiedGameWebViewState extends State<UnifiedGameWebView>
           _pendingCommands.clear();
         }
         widget.onEvent?.call(decoded);
+        if (decoded['type'] == 'exit') {
+          if (widget.onExit != null) {
+            widget.onExit?.call();
+          } else if (mounted) {
+            Navigator.of(context).maybePop();
+          }
+        }
       }
     } catch (_) {
       // Bỏ qua message không đúng JSON

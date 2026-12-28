@@ -1,3 +1,109 @@
+## [2026-12-28 15:53] Khắc phục triệt để lỗi sloplint FAIL 34 (`overflow-x: clip`) cho `game-music`
+- Phạm vi: `game/game-music/index.html`, build/sync `game/game-music/dist/index.html` + `frontend/web/games/music-rhythm.html` + `frontend/assets/games/music-rhythm/index.html` + `frontend/build/flutter_assets/assets/games/music-rhythm/index.html` + `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`, `QA.md`.
+- Môi trường: Linux local, Node 22, Vite `6.4.6`, Vitest `3.2.7`, `sloplint.mjs`, Flutter SDK, local/test.
+- Lệnh đã chạy và kết quả:
+  - `node ~/.agents/skills/hallmark/scripts/sloplint.mjs game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).`
+  - `node ~/.agents/skills/hallmark/scripts/sloplint.mjs game/game-music/index.html game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — Đạt — `sloplint: 14 FAIL, 3 WARN across 2 file(s).` (xóa sạch `FAIL 34 :1 no overflow-x: clip on html and body`, `FAIL 26a`, và 2 `REFLEX 26b`; thấp hơn baseline `15 FAIL, 2 REFLEX, 3 WARN`).
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `10` file / `53` tests PASS; `dist/index.html  105.84 kB │ gzip: 32.10 kB`.
+  - Kiểm tra không nhân đôi CSS / không còn `<link>` ngoài trong `dist/index.html`: `grep -o "\.loading-panel{" game/game-music/dist/index.html | wc -l` = `1`; `grep -c "<link" game/game-music/dist/index.html` = `0`.
+  - Đồng bộ 5 bản & `sha256sum` — Đạt — cả 5 khớp `c503fe4bbc00a33cdb1537f0376e668cd575821754bfdbcecebd090ed9099429`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/student_loading_ui_test.dart && git -C .. diff --check` — Đạt — `+5: All tests passed!`, `git diff --check` exit code 0.
+- Yêu cầu → test:
+  - Sửa `href="/src/ui/loading-overlay.css"` → `href="./src/ui/loading-overlay.css"` trong `game/game-music/index.html` để `sloplint` phân giải được `loading-overlay.css` và fallback `file://` nạp được CSS → `sloplint.mjs` + `npm run build` + `sha256sum`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chạy trực tiếp trên WebView thiết bị thật; `sloplint --render` không chạy do môi trường thiếu `puppeteer-core`.
+- Kết luận: **Đạt**
+
+
+## [2026-12-28 15:40] Khắc phục 8 test Auth / Login / WebPortalLanding (PA2 + UTF-8 + Responsive mobile & sticky header)
+- Phạm vi: `frontend/lib/core/services/auth_service.dart`, `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/lib/features/auth/widgets/web_portal_landing.dart`, `frontend/test/network/auth_login_errors_test.dart`, `frontend/test/network/auth_fallback_test.dart`, `frontend/test/features/auth/web_portal_landing_responsive_test.dart`, `frontend/test/widgets/responsive_layout_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`/home/dotrongminh/development/flutter/bin/flutter`), `http: 1.6.0` (kiểm tra trong `frontend/pubspec.lock`), local/test.
+- Lệnh đã chạy và kết quả:
+  - `git status -s && grep -A 8 "^  http:" frontend/pubspec.lock` — Đạt — xác nhận `http: 1.6.0`, tách biệt rõ các file game/loading-overlay có sẵn trong working tree.
+  - Red phase (trước khi sửa `auth_service.dart`): `flutter test test/network/auth_login_errors_test.dart` — Đạt (chứng minh tái hiện đúng lỗi) — `decodes UTF-8 JSON bytes properly even when Content-Type header is missing` FAIL (`'TÃ i khoáº£n Ä\x91ang bá»\x8b táº¡m khÃ³a.'`); `changePassword handles 502 empty body safely without FormatException` FAIL (`'Lỗi kết nối: FormatException: Unexpected end of input'`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/network/auth_login_errors_test.dart test/network/auth_fallback_test.dart test/features/auth/web_portal_landing_responsive_test.dart` — Đạt — `+32: All tests passed!` (gồm 7 viewport: `360x800`, `640x900`, `767x900`, `768x1024`, `820x1180`, `1024x768`, `1280x800`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test test/widgets/responsive_layout_test.dart --name 'LoginScreen|WebPortalLanding'` — Đạt — `+6: All tests passed!`.
+  - `flutter analyze --no-pub lib/core/services/auth_service.dart lib/features/auth/screens/login_screen.dart lib/features/auth/widgets/web_portal_landing.dart test/network/auth_login_errors_test.dart test/network/auth_fallback_test.dart test/features/auth/web_portal_landing_responsive_test.dart test/widgets/responsive_layout_test.dart && git -C .. diff --check -- <7 files>` — Đạt — `No issues found! (ran in 11.4s)` (sau khi dọn `unused_local_variable` `prodAuthService` trong `auth_fallback_test.dart`).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test` (toàn bộ suite) — Đạt — `+515: All tests passed! (2m15s)`.
+- Yêu cầu → test:
+  - PA2 (không thêm nhánh fallback 400 rỗng trong `AuthService`, inject `AuthService? authService` cho `LoginScreen`) → `responsive_layout_test.dart` (`LoginScreen Modal...`).
+  - Decode UTF-8 kể cả khi thiếu header `Content-Type` → `auth_login_errors_test.dart` (`decodes UTF-8 JSON bytes properly even when Content-Type header is missing`).
+  - `changePassword` nhận 502 body rỗng không throw `FormatException` → `auth_login_errors_test.dart` (`changePassword handles 502 empty body safely without FormatException`).
+  - Responsive `< 768` + footer (`< 640` 2×2, `640–1039` 4 cột + newsletter dưới, `>= 1040` 5 cột) + đo chiều cao header thật tránh chồng lấn Hero → `web_portal_landing_responsive_test.dart` (7 viewport).
+  - `TC-AUTH-FB-06` mock `ClientException` thay vì phụ thuộc synthetic 400 → `auth_fallback_test.dart`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: kiểm tra trực quan bằng trình duyệt/thiết bị thật (mới xác minh bằng widget/unit test và full `flutter test`).
+- Kết luận: **Đạt**
+
+
+## [2026-12-28 15:44] Sửa attempt 1 cho 1 FAIL sloplint mới — QA vòng 2 (Failed: chưa xoá được FAIL)
+- Phạm vi: `game/game-music/src/ui/loading-overlay.css`, build/sync `game/game-music/dist/index.html` + `frontend/web/games/music-rhythm.html` + `frontend/assets/games/music-rhythm/index.html` + `frontend/build/flutter_assets/assets/games/music-rhythm/index.html` + `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`, `QA.md`. Rollback: xoá khối `html, body { overflow-x: clip; }` vừa thêm.
+- Môi trường: Linux local, Node 22, Vite `6.4.6`, Vitest `3.2.7`, sloplint, local.
+- Lệnh đã chạy và kết quả:
+  - `sloplint game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).`
+  - `sloplint game/game-music/index.html game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — **Failed** — vẫn `16 FAIL, 2 REFLEX, 3 WARN across 2 file(s)`, FAIL mới không đổi (verbatim): `FAIL 34 :1 no overflow-x: clip on html and body | fix: overflow-x: clip on both html and body`.
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `10` file / `53` tests PASS; `dist/index.html  105.84 kB │ gzip: 32.10 kB`.
+  - `sha256sum` 5 bản — Đạt — cả 5 khớp `c503fe4bbc00a33cdb1537f0376e668cd575821754bfdbcecebd090ed9099429`.
+- Nguyên nhân gốc (đọc `sloplint.mjs` `check34`/`linksOf`): `<link rel="stylesheet" href="/src/ui/loading-overlay.css">` dùng đường dẫn tuyệt đối gốc `/` → `resolve(dirname(index.html), '/src/...')` trỏ tới `/src/ui/...` không tồn tại nên sloplint **không đọc được CSS**; đồng thời rule `shell(d)` trong `check34` coi `<link>` local này làm HTML thành "pageish" và bắn FAIL `overflow-x: clip`. Hệ quả thực tế: khi mở `index.html` chưa bundle qua `file://`/asset (fallback guard), `/src/...` cũng không resolve → nút `21px` thay vì `44px`.
+- Phương án đã thử nghiệm trong `/tmp/opencode/qa-sloplint-test/` (chưa áp vào repo, chờ phép): đổi `href` sang tương đối `./src/ui/loading-overlay.css` → sloplint `14 FAIL, 3 WARN` (thấp hơn baseline `15 FAIL, 2 REFLEX, 3 WARN`, mất cả `no :focus-visible`, `REFLEX active/disabled`, `overflow-x`), CDP fallback `retryH=44`, `exitH=44`, `overflowX=clip`, **Thoát** → `{"type":"exit"}`.
+- Lỗi hoặc cảnh báo mới: không có lỗi compile/test mới; vẫn 1 FAIL sloplint chưa xoá.
+- Chưa kiểm chứng: chưa áp phương án tương đối vào repo; WebView Flutter/thiết bị thật; `sloplint --render` thiếu `puppeteer-core`.
+- Kết luận: **Failed** (attempt 1 không giải quyết FAIL; chờ phép đổi `href` sang tương đối và chạy lại QA từ đầu)
+
+
+## [2026-12-28 15:36] Chuẩn hoá loading UI Student (6 tab + splash) & thêm loading/error cho game-music — QA vòng 1 (Failed: 1 FAIL sloplint mới)
+- Phạm vi: `frontend/lib/main.dart`, `frontend/lib/features/student/screens/{student_dashboard_screen.dart,student_book_detail_screen.dart,student_homework_result_screen.dart,student_take_homework_screen.dart,student_chemistry_game_screen.dart}`; `game/game-music/{index.html,src/main.ts,src/ui/loading-overlay.css,src/ui/loading-overlay.ts,tests/loading-overlay.test.ts}`; `frontend/test/widgets/student_loading_ui_test.dart`; build/sync `game/game-music/dist/index.html` + `frontend/web/games/music-rhythm.html` + `frontend/assets/games/music-rhythm/index.html` + `frontend/build/flutter_assets/assets/games/music-rhythm/index.html` + `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`; `QA.md`. Sao lưu gốc tại `/tmp/opencode/backup-loading-ui-20261228/` (không dùng lệnh Git để rollback); giữ nguyên `bridge.ts`, `game/shared/`, `game/shared/tactile-ui/`, scenes/state machine; không thêm dependency; không commit/push.
+- Quyết định Q1=b / Q2=a / Q3=có / Q4=có / Q5=đồng ý: vùng dữ liệu → `AppShimmer` skeleton, nút → `AppLoadingButton`, splash/overlay/bridge → `SpokesSpinner`; `game-music` dùng `LoadingController` thuần TS tách `attachLoadingView` DOM adapter (module riêng giữ lock `game/shared/`), inline guard capture `error`/`unhandledrejection` + fallback click Thử lại/Thoát, `attachLoadingView` gọi `__clearLoadingGuard()` tránh gọi trùng; CPI/circular còn lại ở ~30 màn Admin/Teacher/Parent/Profile + `core/widgets/network_status_banner.dart` + `core/widgets/app_loading_button.dart:218` là tồn dư đúng Q1=b (không thuộc phạm vi).
+- Ghi chú Q4: `game/chemistry-mystery*.html` chứa `const loading = {}` của Three.js loader, **không phải màn loading** → chỉ ghi chú, không sửa.
+- Môi trường: Linux local, Node 22, Vite `6.4.6`, Vitest `3.2.7`, TypeScript, Flutter SDK (`flutter analyze`/`flutter test`), headless Chrome `google-chrome --headless=new` + CDP port 9225 (`/tmp/opencode/qa-music-cdp.mjs`), local/test.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `10` file / `53` tests PASS; `dist/index.html  105.81 kB │ gzip: 32.09 kB`.
+  - `sha256sum` 5 bản `game-music` — Đạt — cả 5 khớp `fbc4f53b4d9f36f1b38b6aa2d6aa57b377fe736edb536b615ae9649fa0db079f`.
+  - `cd frontend && flutter analyze` trên 7 file (6 Dart đã sửa + test mới) — Đạt — `No issues found! (ran in 7.7s)` (lần đầu có `unnecessary_const` tại `student_take_homework_screen.dart:765`, đã sửa).
+  - `cd frontend && flutter test` trên 7 file test đã duyệt — Đạt — `+42: All tests passed!`.
+  - CDP headless Chrome `/tmp/opencode/qa-music-cdp.mjs` — Đạt:
+    - Success: `#loading.hidden=true`, `fillTransform="scaleX(1)"`, `ready={"type":"ready","version":"1.0.0"}`, `error=null`.
+    - Lỗi cưỡng ép Canvas 2D: `hasError=true`, `"Canvas 2D không khả dụng"`, 2 nút `44px`, `bridgeError={"type":"error","message":"Canvas 2D không khả dụng"}`, bấm **Thoát** → `{"type":"exit"}`.
+    - `file://` unbundled missing `<script>` (capture phase): `hasError=true`, `"Không tải được mã nguồn trò chơi."`, `early` được lưu, bấm **Thoát** → `{"type":"exit"}` (nút `21px` do `/src/ui/loading-overlay.css` không resolve trên `file://`; khi serve qua HTTP/Flutter asset thì CSS áp dụng `44px`).
+  - `sloplint game/game-music/index.html game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — **Failed** — `16 FAIL, 2 REFLEX, 3 WARN across 2 file(s)` so với baseline `15 FAIL, 2 REFLEX, 3 WARN across 1 file(s)`; riêng `loading-overlay.css` khi lint độc lập: `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` FAIL mới (verbatim):
+    - `FAIL 34 :1 no overflow-x: clip on html and body | fix: overflow-x: clip on both html and body` (do sloplint đọc `<link rel="stylesheet" href="/src/ui/loading-overlay.css">` và áp check app-level cho CSS được link).
+  - `git diff --check` — Đạt (exit code 0); quét secret trên các file mới/sửa — không có secret (chỉ trùng tên method `_showChangePasswordDialog`).
+- Yêu cầu → test:
+  - Loading/error game-music có progress, fallback, bridge `ready`/`error`/`exit` → `tests/loading-overlay.test.ts` (7 tests) + CDP A/B/C.
+  - 6 tab Student + splash dùng primitive chuẩn, không CPI thô → `frontend/test/widgets/student_loading_ui_test.dart` (5 tests) + `flutter analyze`.
+  - Đồng bộ 5 bản build/sync game-music → `sha256sum`.
+- Lỗi hoặc cảnh báo mới: đúng 1 FAIL sloplint mới nêu trên (chưa sửa, chờ xin phép); không có lỗi compile/test Dart/TS mới. Tồn dư môi trường tự stage 3 file từ đợt trước (`game/game-tech/src/ui/loading-overlay.ts`, `game/game-tech/tests/loading-overlay.test.ts`, `game/game-chemistry/src/ui/loading-overlay.ts`) vẫn cần `git add` lại trước khi commit.
+- Chưa kiểm chứng: chạy thực tế trên WebView Flutter/thiết bị thật (mới CDP + unit/widget test); `sloplint --render` không chạy do thiếu `puppeteer-core`; chưa chạy `flutter analyze`/`flutter test` toàn project.
+- Kết luận: **Failed** (1 FAIL sloplint mới; mọi build/typecheck/unit/widget test/CDP đều đạt)
+
+
+## [2026-12-28 15:08] Rà soát & sửa 3 điểm loading (game-tech bootstrap, game-chemistry khởi tạo, Flutter Web first-frame)
+- Phạm vi: `game/game-tech/{index.html,src/main.ts,src/ui/loading-overlay.ts,tests/loading-overlay.test.ts}`, `game/game-chemistry/{index.html,src/main.ts,src/ui/loading-overlay.ts,src/ui/loading-overlay.css,tests/loading-overlay.test.ts}`, `frontend/lib/features/student/widgets/games/unified_game_web_view.dart`, `frontend/web/index.html`, build/sync `game/*/dist/index.html` + `frontend/web/games/{tech-lab.html,chemistry-lab.html}` + `frontend/assets/games/{tech-lab,chemistry-lab}/index.html` + `frontend/build/flutter_assets/assets/games/{tech-lab,chemistry-lab}/index.html`, `QA.md`. Sao lưu trước sửa tại `/tmp/opencode/backup-loading-20261228/` (không dùng lệnh Git để rollback); không đụng `bridge.ts`, `game/shared/`, state machine, scene; không thêm dependency; không commit/push.
+- Kiến trúc SOLID: `LoadingController` (state machine thuần TS) tách khỏi `attachLoadingView` (DOM adapter mỏng) và `bootstrap`; game phụ thuộc contract `LoadingSink` (DIP/ISP); mỗi game một module riêng giữ lock `game/shared/`; error state không bị `hide()` che; ưu tiên kênh `FlutterBridge`, fallback `parent.postMessage('*')` khi nhúng iframe.
+- Môi trường: Linux local, Node 22, Vite `8.4.2` (tech) / `8.4.6` (chemistry), Vitest `5.1.2`, TypeScript `7.0.2`, Dart SDK (`/home/dotrongminh/development/flutter/bin/dart`), headless Chrome `google-chrome --headless=new` + CDP, local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-tech && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `14/14` file, `47/47` tests PASS; `dist/index.html 1,031.55 kB │ gzip: 269.01 kB`.
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `24/24` file, `98/98` tests PASS; `dist/index.html 706.44 kB │ gzip: 185.03 kB`.
+  - `cd frontend && dart analyze lib/features/student/widgets/games/unified_game_web_view.dart` — Đạt — `No issues found!`.
+  - CDP headless Chrome `/tmp/opencode/qa-loading-cdp.mjs` (6 kịch bản) — Đạt:
+    - Tech success: `#loading.hidden = true`, `ready` gửi đúng `{"type":"ready","version":"1.0.0"}`, không có `error`.
+    - Tech lỗi cưỡng ép (chặn `getContext('webgl*')`): `#loading.has-error = true`, thông điệp `THREE.WebGLRenderer: Error creating WebGL context.`, 2 nút cao `44px`, gửi `{"type":"error",...}`, bấm **Thoát** gửi `{"type":"exit"}`.
+    - Chemistry success: `#loading.hidden = true`, `fillTransform = scaleX(1)`, `5` nhãn `.part-label`, `ready` bắn, không `error`.
+    - Chemistry lỗi cưỡng ép: `#loading.has-error = true`, 2 nút `44px`, gửi `error`, bấm **Thoát** gửi `{"type":"exit"}`.
+    - Flutter Web lỗi tải `flutter_bootstrap.js`: `.has-error = true`, tiêu đề "Không thể khởi động ứng dụng", nút **Thử lại** `44px`, `display: flex`; sau `flutter-first-frame` → `.fade-out = true`.
+    - Flutter Web timeout (rút ngắn 20000ms → 80ms trong QA): `.has-error = true`, "Mất quá lâu để kết nối", nút `44px`; `flutter-first-frame` vẫn thắng → `.fade-out = true`.
+  - `sha256sum` tech: 4 bản khớp `426bca57cc850aa28270fbff05de6907ef7bcd07dc67c44730d174b1b88fc3b5`; chemistry: 4 bản khớp `fdc2f40e7b082bb6ec87f5bcf543a4eb868ad2e1b96f0a276aefce3f4e7a39e8`.
+  - `sloplint --genre playful --scope app` — `frontend/web/index.html`: `0 FAIL, 0 REFLEX, 0 WARN`; `game/game-chemistry/src/ui/loading-overlay.css`: `0`; `game/game-tech/index.html`: `15 FAIL, 0 REFLEX, 2 WARN` (thấp hơn baseline `17 FAIL, 1 REFLEX, 3 WARN`; các FAIL còn lại là literal màu cũ trong dark loading block); riêng `game/game-chemistry/index.html`: `1 FAIL, 2 REFLEX` do CSS nằm ở `loading-overlay.css` (đã clean), là giả positive khi lint file HTML tách rời.
+  - `git diff --check` — Đạt (exit code 0); quét secret trên các file mới/sửa — `NO_SECRETS_FOUND`.
+- Yêu cầu → test:
+  - Không kẹt loading khi bootstrap lỗi + có Thử lại/Thoát → `loading-overlay.test.ts` (7 tests mỗi game) + CDP B/D + `unified_game_web_view.dart` xử lý `type:'exit'`.
+  - Chemistry có màn loading khởi tạo, ẩn sau lần render đầu → CDP C (`hidden=true`, `scaleX(1)`, `labels=5`, `ready`).
+  - Flutter Web có fallback lỗi/timeout 20s nhưng `flutter-first-frame` luôn ưu tiên → CDP E/F.
+- Lỗi hoặc cảnh báo mới: Không có lỗi compile/test/lint mới trên file mình thêm; `[THREE_CJS_DEPRECATED]` trong Vitest là cảnh báo cũ. Lưu ý môi trường tự động stage 3 file mới (`game/game-tech/src/ui/loading-overlay.ts`, `game/game-tech/tests/loading-overlay.test.ts`, `game/game-chemistry/src/ui/loading-overlay.ts`) tại thời điểm tạo, nên index Git đang giữ bản nháp cũ hơn working tree; cần `git add` lại đúng các file này trước khi commit (không tự chạy lệnh Git).
+- Chưa kiểm chứng: chạy thực tế trên WebView Flutter/thiết bị thật (chỉ CDP + `dart analyze`); timeout 20s được kiểm chứng bằng cách rút ngắn trong QA, chưa chờ 20s thật; chưa chạy `flutter analyze` toàn project.
+- Kết luận: Đạt (build/test/static + CDP render verify 6 kịch bản; thiết bị thật chưa kiểm chứng)
+
+
 ## [2026-12-28 13:43] Đóng 3 điểm cấn Frontend & 3 mục nợ kỹ thuật Backend luồng PDF
 - Phạm vi: `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/core/page_flip/material_pdf_page_image_source_test.dart`, `frontend/test/widgets/student_book_reader_ux_test.dart`, `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `RawPdfTempCache.java`, `MaterialPageService.java`, `MaterialBlobCleanupListener.java`, `MaterialService.java`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`, `MaterialBlobCleanupListenerTest.java`, `MaterialPageServiceMemoryTest.java`, `MaterialUploadAndDeleteSecurityTest.java`, `QA.md`.
 - Môi trường: Linux local, OpenJDK Temurin `21.0.13+9` (`javac --release 17`), Maven Wrapper `./mvnw`, Flutter CLI (`BypassSandbox`).

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ashadeep/core/services/auth_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -15,11 +16,20 @@ class SocketException implements Exception {
   String toString() => 'SocketException: $message';
 }
 
+http.Response _jsonResponse(Object body, int statusCode) {
+  return http.Response.bytes(
+    utf8.encode(jsonEncode(body)),
+    statusCode,
+    headers: const {'content-type': 'application/json; charset=utf-8'},
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   group('AuthService Error Classification & Cold-Start Polling', () {
@@ -32,8 +42,8 @@ void main() {
           return http.Response('[]', 200);
         }
         signinCalls++;
-        return http.Response(
-          jsonEncode({'message': 'Tên đăng nhập hoặc mật khẩu không chính xác.'}),
+        return _jsonResponse(
+          {'message': 'Tên đăng nhập hoặc mật khẩu không chính xác.'},
           401,
         );
       });
@@ -61,8 +71,8 @@ void main() {
       int signinCalls = 0;
       final client = MockClient((req) async {
         signinCalls++;
-        return http.Response(
-          jsonEncode({'message': 'Tài khoản đang bị tạm khóa.'}),
+        return _jsonResponse(
+          {'message': 'Tài khoản đang bị tạm khóa.'},
           423,
         );
       });
@@ -203,15 +213,15 @@ void main() {
         if (signinCalls == 1) {
           return http.Response('<html>Waking up...</html>', 503);
         }
-        return http.Response(
-          jsonEncode({
+        return _jsonResponse(
+          {
             'id': 1,
             'username': 'student01',
             'name': 'Nguyễn Minh Anh',
             'roles': ['STUDENT'],
             'token': 'jwt-ok',
             'mustChangePassword': false,
-          }),
+          },
           200,
         );
       });
@@ -267,7 +277,7 @@ void main() {
 
     test('sendOtpBackend handles 429 and 502 HTML safely', () async {
       final rateLimitClient = MockClient(
-        (_) async => http.Response(jsonEncode({'message': 'Đợi 60 giây'}), 429),
+        (_) async => _jsonResponse({'message': 'Đợi 60 giây'}, 429),
       );
       final otpService1 = AuthService(client: rateLimitClient, isDemoMode: false);
       final res1 = await otpService1.sendOtpBackend('0912345678');
@@ -285,7 +295,7 @@ void main() {
 
     test('verifyOtpBackend handles 423, TimeoutException, and malformed 200', () async {
       final lockClient = MockClient(
-        (_) async => http.Response(jsonEncode({'message': 'Tạm khóa'}), 423),
+        (_) async => _jsonResponse({'message': 'Tạm khóa'}, 423),
       );
       final lockRes = await AuthService(client: lockClient, isDemoMode: false)
           .verifyOtpBackend('0912345678', '123456');
@@ -304,6 +314,31 @@ void main() {
       final bad200Res = await AuthService(client: bad200Client, isDemoMode: false)
           .verifyOtpBackend('0912345678', '123456');
       expect(bad200Res['errorCode'], equals('server_error'));
+    });
+
+    test('decodes UTF-8 JSON bytes properly even when Content-Type header is missing', () async {
+      final client = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(jsonEncode({'message': 'Tài khoản đang bị tạm khóa.'})),
+          423,
+        ),
+      );
+      final service = AuthService(client: client, isDemoMode: false);
+      final res = await service.login('student01', 'wrong');
+
+      expect(res['success'], isFalse);
+      expect(res['locked'], isTrue);
+      expect(res['message'], equals('Tài khoản đang bị tạm khóa.'));
+    });
+
+    test('changePassword handles 502 empty body safely without FormatException', () async {
+      final client = MockClient((_) async => http.Response('', 502));
+      final service = AuthService(client: client, isDemoMode: false);
+      final res = await service.changePassword('oldpass', 'newpass123');
+
+      expect(res['success'], isFalse);
+      expect(res['message'], equals('Không thể đổi mật khẩu.'));
+      expect(res['message'], isNot(contains('FormatException')));
     });
   });
 }

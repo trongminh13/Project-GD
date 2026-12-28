@@ -68,6 +68,9 @@ class AuthService {
     }
   }
 
+  String _decodeResponseBody(http.Response response) =>
+      utf8.decode(response.bodyBytes, allowMalformed: true);
+
   Map<String, dynamic>? _tryDecodeJsonMap(String body) {
     if (body.trim().isEmpty) return null;
     try {
@@ -252,7 +255,7 @@ class AuthService {
           .timeout(_authTimeout);
 
       if (response.statusCode == 200) {
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         if (data == null) {
           return {
             'success': false,
@@ -288,7 +291,7 @@ class AuthService {
           'mustChangePassword': user.mustChangePassword,
         };
       } else if (response.statusCode == 423) {
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         return {
           'success': false,
           'locked': true,
@@ -313,7 +316,7 @@ class AuthService {
             }
           }
         }
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         return {
           'success': false,
           'errorCode': 'invalid_credentials',
@@ -321,14 +324,14 @@ class AuthService {
               data?['message'] ?? 'Tên đăng nhập hoặc mật khẩu không chính xác.',
         };
       } else if (response.statusCode == 400 || response.statusCode == 422) {
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         return {
           'success': false,
           'errorCode': 'bad_request',
           'message': data?['message'] ?? 'Thông tin đăng nhập chưa hợp lệ.',
         };
       } else if (response.statusCode == 403) {
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         return {
           'success': false,
           'errorCode': 'forbidden',
@@ -344,7 +347,7 @@ class AuthService {
               'Máy chủ đang tạm gián đoạn hoặc đang khởi động (${response.statusCode}). Vui lòng thử lại sau ít phút.',
         };
       } else {
-        final data = _tryDecodeJsonMap(response.body);
+        final data = _tryDecodeJsonMap(_decodeResponseBody(response));
         return {
           'success': false,
           'errorCode': 'http_${response.statusCode}',
@@ -547,23 +550,25 @@ class AuthService {
           )
           .timeout(ApiTimeoutPolicy.mutation.duration);
 
-      final data = jsonDecode(response.body);
+      final data = _tryDecodeJsonMap(_decodeResponseBody(response));
       if (response.statusCode == 200) {
         final prefs = await SharedPreferences.getInstance();
         final rawUser = prefs.getString('user_data');
         if (rawUser != null) {
-          final userMap = jsonDecode(rawUser);
-          userMap['mustChangePassword'] = false;
-          await prefs.setString('user_data', jsonEncode(userMap));
+          final userMap = _tryDecodeJsonMap(rawUser);
+          if (userMap != null) {
+            userMap['mustChangePassword'] = false;
+            await prefs.setString('user_data', jsonEncode(userMap));
+          }
         }
         return {
           'success': true,
-          'message': data['message'] ?? 'Đổi mật khẩu thành công.',
+          'message': data?['message'] ?? 'Đổi mật khẩu thành công.',
         };
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Không thể đổi mật khẩu.',
+          'message': data?['message'] ?? 'Không thể đổi mật khẩu.',
         };
       }
     } catch (e) {
@@ -606,7 +611,7 @@ class AuthService {
           )
           .timeout(_authTimeout);
 
-      final data = _tryDecodeJsonMap(response.body);
+      final data = _tryDecodeJsonMap(_decodeResponseBody(response));
       if (response.statusCode == 200) {
         return {
           'success': true,
@@ -666,7 +671,7 @@ class AuthService {
           )
           .timeout(_authTimeout);
 
-      final data = _tryDecodeJsonMap(response.body);
+      final data = _tryDecodeJsonMap(_decodeResponseBody(response));
       if (response.statusCode == 200) {
         if (data == null) {
           return {

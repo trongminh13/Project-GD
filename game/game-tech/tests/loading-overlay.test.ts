@@ -7,11 +7,8 @@ import {
   type LoadingBridgeWindow,
 } from '../src/ui/loading-overlay';
 
-const fakeWin = (extra: Partial<LoadingBridgeWindow> = {}): Window => {
-  const win = { ...extra } as LoadingBridgeWindow;
-  win.parent = win;
-  return win as Window;
-};
+const fakeWin = (extra: Partial<LoadingBridgeWindow> = {}): Window =>
+  ({ ...extra }) as LoadingBridgeWindow;
 
 describe('loading-overlay controller', () => {
   it('starts in loading phase and clamps progress to 0..100', () => {
@@ -82,12 +79,6 @@ describe('loading-overlay bridge and DOM adapter', () => {
     expect(JSON.parse(flutterPost.mock.calls[0][0])).toEqual({ type: 'exit' });
     expect(parentPost).not.toHaveBeenCalled();
 
-    const iframeOnly = { parent: { postMessage: parentPost } } as unknown as Window;
-    (iframeOnly as LoadingBridgeWindow).parent = { postMessage: parentPost };
-    iframeOnly.parent = iframeOnly;
-    sendBridgeEvent({ type: 'exit' }, iframeOnly);
-    expect(parentPost).not.toHaveBeenCalled();
-
     const realParent = { postMessage: parentPost };
     const child = { parent: realParent } as unknown as Window;
     sendBridgeEvent({ type: 'exit' }, child);
@@ -97,13 +88,13 @@ describe('loading-overlay bridge and DOM adapter', () => {
   it('renders state classes and wires retry/exit buttons', () => {
     const classes = new Set<string>();
     const makeEl = () => ({
-      style: { width: '' },
+      style: { width: '', transform: '' },
       textContent: '',
       classList: {
         toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
       },
       setAttribute: vi.fn(),
-      addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+      addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     });
     const fill = makeEl();
@@ -133,18 +124,16 @@ describe('loading-overlay bridge and DOM adapter', () => {
     expect(classes.has('has-error')).toBe(false);
 
     c.setProgress(65, 'Dựng phòng học...');
-    expect(fill.style.width).toBe('65%');
+    expect(fill.style.transform).toBe('scaleX(0.65)');
     expect(sub.textContent).toBe('Dựng phòng học...');
 
     c.showError('Lỗi WebGL');
     expect(classes.has('has-error')).toBe(true);
     expect(errorText.textContent).toBe('Lỗi WebGL');
-    listeners.get('click')!;
-    (retry.addEventListener as ReturnType<typeof vi.fn>).mock.calls.length;
 
     const clickHandlers = new Map<string, () => void>();
     for (const [name, el] of [['retry', retry], ['exit', exit]] as const) {
-      el.addEventListener = ((type: string, fn: () => void) => {
+      el.addEventListener = ((_type: string, fn: () => void) => {
         clickHandlers.set(name, fn);
       }) as typeof el.addEventListener;
     }

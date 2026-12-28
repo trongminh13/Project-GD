@@ -1497,6 +1497,76 @@
       pointer-events: auto;
     }
 
+    /* Fallback lỗi: không để màn chờ treo mãi khi Flutter không bắn first-frame */
+    .loading-error-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+      color: var(--text-main);
+    }
+
+    .js #loading-screen.has-error .loading-status-wrap,
+    .js #loading-screen.has-error .brand-reveal-wrap {
+      display: none;
+    }
+
+    .js #loading-screen.has-error .loading-error-wrap {
+      display: flex;
+    }
+
+    #loading-screen.has-error .text-stage-wrap {
+      height: auto;
+      min-height: 104px;
+    }
+
+    #loading-screen.has-error .mascot-runner,
+    #loading-screen.has-error .dot {
+      animation: none;
+    }
+
+    .loading-error-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .loading-error-detail {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      max-width: 320px;
+    }
+
+    .loading-error-retry {
+      min-height: 44px;
+      min-width: 120px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary-color);
+      color: var(--paper-color);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .loading-error-retry:active {
+      transform: translateY(1px);
+    }
+
+    .loading-error-retry:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .loading-error-retry:focus-visible {
+      outline: 2px solid var(--text-main);
+      outline-offset: 2px;
+    }
+
     /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */
     @media (prefers-reduced-motion: reduce) {
 
@@ -1823,26 +1893,27 @@
           <div class="brand-title">GIÁO DỤC ĐẠI VIỆT</div>
           <div class="brand-slogan">Luôn đi cùng con đến trường</div>
         </div>
+
+        <!-- Pha 3: Lỗi khởi động / quá thời gian chờ -->
+        <div class="loading-error-wrap" role="alert">
+          <div class="loading-error-title" id="loading-error-title">Không thể khởi động ứng dụng</div>
+          <div class="loading-error-detail" id="loading-error-detail">Kiểm tra kết nối mạng rồi thử lại.</div>
+          <button type="button" class="loading-error-retry" id="loading-error-retry">Thử lại</button>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    // Khóa cứng ngăn chặn mọi hành vi kéo vuốt làm trôi màn hình lúc loading
-    window.addEventListener('touchmove', function (e) {
+    (function () {
       var screen = document.getElementById('loading-screen');
-      if (screen && !screen.classList.contains('fade-out')) {
-        e.preventDefault();
-      }
-    }, { passive: false });
+      var dismissed = false;
+      var timeoutTimer = null;
 
-    window.addEventListener('gesturestart', function (e) {
-      e.preventDefault();
-    }, { passive: false });
-
-    window.addEventListener('flutter-first-frame', function () {
-      var screen = document.getElementById('loading-screen');
-      if (screen) {
+      function dismiss() {
+        if (!screen || dismissed) return;
+        dismissed = true;
+        if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
         // Khi Flutter nạp xong khung hình đầu tiên, Web loader mờ dần ngay
         // để chuyển giao trọn vẹn màn hình cho chú sách vẫy tay chào của Flutter
         screen.classList.add('fade-out');
@@ -1852,9 +1923,50 @@
           }
         }, 350);
       }
-    });
+
+      function showError(title, detail) {
+        if (!screen || dismissed || screen.classList.contains('has-error')) return;
+        screen.classList.add('has-error');
+        screen.setAttribute('aria-live', 'assertive');
+        var titleEl = document.getElementById('loading-error-title');
+        var detailEl = document.getElementById('loading-error-detail');
+        if (titleEl) titleEl.textContent = title;
+        if (detailEl) detailEl.textContent = detail;
+        if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+      }
+
+      // Khóa cứng ngăn chặn mọi hành vi kéo vuốt làm trôi màn hình lúc loading
+      window.addEventListener('touchmove', function (e) {
+        if (screen && !screen.classList.contains('fade-out')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      window.addEventListener('gesturestart', function (e) {
+        e.preventDefault();
+      }, { passive: false });
+
+      window.addEventListener('flutter-first-frame', dismiss);
+      // Capture để bắt cả lỗi tải tài nguyên <script> (không bubble)
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+        showError('Không thể khởi động ứng dụng', 'Đã xảy ra lỗi khi nạp mã nguồn. Vui lòng thử lại.');
+      }, true);
+      window.addEventListener('unhandledrejection', function () {
+        showError('Không thể khởi động ứng dụng', 'Đã xảy ra lỗi khi nạp tài nguyên. Vui lòng thử lại.');
+      });
+
+      var retryBtn = document.getElementById('loading-error-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () { window.location.reload(); });
+      }
+
+      timeoutTimer = setTimeout(function () {
+        showError('Mất quá lâu để kết nối', 'Kiểm tra kết nối mạng rồi nhấn Thử lại.');
+      }, 20000);
+    })();
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script id="flutter_bootstrap_script" src="flutter_bootstrap.js" async></script>
 </body>
 
 </html>

@@ -4,6 +4,7 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
 import 'package:ashadeep/core/intro/intro_gate.dart';
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
@@ -227,13 +228,10 @@ class _AdminAppState extends State<AdminApp> {
                         children: [
                           Positioned.fill(child: PortalPaperBackdrop()),
                           Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF2457C5),
-                              ),
+                            child: SpokesSpinner(
+                              size: 24,
+                              strokeWidth: 2,
+                              color: AppColors.lightPrimary,
                             ),
                           ),
                         ],
