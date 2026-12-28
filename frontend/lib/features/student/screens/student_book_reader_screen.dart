@@ -169,6 +169,9 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
   @override
   void dispose() {
     _progressSaveTimer?.cancel();
+    if (widget.pageSource == null) {
+      _pageSource.dispose();
+    }
     _pageController.dispose();
     super.dispose();
   }
@@ -204,13 +207,14 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
         _saveFailed = false;
       });
     }
+    // Đánh dấu ngay trước await để PopScope không bắn trùng PUT khi request debounce đang bay
+    _lastFlushedPage = page;
     final ok = await _textbookService.updateReadingProgress(bookId, page);
     if (!mounted) return;
     setState(() {
       _isSavingProgress = false;
       if (ok) {
         _lastSavedPage = page;
-        _lastFlushedPage = page;
         _saveFailed = false;
       } else {
         if (_lastFlushedPage == page) _lastFlushedPage = null;
@@ -1030,11 +1034,14 @@ class _StudentBookReaderScreenState extends State<StudentBookReaderScreen> {
                         : const Color(0xFFF8F9FA),
                     shadow: true,
                     hintOnOpen: true,
-                    loadingBuilder: (context) => ReaderPageLoadingSkeleton(
-                      pageNum: _currentPage,
-                      isDarkMode: _isDarkMode,
-                      busyRetrySeconds: _busyRetrySecondsByPage[_currentPage],
-                    ),
+                    detailedLoadingBuilder: (context, pageIndex) {
+                      final p = pageIndex + 1;
+                      return ReaderPageLoadingSkeleton(
+                        pageNum: p,
+                        isDarkMode: _isDarkMode,
+                        busyRetrySeconds: _busyRetrySecondsByPage[p],
+                      );
+                    },
                     detailedErrorBuilder: (context, pageIndex, error, retry) {
                       return _buildPageError(
                         pageIndex + 1,

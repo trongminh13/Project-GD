@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -678,20 +679,44 @@ public class MaterialService {
                     .build();
         }
 
+        Path tmpFile = null;
         try {
-            java.util.Optional<byte[]> rawPdfOpt = blobStore().loadRawPdf(
-                    mf.getId(), mf.getEducationLevel(), mf.getFileName());
-            if (rawPdfOpt.isEmpty()) {
+            tmpFile = Files.createTempFile("astra-download-", ".pdf");
+            boolean found = blobStore().downloadRawPdfToFile(
+                    mf.getId(), mf.getEducationLevel(), mf.getFileName(), tmpFile);
+            if (!found || !Files.exists(tmpFile)) {
+                Files.deleteIfExists(tmpFile);
                 return org.springframework.http.ResponseEntity.notFound().build();
             }
 
+            long contentLength = Files.size(tmpFile);
+            final Path fileToDelete = tmpFile;
+            InputStream fileStream = Files.newInputStream(tmpFile);
+            InputStream deletingStream = new FilterInputStream(fileStream) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        Files.deleteIfExists(fileToDelete);
+                    }
+                }
+            };
             String safeDownloadName = com.school.backend.util.MaterialPathUtils.sanitizeFileName(mf.getFileName());
-            org.springframework.core.io.Resource resource = new org.springframework.core.io.ByteArrayResource(rawPdfOpt.get());
+            org.springframework.core.io.Resource resource =
+                    new org.springframework.core.io.InputStreamResource(deletingStream);
             return org.springframework.http.ResponseEntity.ok()
                     .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                    .contentLength(contentLength)
                     .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeDownloadName + "\"")
                     .body(resource);
         } catch (java.io.IOException e) {
+            if (tmpFile != null) {
+                try {
+                    Files.deleteIfExists(tmpFile);
+                } catch (IOException ignored) {
+                }
+            }
             throw new RuntimeException("Không thể đọc tệp tin: " + e.getMessage());
         }
     }

@@ -55,6 +55,7 @@ class PageFlipView extends StatefulWidget {
     this.hintOnOpen = false,
     this.semanticsLabel,
     this.loadingBuilder,
+    this.detailedLoadingBuilder,
     this.errorBuilder,
     this.detailedErrorBuilder,
   }) : assert(pageCount > 0);
@@ -93,6 +94,9 @@ class PageFlipView extends StatefulWidget {
 
   /// Hiện khi ảnh trang hiện tại chưa tải xong.
   final WidgetBuilder? loadingBuilder;
+
+  /// Hiện khi ảnh trang hiện tại chưa tải xong kèm page index (0-based).
+  final Widget Function(BuildContext context, int pageIndex)? detailedLoadingBuilder;
 
   /// Hiện khi tải trang thất bại. Nhận page index (0-based) và callback thử lại.
   final Widget Function(BuildContext context, int pageIndex, VoidCallback retry)? errorBuilder;
@@ -525,7 +529,8 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
                                 ),
                               );
                             }
-                            return widget.loadingBuilder?.call(context) ??
+                            return widget.detailedLoadingBuilder?.call(context, _front) ??
+                                widget.loadingBuilder?.call(context) ??
                                 Center(
                                   child: SpokesSpinner(
                                     size: 40,

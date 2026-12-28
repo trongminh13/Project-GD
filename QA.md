@@ -1,3 +1,21 @@
+## [2026-12-28 13:43] Đóng 3 điểm cấn Frontend & 3 mục nợ kỹ thuật Backend luồng PDF
+- Phạm vi: `frontend/lib/core/page_flip/page_flip_view.dart`, `frontend/lib/core/page_flip/material_pdf_page_image_source.dart`, `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/core/page_flip/material_pdf_page_image_source_test.dart`, `frontend/test/widgets/student_book_reader_ux_test.dart`, `backend/school-backend/src/main/java/com/school/backend/service/PdfPreRenderJob.java`, `RawPdfTempCache.java`, `MaterialPageService.java`, `MaterialBlobCleanupListener.java`, `MaterialService.java`, `backend/school-backend/src/test/java/com/school/backend/service/PdfPreRenderJobTest.java`, `MaterialBlobCleanupListenerTest.java`, `MaterialPageServiceMemoryTest.java`, `MaterialUploadAndDeleteSecurityTest.java`, `QA.md`.
+- Môi trường: Linux local, OpenJDK Temurin `21.0.13+9` (`javac --release 17`), Maven Wrapper `./mvnw`, Flutter CLI (`BypassSandbox`).
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -Dtest=PdfPreRenderJobTest,MaterialPageServiceMemoryTest,GcsMaterialBlobStoreTest,LocalMaterialBlobStoreTest,MaterialServiceDirectUploadTest,MaterialUploadAndDeleteSecurityTest,MaterialBlobCleanupListenerTest,EducationLevelTest` — Đạt — `Tests run: 62, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`, `34.004 s`; `EducationLevelTest` 2+9, `MaterialServiceDirectUploadTest` 5, `GcsMaterialBlobStoreTest` 11, `LocalMaterialBlobStoreTest` 3, `MaterialBlobCleanupListenerTest` 3, `MaterialPageServiceMemoryTest` 13, `MaterialUploadAndDeleteSecurityTest` 10, `PdfPreRenderJobTest` 6).
+  - `flutter analyze --no-pub lib/core/page_flip/page_flip_view.dart lib/core/page_flip/material_pdf_page_image_source.dart lib/features/student/screens/student_book_reader_screen.dart test/core/page_flip/material_pdf_page_image_source_test.dart test/widgets/student_book_reader_ux_test.dart` — Đạt — `No issues found! (ran in 11.7s)`.
+  - `git diff --check && ls -la /tmp/astra-*` — Đạt — exit code `0`, `NO_ASTRA_TMP_LEFT`.
+- Yêu cầu → test:
+  - `PdfPreRenderJob` clamp theo `school.pdf.fallback-max-dpi` (`115`) → `PdfPreRenderJobTest.renderFileInternal_clampsRenderDpiToConfiguredMaxRenderDpi` (`6/6` PASS).
+  - `MaterialPageService.evictFileCaches` & `RawPdfTempCache.invalidateByPrefix` → `MaterialPageServiceMemoryTest.evictFileCaches_removesOnlyTargetFileFromL1AndTempCache` (`13/13` PASS).
+  - `MaterialBlobCleanupListener` dọn cache nội bộ sau xóa blob → `MaterialBlobCleanupListenerTest.handleMaterialBlobsCleanup_evictsInternalPageAndTempCaches` (`3/3` PASS).
+  - `MaterialService.downloadFile` (mode `LOCAL`) stream qua file tạm & tự xóa khi đóng stream → `MaterialUploadAndDeleteSecurityTest.downloadFile_streamsViaTempFileForLocalStorageAndDeletesAfterClose` (`10/10` PASS).
+  - Gán `_lastFlushedPage` trước `await` chống race debounce/back, `MaterialPdfPageImageSource.dispose()` hủy timer retry `503`, `PageFlipView.detailedLoadingBuilder` theo `pageIndex`, assertion byte PNG thật ở `Zoom mode` → `flutter analyze` 0 lỗi (chờ chạy runtime `flutter test` local).
+- Lỗi hoặc cảnh báo mới: Không có cảnh báo mới ngoài `@Builder` cũ (`Notification.java`), deprecation (`WebSecurityConfig.java`), `-Xlint:unchecked` (`MaterialPageServiceMemoryTest.java`).
+- Chưa kiểm chứng: runtime `flutter test` (bị chặn bởi proxy `HTTP_PROXY`/`HTTPS_PROXY` trả `403` cho WebSocket loopback `127.0.0.1`); 5 test `@SpringBootTest` (`MaterialPageStreamingTest`, `WebNetworkEtagTest` cần PostgreSQL local); Docker build thật (`fontconfig` + `fonts-dejavu-core`); RSS thực tế trên Render 512MB.
+- Kết luận: Đạt phía Backend (`62/62` PASS) và `flutter analyze` (`0` issue); cần chạy `flutter test` trên máy local không qua proxy chặn `127.0.0.1` để đóng gate runtime trước khi merge/deploy.
+
+
 ## [2026-12-28 11:08] Sửa vòng đời `_JumpToPageDialog`, `_lastFlushedPage` và bổ sung 3 test UX trình đọc
 - Phạm vi: `frontend/lib/features/student/screens/student_book_reader_screen.dart`, `frontend/test/widgets/student_book_reader_ux_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter CLI (`BypassSandbox`), biến proxy môi trường `HTTP_PROXY`/`HTTPS_PROXY` chặn WebSocket loopback `127.0.0.1`.
