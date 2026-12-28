@@ -21,7 +21,7 @@ CREATE TABLE students (
     roll_no VARCHAR(20) NOT NULL,
     class_id INT, -- FK to classes
     parent_id INT, -- FK to parents
-    aadhaar_masked VARCHAR(20),
+    cccd_masked VARCHAR(20),
     dob DATE,
     gender VARCHAR(10),
     address TEXT,

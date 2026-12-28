@@ -34,6 +34,7 @@ void main() {
     WidgetTester tester, {
     required double width,
     bool dark = false,
+    int weekOffset = 0,
     void Function({
       required int lessonIndex,
       required String subject,
@@ -57,7 +58,7 @@ void main() {
           body: StudentTimetableTab(
             profile: const {'grade': '10', 'className': 'Lớp 10A1'},
             selectedDay: 0,
-            weekOffset: 0,
+            weekOffset: weekOffset,
             isWeeklyView: false,
             lessonsForDay: (day, level) => _lessons,
             onRefresh: () async {},
@@ -98,7 +99,8 @@ void main() {
   testWidgets('desktop tách 2 vùng: giáo viên và phòng học luôn hiện', (
     tester,
   ) async {
-    await pumpTimetable(tester, width: 1440);
+    // weekOffset: -1 để status luôn là "Đã hoàn thành" (tránh phụ thuộc DateTime.now()).
+    await pumpTimetable(tester, width: 1440, weekOffset: -1);
 
     expect(tester.takeException(), isNull);
 

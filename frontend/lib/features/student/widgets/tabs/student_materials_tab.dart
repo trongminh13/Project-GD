@@ -5,9 +5,9 @@ import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
 import 'package:ashadeep/core/widgets/material_card.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
-import 'package:ashadeep/core/widgets/student_segmented_tab_bar.dart';
-import 'package:ashadeep/core/widgets/student_page_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_header.dart';
+import 'package:ashadeep/features/student/widgets/student_segmented_tab_bar.dart';
+import 'package:ashadeep/features/student/widgets/student_page_frame.dart';
+import 'package:ashadeep/features/student/widgets/student_page_header.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StudentMaterialsTab extends StatelessWidget {
@@ -15,6 +15,7 @@ class StudentMaterialsTab extends StatelessWidget {
   final List<dynamic> materials;
   final String selectedSubjectFilter;
   final bool hasError;
+  final Object? error;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetry;
   final ValueChanged<String> onSubjectFilterChanged;
@@ -25,10 +26,25 @@ class StudentMaterialsTab extends StatelessWidget {
     required this.materials,
     required this.selectedSubjectFilter,
     required this.hasError,
+    this.error,
     required this.onRefresh,
     required this.onRetry,
     required this.onSubjectFilterChanged,
   });
+
+  static const Map<String, String> _subjectViLabels = {
+    'mathematics': 'Toán',
+    'math': 'Toán',
+    'toán học': 'Toán',
+    'english': 'Tiếng Anh',
+    'science': 'Khoa học',
+  };
+
+  static String normalizeSubjectName(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    return _subjectViLabels[trimmed.toLowerCase()] ?? trimmed;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +63,11 @@ class StudentMaterialsTab extends StatelessWidget {
     final filtered = activeFilter == 'Tất cả'
         ? materials
         : materials
-              .where((m) => (m['subjectName'] ?? '').toString() == activeFilter)
+              .where(
+                (m) =>
+                    normalizeSubjectName(m['subjectName']?.toString()) ==
+                    activeFilter,
+              )
               .toList();
 
     final content = RefreshIndicator(
@@ -111,6 +131,7 @@ class StudentMaterialsTab extends StatelessWidget {
             AppCardErrorWithRetry(
               title: 'Không thể tải sách học liệu',
               onRetry: onRetry,
+              error: error,
             )
           else if (filtered.isEmpty)
             const AppEmptyCard(

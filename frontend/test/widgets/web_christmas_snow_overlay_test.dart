@@ -58,4 +58,102 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  group('WebChristmasSnowOverlay.shouldEnableByDefault policy', () {
+    test('chỉ tự bật trên Web trong đợt 20/12/2026 – hết 31/03/2027', () {
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2026, 12, 20),
+          envOverride: '',
+        ),
+        isTrue,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2026, 12, 24, 15, 30),
+          envOverride: '',
+        ),
+        isTrue,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 1, 15),
+          envOverride: '',
+        ),
+        isTrue,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 3, 31, 23, 59, 59),
+          envOverride: '',
+        ),
+        isTrue,
+      );
+
+      // Ngoài đợt 20/12/2026 – 31/03/2027 -> tự tắt
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2026, 12, 19, 23, 59),
+          envOverride: '',
+        ),
+        isFalse,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 4, 1, 0, 0),
+          envOverride: '',
+        ),
+        isFalse,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 5, 10),
+          envOverride: '',
+        ),
+        isFalse,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 12, 24),
+          envOverride: '',
+        ),
+        isFalse,
+      );
+    });
+
+    test('tắt hoàn toàn trên Mobile/Desktop native và tôn trọng ENABLE_SNOW_OVERLAY', () {
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: false,
+          now: DateTime(2026, 12, 24),
+          envOverride: 'true',
+        ),
+        isFalse,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2026, 12, 24),
+          envOverride: 'false',
+        ),
+        isFalse,
+      );
+      expect(
+        WebChristmasSnowOverlay.shouldEnableByDefault(
+          isWeb: true,
+          now: DateTime(2027, 7, 15),
+          envOverride: 'true',
+        ),
+        isTrue,
+      );
+    });
+  });
 }

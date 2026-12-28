@@ -5,8 +5,9 @@ import 'package:ashadeep/features/student/screens/student_book_detail_screen.dar
 class MaterialCard extends StatelessWidget {
   final Map<String, dynamic> data;
   final VoidCallback? onOpenMaterial;
+  final bool? demoMode;
 
-  const MaterialCard({super.key, required this.data, this.onOpenMaterial});
+  const MaterialCard({super.key, required this.data, this.onOpenMaterial, this.demoMode});
 
   Map<String, dynamic>? get _firstFile {
     final files = data['files'];
@@ -79,7 +80,7 @@ class MaterialCard extends StatelessWidget {
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => StudentBookDetailScreen(data: data),
+              builder: (_) => StudentBookDetailScreen(data: data, demoMode: demoMode),
             ),
           );
         }

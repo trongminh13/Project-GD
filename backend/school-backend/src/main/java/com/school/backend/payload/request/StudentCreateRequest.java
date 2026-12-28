@@ -1,5 +1,6 @@
 package com.school.backend.payload.request;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 import java.time.LocalDate;
 
@@ -17,7 +18,8 @@ public class StudentCreateRequest {
     private String gender;
     private LocalDate dob;
     private String address;
-    private String aadhaar;
+    @JsonAlias("aadhaar")
+    private String cccd;
     private String photoUrl;
     private String initialPassword;
 }

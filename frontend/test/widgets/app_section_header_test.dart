@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ashadeep/core/widgets/app_section_header.dart';
+import 'package:ashadeep/features/student/widgets/app_section_header.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 
 void main() {

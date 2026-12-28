@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Bàn thực hành Công nghệ 3D</title>
+    <style>
+      :root {
+        --loading-ink: #f4f6fa;
+        --loading-muted: rgba(244, 246, 250, 0.7);
+        --loading-error-muted: rgba(244, 246, 250, 0.78);
+        --loading-border: rgba(255, 255, 255, 0.24);
+        --loading-surface: rgba(255, 255, 255, 0.12);
+        --loading-accent: #38bdf8;
+        --loading-bg: #0e1116;
+        --loading-focus: #facc15;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        position: fixed;
+        inset: 0;
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        background: #0e1116;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: #f4f6fa;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #app canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: radial-gradient(circle at 50% 35%, #1c2433 0%, #0e1116 78%);
+        transition: opacity 0.35s ease, visibility 0.35s ease;
+      }
+      #loading.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .loading-emblem {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(52, 211, 153, 0.22));
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 10px 30px rgba(2, 132, 199, 0.28);
+        animation: emblemFloat 2s ease-in-out infinite alternate;
+      }
+      @keyframes emblemFloat {
+        from { transform: translateY(0px); }
+        to { transform: translateY(-5px); }
+      }
+      .loading-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+      .loading-bar {
+        width: min(240px, 60vw);
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+      }
+      .loading-fill {
+        width: 100%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #38bdf8, #34d399);
+        transform: scaleX(0.15);
+        transform-origin: left center;
+        transition: transform 0.2s ease;
+      }
+      .loading-sub {
+        font-size: 13px;
+        color: rgba(244, 246, 250, 0.7);
+      }
+      #loading .loading-error {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        width: min(420px, 88vw);
+        text-align: center;
+      }
+      #loading.has-error .loading-emblem,
+      #loading.has-error .loading-bar,
+      #loading.has-error .loading-sub {
+        display: none;
+      }
+      #loading.has-error .loading-error {
+        display: flex;
+      }
+      .loading-error-title {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .loading-error-message {
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--loading-error-muted);
+      }
+      .loading-error-actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 4px;
+      }
+      .loading-error-btn {
+        min-height: 44px;
+        min-width: 104px;
+        padding: 0 16px;
+        border-radius: 12px;
+        border: 1px solid var(--loading-border);
+        background: transparent;
+        color: var(--loading-ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .loading-error-btn[data-action="retry"] {
+        background: var(--loading-accent);
+        border-color: var(--loading-accent);
+        color: var(--loading-bg);
+      }
+      .loading-error-btn:active {
+        transform: translateY(1px);
+      }
+      .loading-error-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .loading-error-btn:focus-visible {
+        outline: 2px solid var(--loading-focus);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading,
+        .loading-fill {
+          transition: none;
+        }
+        .loading-emblem {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud"></div>
+    <div id="loading">
+      <div class="loading-emblem" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </div>
+      <div class="loading-title">Bàn thực hành Công nghệ 3D</div>
+      <div class="loading-bar"><div class="loading-fill" id="loading-fill" data-loading-fill></div></div>
+      <div class="loading-sub" id="loading-sub" data-loading-sub>Đang chuẩn bị dụng cụ…</div>
+      <div class="loading-error" role="alert">
+        <div class="loading-error-title">Không thể mở bàn thực hành</div>
+        <div class="loading-error-message" data-error-message></div>
+        <div class="loading-error-actions">
+          <button type="button" class="loading-error-btn" data-action="retry" data-retry>Thử lại</button>
+          <button type="button" class="loading-error-btn" data-action="exit" data-exit>Thoát</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Guard sớm: nếu lỗi xảy ra trước khi bundle chạy, vẫn hiện được lỗi + nút Thử lại/Thoát
+      (function () {
+        var overlay = document.getElementById('loading');
+        var fail = function (message) {
+          if (!overlay || overlay.classList.contains('has-error') || overlay.classList.contains('hidden')) return;
+          var text = String(message || '').trim().slice(0, 240) ||
+            'Không thể khởi tạo trò chơi. Vui lòng thử lại.';
+          window.__loadingFailure = text;
+          overlay.classList.add('has-error');
+          var box = overlay.querySelector('[data-error-message]');
+          if (box) box.textContent = text;
+        };
+        // Capture để bắt cả lỗi tải <script> (không bubble)
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+          fail(e.message || 'Không tải được mã nguồn trò chơi.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          fail(e.reason && e.reason.message ? e.reason.message : 'Không tải được tài nguyên trò chơi.');
+        });
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

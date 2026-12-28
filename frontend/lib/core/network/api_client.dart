@@ -144,6 +144,8 @@ class ApiClient {
         throw ForbiddenException(message);
       case 404:
         throw ResourceNotFoundException(message);
+      case 423:
+        throw AccountLockedException(message);
       default:
         throw ApiException(statusCode, message, details: errorDetails);
     }

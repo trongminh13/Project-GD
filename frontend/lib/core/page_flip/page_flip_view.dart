@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 
 import 'fold_geometry.dart';
 import 'page_fold_painter.dart';
@@ -54,6 +55,9 @@ class PageFlipView extends StatefulWidget {
     this.hintOnOpen = false,
     this.semanticsLabel,
     this.loadingBuilder,
+    this.detailedLoadingBuilder,
+    this.errorBuilder,
+    this.detailedErrorBuilder,
   }) : assert(pageCount > 0);
 
   final int pageCount;
@@ -90,6 +94,20 @@ class PageFlipView extends StatefulWidget {
 
   /// Hiện khi ảnh trang hiện tại chưa tải xong.
   final WidgetBuilder? loadingBuilder;
+
+  /// Hiện khi ảnh trang hiện tại chưa tải xong kèm page index (0-based).
+  final Widget Function(BuildContext context, int pageIndex)? detailedLoadingBuilder;
+
+  /// Hiện khi tải trang thất bại. Nhận page index (0-based) và callback thử lại.
+  final Widget Function(BuildContext context, int pageIndex, VoidCallback retry)? errorBuilder;
+
+  /// Hiện khi tải trang thất bại kèm đối tượng lỗi gốc (phân loại 401/403/404/423).
+  final Widget Function(
+    BuildContext context,
+    int pageIndex,
+    Object? error,
+    VoidCallback retry,
+  )? detailedErrorBuilder;
 
   @override
   State<PageFlipView> createState() => _PageFlipViewState();
@@ -303,7 +321,16 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
     if (_anim.isAnimating || _drag != null) return;
     final target = forward ? _front + 1 : _front - 1;
     if (target < 0 || target >= widget.pageCount) return;
-    if (!_ready(target) || !_ready(_front)) return;
+    if (!_ready(target)) {
+      if (_window?.isFailed(target) == true) {
+        _jumpTo(target);
+      }
+      return;
+    }
+    if (!_ready(_front)) {
+      _jumpTo(target);
+      return;
+    }
     if (_reduced) {
       _startFade(target);
       return;
@@ -477,12 +504,37 @@ class _PageFlipViewState extends State<PageFlipView> with SingleTickerProviderSt
                           animation: window,
                           builder: (context, _) {
                             if (window.imageOf(_front) != null) return const SizedBox.shrink();
-                            return widget.loadingBuilder?.call(context) ??
-                                const Center(
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                            if (window.isFailed(_front)) {
+                              final detailed = widget.detailedErrorBuilder;
+                              if (detailed != null) {
+                                return detailed(
+                                  context,
+                                  _front,
+                                  window.errorOf(_front),
+                                  () => window.retry(_front),
+                                );
+                              }
+                              final builder = widget.errorBuilder;
+                              if (builder != null) {
+                                return builder(
+                                  context,
+                                  _front,
+                                  () => window.retry(_front),
+                                );
+                              }
+                              return Center(
+                                child: TextButton(
+                                  onPressed: () => window.retry(_front),
+                                  child: const Text('Thử lại'),
+                                ),
+                              );
+                            }
+                            return widget.detailedLoadingBuilder?.call(context, _front) ??
+                                widget.loadingBuilder?.call(context) ??
+                                Center(
+                                  child: SpokesSpinner(
+                                    size: 40,
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 );
                           },

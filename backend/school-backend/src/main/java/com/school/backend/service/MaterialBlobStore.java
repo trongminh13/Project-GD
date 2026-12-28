@@ -1,6 +1,8 @@
 package com.school.backend.service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -16,7 +18,27 @@ public interface MaterialBlobStore {
         saveRawPdf(fileId, null, safeFileName, pdfBytes);
     }
 
+    /**
+     * Lưu tệp PDF gốc từ file tạm trên đĩa để tránh nạp toàn bộ tệp vào Java Heap.
+     */
+    default void saveRawPdfFromFile(Long fileId, String educationLevel, String safeFileName, Path sourceFile) throws IOException {
+        saveRawPdf(fileId, educationLevel, safeFileName, Files.readAllBytes(sourceFile));
+    }
+
     Optional<byte[]> loadRawPdf(Long fileId, String educationLevel, String safeFileName) throws IOException;
+
+    /**
+     * Tải trực tiếp tệp PDF gốc xuống targetFile để tránh nạp toàn bộ tệp vào Java Heap.
+     * Trả về false nếu tệp không tồn tại trên kho lưu trữ.
+     */
+    default boolean downloadRawPdfToFile(Long fileId, String educationLevel, String safeFileName, Path targetFile) throws IOException {
+        Optional<byte[]> bytes = loadRawPdf(fileId, educationLevel, safeFileName);
+        if (bytes.isEmpty()) {
+            return false;
+        }
+        Files.write(targetFile, bytes.get());
+        return true;
+    }
 
     default Optional<byte[]> loadRawPdf(Long fileId, String safeFileName) throws IOException {
         return loadRawPdf(fileId, null, safeFileName);
@@ -56,6 +78,28 @@ public interface MaterialBlobStore {
 
     default Optional<String> generateRawPdfSignedUrl(Long fileId, String safeFileName) {
         return generateRawPdfSignedUrl(fileId, null, safeFileName);
+    }
+
+    /**
+     * Ký V4 Signed PUT URL cho phép client đẩy tệp PDF gốc trực tiếp lên kho lưu trữ (GCS).
+     */
+    default Optional<String> generateRawPdfUploadSignedUrl(
+            Long fileId, String educationLevel, String contentType, long ttlMinutes) {
+        return Optional.empty();
+    }
+
+    /**
+     * Đọc tối đa maxBytes byte đầu tiên của tệp PDF gốc để xác thực magic bytes (%PDF-) mà không tải cả tệp vào RAM.
+     */
+    default Optional<byte[]> readRawPdfHeaderBytes(
+            Long fileId, String educationLevel, String safeFileName, int maxBytes) throws IOException {
+        Optional<byte[]> all = loadRawPdf(fileId, educationLevel, safeFileName);
+        if (all.isEmpty()) return Optional.empty();
+        byte[] bytes = all.get();
+        int len = Math.min(bytes.length, Math.max(0, maxBytes));
+        byte[] head = new byte[len];
+        System.arraycopy(bytes, 0, head, 0, len);
+        return Optional.of(head);
     }
 
     /**

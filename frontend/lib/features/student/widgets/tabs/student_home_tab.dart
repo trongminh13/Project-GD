@@ -3,7 +3,7 @@ import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
-import 'package:ashadeep/core/widgets/app_section_header.dart';
+import 'package:ashadeep/features/student/widgets/app_section_header.dart';
 import 'package:ashadeep/core/widgets/fade_in_list_item.dart';
 import 'package:ashadeep/core/widgets/homework_card.dart';
 import 'package:ashadeep/core/widgets/lesson_row.dart';
@@ -33,6 +33,8 @@ class StudentHomeTab extends StatelessWidget {
   final List<dynamic> materials;
   final bool hasHomeworkError;
   final bool hasMaterialsError;
+  final Object? homeworkError;
+  final Object? materialsError;
   final Future<void> Function() onRefresh;
   final VoidCallback onRetryHomework;
   final VoidCallback onRetryMaterials;
@@ -56,6 +58,8 @@ class StudentHomeTab extends StatelessWidget {
     required this.materials,
     required this.hasHomeworkError,
     required this.hasMaterialsError,
+    this.homeworkError,
+    this.materialsError,
     required this.onRefresh,
     required this.onRetryHomework,
     required this.onRetryMaterials,
@@ -394,6 +398,7 @@ class StudentHomeTab extends StatelessWidget {
                       AppCardErrorWithRetry(
                         title: 'Không thể tải sách đọc mới',
                         onRetry: onRetryMaterials,
+                        error: materialsError,
                       )
                     else if (materials.isEmpty)
                       const AppEmptyCard(
@@ -436,6 +441,7 @@ class StudentHomeTab extends StatelessWidget {
                       AppCardErrorWithRetry(
                         title: 'Không thể tải bài tập về nhà',
                         onRetry: onRetryHomework,
+                        error: homeworkError,
                       )
                     else if (todoHomework.isEmpty)
                       const AppEmptyCard(

@@ -67,4 +67,57 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  group('optional params cho status card', () {
+    test('shouldRepaint phản ứng đúng 3 param mới', () {
+      final progress = AlwaysStoppedAnimation<double>(0.55);
+      final base = BookMascotPainter(progress: progress);
+
+      expect(
+        base.shouldRepaint(BookMascotPainter(progress: progress)),
+        isFalse,
+      );
+      expect(
+        base.shouldRepaint(
+          BookMascotPainter(progress: progress, handAngleDeg: -20),
+        ),
+        isTrue,
+      );
+      expect(
+        base.shouldRepaint(
+          BookMascotPainter(progress: progress, showWaveLines: false),
+        ),
+        isTrue,
+      );
+      expect(
+        base.shouldRepaint(
+          BookMascotPainter(progress: progress, showGround: false),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('tĩnh, không nền, không vạch sóng vẫn vẽ được', (tester) async {
+      for (final t in <double>[0, 0.4, 0.55, 1]) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SizedBox(
+              width: 200,
+              height: 180,
+              child: CustomPaint(
+                painter: BookMascotPainter(
+                  progress: AlwaysStoppedAnimation<double>(t),
+                  handAngleDeg: -20,
+                  showWaveLines: false,
+                  showGround: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+  });
 }

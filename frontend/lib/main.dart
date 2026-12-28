@@ -4,7 +4,13 @@ import 'package:ashadeep/utils/constants.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/theme/app_typography.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
+<<<<<<< HEAD
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+=======
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
+import 'package:ashadeep/core/widgets/web_christmas_snow_overlay.dart';
+import 'package:ashadeep/core/intro/intro_gate.dart';
+>>>>>>> main
 import 'package:ashadeep/core/services/app_bootstrap_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -64,9 +70,15 @@ class _AdminAppState extends State<AdminApp> {
             title: 'Cổng Thông Tin Giáo Dục Đại Việt',
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
+<<<<<<< HEAD
               return ResponsiveWebFrame.wrap(
                 context,
                 child ?? const SizedBox.shrink(),
+=======
+              return WebChristmasSnowOverlay(
+                enabled: WebChristmasSnowOverlay.shouldEnableByDefault(),
+                child: child ?? const SizedBox.shrink(),
+>>>>>>> main
               );
             },
             themeMode: themeManager.mode,
@@ -204,8 +216,23 @@ class _AdminAppState extends State<AdminApp> {
                 },
               ),
             ),
+<<<<<<< HEAD
             home: _resolvedScreen ??
                 FutureBuilder<Widget>(
+=======
+            home: IntroGate(
+              ready: _bootstrapFuture,
+              skipOnWeb: true,
+              appName: 'Giáo Dục Đại Việt',
+              tagline: 'Luôn đi cùng con đến trường',
+              semanticsLabel: 'Ứng dụng nhà trường. Chạm để bỏ qua phần giới thiệu',
+              skipHint: 'Chạm để bỏ qua',
+              builder: (context) {
+                if (_resolvedScreen != null) {
+                  return _resolvedScreen!;
+                }
+                return FutureBuilder<Widget>(
+>>>>>>> main
                   future: _bootstrapFuture,
                   builder: (context, snapshot) {
                     if (snapshot.hasData) {
@@ -216,13 +243,10 @@ class _AdminAppState extends State<AdminApp> {
                         children: [
                           Positioned.fill(child: PortalPaperBackdrop()),
                           Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF2457C5),
-                              ),
+                            child: SpokesSpinner(
+                              size: 24,
+                              strokeWidth: 2,
+                              color: AppColors.lightPrimary,
                             ),
                           ),
                         ],

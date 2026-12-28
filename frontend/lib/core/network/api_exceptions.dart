@@ -25,6 +25,12 @@ class ResourceNotFoundException extends ApiException {
       : super(404, message);
 }
 
+/// Tài khoản bị khóa tạm thời do nhập sai mật khẩu nhiều lần (HTTP 423).
+class AccountLockedException extends ApiException {
+  AccountLockedException([String message = 'Tài khoản tạm thời bị khóa'])
+      : super(423, message);
+}
+
 class NetworkException extends ApiException {
   NetworkException([String message = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng.'])
       : super(0, message);

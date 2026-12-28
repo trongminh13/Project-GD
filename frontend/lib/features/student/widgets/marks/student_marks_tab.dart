@@ -3,7 +3,7 @@ import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
-import 'package:ashadeep/core/widgets/student_page_frame.dart';
+import 'package:ashadeep/features/student/widgets/student_page_frame.dart';
 
 import 'marks_national_header.dart';
 import 'marks_semester_selector.dart';

@@ -85,6 +85,40 @@ public class MaterialController {
                 auth.getName(), title, description, subjectId, classIds, educationLevel, file));
     }
 
+    @PostMapping("/teacher/materials/upload/init")
+    @PreAuthorize("hasAuthority('TEACHER') or hasAuthority('ADMIN')")
+    public ResponseEntity<Map<String, Object>> initDirectUpload(@RequestBody DirectUploadInitRequest req) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        long maxBytes = parseMaxUploadMb(maxFileSizeConfig) * 1024L * 1024L;
+        Map<String, Object> response = materialService.initDirectPdfUpload(
+                auth.getName(),
+                req != null ? req.title() : null,
+                req != null ? req.description() : null,
+                req != null ? req.subjectId() : null,
+                req != null ? req.classIds() : null,
+                req != null ? req.educationLevel() : null,
+                req != null ? req.fileName() : null,
+                req != null ? req.fileSize() : null,
+                maxBytes);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/teacher/materials/{id}/upload/confirm")
+    @PreAuthorize("hasAuthority('TEACHER') or hasAuthority('ADMIN')")
+    public ResponseEntity<Material> confirmDirectUpload(@PathVariable Long id) throws IOException {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return ResponseEntity.ok(materialService.confirmDirectPdfUpload(id, auth));
+    }
+
+    public record DirectUploadInitRequest(
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String educationLevel,
+            String fileName,
+            Long fileSize) {}
+
     @DeleteMapping("/teacher/materials/{id}")
     @PreAuthorize("hasAuthority('TEACHER') or hasAuthority('ADMIN')")
     public ResponseEntity<?> deleteMaterial(@PathVariable Long id) {

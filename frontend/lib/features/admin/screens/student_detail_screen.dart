@@ -17,7 +17,7 @@ class StudentDetailScreen extends StatefulWidget {
 }
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
-  bool _isAadhaarVisible = false;
+  bool _isCccdVisible = false;
 
   // Mock Fees Data
   final List<Fee> _fees = [];
@@ -124,7 +124,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Aadhaar No:',
+                'Số CCCD:',
                 style: AppTextStyles.body(
                   context,
                 ).copyWith(fontWeight: FontWeight.bold),
@@ -132,29 +132,29 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               Row(
                 children: [
                   Text(
-                    _isAadhaarVisible
-                        ? widget.student.aadhaar
-                        : widget.student.aadhaar.length >= 9
-                        ? widget.student.aadhaar.replaceRange(
+                    _isCccdVisible
+                        ? widget.student.cccd
+                        : widget.student.cccd.length >= 9
+                        ? widget.student.cccd.replaceRange(
                             0,
                             9,
                             'XXXX-XXXX-',
                           )
-                        : widget.student.aadhaar.isNotEmpty
+                        : widget.student.cccd.isNotEmpty
                         ? 'XXXX'
                         : 'N/A',
                     style: AppTextStyles.body(context),
                   ),
                   IconButton(
                     icon: Icon(
-                      _isAadhaarVisible
+                      _isCccdVisible
                           ? Icons.visibility_off
                           : Icons.visibility,
                       color: AppColors.primaryOf(context),
                     ),
                     onPressed: () {
                       setState(() {
-                        _isAadhaarVisible = !_isAadhaarVisible;
+                        _isCccdVisible = !_isCccdVisible;
                       });
                     },
                   ),

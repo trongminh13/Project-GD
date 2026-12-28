@@ -4,7 +4,7 @@ class Student {
   final String className;
   final String fatherName;
   final String motherName;
-  final String aadhaar;
+  final String cccd;
   final String gender;
   final String photoUrl;
 
@@ -21,7 +21,7 @@ class Student {
     required this.className,
     required this.fatherName,
     required this.motherName,
-    required this.aadhaar,
+    required this.cccd,
     required this.gender,
     required this.photoUrl,
     this.admissionNumber = '',
@@ -74,7 +74,7 @@ class Student {
       className: className,
       fatherName: fatherName,
       motherName: json['motherName'] ?? '',
-      aadhaar: json['aadhaar'] ?? '',
+      cccd: json['cccd'] ?? json['cccdMasked'] ?? '',
       gender: json['gender'] ?? 'Male',
       photoUrl: json['photoUrl'] ?? 'assets/student_boy.png',
       admissionNumber: json['admissionNumber'] ?? '',
@@ -93,7 +93,7 @@ class Student {
       'className': className,
       'fatherName': fatherName,
       'motherName': motherName,
-      'aadhaar': aadhaar,
+      'cccd': cccd,
       'gender': gender,
       'photoUrl': photoUrl,
       'admissionNumber': admissionNumber,

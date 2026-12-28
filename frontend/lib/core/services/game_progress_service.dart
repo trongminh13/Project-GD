@@ -61,4 +61,35 @@ class GameProgressService {
     } catch (_) {}
     return null;
   }
+
+  /// Gửi kết quả chi tiết lượt chơi Âm nhạc Gõ nhịp (stub cho endpoint tương lai
+  /// `POST /api/games/rhythm/attempts`), đồng thời lưu điểm tổng quát qua endpoint
+  /// hiện có `POST /api/student/games/scores` để học sinh nhận ngay điểm & huy hiệu.
+  Future<Map<String, dynamic>?> submitRhythmAttempt(
+    Map<String, dynamic> attemptPayload,
+  ) async {
+    final score = (attemptPayload['score'] as num?)?.round() ?? 0;
+    final maxScore = (attemptPayload['maxScore'] as num?)?.round() ?? 100;
+    final durationSeconds =
+        (attemptPayload['durationSeconds'] as num?)?.round() ?? 0;
+
+    final savedScore = await submitScore(
+      gameCode: 'music_rhythm',
+      subjectName: 'Âm nhạc',
+      score: score,
+      maxScore: maxScore,
+      durationSeconds: durationSeconds,
+    );
+
+    // TODO(backend): Bật gọi POST /api/games/rhythm/attempts khi backend bổ sung
+    // bảng thống kê accuracy, maxCombo, avgOffsetMs và mảng offsetsMs cho giáo viên.
+    if (_isDemoMode) {
+      return {
+        'stub': true,
+        'endpoint': '/api/games/rhythm/attempts',
+        'attempt': attemptPayload,
+      };
+    }
+    return savedScore;
+  }
 }

@@ -40,8 +40,8 @@ public class Student {
     private Parent parent;
 
     @Convert(converter = EncryptedStringConverter.class)
-    @Column(name = "aadhaar_masked")
-    private String aadhaarMasked;
+    @Column(name = "cccd_masked")
+    private String cccdMasked;
 
     @Convert(converter = EncryptedLocalDateConverter.class)
     private LocalDate dob;

@@ -24,7 +24,7 @@ void main() {
 
     expect(find.text('Phòng thí nghiệm 3D'), findsOneWidget);
     expect(find.byType(WebViewWidget), findsOneWidget);
-    expect(lastLoadedWebViewAsset, 'assets/games/chemistry-mystery.html');
+    expect(lastLoadedWebViewAsset, 'assets/games/chemistry-lab/index.html');
     expect(tester.takeException(), isNull);
   });
 }

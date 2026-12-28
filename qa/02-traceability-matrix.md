@@ -57,7 +57,7 @@
 | 45 | **REQ-UI-03**  | Hộp thoại xác nhận các hành động nguy hiểm | TC-UI-005 | 100% |
 | 46 | **REQ-UI-04**  | Tuân thủ design phẳng, chuẩn kích thước chạm WCAG (>=48dp), font lớn | TC-UI-006, TC-UI-007, TC-UI-008, TC-UI-009, TC-UI-010 | 100% |
 | 47 | **REQ-NFR-01** | Chuẩn hóa tiếng Việt UTF-8 NFC/NFD, tên học sinh dài | TC-NFR-001, TC-NFR-002 | 100% |
-| 48 | **REQ-NFR-02** | An toàn dữ liệu trẻ: Không log CCCD/Aadhaar thô, chống XSS, che lỗi | TC-NFR-003, TC-NFR-004, TC-NFR-005 | 100% |
+| 48 | **REQ-NFR-02** | An toàn dữ liệu trẻ: Không log CCCD thô, chống XSS, che lỗi | TC-NFR-003, TC-NFR-004, TC-NFR-005 | 100% |
 | 49 | **REQ-NFR-03** | Hiệu năng phản hồi P95 <= 500ms và chịu tải đồng thời cơ bản | TC-NFR-006, TC-NFR-007 | 100% |
 | 50 | **REQ-NFR-04** | Tương thích thiết bị Android 11+ và màn hình nhỏ | TC-NFR-008, TC-NFR-009 | 100% |
 

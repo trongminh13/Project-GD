@@ -39,7 +39,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,6 +123,15 @@ class MaterialUploadAndDeleteSecurityTest {
             return Optional.of(m);
         });
 
+        AtomicReference<Path> uploadedPathRef = new AtomicReference<>();
+        AtomicReference<byte[]> uploadedBytesRef = new AtomicReference<>();
+        doAnswer(inv -> {
+            Path src = inv.getArgument(3, Path.class);
+            uploadedPathRef.set(src);
+            uploadedBytesRef.set(Files.readAllBytes(src));
+            return null;
+        }).when(materialBlobStore).saveRawPdfFromFile(eq(200L), eq("primary"), eq("toan_5.pdf"), any(Path.class));
+
         Material result = materialService.uploadMaterialPdf("gv_lan", "Toán lớp 5", "Mô tả", 2L, List.of(3L), pdfFile);
 
         assertNotNull(result);
@@ -128,7 +140,11 @@ class MaterialUploadAndDeleteSecurityTest {
         verify(materialFileRepository).save(mfCaptor.capture());
         assertEquals(1, mfCaptor.getValue().getPageCount());
         assertEquals("primary", mfCaptor.getValue().getEducationLevel());
-        verify(materialBlobStore, times(1)).saveRawPdf(eq(200L), eq("primary"), eq("toan_5.pdf"), eq(validPdf));
+        verify(materialBlobStore, times(1)).saveRawPdfFromFile(eq(200L), eq("primary"), eq("toan_5.pdf"), any(Path.class));
+        verify(materialBlobStore, never()).saveRawPdf(anyLong(), any(), anyString(), any());
+        assertArrayEquals(validPdf, uploadedBytesRef.get());
+        assertNotNull(uploadedPathRef.get());
+        assertTrue(Files.notExists(uploadedPathRef.get()), "Phải xóa file tạm sau khi uploadMaterialPdf xong");
         verify(pdfPreRenderJob, times(1)).preRenderAllPages(200L);
     }
 
@@ -237,7 +253,7 @@ class MaterialUploadAndDeleteSecurityTest {
     }
 
     @Test
-    void downloadFile_usesBlobStoreLoadRawPdfForLocalStorage() throws Exception {
+    void downloadFile_streamsViaTempFileForLocalStorageAndDeletesAfterClose() throws Exception {
         Authentication studentAuth = mock(Authentication.class);
         MaterialFile mf = new MaterialFile();
         mf.setId(777L);
@@ -249,17 +265,39 @@ class MaterialUploadAndDeleteSecurityTest {
         when(materialBlobStore.generateRawPdfSignedUrl(777L, "high_school", "vat_ly_10.pdf"))
                 .thenReturn(Optional.empty());
         byte[] pdfBytes = createMinimalValidPdfBytes();
-        when(materialBlobStore.loadRawPdf(777L, "high_school", "vat_ly_10.pdf"))
-                .thenReturn(Optional.of(pdfBytes));
+        AtomicReference<Path> tmpRef = new AtomicReference<>();
+        when(materialBlobStore.downloadRawPdfToFile(eq(777L), eq("high_school"), eq("vat_ly_10.pdf"), any(Path.class)))
+                .thenAnswer(inv -> {
+                    Path target = inv.getArgument(3, Path.class);
+                    tmpRef.set(target);
+                    Files.write(target, pdfBytes);
+                    return true;
+                });
 
         ResponseEntity<?> res = materialService.downloadFile(777L, studentAuth);
         assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertEquals(pdfBytes.length, res.getHeaders().getContentLength());
         assertTrue(String.valueOf(res.getHeaders().getFirst("Content-Disposition")).contains("vat_ly_10.pdf"));
+        verify(materialBlobStore, never()).loadRawPdf(anyLong(), any(), anyString());
 
-        when(materialBlobStore.loadRawPdf(777L, "high_school", "vat_ly_10.pdf"))
-                .thenReturn(Optional.empty());
+        org.springframework.core.io.Resource body = (org.springframework.core.io.Resource) res.getBody();
+        assertNotNull(body);
+        try (java.io.InputStream in = body.getInputStream()) {
+            assertArrayEquals(pdfBytes, in.readAllBytes());
+        }
+        assertNotNull(tmpRef.get());
+        assertTrue(Files.notExists(tmpRef.get()), "Phải xóa file tạm sau khi đóng stream tải xuống");
+
+        AtomicReference<Path> missingTmpRef = new AtomicReference<>();
+        when(materialBlobStore.downloadRawPdfToFile(eq(777L), eq("high_school"), eq("vat_ly_10.pdf"), any(Path.class)))
+                .thenAnswer(inv -> {
+                    missingTmpRef.set(inv.getArgument(3, Path.class));
+                    return false;
+                });
         ResponseEntity<?> notFoundRes = materialService.downloadFile(777L, studentAuth);
         assertEquals(HttpStatus.NOT_FOUND, notFoundRes.getStatusCode());
+        assertNotNull(missingTmpRef.get());
+        assertTrue(Files.notExists(missingTmpRef.get()), "Phải xóa file tạm ngay khi tệp không tồn tại");
     }
 
     @Test
@@ -320,9 +358,22 @@ class MaterialUploadAndDeleteSecurityTest {
             return Optional.of(m);
         });
 
+        AtomicReference<Path> uploadedPathRef = new AtomicReference<>();
+        AtomicReference<byte[]> uploadedBytesRef = new AtomicReference<>();
+        doAnswer(inv -> {
+            Path src = inv.getArgument(3, Path.class);
+            uploadedPathRef.set(src);
+            uploadedBytesRef.set(Files.readAllBytes(src));
+            return null;
+        }).when(materialBlobStore).saveRawPdfFromFile(eq(201L), eq("high_school"), eq("chung.pdf"), any(Path.class));
+
         materialService.uploadMaterialPdf("admin", "Tài liệu THPT", null, 2L, List.of(), "high_school", pdfFile);
 
-        verify(materialBlobStore, times(1)).saveRawPdf(eq(201L), eq("high_school"), eq("chung.pdf"), eq(validPdf));
+        verify(materialBlobStore, times(1)).saveRawPdfFromFile(eq(201L), eq("high_school"), eq("chung.pdf"), any(Path.class));
+        verify(materialBlobStore, never()).saveRawPdf(anyLong(), any(), anyString(), any());
+        assertArrayEquals(validPdf, uploadedBytesRef.get());
+        assertNotNull(uploadedPathRef.get());
+        assertTrue(Files.notExists(uploadedPathRef.get()), "Phải xóa file tạm sau khi uploadMaterialPdf xong");
     }
 
     @Test

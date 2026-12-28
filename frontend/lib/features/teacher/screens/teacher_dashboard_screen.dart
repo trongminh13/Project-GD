@@ -269,7 +269,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       },
     );
 
-    final Widget desktopOrMobileBody = isDesktop
+    // Chỉ dock sidebar từ ngưỡng web pinned; dưới ngưỡng này dùng full width
+    // để nội dung teacher không bị chật (nav ngang vẫn nằm trong scaffold).
+    final dockedSidebar =
+        isDesktop &&
+        MediaQuery.sizeOf(context).width >=
+            ResponsiveWebFrame.webPinnedSidebarBreakpoint;
+    final Widget desktopOrMobileBody = dockedSidebar
         ? Row(
             children: [
               _buildTeacherDrawer(themeManager, docked: true),

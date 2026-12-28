@@ -8,14 +8,38 @@ import 'package:material_ui/material_ui.dart';
 /// - Dùng [RepaintBoundary] để không gây rebuild cây widget bên dưới.
 /// - Tôn trọng cài đặt Reduce Motion ([MediaQuery.disableAnimationsOf]).
 class WebChristmasSnowOverlay extends StatefulWidget {
+  static const String _envEnableSnow = String.fromEnvironment(
+    'ENABLE_SNOW_OVERLAY',
+    defaultValue: '',
+  );
+
+  /// Quyết định bật/tắt hiệu ứng tuyết rơi mặc định trên Web:
+  /// - Chỉ bật trên nền tảng Web ([isWeb] == true).
+  /// - Nếu truyền `--dart-define=ENABLE_SNOW_OVERLAY=true|false` thì ưu tiên tuyệt đối cờ này.
+  /// - Nếu không truyền cờ: tự bật 1 đợt từ 20/12/2026 đến hết 31/03/2027.
+  static bool shouldEnableByDefault({
+    DateTime? now,
+    bool isWeb = kIsWeb,
+    String? envOverride,
+  }) {
+    if (!isWeb) return false;
+    final rawFlag = (envOverride ?? _envEnableSnow).trim().toLowerCase();
+    if (rawFlag == 'true' || rawFlag == '1') return true;
+    if (rawFlag == 'false' || rawFlag == '0') return false;
+    final current = now ?? DateTime.now();
+    final start = DateTime(2026, 12, 20);
+    final endExclusive = DateTime(2027, 4, 1);
+    return !current.isBefore(start) && current.isBefore(endExclusive);
+  }
+
   final Widget child;
-  final bool enabled;
+  final bool? enabled;
   final int flakeCount;
 
   const WebChristmasSnowOverlay({
     super.key,
     required this.child,
-    this.enabled = kIsWeb,
+    this.enabled,
     this.flakeCount = 52,
   });
 
@@ -28,11 +52,14 @@ class _WebChristmasSnowOverlayState extends State<WebChristmasSnowOverlay>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
   late List<_Snowflake> _flakes;
+  late bool _effectiveEnabled;
 
   @override
   void initState() {
     super.initState();
     _flakes = _generateFlakes(widget.flakeCount);
+    _effectiveEnabled =
+        widget.enabled ?? WebChristmasSnowOverlay.shouldEnableByDefault();
     _syncController();
   }
 
@@ -42,13 +69,16 @@ class _WebChristmasSnowOverlayState extends State<WebChristmasSnowOverlay>
     if (oldWidget.flakeCount != widget.flakeCount) {
       _flakes = _generateFlakes(widget.flakeCount);
     }
-    if (oldWidget.enabled != widget.enabled) {
+    final nextEnabled =
+        widget.enabled ?? WebChristmasSnowOverlay.shouldEnableByDefault();
+    if (_effectiveEnabled != nextEnabled) {
+      _effectiveEnabled = nextEnabled;
       _syncController();
     }
   }
 
   void _syncController() {
-    if (widget.enabled) {
+    if (_effectiveEnabled) {
       _controller ??= AnimationController(
         vsync: this,
         duration: const Duration(seconds: 26),
@@ -92,7 +122,7 @@ class _WebChristmasSnowOverlayState extends State<WebChristmasSnowOverlay>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled || _controller == null) {
+    if (!_effectiveEnabled || _controller == null) {
       return widget.child;
     }
 

@@ -34,7 +34,8 @@ void main() {
         expect(find.text('Tổng số giáo viên'), findsOneWidget);
         expect(find.text('1250'), findsOneWidget);
         expect(find.text('68'), findsOneWidget);
-        expect(find.text('Quản lý học vụ'), findsOneWidget);
+        // 1 tiêu đề nhóm + 1 thẻ thao tác nhanh cùng nhãn.
+        expect(find.text('Quản lý học vụ'), findsNWidgets(2));
         expect(find.text('Quản lý lớp học'), findsOneWidget);
         expect(find.text('Quản lý thời khóa biểu'), findsOneWidget);
         expect(find.text('Thao tác nhanh'), findsOneWidget);
@@ -102,13 +103,24 @@ void main() {
 
         final drawerFinder = find.byType(Drawer);
         expect(drawerFinder, findsOneWidget);
-        expect(
-          find.descendant(
-            of: drawerFinder,
-            matching: find.text('Hồ sơ cá nhân'),
-          ),
-          findsOneWidget,
+        final profileEntry = find.descendant(
+          of: drawerFinder,
+          matching: find.text('Hồ sơ cá nhân'),
         );
+        await tester.scrollUntilVisible(
+          profileEntry,
+          120,
+          scrollable: find
+              .descendant(
+                of: drawerFinder,
+                matching: find.byWidgetPredicate(
+                  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+                ),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(profileEntry, findsOneWidget);
       },
     );
 

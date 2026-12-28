@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 170">
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4d97ff"/>
+      <stop offset=".55" stop-color="#2169e6"/>
+      <stop offset="1" stop-color="#123f9e"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="0" x2="1">
+      <stop offset="0" stop-color="#0e357f"/>
+      <stop offset=".7" stop-color="#1a54c4"/>
+      <stop offset="1" stop-color="#2a6ee0"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9a3"/>
+      <stop offset=".5" stop-color="#ffc83d"/>
+      <stop offset="1" stop-color="#d79a12"/>
+    </linearGradient>
+    <clipPath id="coverClip">
+      <rect x="0" y="0" width="124" height="156" rx="10"/>
+    </clipPath>
+  </defs>
+  <!-- khối giấy -->
+  <rect x="10" y="8" width="124" height="156" rx="10" fill="#e9eef8"/>
+  <g stroke="#b9c6de" stroke-width="1.2">
+    <path d="M126 18v138M121 18v138M116 18v138"/>
+  </g>
+  <g clip-path="url(#coverClip)">
+    <rect width="124" height="156" fill="url(#cover)"/>
+    <rect width="22" height="156" fill="url(#spine)"/>
+    <path d="M22 0v156" stroke="#0d2f73" stroke-width="2" opacity=".6"/>
+    <g stroke="#ffd86b" stroke-width="1.6" stroke-dasharray="4 5" opacity=".7">
+      <path d="M11 12v132"/>
+    </g>
+    <rect x="32" y="14" width="82" height="128" rx="6" fill="none" stroke="url(#gold)" stroke-width="2"/>
+    <path d="M73 38l7.3 15.5 17 2.3-12.4 11.8 3.1 16.9-15-8.3-15 8.3 3.1-16.9-12.4-11.8 17-2.3z" fill="url(#gold)"/>
+    <rect x="48" y="104" width="50" height="7" rx="3.5" fill="url(#gold)"/>
+    <rect x="58" y="118" width="30" height="5" rx="2.5" fill="url(#gold)" opacity=".7"/>
+    <path d="M0 0h70L0 110z" fill="#fff" opacity=".1"/>
+  </g>
+  <path d="M96 156v-30l8 7 8-7v30z" fill="#ee4a3f"/>
+  <rect x="0" y="0" width="124" height="156" rx="10" fill="none" stroke="#ffffff30" stroke-width="1.5"/>
+</svg>

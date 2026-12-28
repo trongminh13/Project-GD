@@ -101,7 +101,9 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(body: MaterialCard(data: mockData)),
+            home: Scaffold(
+              body: MaterialCard(data: mockData, demoMode: true),
+            ),
           ),
         );
 
@@ -190,7 +192,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(body: MaterialCard(data: toan1Data)),
+            home: Scaffold(body: MaterialCard(data: toan1Data, demoMode: true)),
           ),
         );
 

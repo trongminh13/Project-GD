@@ -218,42 +218,44 @@ void showStudentMoreBottomSheet({
                           thickness: 1,
                           color: AppColors.border,
                         ),
-                        SwitchListTile(
-                          value: FeatureFlags.useDemoFallback,
-                          onChanged: (val) {
-                            setSheetState(() {
-                              FeatureFlags.useDemoFallback = val;
-                            });
-                            onReloadData();
-                          },
-                          title: const Text(
-                            'Chế độ Dữ liệu Demo (Demo Mode)',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textMain,
+                        if (FeatureFlags.canShowDemoControls) ...[
+                          SwitchListTile(
+                            value: FeatureFlags.useDemoFallback,
+                            onChanged: (val) {
+                              setSheetState(() {
+                                FeatureFlags.useDemoFallback = val;
+                              });
+                              onReloadData();
+                            },
+                            title: const Text(
+                              'Chế độ Dữ liệu Demo (Demo Mode)',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMain,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            FeatureFlags.useDemoFallback
-                                ? 'Đang bật dữ liệu mẫu phục vụ trình chiếu với ban lãnh đạo'
-                                : 'Đang dùng 100% dữ liệu thực từ máy chủ API',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSub,
+                            subtitle: Text(
+                              FeatureFlags.useDemoFallback
+                                  ? 'Đang bật dữ liệu mẫu phục vụ trình chiếu với ban lãnh đạo'
+                                  : 'Đang dùng 100% dữ liệu thực từ máy chủ API',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSub,
+                              ),
                             ),
+                            secondary: const Icon(
+                              Icons.slideshow_outlined,
+                              color: AppColors.primary,
+                            ),
+                            activeThumbColor: AppColors.primary,
                           ),
-                          secondary: const Icon(
-                            Icons.slideshow_outlined,
-                            color: AppColors.primary,
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.border,
                           ),
-                          activeThumbColor: AppColors.primary,
-                        ),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.border,
-                        ),
+                        ],
                         _buildMoreRow(
                           title: 'Đăng xuất',
                           icon: Icons.logout,

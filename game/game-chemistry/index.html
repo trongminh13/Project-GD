@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#afc8e8" />
+    <meta
+      name="description"
+      content="Phòng thí nghiệm Hóa học 3D: thao tác với lọ hóa chất và dụng cụ để hoàn thành năm nhiệm vụ thí nghiệm."
+    />
+    <title>Phòng thí nghiệm Hóa học 3D</title>
+  </head>
+  <body>
+    <div id="world" aria-label="Phòng thí nghiệm Hóa học 3D"></div>
+    <div id="label-layer" aria-hidden="true"></div>
+    <div id="hud-root"></div>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="loading-panel">
+        <div class="loading-emblem" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 3h6"></path>
+            <path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"></path>
+            <path d="M7 15h10"></path>
+          </svg>
+        </div>
+        <div class="loading-title">Phòng thí nghiệm Hóa học 3D</div>
+        <div class="loading-bar"><div class="loading-fill" data-loading-fill></div></div>
+        <div class="loading-sub" data-loading-sub>Đang chuẩn bị phòng thí nghiệm…</div>
+        <div class="loading-error" role="alert">
+          <div class="loading-error-title">Không thể mở phòng thí nghiệm</div>
+          <div class="loading-error-message" data-error-message></div>
+          <div class="loading-error-actions">
+            <button type="button" class="loading-error-btn" data-action="retry" data-retry>Thử lại</button>
+            <button type="button" class="loading-error-btn" data-action="exit" data-exit>Thoát</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Guard sớm: nếu lỗi xảy ra trước khi bundle chạy, vẫn hiện được lỗi + nút Thử lại/Thoát
+      (function () {
+        var overlay = document.getElementById('loading');
+        var fail = function (message) {
+          if (!overlay || overlay.classList.contains('has-error') || overlay.classList.contains('hidden')) return;
+          var text = String(message || '').trim().slice(0, 240) ||
+            'Không thể khởi tạo phòng thí nghiệm. Vui lòng thử lại.';
+          window.__loadingFailure = text;
+          overlay.classList.add('has-error');
+          var box = overlay.querySelector('[data-error-message]');
+          if (box) box.textContent = text;
+        };
+        // Capture để bắt cả lỗi tải <script> (không bubble)
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+          fail(e.message || 'Không tải được mã nguồn trò chơi.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          fail(e.reason && e.reason.message ? e.reason.message : 'Không tải được tài nguyên trò chơi.');
+        });
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

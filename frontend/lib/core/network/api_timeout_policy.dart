@@ -10,7 +10,10 @@ enum ApiTimeoutPolicy {
   upload(Duration(seconds: 60)),
 
   /// Giao dịch tài chính / thanh toán học phí (kèm đối soát trạng thái): 30 giây
-  transactional(Duration(seconds: 30));
+  transactional(Duration(seconds: 30)),
+
+  /// Đăng nhập / OTP có thể gặp cold-start ngắn: 45 giây
+  authColdStart(Duration(seconds: 45));
 
   final Duration duration;
   const ApiTimeoutPolicy(this.duration);

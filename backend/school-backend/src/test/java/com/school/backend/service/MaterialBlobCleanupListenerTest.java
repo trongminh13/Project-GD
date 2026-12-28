@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -45,5 +46,18 @@ class MaterialBlobCleanupListenerTest {
                         20L, List.of(new MaterialBlobsCleanupEvent.FileCleanupTarget(202L, "secondary")))));
 
         verify(materialBlobStore, times(3)).deleteFileBlobs(202L, "secondary");
+    }
+
+    @Test
+    void handleMaterialBlobsCleanup_evictsInternalPageAndTempCaches() {
+        MaterialBlobCleanupListener listener = new MaterialBlobCleanupListener(materialBlobStore);
+        MaterialPageService pageService = mock(MaterialPageService.class);
+        ReflectionTestUtils.setField(listener, "materialPageService", pageService);
+
+        listener.handleMaterialBlobsCleanup(new MaterialBlobsCleanupEvent(
+                30L, List.of(new MaterialBlobsCleanupEvent.FileCleanupTarget(303L, "high_school"))));
+
+        verify(materialBlobStore, times(1)).deleteFileBlobs(303L, "high_school");
+        verify(pageService, times(1)).evictFileCaches(303L);
     }
 }
