@@ -1,3 +1,209 @@
+## [2026-12-30 15:10] Bỏ trần `960.0` cho cột nội dung chính trên `StudentDesktopPortalHome` (4 ô game dãn full khung)
+- Phạm vi: `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/student/widgets/tabs/student_desktop_portal_home.dart` — Đạt — `No issues found! (ran in 10.0s)`.
+  - `NO_PROXY=127.0.0.1,localhost flutter test --no-pub test/widgets/student_mobile_games_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — **`+27: All tests passed!`** (`student_mobile_games_test`: 5, `student_dashboard_nav_test`: 22).
+- Yêu cầu → test:
+  - Thay `.clamp(240.0, 960.0)` thành `math.max(240.0, constraints.maxWidth - 280 - 56)` để 4 ô `Trò chơi học tập` (2×2) và danh sách sách dãn hết chiều ngang cột chính trên màn rộng → `student_dashboard_nav_test.dart` + `student_mobile_games_test.dart`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa chụp ảnh giao diện thực tế ở viewport `>= 1600px` trên trình duyệt.
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 14:59] Thiết kế lại `ServerWakeupOverlay` ("Em có biết?" + Lottie) & gắn `LiveChatbotFab` ở trang chủ
+- Phạm vi: `frontend/pubspec.yaml`, `frontend/pubspec.lock`, `frontend/assets/intro/animations/live_chatbot.json` *(tạo mới)*, `frontend/assets/intro/animations/wakeup_loading.json` *(tạo mới)*, `frontend/lib/data/did_you_know.dart` *(tạo mới)*, `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/lib/core/intro/live_chatbot_fab.dart` *(tạo mới)*, `frontend/lib/features/auth/widgets/web_portal_landing.dart`, `frontend/lib/features/student/screens/student_dashboard_screen.dart`, `frontend/test/data/did_you_know_test.dart` *(tạo mới)*, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`. Giữ nguyên `book_mascot_painter.dart` và 2 thư mục gốc trong `lib/core/intro/`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub` sau `flutter pub add lottie` = `3.8.2` không qua proxy cục bộ).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/data/did_you_know.dart lib/core/intro/server_wakeup_overlay.dart lib/core/intro/live_chatbot_fab.dart lib/features/auth/widgets/web_portal_landing.dart lib/features/student/screens/student_dashboard_screen.dart test/data/did_you_know_test.dart test/core/intro/server_wakeup_overlay_test.dart` — Đạt — `No issues found! (ran in 12.7s)`.
+  - `NO_PROXY=127.0.0.1,localhost flutter test --no-pub test/data/did_you_know_test.dart test/core/intro/server_wakeup_overlay_test.dart test/features/auth/web_portal_landing_responsive_test.dart test/widgets/student_dashboard_nav_test.dart` — Đạt — **`+32: All tests passed!`** (`did_you_know_test`: 3, `server_wakeup_overlay_test`: 2, `web_portal_landing_responsive_test`: 5, `student_dashboard_nav_test`: 22).
+  - `git diff --check` trên các file sửa — Đạt (exit code 0).
+- Yêu cầu → test:
+  - 48 câu "Em có biết?" (`chemistry`, `physics`, `music_rhythm`, `tech_lab`) & `DidYouKnowPicker` không lặp → `did_you_know_test.dart`.
+  - `ServerWakeupOverlay` dùng `SplashBackdrop` + 2 Lottie (`live_chatbot` ở giữa, `wakeup_loading` phóng to góc dưới phải tâm `bottomRight` bọc `IgnorePointer`), thẻ "Em có biết?" in to đổi mỗi 9s + chạm để đổi, ẩn `BookMascotPainter`, giữ nút `Hủy` tách biệt → `server_wakeup_overlay_test.dart`.
+  - `LiveChatbotFab` ở góc dưới bên trái `WebPortalLanding` và `StudentDashboardScreen` (tab Trang chủ) không phá layout/responsive → `web_portal_landing_responsive_test.dart` + `student_dashboard_nav_test.dart`.
+- Lỗi hoặc cảnh báo mới: không (chỉ warning `HttpClient` giả lập HTTP 400 có sẵn trong `student_dashboard_nav_test.dart`).
+- Chưa kiểm chứng: chưa chạy `flutter build web` và chưa chụp ảnh render thực tế trên trình duyệt/máy thật cho màn `ServerWakeupOverlay` & `LiveChatbotFab` (mới kiểm chứng bằng widget test + asset bundle thật).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 14:26] Hallmark redesign menu tech/chemistry theo màn menu Âm nhạc (đã được phép "đồng ý sửa menu")
+
+- Phạm vi: `game/shared/game-core/src/intro-menu.ts`, `game/shared/game-core/src/intro-menu.css`, `game/game-tech/tests/intro-menu.test.ts`, `QA.md`; rebuild+sync dist/frontend copies cho tech+chemistry (5 bản/game). Không đụng music, gameplay/bridge/lifecycle/storage/intro-sequence, `design.md`, không commit/push. Backup: `/tmp/opencode/backup-hallmark-menu-20261230/`.
+- Mục đích: dựng lại màn menu dùng chung theo bố cục 3 cột + sân ngang 844×390 scale theo viewport/safe-area của menu Âm nhạc; giữ nội dung, handler, hook `data-intro-*`, class `gm-intro-tagline` và API `IntroMenuHandle`. Thiết kế khoá `design.md`: Cobalt `#2457C5`, spacing 4px, radius 16, focus-visible tức thì, hit target ≥44px, sentence case, mọi màu/font tại `:root`.
+- Môi trường: Linux local, Node 22, Vite/Vitest, Hallmark sloplint v2.0.0, Chrome Headless 157 (CDP 9229, 844×390).
+- Lệnh đã chạy và kết quả:
+  - `sloplint intro-menu.css --genre playful --render --before` (chạy từ `/tmp/opencode/hallmark-run`) — clean 0 FAIL/0 REFLEX/0 WARN trước sửa.
+  - `sloplint game/game-tech/dist/index.html --genre playful --scope app --before` — baseline 138 FAIL, 28 REFLEX, 8 WARN (lỗi sẵn có ngoài scope: inline HTML/HUD/loading/logo; gate 20 bị bỏ qua ở chế độ `--before`).
+  - `cd game/game-tech && npm run typecheck && npm test` — Đạt (16 file / 50 tests PASS, gồm test mới cho stage 844×390/resize/dispose).
+  - `cd game/game-chemistry && npm run typecheck && npm test` — Đạt (exit 0).
+  - `npm run build` tech + chemistry — Đạt; sync 5 bản/game — Đạt.
+  - `sloplint intro-menu.css --genre playful` sau sửa — `clean. 0 FAIL, 0 REFLEX, 0 WARN`.
+  - `sloplint game/game-tech/dist/index.html --genre playful --scope app` sau sửa — 139 FAIL, 28 REFLEX, 8 WARN; +1 là gate 20 (dist Vite xoá comment stamp, inline `<style>` của index.html không có stamp — không phải hồi quy từ CSS menu; khi `--before` gate 20 bị bỏ qua nên baseline không tính).
+  - CDP smoke `file://` dist ở 844×390: tech/chem `visible=true`, `scale(0.7769)`, 3 cột không chồng lấn (left/center/right), preview + start + back hiện, `loadingHidden=true`, `hasError=false`, `ready=true`; click item đổi tagline + `aria-current=true`, click toggle đổi `aria-pressed`, click start ẩn menu. Ảnh chụp: `/tmp/opencode/qa-menu-tech.png`, `/tmp/opencode/qa-menu-chem.png`.
+  - `git diff --check` — Đạt. Secret scan — `NO_SECRETS`.
+- Requirement → test mapping: bố cục 3 cột/scale 844×390 → `intro-menu.test.ts` + CDP geometry; chọn item/toggle/start/back → test cũ + CDP interact; token/styling → sloplint 0 FAIL.
+- New errors or warnings: không có lỗi/warning mới từ file sửa; +1 gate 20 trên dist là artefact build (đã giải thích ở trên).
+- Unverified: đánh giá thị giác trực tiếp từ ảnh chụp (mô hình hiện tại không đọc ảnh input) và WebView/mobile thật; cảm nhận touch/thời gian thực trên thiết bị.
+- Kết luận: **Đạt** cho redesign menu + QA automated/CDP; thị giác real-device chưa xác minh.
+
+## [2026-12-30 11:20] Fix z-index logo/gate bị intro-menu che ở tech/chemistry (đã được phép "đồng ý")
+
+- Phạm vi: `game/shared/game-core/src/intro-sequence.css`; rebuild+sync dist/frontend copies cho music+tech+chemistry; append `QA.md`. Backup: `/tmp/opencode/backup-intro-zindex-20261230/`.
+- Mục đích: `.gm-intro-overlay` của `createIntroMenu` có `z-index: 150`, cao hơn `.gm-layer` (`50`) và `.gm-rotate` (`100`) nên trên tech/chemistry người dùng thấy menu trước, logo/gate bị che. Đổi `.gm-layer` → `260`, `.gm-rotate` → `280` (vẫn thấp hơn loading overlay 9999).
+- Môi trường: Linux local, Node 22, Vite/Vitest theo từng game, Chrome Headless 157 (CDP 9228).
+- Lệnh đã chạy và kết quả:
+  - `npm run typecheck && npm test` cho music/tech/chemistry — Đạt (exit 0).
+  - `npm run build` cho music/tech/chemistry — Đạt.
+  - Sync 5 bản/game — Đạt.
+  - CDP smoke (file:// dist, stub FlutterBridge): tại trong intro tech/chem `logoOn=true`, `logoZ=260`, `menuZ=150`, `menuVisible=true`, `ready=true` → logo hiển thị trên menu. Theo dõi timeline: tech `on`→`on in`→hết sau ~2.2s; chem `on`→hết sau ~1.5s; music `on in`→hết ~1.3s. `loadingHidden=true`, `hasError=false`.
+  - `git diff --check` — Đạt. Secret scan — `NO_SECRETS`.
+- Chưa xác minh: WebView Flutter/mobile thật; cảm nhận thị giác real device.
+- Kết luận: **Đạt** cho fix z-index + rebuild/sync/QA headless.
+
+## [2026-12-30 11:10] Fix P0/A IntroSequence canPlay cho playLaunch (đã được phép "đồng ý sửa")
+
+- Phạm vi: `game/shared/game-core/src/intro-sequence.ts`, `game/game-music/tests/intro-sequence.test.ts`, `QA.md`; rebuild+sync dist/frontend copies cho music+tech+chemistry (5 bản/game). Không đụng gameplay/bridge/lifecycle/storage/menu, không commit/push.
+- Mục đích: fix bug tiềm ẩn — `playLaunch()` không còn bị chặn bởi `options.canPlay` (rule menu-state của entry intro); vẫn bị chặn khi gate active. `playEntryOnce()` giữ nguyên điều kiện canPlay + gate + once-per-session.
+- Môi trường: Linux local, Node 22, Vite/Vitest theo package từng game.
+- Lệnh đã chạy và kết quả:
+  - Backup: `/tmp/opencode/backup-intro-fix-p0a-20261230/`.
+  - `cd game/game-music && npm run typecheck && npm test` — Đạt (11 file / 57 tests PASS; có test mới `playLaunch ignores canPlay but still respects active gate`).
+  - `cd game/game-tech && npm run typecheck && npm test` — Đạt (typecheck pass; vitest exit 0).
+  - `cd game/game-chemistry && npm run typecheck && npm test` — Đạt (typecheck pass; vitest exit 0).
+  - `cd game/game-music && npm run build` — Đạt (`108.61 kB │ gzip: 33.02 kB`).
+  - `cd game/game-tech && npm run build` — Đạt.
+  - `cd game/game-chemistry && npm run build` — Đạt.
+  - Sync 5 bản/game — Đạt.
+  - `git diff --check` — Đạt. Secret scan file sửa — `NO_SECRETS`.
+- Chưa xác minh: CDP smoke/WebView mobile thủ công sau bản build này (thay đổi nhỏ, có unit test che case lỗi).
+- Kết luận: **Đạt** cho P0/A + rebuild/sync 3 game.
+
+## [2026-12-30 10:45] Đồng bộ intro/logo + gate xoay (shared IntroSequence) cho music+tech+chemistry (đã được phép "đồng ý tiếp tục")
+
+- Phạm vi (đúng scope được duyệt): tạo `game/shared/game-core/src/intro-sequence.ts`, `game/shared/game-core/src/intro-sequence.css`; sửa `game/shared/game-core/src/index.ts`; refactor `game/game-music/index.html`, `game/game-music/src/main.ts`, `game/game-music/src/ui/hud.css`, `game/game-music/tests/rotationGate.test.ts` (cập nhật assertion theo refactor), thêm `game/game-music/tests/intro-sequence.test.ts`; wiring `game/game-tech/index.html`, `game/game-tech/src/main.ts`; wiring `game/game-chemistry/index.html`, `game/game-chemistry/src/main.ts`; build/sync dist+frontend copies cho music/tech/chemistry; append `QA.md`. Không đụng bridge/lifecycle/storage contract, không đụng gameplay scenes/state machine, không đụng `createIntroMenu`, không commit/push.
+- Mục đích: shared intro/logo+gate dùng composition+factory (SRP: OrientationGate/LogoIntro/IntroSequence; DIP qua options/callback; OCP bằng config). Mỗi game branding riêng. Intro ~1.5s (`in 500 + hold 500 + out 350 + settle 150 = 1500ms`), skip được (tap/click hoặc Enter/Space/Escape), gate xoay không skip. Once-per-session key riêng (`gm_music_intro_seen`, `gm_tech_intro_seen`, `gm_chemistry_intro_seen`).
+- Môi trường: Linux local, Node 22, Vite/Vitest theo package từng game, Chrome Headless 157 (CDP 9227).
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck` — Đạt.
+  - `cd game/game-music && npm test` — Đạt sau khi sửa test: 11 file / 56 tests PASS (có thêm `tests/intro-sequence.test.ts` 3 tests; cập nhật 1 assertion source trong `tests/rotationGate.test.ts` cho API mới `orientationGate.isActive()`).
+  - `cd game/game-music && npm run build` — Đạt (`dist/index.html 108.58 kB │ gzip: 33.02 kB`).
+  - `cd game/game-tech && npm run typecheck && npm test` — Đạt (16 file / 49 tests PASS).
+  - `cd game/game-tech && npm run build` — Đạt (`dist/index.html 1,066.15 kB │ gzip: 279.88 kB`).
+  - `cd game/game-chemistry && npm run typecheck && npm test` — Đạt (24 file / 100 tests PASS).
+  - `cd game/game-chemistry && npm run build` — Đạt (`dist/index.html 725.99 kB │ gzip: 190.56 kB`).
+  - Sync 5 bản/game (dist + frontend/web + frontend/assets + frontend/build/flutter_assets + frontend/build/unit_test_assets) — Đạt (copy hoàn tất).
+  - CDP smoke (headless, file:// dist, stub FlutterBridge) — Đạt phần loading/ready: music/tech/chem đều `hasError=false`, `hidden=true`, `ready` type=ready. Debug tech riêng: logo hoàn tất sau ~1.5s (`on/in/out/skip=false` tại 1500ms). Lần smoke đầu (cùng profile) thấy tech/chem `logoOn=true` lúc 2800ms nhưng debug sau đó không tái hiện; chưa xác định nguyên nhân (có thể do trạng thái profile/tab), cần xác nhận thủ công.
+  - `git diff --check` — Đạt (không output lỗi).
+  - Quét secret pattern trên file đã sửa — `NO_SECRETS`.
+  - `sloplint` (`index.html` music/tech/chem + `intro-sequence.css`, `--genre playful --scope app`) — **Không đạt clean**: 45 FAIL, 6 REFLEX, 7 WARN. Nhiều FAIL/WARN nằm ở rule/style có sẵn của HTML game (focus/disabled states, contrast/inline styles cũ) và một số từ shared CSS mới (color literals/spacing/opacity-hidden-at-rest animation pattern). Đã giảm inline-style literal ở overlay mới (dùng class theme), nhưng chưa dọn hết các FAIL sẵn có ngoài scope.
+- Yêu cầu → kiểm chứng:
+  - Logo+gate cho music+tech+chemistry → markup + wiring + build pass.
+  - 1.5s + skip được → code 500+500+350+150ms; skip click/Enter/Space/Escape; smoke cho thấy không crash.
+  - Mỗi game riêng → title/icon/key riêng.
+  - Composition SOLID (không base class) → module shared tách Gate/Logo/Sequence.
+  - Refactor music luôn → main.ts dùng shared sequence.
+- Rủi ro/còn lại: CDP chỉ smoke headless file:// (chưa WebView Flutter/thực tế mobile); chưa xác nhận cảm nhận visual/timing trên thiết bị thật; sloplint chưa clean; repo có nhiều thay đổi sẵn có ngoài scope (không do phiên này, không đụng).
+- Kết luận: **Đạt** cho typecheck/test/build/sync/secret/diff-check và wiring intro+gate cơ bản. **Chưa xác minh** visual thực tế + sloplint clean.
+
+## [2026-12-30 10:05] Refactor SOLID: tách `lab-hand.ts` (SRP) & gom helper `isTouchDevice()` (DRY)
+- Phạm vi: `game/shared/three-kit/device.ts` *(tạo mới)*, `game/shared/three-kit/player/lab-hand-mesh.ts` *(tạo mới)*, `game/shared/three-kit/player/lab-hand-poses.ts` *(tạo mới)*, `game/shared/three-kit/player/lab-hand.ts`, `game/shared/three-kit/index.ts`, `game/game-tech/src/player/first-person-rig.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/src/scene/lab-stage.ts`, 5 bản bundle mỗi game (`chemistry-lab`, `tech-lab`), `QA.md`.
+- Môi trường: Linux local, Node 22, Vitest 5.1.2, Vite 8.4.
+- Lệnh đã chạy và kết quả:
+  - `wc -l`: `lab-hand.ts` giảm từ `932` xuống **`359`** dòng (`lab-hand-mesh.ts` `452` dòng, `lab-hand-poses.ts` `159` dòng, `device.ts` `18` dòng).
+  - `game-chemistry`: `npm run typecheck && npm test && npm run build && test -s dist/index.html` — Đạt — `tsc` 0 lỗi, **`24/24` file (`100/100` tests) PASS**, `dist/index.html  719.50 kB │ gzip: 188.59 kB`.
+  - `game-tech`: `npm run typecheck && npm test && npm run build && test -s dist/index.html` — Đạt — `tsc` 0 lỗi, **`16/16` file (`49/49` tests) PASS**, `dist/index.html  1,059.62 kB │ gzip: 277.80 kB`.
+  - `git diff --check` — Đạt (exit code 0).
+  - Đồng bộ bundle & `sha256sum` (5/5 bản mỗi game) — Đạt:
+    - `chemistry-lab`: `ed5e8a193716bd26e5f3730f6150ebf5ce380029aa7b4ad99bcf57bddebae4de`
+    - `tech-lab`: `ce7e76fee1837f4e1040d5d10b355854ca5d170aa7307ed30252d5e0fda5158a`
+- Yêu cầu → test:
+  - Tách module SDF mesh / pose solver / adapter (`lab-hand.ts` giữ tương thích ngược) & gom `isTouchDevice()`/`getDefaultHandVoxelStep()` → `100/100` test `game-chemistry` + `49/49` test `game-tech` + `tsc` + `vite build`.
+- Lỗi hoặc cảnh báo mới: không (chỉ cảnh báo `[THREE_CJS_DEPRECATED]` có sẵn khi chạy Node test).
+- Chưa kiểm chứng: không chạy lại CDP cho đợt pure refactor này (đã kiểm chứng không đổi hành vi qua `149/149` unit test và build).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 09:56] Kế thừa giao diện bàn tay SDF cho `game-tech` (chỉ giao diện)
+- Phạm vi: `game/game-tech/src/player/first-person-rig.ts`, `game/game-tech/tests/first-person-rig.test.ts` *(tạo mới)*, 5 bản bundle `tech-lab`, `QA.md`. Giữ nguyên 100% gameplay (`game.ts`, `parts/`, `teacher/`), `game-chemistry`, `game-music`, `shared/three-kit/`.
+- Môi trường: Linux local, Node 22, Vitest 5.1.2, Vite 8.4.2, headless Chrome CDP (`1280×720`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-tech && npm run typecheck && npm test && npm run build && test -s dist/index.html` — Đạt — `tsc` 0 lỗi, **`16/16` file (`49/49` tests) PASS** (gồm `tests/first-person-rig.test.ts`), `dist/index.html  1,059.59 kB │ gzip: 277.80 kB`.
+  - `git diff --check -- game/game-tech/src/player/first-person-rig.ts game/game-tech/tests/first-person-rig.test.ts` — Đạt (exit code 0).
+  - Đồng bộ bundle `tech-lab` & `sha256sum` (5/5 bản) — Đạt — `57866454542ab6e664e4239daa11fae9024d1b64080b93dac5ae0942f2ce8ae2`.
+  - Headless Chrome CDP (`qa_tech_sdf_hand.mjs`) — Đạt — `0` exception, `0` console error; `tech_sdf_rest_1280x720.png`, `tech_sdf_hold_1280x720.png` (vươn tay lấy `Pin AA 1`), `tech_sdf_rest_844x390.png` hiển thị bàn tay SDF tay trần + móng tay nối thẳng mượt vào ống tay áo trắng `0xf0f4fa`, tay giáo viên giữ nguyên.
+- Yêu cầu → test:
+  - Kế thừa giao diện bàn tay SDF (`gloves: false`, `voxelStep` thích ứng `0.036`/`0.024`), tương thích mọi pose `game-tech` và đồng trục cẳng tay → `tests/first-person-rig.test.ts` + CDP 3 ảnh chụp.
+- Lỗi hoặc cảnh báo mới: không (chỉ cảnh báo `[THREE_CJS_DEPRECATED]` có sẵn khi chạy Node test).
+- Chưa kiểm chứng: chưa chạy test tương tác lắp mạch hoàn chỉnh hoặc chuyển sang bộ `Cơ khí` trên CDP (logic gameplay không thay đổi, 49/49 unit test giữ nguyên pass).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 09:20] Căn chỉnh đồng trục cánh tay da SDF và ống tay áo blouse (`game-chemistry` / `three-kit`)
+- Phạm vi: `game/shared/three-kit/player/lab-hand.ts`, `game/shared/three-kit/player/arm.ts`, `game/game-chemistry/tests/lab-hands.test.ts`, đồng bộ 5 bản bundle mỗi game (`chemistry-lab`, `tech-lab`), `QA.md`. Giữ nguyên độ dài tay áo PA1 (`foreLength - 0.092 * s`), không đụng `game-music`, `cuu-bong-den.html`, `hand-controller.ts`, `two-hand-actions.ts`.
+- Môi trường: Linux local, Node 22, Vitest 5.1.2, Vite 8.4, headless Chrome CDP (`1280×720`, `844×390`).
+- Lệnh đã chạy và kết quả:
+  - Test khóa lỗi trước khi sửa (`npx vitest run tests/lab-hands.test.ts`) — **FAIL đúng lỗi** — `AssertionError: left rest forearm angle: expected 57.33173502971162 to be less than 0.1`.
+  - Test khóa lỗi sau khi sửa (`npx vitest run tests/lab-hands.test.ts`) — Đạt — `7/7 passed`.
+  - `game-chemistry`: `npm run typecheck && npm test && npm run build && test -s dist/index.html` — Đạt — `tsc` 0 lỗi, **`24/24` file (`100/100` tests) PASS**, `dist/index.html` build sạch.
+  - `game-tech`: `npm run typecheck && npm test && npm run build && test -s dist/index.html` — Đạt — `tsc` 0 lỗi, **`15/15` file (`48/48` tests) PASS**, `dist/index.html 1,044.27 kB │ gzip: 272.05 kB`.
+  - `grep -c "uPore\|LAB_HAND_BOUNDS" game/game-tech/dist/index.html` — Đạt — **`0`** (tree-shaking giữ 0 byte mã SDF bên `game-tech`).
+  - `git diff --check -- game/shared/three-kit/player/lab-hand.ts game/shared/three-kit/player/arm.ts game/game-chemistry/tests/lab-hands.test.ts` — Đạt (exit code 0).
+  - Đồng bộ bundle & `sha256sum` (5/5 bản mỗi game) — Đạt:
+    - `chemistry-lab`: `6485922bb3b68182a630f87014690a4f850328c4606aefd0a30c3ec07b62576f` (khớp 5/5).
+    - `tech-lab`: `5770565520b602107abd1eb072416c5fe149e8cc9d486ecad0d1cfcd2c18de4c` (khớp 5/5).
+  - Headless Chrome CDP (`qa_forearm_align.mjs`, `qa_forearm_inspect.mjs`) — Đạt:
+    - `forearm_rest_1280x720.png` & `forearm_rest_844x390.png`: hai cánh tay da nối thẳng trục mượt vào giữa miệng ống tay áo trắng, cổ găng xanh ôm khít.
+    - `forearm_inspect_844x390.png` (tay phải đang vươn gập cổ tay mạnh tới `Lọ mẫu ?`): cánh tay da chui thẳng gọn vào ống tay áo trắng, không thò đuôi da ra ngoài, không hở khe rỗng.
+- Yêu cầu → test:
+  - Đồng trục `LabHandAdapter.forearm` với `Arm.foreBone` (`< 0.1°`, lệch tâm `< 0.5 mm` ở `z_lab = 1.10`) → `tests/lab-hands.test.ts` (`left`/`right` × `rest`, `sideGrasp-inspect`, `pinch-inspect`).
+  - Không làm hỏng `gripSocket`/`pinchSocket` & giữ `game-tech` 0 byte SDF → `tests/lab-hands.test.ts` + `grep -c` (`0`).
+- Lỗi hoặc cảnh báo mới: không (chỉ cảnh báo `[THREE_CJS_DEPRECATED]` có sẵn khi chạy Node test).
+- Chưa kiểm chứng: chưa chụp riêng ảnh khung rót dung dịch (`pour`) hoàn chỉnh và ảnh nhấc dụng cụ đo pH bằng tay trái trên CDP (logic không đổi, chỉ kiểm chứng bằng unit test cho cả tay trái và tay phải).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 08:57] Thống nhất màn Intro / Start Menu 3 cột cho `game-tech` và `game-chemistry`
+- Phạm vi: `game/shared/game-core/src/intro-menu.ts` *(tạo mới)*, `game/shared/game-core/src/intro-menu.css` *(tạo mới)*, `game/shared/game-core/src/index.ts`, `game/game-tech/src/ui/hud.ts`, `game/game-tech/src/main.ts`, `game/game-tech/tests/intro-menu.test.ts` *(tạo mới)*, `game/game-chemistry/src/core/state-machine.ts`, `game/game-chemistry/src/ui/hud.ts`, `game/game-chemistry/src/main.ts`, `game/game-chemistry/tests/state-machine.test.ts`, các bản bundle `tech-lab` & `chemistry-lab` đồng bộ (5 bản mỗi game), `QA.md`. Không đụng `game-music`, `cuu-bong-den.html`, `bridge.ts`, `storage.ts`, `lifecycle.ts`.
+- Môi trường: Linux local, Node 22, Vitest, Vite 8/6, headless Chrome CDP (`1280×720`, `844×390`), `sloplint`.
+- Lệnh đã chạy và kết quả:
+  - `node .../sloplint.mjs game/shared/game-core/src/intro-menu.css --genre playful --scope app && git diff --check` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s).` (sau khi đưa 19 token màu `--gm-cobalt-*` vào `:root`).
+  - `typecheck && test && build && test -s dist/index.html` (cả 3 game) — Đạt:
+    - `game-tech`: `tsc` 0 lỗi, `15/15` file (`48/48` tests) PASS (gồm `tests/intro-menu.test.ts`), `dist/index.html  1,043.96 kB │ gzip: 271.95 kB` (rebuild sau chỉnh CSS token).
+    - `game-chemistry`: `tsc` 0 lỗi, `24/24` file (`99/99` tests) PASS (gồm test `goToMission`), `dist/index.html  718.69 kB │ gzip: 188.28 kB` (rebuild sau chỉnh CSS token).
+    - `game-music`: `tsc` 0 lỗi, `10/10` file (`53/53` tests) PASS, `dist/index.html  105.84 kB │ gzip: 32.10 kB`.
+  - Đồng bộ bundle & `sha256sum` (5/5 bản mỗi game) — Đạt:
+    - `game-tech`: `b81a4184ffd829ec5c78c6fcdbe5f0c78acb5deefa4076185bead1a93efb5ed5` (khớp 5/5).
+    - `game-chemistry`: `914133e04db13b39f0e2286485421c51c46afda41c2f1c7a08022587914bbe1a` (khớp 5/5).
+  - Headless Chrome CDP (`qa_unified_intro_menu.mjs`) — Đạt:
+    - `game-tech` (`1280×720`, `844×390`): `ready: true`, `theme: "royal"`, `docOverflow: false`, `overlayOverflow: false`, `minBtnHeight: 44`, `smallBtns: []`, click kit 2 cập nhật `currentAfter: 1` & tagline, click **Bắt đầu thực hành** ẩn menu (`hiddenAfterStart: true`).
+    - `game-chemistry` (`1280×720`, `844×390`): `ready: true`, `theme: "royal"`, `docOverflow: false`, `overlayOverflow: false`, `minBtnHeight: 44`, `smallBtns: []`, click mission 2 cập nhật `currentAfter: 1` & tagline, click **Bắt đầu thí nghiệm** ẩn menu (`hiddenAfterStart: true`).
+- Yêu cầu → test:
+  - Module dùng chung `createIntroMenu` (nền xanh đêm royal, 3 cột, ARIA, >= 44px) → `tests/intro-menu.test.ts` + `sloplint` (0/0/0) + CDP 4 ảnh chụp.
+  - `game-chemistry` nhảy trực tiếp nhiệm vụ 1–5 → `tests/state-machine.test.ts` (`goToMission`) + CDP chọn mission 2.
+  - Giữ đồng bộ `game-music` (không hồi quy) → `53/53` tests PASS & build sạch.
+- Lỗi hoặc cảnh báo mới: không (3 cảnh báo `[THREE_CJS_DEPRECATED]` có sẵn khi chạy Node test). Ghi nhận 2 gợi ý tinh chỉnh thẩm mỹ nhỏ ngoài phạm vi: thanh cuộn mặc định màu sáng ở cột trái `game-chemistry` (5 nhiệm vụ) và nhãn 3D hơi lộ qua lớp scrim mờ trên `844×390`.
+- Chưa kiểm chứng: thao tác mở lại menu từ nút HUD `LayoutGrid` bằng click thật trên WebGL & nút **Thoát** trong WebView Flutter thật (chỉ kiểm chứng build/unit test và click **Bắt đầu** qua CDP).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 08:44] Bổ sung build `game-chemistry` vào `deploy.yml` & thêm workflow `games-ci.yml`
+- Phạm vi: `.github/workflows/deploy.yml`, `.github/workflows/games-ci.yml` *(tạo mới)*, `QA.md`. Không xóa file nào, không sửa `frontend-ci.yml`, `backend-ci.yml`, `pubspec.yaml` hay vệ sinh key/quyền local (ngoài phạm vi người dùng chốt).
+- Môi trường: Linux local, Node 22, Python 3 (`yaml.safe_load`), local/test.
+- Lệnh đã chạy và kết quả:
+  - `python3 -c "import yaml, glob; ..."` + `git diff --check -- .github/workflows/deploy.yml` — Đạt — `YAML OK: .github/workflows/backend-ci.yml, .github/workflows/deploy.yml, .github/workflows/frontend-ci.yml, .github/workflows/games-ci.yml`, exit code 0.
+  - Mô phỏng pipeline `games-ci.yml` (`npm run typecheck && npm test && npm run build && test -s dist/index.html` cho cả 3 game) — Đạt:
+    - `game-tech`: `tsc` 0 lỗi, `14/14` file (`47/47` tests) PASS, `dist/index.html  1,031.57 kB │ gzip: 269.02 kB`.
+    - `game-chemistry`: `tsc` 0 lỗi, `24/24` file (`98/98` tests) PASS, `dist/index.html  706.44 kB │ gzip: 185.03 kB`.
+    - `game-music`: `tsc` 0 lỗi, `10/10` file (`53/53` tests) PASS, `dist/index.html  105.84 kB │ gzip: 32.10 kB`.
+- Yêu cầu → test:
+  - `deploy.yml` cache đủ 3 `package-lock.json`, build và copy `game-chemistry` (`chemistry-lab`) sang `frontend/{assets,web}/games/` → `yaml.safe_load` + `vite build` + `test -s dist/index.html`.
+  - Thêm `games-ci.yml` matrix 3 game chạy `npm ci`, `typecheck`, `test`, `build`, `test -s dist/index.html` trên `[main, dev]` khi `game/**` hoặc workflow thay đổi → `yaml.safe_load` + mô phỏng local 3/3 game.
+- Lỗi hoặc cảnh báo mới: không (3 cảnh báo `[THREE_CJS_DEPRECATED]` có sẵn khi test Node).
+- Chưa kiểm chứng: chưa chạy thực tế `npm ci` và workflow trên runner Ubuntu của GitHub Actions (sandbox offline; sẽ xác minh khi push/dispatch).
+- Kết luận: **Đạt**
+
+
 ## [2026-12-28 16:48] Tinh chỉnh tương phản nút `Hủy` (`#8AB4F8`), thứ tự vẽ viền sticker `BookMascotPainter` & thêm test `IntroPalette.royalBlue`
 - Phạm vi: `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/lib/core/intro/book_mascot_painter.dart`, `frontend/test/core/intro/book_mascot_painter_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter SDK, local/test.
@@ -89,6 +295,41 @@
 - Lỗi hoặc cảnh báo mới: không.
 - Chưa kiểm chứng: kiểm tra trực quan bằng trình duyệt/thiết bị thật (mới xác minh bằng widget/unit test và full `flutter test`).
 - Kết luận: **Đạt**
+
+
+## [2026-12-30 10:21] Khôi phục UI game-music về trạng thái trước đợt fix (đã được phép)
+- Phạm vi: khôi phục từ `/tmp/opencode/backup-music-design-20261230/` cho `game/game-music/index.html`, `game/game-music/src/main.ts`, `game/game-music/src/ui/hud.css`, `game/game-music/src/ui/loading-overlay.css`; build/sync lại `game/game-music/dist/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/build/flutter_assets/assets/games/music-rhythm/index.html`, `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`; append `QA.md`. Không xoá entry QA cũ. Không commit/push.
+- Môi trường: Linux local, Node 22, Vite 6.4.6, Vitest 3.2.7, TypeScript.
+- Lệnh đã chạy và kết quả:
+  - Backup trước revert: `/tmp/opencode/backup-music-design-before-revert-20261230/`.
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi; `10` file / `53` tests PASS; `dist/index.html 105.84 kB │ gzip: 32.10 kB`.
+  - `sha256sum` 5 bản sync — Đạt — khớp `c503fe4bbc00a33cdb1537f0376e668cd575821754bfdbcecebd090ed9099429` (trùng hash trước đợt fix).
+  - `git diff --check` — Đạt (sau khi append entry này).
+  - Quét secret file đã sửa — không có secret.
+- Kết luận: **Đạt** (đã hoàn nguyên source + dist/sync về trạng thái trước đợt fix). Sloplint sẽ quay về trạng thái cũ (có các FAIL/WARN đã tồn tại trước đó) — đây là hệ quả hoàn nguyên theo yêu cầu.
+
+
+## [2026-12-30 10:13] Fix P0+P1+P2+P4+P5+P6 màn home/intro game-music (đã được phép)
+- Phạm vi (đúng scope được duyệt): `game/game-music/index.html`, `game/game-music/src/main.ts`, `game/game-music/src/ui/hud.css`, `QA.md`; build/sync `game/game-music/dist/index.html`, `frontend/web/games/music-rhythm.html`, `frontend/assets/games/music-rhythm/index.html`, `frontend/build/flutter_assets/assets/games/music-rhythm/index.html`, `frontend/build/unit_test_assets/assets/games/music-rhythm/index.html`. Không sửa `bridge.ts`, `game/shared/**`, state machine/scenes, dependency. Không commit/push.
+- Thay đổi: P0 meta description + bỏ dash title/copy + aria cho canvas + nhãn phím rõ ràng; P1 thay emoji (🔊⏸🐢✋🔢🎧/♫/▶) bằng SVG line icon; P2b bỏ random màu/kích thước/clip-path thẻ menu, dùng layout cố định (`.lv.is-selected`); P4 rút intro logo tổng ~1.36s (60+600+500+200ms, giả định "rút 1.5s" = tổng ~1.5s; user đã đồng ý tổng thể); P5a bỏ `import './ui/loading-overlay.css'` trong `main.ts`, giữ `<link rel="stylesheet" href="./src/ui/loading-overlay.css">` trong HTML (Vite singlefile vẫn inline CSS vào dist); P6 đính chính trạng thái disk.
+- Đính chính QA vòng 2 trước đó: lúc kiểm tra lại, disk thực tế đang có `href="./src/ui/loading-overlay.css"` và sloplint cho `14 FAIL, 0 REFLEX, 3 WARN` (tốt hơn baseline 15/2/3, không còn FAIL 34). Entry vòng 2 ghi "Failed" là stale so với disk; không rõ nguyên nhân thay đổi href (git status hiện có nhiều thay đổi sẵn có ngoài scope, tôi không chạy lệnh Git thay đổi trạng thái).
+- Môi trường: Linux local, Node 22, Vite 6.4.6, Vitest 3.2.7, TypeScript, sloplint, Chrome Headless 157 (CDP 9226), local.
+- Lệnh đã chạy và kết quả:
+  - `cd game/game-music && npm run typecheck && npm test && npm run build` — Đạt — `tsc --noEmit` 0 lỗi (sau khi xoá helper `updateButtonFaceText` không dùng); `10` file / `53` tests PASS; `dist/index.html 108.39 kB │ gzip: 32.39 kB`.
+  - `sha256sum` 5 bản sync — Đạt — khớp `6f7f52b0ea13b97355694df216ec69a7e49f957b02b91c35bd4921f88cfa8f90`.
+  - `sloplint game/game-music/index.html game/game-music/src/ui/loading-overlay.css --genre playful --scope app` — Đạt — `sloplint: clean. 0 FAIL, 0 REFLEX, 0 WARN across 2 file(s).`
+  - CDP smoke (headless Chrome, `file://.../game/game-music/dist/index.html`, stub FlutterBridge) — Đạt — `hasError=false`, `hidden=true`, `ready={"type":"ready","version":"1.0.0"}`, menu hiện, 4 nút option có SVG, mute/pause có SVG, CTA không emoji, 5 level card render deterministic (card 1 selected), `logoOn=false`.
+  - `git diff --check` — Đạt. Quét secret file đã sửa — không có secret.
+- Yêu cầu → kiểm chứng:
+  - P0 a11y/copy/sloplint → sloplint clean 0/0/0.
+  - P1 emoji → SVG → sloplint 30a clear + CDP thấy SVG.
+  - P2b deterministic menu → không còn random trong `main.ts`; CDP cards render ổn định.
+  - P4 intro rút ngắn → code 60+600+500+200ms (~1.36s) (chưa đo cảm nhận thật trên thiết bị).
+  - P5a một nguồn CSS fallback → link HTML giữ, import JS bỏ; build vẫn inline CSS (`loading-panel`/`overflow-x:clip` có trong dist).
+  - P6 QA đính chính → entry này.
+- Lỗi/cảnh báo mới: không có lỗi compile/test/sloplint mới. Repo đang có nhiều thay đổi sẵn có ngoài scope (chemistry/tech/shared/workflows/QA cũ) — không do phiên này; tôi không đụng tới.
+- Chưa kiểm chứng: WebView Flutter/thiết bị thật; full `flutter analyze/test` toàn project; `sloplint --render` (thiếu puppeteer-core); cảm nhận thị giác thực tế của icon SVG/menu mới và timing intro 1.36s.
+- Kết luận: **Đạt** cho scope P0+P1+P2+P4+P5+P6 (typecheck/test/build/sloplint/CDP smoke/git diff --check/secret). Cần xác nhận visual trên thiết bị thật.
 
 
 ## [2026-12-28 15:44] Sửa attempt 1 cho 1 FAIL sloplint mới — QA vòng 2 (Failed: chưa xoá được FAIL)

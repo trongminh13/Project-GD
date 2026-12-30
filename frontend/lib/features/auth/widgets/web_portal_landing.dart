@@ -1,3 +1,4 @@
+import 'package:ashadeep/core/intro/live_chatbot_fab.dart';
 import 'package:ashadeep/core/models/user.dart';
 import 'package:ashadeep/core/services/support_lead_service.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
@@ -239,6 +240,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                 thirdSubtitle: 'Tổng đài 1900 8888',
               ),
             ),
+          const LiveChatbotFab(leftOffset: 24, bottomOffset: 24),
         ],
       ),
     );

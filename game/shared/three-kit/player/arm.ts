@@ -59,6 +59,8 @@ const _shoulderWorld = new THREE.Vector3();
 const _poleWorld = new THREE.Vector3();
 const _poleDir = new THREE.Vector3();
 const _parentQuatInv = new THREE.Quaternion();
+const _foreBackDir = new THREE.Vector3();
+const _wristQuatInv = new THREE.Quaternion();
 
 export class Arm {
   public readonly side: HandSide;
@@ -193,6 +195,16 @@ export class Arm {
       this.hand.root.quaternion.copy(_parentQuatInv).multiply(this.wristOrientTarget);
     } else {
       this.hand.root.quaternion.copy(this.wristOrientTarget);
+    }
+
+    if (this.hand.alignForearm) {
+      _foreBackDir.subVectors(res.elbow, res.end);
+      if (_foreBackDir.lengthSq() > 1e-8) {
+        _foreBackDir.normalize();
+        _wristQuatInv.copy(this.wristOrientTarget).invert();
+        _foreBackDir.applyQuaternion(_wristQuatInv);
+        this.hand.alignForearm(_foreBackDir);
+      }
     }
 
     return res.reached;

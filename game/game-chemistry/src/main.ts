@@ -2,15 +2,25 @@ import * as THREE from 'three';
 import { Eye, Lightbulb, Wind, XCircle } from 'lucide';
 import './ui/hud.css';
 import './ui/loading-overlay.css';
-import { bindLifecycle } from '../../shared/game-core/src';
+import '../../shared/game-core/src/intro-menu.css';
+import '../../shared/game-core/src/intro-sequence.css';
+import {
+  bindLifecycle,
+  createIntroMenu,
+  createIntroSequence,
+  createLogoIntro,
+  createOrientationGate,
+  type IntroMenuHandle,
+} from '../../shared/game-core/src';
 import {
   FirstPersonRig,
+  getDefaultHandVoxelStep,
   InputController,
   LabHandAdapter,
   TweenManager,
 } from '../../shared/three-kit';
 import { ChemistryBridge } from './core/bridge';
-import type { SenseId } from './core/chemistry-data';
+import { createDefaultMissions, type SenseId } from './core/chemistry-data';
 import { createHandController } from './core/hand-controller';
 import { createLabActions } from './core/lab-actions';
 import { createMissionResetter } from './core/mission-reset';
@@ -36,6 +46,21 @@ import {
 const loading = createLoadingController('Đang chuẩn bị phòng thí nghiệm…');
 const loadingEl = document.getElementById('loading');
 if (loadingEl) attachLoadingView(loading, loadingEl);
+
+const orientationGate = createOrientationGate({ rotateEl: document.getElementById('rotate') as HTMLElement });
+const introSequence = createIntroSequence({
+  gate: orientationGate,
+  logo: createLogoIntro({
+    logoEl: document.getElementById('logo') as HTMLElement,
+    inMs: 500,
+    holdMs: 500,
+    outMs: 350,
+    settleMs: 150,
+    skipLabel: 'Bỏ qua',
+  }),
+  oncePerSessionKey: 'gm_chemistry_intro_seen',
+});
+void introSequence.playEntryOnce();
 
 try {
 loading.setProgress(15, 'Khởi tạo phòng thí nghiệm...');
@@ -69,13 +94,7 @@ const labCoatSleeve = new THREE.MeshStandardMaterial({
   metalness: 0.02,
 });
 
-const isTouchDevice =
-  typeof navigator !== 'undefined' &&
-  ((navigator.maxTouchPoints ?? 0) > 0 ||
-    (typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(pointer: coarse)').matches)));
-
-const handVoxelStep = isTouchDevice ? 0.036 : 0.024;
+const handVoxelStep = getDefaultHandVoxelStep();
 
 const rig = new FirstPersonRig(stage.camera, stage.scene, tweens, {
   baseCamPos: new THREE.Vector3(0, 1.25, 0.58),
@@ -189,6 +208,7 @@ function handleMissionSuccess(outcome: MissionOutcome): void {
   hud.showSummary(outcome, sm.isSessionCompleted(), sm.getTotalScore(), sm.getMaxTotalScore());
 }
 
+let introMenu: IntroMenuHandle | null = null;
 hud = createChemistryHud(
   hudRoot,
   labelLayer,
@@ -203,6 +223,14 @@ hud = createChemistryHud(
       const next = !sfx.isMuted();
       sfx.setMuted(next);
       hud.setMuted(next);
+      introMenu?.setToggleState('sound', !next);
+    },
+    onOpenMenu: () => {
+      if (!introMenu) return;
+      introMenu.setSelectedItem(sm.getCurrentMission().id);
+      introMenu.setToggleState('sound', !sfx.isMuted());
+      introMenu.setToggleState('labels', hud.partLabels.isVisible());
+      introMenu.show();
     },
     onReset: () => {
       sfx.unlock();
@@ -413,6 +441,62 @@ missionScene.setupMissionScene(sm.getCurrentMission());
 syncHud();
 loading.setProgress(90, 'Hoàn thiện khung hình...');
 stage.renderer.render(stage.scene, stage.camera);
+
+const defaultMissions = createDefaultMissions();
+introMenu = createIntroMenu(document.body, {
+  id: 'chemistry-intro-menu',
+  title: 'Phòng thí nghiệm Hóa học 3D',
+  tagline: 'Chọn một nhiệm vụ thí nghiệm để quan sát, thử nghiệm và kết luận.',
+  listTitle: 'Chọn nhiệm vụ (1–5)',
+  optionsTitle: 'Tùy chỉnh nhanh',
+  startLabel: '▶ Bắt đầu thí nghiệm',
+  backLabel: 'Thoát',
+  theme: 'royal',
+  iconSvg:
+    '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"></path><path d="M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"></path><path d="M7 15h10"></path></svg>',
+  items: defaultMissions.map((m, idx) => ({
+    id: m.id,
+    title: `${idx + 1}. ${m.title}`,
+    subtitle: m.goal,
+  })),
+  selectedItemId: sm.getCurrentMission().id,
+  toggles: [
+    {
+      id: 'sound',
+      label: 'Âm thanh phòng lab',
+      subtitle: 'Hiệu ứng rót, gõ thủy tinh và phản ứng',
+      pressed: !sfx.isMuted(),
+      onToggle: (on) => {
+        sfx.setMuted(!on);
+        hud.setMuted(!on);
+      },
+    },
+    {
+      id: 'labels',
+      label: 'Nhãn dụng cụ',
+      subtitle: 'Hiện tên lọ hóa chất và thiết bị',
+      pressed: hud.partLabels.isVisible(),
+      onToggle: (on) => hud.partLabels.setVisible(on),
+    },
+  ],
+  onStart: (selectedId) => {
+    sfx.unlock();
+    introMenu?.hide();
+    const targetIdx = defaultMissions.findIndex((m) => m.id === selectedId);
+    if (targetIdx >= 0 && targetIdx !== sm.getMissionIndex()) {
+      hands.bumpEpoch();
+      hands.clearPending();
+      hands.setBusy(false);
+      hands.forceRestoreAll();
+      hud.hideSummary();
+      sm.goToMission(targetIdx);
+      missionScene.setupMissionScene(sm.getCurrentMission());
+      syncHud();
+    }
+  },
+  onBack: () => sendBridgeEvent({ type: 'exit' }),
+});
+
 loading.setProgress(100, 'Sẵn sàng!');
 loading.hide();
 bridge.send({ type: 'ready', version: '1.0.0' });

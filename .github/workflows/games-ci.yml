@@ -1,0 +1,57 @@
+name: Games CI
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'game/**'
+      - '.github/workflows/games-ci.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'game/**'
+      - '.github/workflows/games-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Typecheck, Test & Build (${{ matrix.game }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game:
+          - game-tech
+          - game-chemistry
+          - game-music
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: game/${{ matrix.game }}/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+        working-directory: game/${{ matrix.game }}
+
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: game/${{ matrix.game }}
+
+      - name: Run Tests
+        run: npm test
+        working-directory: game/${{ matrix.game }}
+
+      - name: Build Single-File Bundle
+        run: npm run build
+        working-directory: game/${{ matrix.game }}
+
+      - name: Verify Bundle Exists
+        run: test -s dist/index.html
+        working-directory: game/${{ matrix.game }}

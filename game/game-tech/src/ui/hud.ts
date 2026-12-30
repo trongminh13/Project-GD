@@ -9,6 +9,7 @@ import {
   Circle,
   Cog,
   Crosshair,
+  LayoutGrid,
   Lightbulb,
   Power,
   RotateCcw,
@@ -45,6 +46,7 @@ export interface HudCallbacks {
   onPutDown: () => void;
   onToggleSwitch: () => void;
   onLabelTap: (partId: string) => void;
+  onOpenMenu?: () => void;
 }
 
 function makeIcon(node: IconNode, size = 18): SVGElement {
@@ -266,6 +268,14 @@ export class Hud {
       this.btnLabels,
       this.btnMute
     );
+    if (this.cb.onOpenMenu) {
+      const btnMenu = this.makeBtn(LayoutGrid, '', () => this.cb.onOpenMenu?.(), 'Chọn bài');
+      btnMenu.classList.add('square');
+      btnMenu.setAttribute('data-t3d', '');
+      btnMenu.setAttribute('data-variant', 'neutral');
+      btnMenu.setAttribute('data-shape', 'icon');
+      this.leftActions.prepend(btnMenu);
+    }
     leftCol.append(this.leftCard, this.leftActions);
 
     const rightCol = document.createElement('div');
@@ -481,6 +491,14 @@ export class Hud {
 
   public pulseLabel(partId: string): void {
     this.partLabels.pulse(partId);
+  }
+
+  public areLabelsVisible(): boolean {
+    return this.partLabels.isVisible();
+  }
+
+  public getCurrentKit(): KitId {
+    return this.currentKit;
   }
 
   public setLabelsVisible(visible: boolean, persist = true): void {

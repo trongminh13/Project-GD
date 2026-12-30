@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/widgets/app_card_error_with_retry.dart';
 import 'package:ashadeep/core/widgets/app_empty_card.dart';
@@ -1159,9 +1161,9 @@ class _StudentDesktopPortalHomeState extends State<StudentDesktopPortalHome> {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final mainInnerWidth = (constraints.maxWidth - 280 - 56).clamp(
+        final mainInnerWidth = math.max(
           240.0,
-          960.0,
+          constraints.maxWidth - 280 - 56,
         );
         final cols = mainInnerWidth >= 560 ? 3 : 2;
         const spacing = 16.0;

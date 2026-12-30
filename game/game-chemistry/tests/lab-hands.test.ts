@@ -7,6 +7,7 @@ import {
   LAB_TO_THREEKIT_QUAT,
   LabHandAdapter,
 } from '../../shared/three-kit';
+import { getPinchInspectQuat, getSideGraspQuat } from '../src/scene/hand-poses';
 
 describe('LabHandAdapter (SDF organic lab hand)', () => {
   it('keeps all finger tips and forearm inside polygonize bounds at runtime voxel steps', () => {
@@ -96,5 +97,77 @@ describe('LabHandAdapter (SDF organic lab hand)', () => {
     hand.setBreathingScale(0.5);
     hand.update(0.016);
     expect(() => hand.dispose()).not.toThrow();
+  });
+
+  it('aligns SDF skin forearm bone coaxially with Arm.foreBone across bent wrist poses', () => {
+    const rigOrigin = new THREE.Vector3(0, 1.25, 0.58);
+    const sides = ['left', 'right'] as const;
+
+    for (const side of sides) {
+      const sx = side === 'right' ? 1 : -1;
+      const arm = new Arm(side, {
+        upperLength: 0.36,
+        foreLength: 0.34,
+        handVariant: 'organic',
+        handFactory: (s) =>
+          new LabHandAdapter(s, { gloves: true, voxelStep: 0.05, includeSleeve: false }),
+      });
+      arm.shoulderAnchor.position.set(rigOrigin.x + 0.22 * sx, rigOrigin.y - 0.26, rigOrigin.z - 0.04);
+      arm.shoulderAnchor.updateMatrixWorld(true);
+
+      const poses = [
+        {
+          name: 'rest',
+          wrist: rigOrigin.clone().add(new THREE.Vector3(0.24 * sx, -0.39, -0.39)),
+          quat: new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(Math.PI * 0.46, 0, Math.PI + 0.14 * sx)
+          ),
+        },
+        {
+          name: 'sideGrasp-inspect',
+          wrist: rigOrigin.clone().add(new THREE.Vector3(0.2 * sx, -0.18, -0.45)),
+          quat: getSideGraspQuat(side),
+        },
+        {
+          name: 'pinch-inspect',
+          wrist: rigOrigin.clone().add(new THREE.Vector3(0.2 * sx, -0.18, -0.45)),
+          quat: getPinchInspectQuat(side),
+        },
+      ];
+
+      let forearmBone: THREE.Bone | null = null;
+      arm.hand.root.traverse((obj) => {
+        if (!forearmBone && (obj as THREE.SkinnedMesh).isSkinnedMesh) {
+          forearmBone = (obj as THREE.SkinnedMesh).skeleton.bones[0] ?? null;
+        }
+      });
+      expect(forearmBone).not.toBeNull();
+
+      for (const pose of poses) {
+        arm.wristTarget.copy(pose.wrist);
+        arm.wristOrientTarget.copy(pose.quat);
+        arm.solve(0.016);
+        arm.root.updateMatrixWorld(true);
+
+        const foreBoneObj = arm.root.children[1];
+        const elbowWorld = foreBoneObj.getWorldPosition(new THREE.Vector3());
+        const wristWorld = arm.hand.root.getWorldPosition(new THREE.Vector3());
+        const sleeveBackDir = elbowWorld.clone().sub(wristWorld).normalize();
+
+        const forearmQuatWorld = forearmBone!.getWorldQuaternion(new THREE.Quaternion());
+        const skinBackDir = new THREE.Vector3(0, 0, 1).applyQuaternion(forearmQuatWorld).normalize();
+        const angleDeg = THREE.MathUtils.radToDeg(sleeveBackDir.angleTo(skinBackDir));
+        expect(angleDeg, `${side} ${pose.name} forearm angle`).toBeLessThan(0.1);
+
+        // Verify a skin forearm point inside the sleeve (z_lab = 1.10 -> 110mm behind wrist) lies on foreBone axis
+        const sampleSkinWorld = new THREE.Vector3(0, 0, 1.1).applyMatrix4(forearmBone!.matrixWorld);
+        const rel = sampleSkinWorld.clone().sub(wristWorld);
+        const proj = rel.dot(sleeveBackDir);
+        const radialOffsetMm = rel.addScaledVector(sleeveBackDir, -proj).length() * 1000;
+        expect(radialOffsetMm, `${side} ${pose.name} radial offset mm`).toBeLessThan(0.5);
+      }
+
+      arm.dispose();
+    }
   });
 });

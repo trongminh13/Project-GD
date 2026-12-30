@@ -27,3 +27,22 @@ export {
 
 export { InputController, type InputCallbacks } from './input';
 export { Easing, TweenManager, type EasingFn } from './tween';
+export {
+  createIntroMenu,
+  type IntroMenuHandle,
+  type IntroMenuItem,
+  type IntroMenuOptions,
+  type IntroMenuToggle,
+} from './intro-menu';
+
+export {
+  createOrientationGate,
+  createLogoIntro,
+  createIntroSequence,
+  type OrientationGate,
+  type OrientationGateOptions,
+  type LogoIntro,
+  type LogoIntroOptions,
+  type IntroSequence,
+  type IntroSequenceOptions,
+} from './intro-sequence';

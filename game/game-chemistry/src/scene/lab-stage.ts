@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { QualityManager } from '../../../shared/three-kit';
+import { isTouchDevice, QualityManager } from '../../../shared/three-kit';
 import { LAB_PALETTE } from './lab-theme';
 
 export const LAB_TOP_Y = 0.75;
@@ -25,11 +25,7 @@ function fitLabFov(aspect: number): number {
 }
 
 export function createLabStage(container: HTMLElement): LabStage {
-  const isTouch =
-    typeof navigator !== 'undefined' &&
-    ((navigator.maxTouchPoints ?? 0) > 0 ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia?.('(pointer: coarse)').matches));
+  const isTouch = isTouchDevice();
 
   const quality = new QualityManager();
   const qCfg = quality.config;
