@@ -55,6 +55,7 @@ dependencies:
   webview_flutter: ^4.14.1
   webview_flutter_android: ^4.10.11
   webview_flutter_wkwebview: ^3.23.5
+  lottie: ^3.8.2
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +94,7 @@ flutter:
     - images/
     - assets/branding/
     - assets/intro/splash/
+    - assets/intro/animations/
     - assets/games/chemistry-mystery.html
     - assets/games/chemistry-lab/index.html
     - assets/games/THREE-LICENSE.txt

@@ -407,6 +407,17 @@ export class ChemistryStateMachine {
     return true;
   }
 
+  /** Chuyển thẳng tới nhiệm vụ theo chỉ số (0-based) từ menu chọn bài. */
+  public goToMission(index: number): boolean {
+    if (!Number.isInteger(index) || index < 0 || index >= this.missions.length) {
+      return false;
+    }
+    this.missionIndex = index;
+    this.sessionCompleted = false;
+    this.resetCurrentMissionState();
+    return true;
+  }
+
   public resetCurrentMission(): void {
     this.resetCurrentMissionState();
   }

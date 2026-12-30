@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ashadeep/core/intro/live_chatbot_fab.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/student_portal_service.dart';
@@ -660,7 +661,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       ],
     );
 
-    final body = contentColumn;
+    final body = Stack(
+      fit: StackFit.expand,
+      children: [
+        contentColumn,
+        if (_currentIndex == 0 && !_showInlineAppearance)
+          const LiveChatbotFab(leftOffset: 16, bottomOffset: 16),
+      ],
+    );
 
     final destinations = <AppShellDestination>[
       const AppShellDestination(

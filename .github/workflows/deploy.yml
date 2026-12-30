@@ -33,11 +33,18 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: game/game-tech/package-lock.json
+          cache-dependency-path: |
+            game/game-tech/package-lock.json
+            game/game-chemistry/package-lock.json
+            game/game-music/package-lock.json
 
       - name: Build Tech Lab Game
         run: npm ci && npm run build
         working-directory: game/game-tech
+
+      - name: Build Chemistry Lab Game
+        run: npm ci && npm run build
+        working-directory: game/game-chemistry
 
       - name: Build Music Rhythm Game
         run: npm ci && npm run build
@@ -45,9 +52,11 @@ jobs:
 
       - name: Prepare Flutter Game Asset
         run: |
-          mkdir -p frontend/assets/games/tech-lab frontend/assets/games/music-rhythm frontend/web/games
+          mkdir -p frontend/assets/games/tech-lab frontend/assets/games/chemistry-lab frontend/assets/games/music-rhythm frontend/web/games
           cp game/game-tech/dist/index.html frontend/assets/games/tech-lab/index.html
           cp game/game-tech/dist/index.html frontend/web/games/tech-lab.html
+          cp game/game-chemistry/dist/index.html frontend/assets/games/chemistry-lab/index.html
+          cp game/game-chemistry/dist/index.html frontend/web/games/chemistry-lab.html
           cp game/game-music/dist/index.html frontend/assets/games/music-rhythm/index.html
           cp game/game-music/dist/index.html frontend/web/games/music-rhythm.html
 

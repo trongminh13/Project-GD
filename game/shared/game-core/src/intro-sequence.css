@@ -1,0 +1,149 @@
+.gm-layer {
+  --gm-gap: 16px;
+  --gm-pad: 24px;
+  --gm-bg: var(--intro-bg, #081028);
+  --gm-fg: var(--intro-fg, #f4f1ff);
+  --gm-rotate-bg: var(--intro-rotate-bg, rgba(12, 16, 24, 0.94));
+  --gm-rotate-fg: var(--intro-rotate-fg, #f4f6fa);
+  --gm-focus: var(--intro-focus, #ffefc4);
+  --gm-skip-border: rgba(255, 255, 255, 0.28);
+  --gm-skip-bg: rgba(255, 255, 255, 0.08);
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gm-gap);
+  padding: var(--gm-pad);
+  text-align: center;
+  background: var(--gm-bg);
+  color: var(--gm-fg);
+  font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .35s, visibility 0s .35s;
+}
+
+.gm-layer.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .35s;
+}
+
+.gm-rotate {
+  z-index: 280;
+  gap: 12px;
+  background: var(--gm-rotate-bg);
+  color: var(--gm-rotate-fg);
+}
+
+.gm-rotate h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  color: inherit;
+  text-wrap: balance;
+}
+
+.gm-rotate p {
+  font-size: 13px;
+  margin: 0;
+  color: inherit;
+  opacity: 0.85;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .gm-rotate {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .35s;
+  }
+}
+
+.gm-logo-mark {
+  transform: scale(.86);
+  opacity: 0;
+  transition: transform var(--intro-logo-in-ms, 600ms) cubic-bezier(.2, .8, .2, 1), opacity .35s;
+}
+
+.gm-logo.in .gm-logo-mark {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.gm-logo.out .gm-logo-mark {
+  transform: scale(1.04);
+  opacity: 0;
+  transition: transform var(--intro-logo-out-ms, 450ms), opacity .35s;
+}
+
+.gm-logo h2 {
+  margin: 16px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+.gm-logo-skip {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--gm-skip-border);
+  border-radius: 999px;
+  background: var(--gm-skip-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gm-logo-skip:focus-visible {
+  outline: 2px solid var(--gm-focus);
+  outline-offset: 2px;
+}
+
+.gm-rotate .phone {
+  width: 64px;
+  height: 116px;
+  border: 5px solid currentColor;
+  border-radius: 14px;
+  position: relative;
+  opacity: 0.92;
+  animation: gm-turn 2.2s cubic-bezier(.65, 0, .35, 1) infinite;
+}
+
+.gm-rotate .phone::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 20px;
+  height: 4px;
+  margin-left: -8px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+@keyframes gm-turn {
+  0%, 20% { transform: rotate(0); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-layer { transition: none; }
+  .gm-logo-mark { transform: none !important; transition: none !important; }
+  .gm-rotate .phone { animation: none; transform: rotate(-90deg); }
+}
+
+.gm-theme-music { --gm-focus: #ffefc4; }
+.gm-theme-tech { --gm-focus: #38bdf8; --gm-rotate-bg: rgba(10, 15, 34, 0.94); --gm-rotate-fg: #f4f6fa; }
+.gm-theme-chemistry { --gm-focus: #22c55e; --gm-rotate-bg: rgba(15, 23, 42, 0.94); --gm-rotate-fg: #f8fafc; --gm-bg: #081028; --gm-fg: #f4f6fa; }

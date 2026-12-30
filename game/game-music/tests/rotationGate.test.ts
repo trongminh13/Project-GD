@@ -208,7 +208,7 @@ describe('Cổng xoay màn hình (orientation: portrait) and (pointer: coarse)',
     expect(gestureIdx).toBeGreaterThan(-1);
     expect(awaitIdx).toBeGreaterThan(gestureIdx);
     // (1) chỉ hiện màn xoay khi đang dọc cảm ứng; (4) retry bỏ logo
-    expect(body).toContain('if (this.isPortraitGateActive())');
+    expect(body).toContain('if (this.orientationGate.isActive())');
     expect(body).toContain('if (!skipLogo)');
     expect(mainSource).toContain('void this.startGame(this.playMode, true);');
   });

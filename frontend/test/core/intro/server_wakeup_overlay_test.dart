@@ -1,7 +1,9 @@
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
 import 'package:ashadeep/core/intro/server_wakeup_overlay.dart';
 import 'package:ashadeep/core/intro/splash_backdrop.dart';
+import 'package:ashadeep/data/did_you_know.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -24,7 +26,7 @@ void main() {
     });
 
     testWidgets(
-      'uses SplashBackdrop + BookMascotPainter (royalBlue), shows hint, and invokes onCancel',
+      'shows Lottie animations, large DidYouKnow card (tap + 9s auto-rotate), and onCancel',
       (tester) async {
         bool cancelled = false;
         final copy = ServerWakeupOverlay.copyForElapsed(
@@ -47,23 +49,52 @@ void main() {
             ),
           ),
         );
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.byType(SplashBackdrop), findsOneWidget);
+        expect(find.byType(Lottie), findsNWidgets(2));
+
+        // BookMascotPainter is hidden on ServerWakeupOverlay (kept for other screens).
         final mascotPaint = tester.widgetList<CustomPaint>(
           find.byType(CustomPaint),
         );
         expect(
           mascotPaint.any((p) => p.painter is BookMascotPainter),
-          isTrue,
+          isFalse,
         );
-        final painter = mascotPaint
-            .map((p) => p.painter)
-            .whereType<BookMascotPainter>()
-            .first;
-        expect(painter.palette, equals(IntroPalette.royalBlue));
-        expect(painter.palette.line, equals(const Color(0xFF5C72AA)));
-        expect(painter.palette.outlineColor, equals(const Color(0xFFF5F6F7)));
-        expect(painter.palette.outlineWidth, greaterThan(0));
+
+        expect(find.text('EM CÓ BIẾT?'), findsOneWidget);
+        final cardFinder = find.byKey(const ValueKey('did_you_know_card'));
+        expect(cardFinder, findsOneWidget);
+
+        String currentFactText() {
+          final texts = tester
+              .widgetList<Text>(
+                find.descendant(of: cardFinder, matching: find.byType(Text)),
+              )
+              .map((t) => t.data ?? '');
+          return texts.firstWhere(
+            (text) => kDidYouKnow.any((f) => f.text == text),
+          );
+        }
+
+        final firstFact = currentFactText();
+
+        // Tap card to switch to another fact immediately.
+        await tester.tap(cardFinder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pump();
+        final secondFact = currentFactText();
+        expect(secondFact, isNot(equals(firstFact)));
+
+        // Auto-rotates after 9 seconds.
+        await tester.pump(const Duration(seconds: 9));
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pump();
+        final thirdFact = currentFactText();
+        expect(thirdFact, isNot(equals(secondFact)));
+
         expect(find.text(copy.title), findsOneWidget);
         expect(find.text(copy.subtitle), findsOneWidget);
         expect(find.text('Đã chờ 12s'), findsOneWidget);

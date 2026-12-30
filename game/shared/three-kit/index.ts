@@ -1,4 +1,5 @@
 export { Easing, TweenManager } from './tween';
+export { getDefaultHandVoxelStep, isTouchDevice } from './device';
 export { QualityManager } from './quality-manager';
 export type { QualityConfig, QualitySetting, QualityTier } from './quality-manager';
 export { mergeStaticByMaterial } from './merge-by-material';

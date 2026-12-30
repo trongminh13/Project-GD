@@ -171,4 +171,22 @@ describe('ChemistryStateMachine', () => {
     expect(sm.canShowIdentifyChoices()).toBe(true);
     expect(sm.getEvidenceLog().length).toBe(2);
   });
+
+  it('goToMission jumps cleanly, rejects out-of-range indices, and resets previous mission state', () => {
+    const sm = new ChemistryStateMachine(undefined, 1000);
+    sm.recordSense('observe');
+    expect(sm.getEvidenceCount()).toBe(1);
+
+    expect(sm.goToMission(-1)).toBe(false);
+    expect(sm.goToMission(99)).toBe(false);
+    expect(sm.goToMission(1.5)).toBe(false);
+    expect(sm.getMissionIndex()).toBe(0);
+
+    expect(sm.goToMission(4)).toBe(true);
+    expect(sm.getMissionIndex()).toBe(4);
+    expect(sm.getCurrentMission().id).toBe('m5_rx_precipitate');
+    expect(sm.getEvidenceCount()).toBe(0);
+    expect(sm.hasSampleInBeaker()).toBe(false);
+    expect(sm.isMissionCompleted()).toBe(false);
+  });
 });

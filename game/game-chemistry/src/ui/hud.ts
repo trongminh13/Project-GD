@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   createElement,
   Eye,
+  LayoutGrid,
   Lightbulb,
   RotateCcw,
   Tag,
@@ -27,6 +28,7 @@ export interface HudCallbacks {
   onSense: (sense: SenseId) => void;
   onLabelTap: (partId: string) => void;
   onSummaryContinue: () => void;
+  onOpenMenu?: () => void;
 }
 
 export interface ChemistryHud {
@@ -137,6 +139,10 @@ export function createChemistryHud(
   const dropBtn = makeIconBtn(ArrowDownToLine, 'neutral', 'Đặt xuống', callbacks.onDrop);
   const resetBtn = makeIconBtn(RotateCcw, 'danger', 'Làm lại', callbacks.onReset);
 
+  if (callbacks.onOpenMenu) {
+    const menuBtn = makeIconBtn(LayoutGrid, 'neutral', 'Chọn nhiệm vụ', callbacks.onOpenMenu);
+    actions.append(menuBtn);
+  }
   actions.append(hintBtn, labelBtn, muteBtn, dropBtn, resetBtn);
   top.append(pill, actions);
 
