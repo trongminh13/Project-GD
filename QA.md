@@ -1,3 +1,37 @@
+## [2026-12-30 16:39] Bắt lỗi bất đồng bộ `loadFlutterAsset` và bổ sung test mock `WebViewPlatform` cho `DesertBackdrop`
+- Phạm vi: `frontend/lib/core/intro/desert_backdrop_io.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `fake_webview_platform.dart` (`TargetPlatform.android` giả lập).
+- Lệnh đã chạy và kết quả:
+  - Red-phase `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart` (trước khi sửa `desert_backdrop_io.dart`) — Không đạt đúng lỗi kỳ vọng (`+8 -1`): ném `Bad state: Missing asset: assets/intro/loading-sa-mac-3d-bg.html` chưa được bắt và `WebViewWidget` vẫn tồn tại.
+  - `flutter analyze --no-pub lib/core/intro/desert_backdrop_io.dart test/core/intro/server_wakeup_overlay_test.dart` — Đạt — `No issues found! (ran in 6.1s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart test/core/intro/live_chatbot_fab_test.dart test/data/did_you_know_test.dart` — Đạt — **`+16: All tests passed!`**.
+  - `git diff --check -- frontend/lib/core/intro/desert_backdrop_io.dart frontend/test/core/intro/server_wakeup_overlay_test.dart` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bắt `.catchError` cho `controller.loadFlutterAsset` và rơi về `fallback` an toàn khi lỗi bất đồng bộ; kiểm chứng nhánh Android `WebViewWidget` qua `installFakeWebViewPlatform()` → `server_wakeup_overlay_test.dart` (`DesertBackdrop loads mobile asset via WebViewWidget on Android and falls back on async asset error`).
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa chạy `flutter build web` và chưa kiểm thử trên WebView Android/iOS thiết bị thật.
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 16:32] Tích hợp nền 3D sa mạc (`loading-sa-mac-3d.html`) vào `ServerWakeupOverlay` (Web iframe + Mobile WebView + fallback)
+- Phạm vi: `frontend/web/intro/loading-sa-mac-3d-bg.html` *(tạo mới)*, `frontend/assets/intro/loading-sa-mac-3d-bg.html` *(tạo mới)*, `frontend/pubspec.yaml`, `frontend/lib/core/intro/desert_backdrop.dart` *(tạo mới)*, `frontend/lib/core/intro/desert_backdrop_web.dart` *(tạo mới)*, `frontend/lib/core/intro/desert_backdrop_io.dart` *(tạo mới)*, `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`. File gốc `frontend/lib/core/intro/loading-sa-mac-3d.html` được giữ nguyên.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), Node.js, Google Chrome headless (`--use-angle=swiftshader`).
+- Lệnh đã chạy và kết quả:
+  - `node --check .../scratch/desert_bg_check.js` — Đạt (exit code 0, không còn `id="ui"`, `getElementById("title"|"tip"|"fill")`).
+  - `sha256sum frontend/web/intro/loading-sa-mac-3d-bg.html frontend/assets/intro/loading-sa-mac-3d-bg.html` — Đạt — khớp tuyệt đối (`5d9c2425db387583181ef3e2987e62d4805064d8098f2ad437569551642d13b5`).
+  - `flutter analyze --no-pub lib/core/intro/desert_backdrop.dart lib/core/intro/desert_backdrop_web.dart lib/core/intro/desert_backdrop_io.dart lib/core/intro/server_wakeup_overlay.dart test/core/intro/server_wakeup_overlay_test.dart` — Đạt — `No issues found! (ran in 8.5s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart test/core/intro/live_chatbot_fab_test.dart test/data/did_you_know_test.dart` — Đạt — **`+15: All tests passed!`**.
+  - Headless Chrome screenshot `frontend/web/intro/loading-sa-mac-3d-bg.html` (`desert_day.png`, 347 KB) và bản khởi đầu Night (`desert_night_real.png`, 320 KB) — Đạt — hiển thị đầy đủ cồn cát, 3 kim tự tháp, xương rồng đội sách, lạc đà chở bút chì, mặt trời/trăng có mắt, mây, sao, khối `A/π/+/7`, không có lỗi JS console.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub .../scratch/preview_wakeup_test.dart` — Đạt — đã kiểm tra ảnh fallback `post_desktop_light.png`, `post_desktop_dark.png`, `post_mobile_dark.png`, `post_landscape_light.png` (dải nền mờ mềm sau `title + subtitle + thanh 4 màu + Đã chờ` rõ nét, không overflow).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bản HTML nền sạch bỏ `#ui`, giữ cảnh 3D + tự đổi Ngày ↔ Đêm mỗi 5s → `node --check` + `sha256sum` + ảnh `desert_day.png` / `desert_night_real.png`.
+  - `DesertBackdrop` (Web iframe / Mobile WebView / fallback `_SkySunburstBackdrop`), giữ `corner_loading_orb` và tăng độ đọc chữ với dải nền mờ mềm → `server_wakeup_overlay_test.dart` + ảnh preview fallback.
+- Lỗi hoặc cảnh báo mới: không (riêng stderr Chrome có cảnh báo môi trường XDG `Invalid mime.cache file` không liên quan JS).
+- Chưa kiểm chứng: chưa chạy `flutter build web` tích hợp thật toàn app và chưa kiểm thử trực tiếp trên WebView Android/iOS thiết bị thật; `desert_night_real.png` kiểm tra pha Đêm bằng bản tạm đặt `bo=!0,Ye=1` do `--virtual-time-budget` SwiftShader chưa kịp qua 5s thực.
+- Kết luận: **Đạt**
+
+
 ## [2026-12-30 15:54] Sửa lỗi fallback `AlertDialog` khi không có `Scaffold` trong `LiveChatbotFab`
 - Phạm vi: `frontend/lib/core/intro/live_chatbot_fab.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`.
