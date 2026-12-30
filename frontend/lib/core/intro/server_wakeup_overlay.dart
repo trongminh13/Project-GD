@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
+import 'package:ashadeep/core/intro/desert_backdrop.dart';
 import 'package:ashadeep/data/did_you_know.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
@@ -160,7 +161,11 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fill(child: _SkySunburstBackdrop(isDark: isDark)),
+            Positioned.fill(
+              child: DesertBackdrop(
+                fallback: _SkySunburstBackdrop(isDark: isDark),
+              ),
+            ),
             Positioned(
               key: const ValueKey('corner_loading_orb'),
               right: ServerWakeupOverlay.kCornerInsetPx - cornerSize * 0.5,
@@ -230,52 +235,78 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
                           ),
                         ),
                         SizedBox(height: isShortLandscape ? 2 : 6),
-                        Text(
-                          widget.title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: isShortLandscape
-                                ? 14
-                                : (isCompact ? 15 : 17),
-                            fontWeight: FontWeight.w800,
-                            color: statusInk,
-                            height: isShortLandscape ? 1.2 : 1.32,
-                            shadows: textShadows,
-                          ),
-                        ),
-                        SizedBox(height: isShortLandscape ? 2 : 4),
-                        Text(
-                          widget.subtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: isShortLandscape ? 12 : 13,
-                            fontWeight: FontWeight.w600,
-                            color: statusMuted,
-                            height: isShortLandscape ? 1.2 : 1.38,
-                            shadows: textShadows,
-                          ),
-                        ),
-                        SizedBox(height: isShortLandscape ? 6 : 12),
-                        _FourColorProgressBar(
-                          controller: _barController,
-                          disableAnimations: disableAnimations,
-                        ),
-                        if (elapsedSeconds != null && elapsedSeconds >= 5) ...[
-                          SizedBox(height: isShortLandscape ? 3 : 6),
-                          Text(
-                            'Đã chờ ${elapsedSeconds}s',
-                            style: TextStyle(
-                              fontSize: isShortLandscape ? 11 : 12,
-                              fontWeight: FontWeight.w700,
-                              color: statusMuted,
-                              shadows: textShadows,
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xBD121A38)
+                                : const Color(0xB8FFF6DC),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0x598AB4F8)
+                                  : const Color(0x3817110F),
+                              width: 1.2,
                             ),
                           ),
-                        ],
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isShortLandscape ? 16 : 22,
+                              vertical: isShortLandscape ? 5 : 10,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: isShortLandscape
+                                        ? 14
+                                        : (isCompact ? 15 : 17),
+                                    fontWeight: FontWeight.w800,
+                                    color: statusInk,
+                                    height: isShortLandscape ? 1.2 : 1.32,
+                                    shadows: textShadows,
+                                  ),
+                                ),
+                                SizedBox(height: isShortLandscape ? 2 : 4),
+                                Text(
+                                  widget.subtitle,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: isShortLandscape ? 12 : 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: statusMuted,
+                                    height: isShortLandscape ? 1.2 : 1.38,
+                                    shadows: textShadows,
+                                  ),
+                                ),
+                                SizedBox(height: isShortLandscape ? 5 : 10),
+                                _FourColorProgressBar(
+                                  controller: _barController,
+                                  disableAnimations: disableAnimations,
+                                ),
+                                if (elapsedSeconds != null &&
+                                    elapsedSeconds >= 5) ...[
+                                  SizedBox(height: isShortLandscape ? 2 : 6),
+                                  Text(
+                                    'Đã chờ ${elapsedSeconds}s',
+                                    style: TextStyle(
+                                      fontSize: isShortLandscape ? 11 : 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: statusMuted,
+                                      shadows: textShadows,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                         SizedBox(
                           height: isShortLandscape
-                              ? 8
-                              : (isCompact ? 16 : 22),
+                              ? 6
+                              : (isCompact ? 14 : 20),
                         ),
                         OutlinedButton.icon(
                           onPressed: widget.onCancel,

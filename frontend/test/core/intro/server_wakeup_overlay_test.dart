@@ -1,12 +1,18 @@
 import 'dart:math' as math;
 
 import 'package:ashadeep/core/intro/book_mascot_painter.dart';
+import 'package:ashadeep/core/intro/desert_backdrop.dart';
 import 'package:ashadeep/core/intro/server_wakeup_overlay.dart';
 import 'package:ashadeep/core/intro/splash_backdrop.dart';
 import 'package:ashadeep/data/did_you_know.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+
+import '../../helpers/fake_webview_platform.dart';
 
 Widget _wrapOverlay({
   required Widget child,
@@ -86,8 +92,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Replaced SplashBackdrop with sky sunburst gradient backdrop.
+        // Replaced SplashBackdrop with DesertBackdrop (falling back to sunburst gradient in tests).
         expect(find.byType(SplashBackdrop), findsNothing);
+        expect(find.byType(DesertBackdrop), findsOneWidget);
         expect(find.byType(Lottie), findsNWidgets(2));
 
         // Corner loading orb center is ~3cm (113.4px) from right & bottom edges.
@@ -458,5 +465,128 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'DesertBackdrop loads mobile asset via WebViewWidget on Android and falls back on async asset error',
+      (tester) async {
+        final previousPlatform = WebViewPlatform.instance;
+        addTearDown(() {
+          if (previousPlatform != null) {
+            WebViewPlatform.instance = previousPlatform;
+          }
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          installFakeWebViewPlatform();
+
+          await tester.pumpWidget(
+            const MaterialApp(
+              home: Scaffold(
+                body: DesertBackdrop(
+                  fallback: Text('fallback_sky'),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            lastLoadedWebViewAsset,
+            'assets/intro/loading-sa-mac-3d-bg.html',
+          );
+          expect(find.byType(WebViewWidget), findsOneWidget);
+
+          // Async asset load error must be caught safely and switch to fallback.
+          WebViewPlatform.instance = _FailingAssetWebViewPlatform();
+          await tester.pumpWidget(
+            const MaterialApp(
+              home: Scaffold(
+                body: DesertBackdrop(
+                  key: ValueKey('failing_desert_backdrop'),
+                  fallback: Text('fallback_sky'),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(tester.takeException(), isNull);
+          expect(find.byType(WebViewWidget), findsNothing);
+          expect(find.text('fallback_sky'), findsOneWidget);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
   });
+}
+
+class _FailingAssetWebViewPlatform extends WebViewPlatform {
+  @override
+  PlatformWebViewController createPlatformWebViewController(
+    PlatformWebViewControllerCreationParams params,
+  ) => _FailingAssetWebViewController(params);
+
+  @override
+  PlatformWebViewWidget createPlatformWebViewWidget(
+    PlatformWebViewWidgetCreationParams params,
+  ) => _DummyWebViewWidget(params);
+
+  @override
+  PlatformWebViewCookieManager createPlatformCookieManager(
+    PlatformWebViewCookieManagerCreationParams params,
+  ) => _DummyCookieManager(params);
+
+  @override
+  PlatformNavigationDelegate createPlatformNavigationDelegate(
+    PlatformNavigationDelegateCreationParams params,
+  ) => _DummyNavigationDelegate(params);
+}
+
+class _FailingAssetWebViewController extends PlatformWebViewController {
+  _FailingAssetWebViewController(super.params) : super.implementation();
+
+  @override
+  Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
+
+  @override
+  Future<void> setBackgroundColor(Color color) async {}
+
+  @override
+  Future<void> setPlatformNavigationDelegate(
+    PlatformNavigationDelegate handler,
+  ) async {}
+
+  @override
+  Future<void> loadFlutterAsset(String key) =>
+      Future<void>.error(StateError('Missing asset: $key'));
+}
+
+class _DummyWebViewWidget extends PlatformWebViewWidget {
+  _DummyWebViewWidget(super.params) : super.implementation();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
+class _DummyCookieManager extends PlatformWebViewCookieManager {
+  _DummyCookieManager(super.params) : super.implementation();
+}
+
+class _DummyNavigationDelegate extends PlatformNavigationDelegate {
+  _DummyNavigationDelegate(super.params) : super.implementation();
+
+  @override
+  Future<void> setOnNavigationRequest(NavigationRequestCallback handler) async {}
+
+  @override
+  Future<void> setOnPageStarted(PageEventCallback handler) async {}
+
+  @override
+  Future<void> setOnPageFinished(PageEventCallback handler) async {}
+
+  @override
+  Future<void> setOnWebResourceError(WebResourceErrorCallback handler) async {}
 }

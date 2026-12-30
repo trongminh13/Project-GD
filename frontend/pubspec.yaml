@@ -95,6 +95,7 @@ flutter:
     - assets/branding/
     - assets/intro/splash/
     - assets/intro/animations/
+    - assets/intro/loading-sa-mac-3d-bg.html
     - assets/games/chemistry-mystery.html
     - assets/games/chemistry-lab/index.html
     - assets/games/THREE-LICENSE.txt

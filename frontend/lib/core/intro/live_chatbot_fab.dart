@@ -114,7 +114,8 @@ class _LiveChatbotFabState extends State<LiveChatbotFab>
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0A0F22).withValues(alpha: 0.35),
+                          color: const Color(0xFF0A0F22)
+                              .withValues(alpha: 0.35),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
