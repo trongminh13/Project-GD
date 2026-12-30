@@ -1,3 +1,53 @@
+## [2026-12-30 15:54] Sửa lỗi fallback `AlertDialog` khi không có `Scaffold` trong `LiveChatbotFab`
+- Phạm vi: `frontend/lib/core/intro/live_chatbot_fab.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/intro/live_chatbot_fab.dart test/core/intro/live_chatbot_fab_test.dart` — Đạt — `No issues found! (ran in 5.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/live_chatbot_fab_test.dart` — Đạt — **`+4: All tests passed!`**.
+  - `git diff --check -- frontend/lib/core/intro/live_chatbot_fab.dart frontend/test/core/intro/live_chatbot_fab_test.dart` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Chỉ gọi `showSnackBar` khi `Scaffold.maybeOf(context) != null && messenger != null`, ngược lại mở `AlertDialog` dự phòng → `live_chatbot_fab_test.dart` (`invokes custom onTap callback and falls back to AlertDialog without ScaffoldMessenger`).
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa chạy `flutter build web` hoặc kiểm tra tương tác trực tiếp trên trình duyệt thật (theo Q5-A).
+- Kết luận: **Đạt**
+
+
+## [2026-12-30 15:49] Sửa lỗi thanh tiến trình 4 màu, nền `SunburstRaysPainter`, tương phản/landscape trên `ServerWakeupOverlay` & bổ sung test `ServerWakeupOverlay` / `LiveChatbotFab`
+- Phạm vi: `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `frontend/test/core/intro/live_chatbot_fab_test.dart` *(tạo mới)*, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`, ảnh preview render bằng font `Carlito`.
+- Lệnh đã chạy và kết quả:
+  - Red-phase `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart` (trước khi sửa) — Không đạt đúng lỗi kỳ vọng (`+4 -4`): `_FourColorProgressBar` height `0.0` (2 test), `SweepGradient.startAngle = 1.91986` thay vì `0.0`, và nút `Hủy` bottom `450.0 > 390.0` trên `844×390`.
+  - `flutter analyze --no-pub lib/core/intro/server_wakeup_overlay.dart test/core/intro/server_wakeup_overlay_test.dart test/core/intro/live_chatbot_fab_test.dart` — Đạt — `No issues found! (ran in 5.4s)` *(sau khi đổi `_RayWedge` sang public `@visibleForTesting class SunburstRayWedge` để hết info `library_private_types_in_public_api`)*.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart test/data/did_you_know_test.dart` — Đạt — **`+11: All tests passed!`** (`server_wakeup_overlay_test`: 8, `did_you_know_test`: 3).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/live_chatbot_fab_test.dart` (trong lượt chạy gộp 3 file `task-9854`) — Không đạt (`3 đạt, 1 lỗi thật`) — `invokes custom onTap callback and falls back to AlertDialog without ScaffoldMessenger` thất bại với lỗi nguyên văn: `ScaffoldMessenger.showSnackBar was called, but there are currently no descendant Scaffolds to present to. 'package:material_ui/src/scaffold.dart': Failed assertion: line 362 pos 7: '_scaffolds.isNotEmpty'`. Nguyên nhân: `_LiveChatbotFabState._handleDefaultTap` trong `frontend/lib/core/intro/live_chatbot_fab.dart` kiểm tra `ScaffoldMessenger.maybeOf(context) != null` nhưng `MaterialApp` luôn cung cấp root `ScaffoldMessenger` kể cả khi không có `Scaffold` con; nhánh fallback `AlertDialog` không bao giờ chạy. Chưa sửa `live_chatbot_fab.dart` do chưa có xác nhận riêng (Rule 1).
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub .../scratch/preview_wakeup_test.dart` — Đạt — **`+1: All tests passed!`**, đã mở kiểm tra cả 6 ảnh (`1280×720`, `390×844`, `844×390` × Light/Dark): thanh 4 màu sắc nét, đỉnh tia sáng đúng `(70%, 18%)` (đã loại bỏ lỗi `TileMode.clamp` và lỗi lệch tâm của `GradientRotation`), chữ rõ trên nền orb hạ opacity, nút `Hủy` + dòng gợi ý nằm gọn trên `844×390` không cần cuộn.
+  - `git diff --check -- frontend/lib/core/intro/server_wakeup_overlay.dart frontend/test/core/intro/server_wakeup_overlay_test.dart` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Thanh tiến trình 4 màu (`#E5383B`, `#FFB703`, `#00A896`, `#2457D6`, `height: 16`) hiện đủ chiều cao → `server_wakeup_overlay_test.dart` (`renders all 4 progress bar color segments...`, `respects disableAnimations...`) + 6 ảnh PNG.
+  - Nền `SunburstRaysPainter` đúng đỉnh `(70%, 18%)` và 3 quạt góc CSS `conic-gradient(from 200deg)` → `server_wakeup_overlay_test.dart` (`SunburstRaysPainter anchors apex...`) + 6 ảnh PNG.
+  - Tương phản Dark/Light (`opacity` orb `0.36/0.45`, `textShadows`), biên `elapsed`, `copyForElapsed`, `disableAnimations`, `factSubject`, reset timer khi chạm, `didUpdateWidget(factInterval)`, 3 viewport không overflow & nút `Hủy` trong màn `844×390` → `server_wakeup_overlay_test.dart`.
+  - `LiveChatbotFab` responsive size/Semantics/SnackBar/custom `onTap`/`disableAnimations`/fallback `AlertDialog` → `live_chatbot_fab_test.dart` (3 đạt, 1 fail khóa lỗi thật ở `live_chatbot_fab.dart`).
+- Lỗi hoặc cảnh báo mới: có — phát hiện 1 lỗi thật ở nhánh fallback không có `Scaffold` trong `frontend/lib/core/intro/live_chatbot_fab.dart` (đã báo xin phép sửa).
+- Chưa kiểm chứng: icon `Icons.lightbulb_rounded` / `Icons.close_rounded` hiển thị ô `□` trong harness `flutter test` do test runner không nạp font `MaterialIcons`; chưa chạy `flutter build web` và chưa kiểm tra trực tiếp trên trình duyệt thật (theo Q5-A).
+- Kết luận: **Chưa đạt** (`ServerWakeupOverlay`: **Đạt** 11/11 + 6 ảnh OK; `LiveChatbotFab`: **Chưa đạt** 3/4 do lỗi thật nhánh fallback `AlertDialog` chưa được phép sửa).
+
+
+## [2026-12-30 15:33] Thiết kế lại `ServerWakeupOverlay`: nền Ngày/Đêm `conic+linear`, bong bóng thoại `Live chatbot`, vòng tròn `loading` tâm cách cạnh `3cm`
+- Phạm vi: `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/intro/server_wakeup_overlay.dart test/core/intro/server_wakeup_overlay_test.dart` — Đạt — `No issues found! (ran in 6.4s)`.
+  - `NO_PROXY=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart test/data/did_you_know_test.dart` — Đạt — **`+5: All tests passed!`**.
+  - `git diff --check -- frontend/lib/core/intro/server_wakeup_overlay.dart frontend/test/core/intro/server_wakeup_overlay_test.dart` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Nền mới `_SkySunburstBackdrop` (khớp `.bg` Light & `#night` Dark trong HTML mẫu), bỏ `SplashBackdrop` trên màn này → `server_wakeup_overlay_test.dart`.
+  - Vòng tròn Lottie `loading` phóng to (`shortSide * 1.05`, `320–680px`), tâm cách cạnh phải & dưới `113.4px` (`≈ 3cm`), bọc `IgnorePointer` → `server_wakeup_overlay_test.dart` (`closeTo(113.4, 1.0)`).
+  - Bỏ hình chữ nhật bo góc, thay bằng bong bóng thoại `_FactSpeechBubble` / `_SpeechBubblePainter` trỏ xuống `Live chatbot`, tự đổi mỗi 9s + chạm để đổi, thanh tiến trình 4 màu & nút `Hủy` dạng viên thuốc → `server_wakeup_overlay_test.dart`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa chạy `flutter build web` và chưa chụp ảnh render thực tế trên trình duyệt/máy thật.
+- Kết luận: **Đạt**
+
+
 ## [2026-12-30 15:10] Bỏ trần `960.0` cho cột nội dung chính trên `StudentDesktopPortalHome` (4 ô game dãn full khung)
 - Phạm vi: `frontend/lib/features/student/widgets/tabs/student_desktop_portal_home.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter SDK (`--no-pub`).

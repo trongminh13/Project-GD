@@ -46,7 +46,7 @@ class _LiveChatbotFabState extends State<LiveChatbotFab>
 
   void _handleDefaultTap(BuildContext context) {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger != null) {
+    if (Scaffold.maybeOf(context) != null && messenger != null) {
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         const SnackBar(
