@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Easing,
+  FirstPersonRig,
   QualityManager,
   solveTwoBoneIK,
   TweenManager,
@@ -46,5 +47,24 @@ describe('shared/three-kit', () => {
     expect(qm.config.transmissionGlass).toBe(false);
     qm.setQuality('high');
     expect(qm.config.transmissionGlass).toBe(true);
+  });
+
+  it('FirstPersonRig.reachTo keeps held finger pose when keepPose=true', async () => {
+    const camera = new THREE.PerspectiveCamera();
+    const scene = new THREE.Scene();
+    const tweens = new TweenManager();
+    const rig = new FirstPersonRig(camera, scene, tweens);
+    const rightArm = rig.getArm('right');
+    const setPoseSpy = vi.spyOn(rightArm.hand, 'setPose');
+
+    const reachPromise = rig.reachTo('right', new THREE.Vector3(0.05, 0.9, -0.1), 'power', {
+      approachOffset: new THREE.Vector3(),
+      keepPose: true,
+    });
+    tweens.update(0.3);
+    await reachPromise;
+
+    expect(setPoseSpy).not.toHaveBeenCalled();
+    rig.dispose();
   });
 });

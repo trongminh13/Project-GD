@@ -1,3 +1,94 @@
+## [2026-12-31 14:46] Sửa 5 lỗi cầm nắm, nhấc, rót, nhúng pH/dẫn điện & chạm đèn cồn
+- Phạm vi: `game/shared/three-kit/player/first-person-rig.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/tests/three-kit.test.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`
+- Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2
+- Lệnh đã chạy và kết quả:
+  - `npm --prefix .../game/game-chemistry run typecheck` — Đạt — không lỗi.
+  - `npm --prefix .../game/game-chemistry test` — Đạt — `Test Files  24 passed (24)`, `Tests  105 passed (105)`, duration `5.29s`.
+  - `npm --prefix .../game/game-tech run typecheck && npm --prefix .../game/game-tech test` — Đạt — `Test Files  16 passed (16)`, `Tests  50 passed (50)`, duration `4.23s`.
+  - `npm --prefix .../game/game-chemistry run build` — Đạt — `dist/index.html  772.36 kB │ gzip: 205.41 kB`, built in `1.14s`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — 3 bản khớp 100%: `ca2b640c4c17e06022f770932f54a1cd21a99a397595f45ec153f067d8995183`.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - `FirstPersonRig.reachTo` với `keepPose: true` giữ nguyên ngón tay đang cầm (không gọi `setPose('open')`) → `tests/three-kit.test.ts` (4/4 Đạt).
+  - Không hồi quy `game-tech` khi sửa `shared/three-kit/player/first-person-rig.ts` → `game-tech` (`16/16` file, `50/50` test Đạt).
+  - Bỏ lật ngược `Euler(Math.PI, 0, 0)` của `ph`, dựng thẳng cả `ph` & `conductivity` khi nhúng cốc, chỉnh chạm đèn cồn & reset `getToolTargetObject` → `typecheck` + `two-hand-fsm.test.ts` + `lab-actions.test.ts` (Đạt; kiểm tra trực quan tư thế nhúng/bấm trên browser chưa chụp lại ở lượt này).
+- Lỗi hoặc cảnh báo mới: không có lỗi; cảnh báo Node `THREE_CJS_DEPRECATED` có sẵn từ trước khi chạy Vitest.
+- Chưa kiểm chứng: ảnh chụp trực quan tư thế nhúng `pH`, `conductivity`, và chạm `Đèn cồn` trên browser (chưa chạy browser subagent ở lượt này).
+- Kết luận: Đạt
+
+## [2026-12-31 14:33] Giảm gập cổ tay khi rót (1.18 rad) & chống cộng dồn poleOffset
+- Phạm vi: `game/game-chemistry/src/scene/hand-poses.ts`, `game/game-chemistry/src/core/pour-kinematics.ts`, `game/game-chemistry/tests/hand-poses.test.ts`, `game/game-chemistry/tests/pour-kinematics.test.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html` (giữ nguyên `game/shared/three-kit/player/lab-hand.ts` tại `MAX_FOREARM_BEND_RAD = 1.48`)
+- Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2
+- Lệnh đã chạy và kết quả:
+  - `npm --prefix .../game/game-chemistry run typecheck` — Đạt — không lỗi.
+  - `npm --prefix .../game/game-chemistry test` — Đạt — `Test Files  24 passed (24)`, `Tests  104 passed (104)`, duration `11.15s`.
+  - `npm --prefix .../game/game-tech run typecheck && npm --prefix .../game/game-tech test` (ở lượt giữ `lab-hand.ts` = `1.48`) — Đạt — `Test Files  16 passed (16)`, `Tests  50 passed (50)`, duration `8.08s`.
+  - `npm --prefix .../game/game-chemistry run build` — Đạt — `dist/index.html  771.99 kB │ gzip: 205.36 kB`, built in `1.58s`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — 3 bản khớp 100%: `a1cd09d5eca439a929cc5bfcd622e800920b40c11e7bc4151bc55b80cdfe99ae`.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - `DEFAULT_POUR_TILT_RAD = 1.18` (> `0.9` ngưỡng rót, <= `1.25`) → `tests/hand-poses.test.ts` (6/6 Đạt).
+  - Nâng `poleOffset` khi rót, trả về `getRestPoleOffset` khi xong/hủy, và không cộng dồn khi gọi `tiltWristAndAlignSpout` 2 lần liên tiếp → `tests/pour-kinematics.test.ts` (4/4 Đạt).
+  - Giữ đồng trục ống tay áo ↔ cẳng tay da → `tests/lab-hands.test.ts` (7/7 Đạt) và `game-tech/tests/first-person-rig.test.ts` (Đạt).
+- Lỗi hoặc cảnh báo mới: không có lỗi; cảnh báo Node `THREE_CJS_DEPRECATED` có sẵn từ trước khi chạy Vitest.
+- Chưa kiểm chứng: ảnh chụp trực quan cổ tay nghiêng rót `1.18 rad` + nâng `poleOffset` trên browser (chỉ chạy kiểm tra tự động theo kế hoạch đã duyệt).
+- Kết luận: Đạt
+
+## [2026-12-31 14:01] Dời vị trí Đèn cồn & hạ PointLight ngọn lửa
+- Phạm vi: `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/scene/lab-props.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`
+- Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2, Chrome browser subagent (`http://127.0.0.1:4175/`, `1280×800`)
+- Lệnh đã chạy và kết quả:
+  - `npm --prefix .../game/game-chemistry run typecheck` — Đạt — không lỗi.
+  - `npm --prefix .../game/game-chemistry test` — Đạt — `Test Files  24 passed (24)`, `Tests  103 passed (103)`, duration `6.92s`.
+  - `npm --prefix .../game/game-chemistry run build` — Đạt — `dist/index.html  771.53 kB │ gzip: 205.20 kB`, built in `1.58s`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — 3 bản khớp 100%: `7d4d8b12ae5156e8c1fe61ed3e5e0808706c595cb25652b586d92672f3161b89`.
+  - Browser visual QA NV5 (`1280×800`, `final_step_8.png`) — Đạt — `Đèn cồn` và nắp rời nằm gọn bên phải thảm phản ứng, tách hẳn khỏi bàn tay/cổ tay phải lúc nghỉ; ngọn lửa xanh-vàng ấm dịu tự nhiên, không chói trắng mặt bàn hay nhãn lọ `CuSO₄` / `NaHCO₃` / `NaOH` / `CH₃COOH`; `0` console error.
+- Yêu cầu → test:
+  - Dời `burnerGroup` sang `(0.14, LAB_TOP_Y, -0.09)` → Browser QA NV5 (`final_step_8.png`, Đạt).
+  - Hạ `PointLight` xuống `(0xffa040, 0.4, 0.9, 2)` và flicker `0.38 ± 0.08` → Browser QA NV5 (`final_step_8.png`, Đạt).
+- Lỗi hoặc cảnh báo mới: không có lỗi; cảnh báo Node `THREE_CJS_DEPRECATED` có sẵn từ trước khi chạy Vitest.
+- Chưa kiểm chứng: không.
+- Kết luận: Đạt
+
+## [2026-12-31 13:57] Tinh chỉnh bố cục PA1 & bỏ InstancedMesh thừa trong createBeaker()
+- Phạm vi: `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/scene/lab-props.ts`, `game/game-chemistry/src/scene/glassware.ts`, `game/game-chemistry/tests/glassware.test.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`
+- Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2, Chrome browser subagent (`http://127.0.0.1:4175/`, `1280×800`)
+- Lệnh đã chạy và kết quả:
+  - `npm --prefix .../game/game-chemistry run typecheck` — Đạt — không lỗi.
+  - `npm --prefix .../game/game-chemistry test` — Đạt — `Test Files  24 passed (24)`, `Tests  103 passed (103)`, duration `5.71s`.
+  - `npm --prefix .../game/game-chemistry run build` — Đạt — `dist/index.html  771.52 kB │ gzip: 205.20 kB`, built in `1.31s`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — 3 bản khớp 100%: `859c7010c8002f45b67e11c29bd83d21bf093bf43cf7014c4cd2f3162591e832`.
+  - Browser visual QA NV1 (`identify`, `1280×800`) — Đạt — `Cốc phản ứng` lộ hoàn toàn ở giữa thảm xanh; cả 5 vật xếp ngang tách rõ (`Lọ mẫu ?` → `QUỲ TÍM` → `Cốc phản ứng` → `Đầu đo pH` → `Đo dẫn điện`); 2 bàn tay nghỉ không đè lên dụng cụ; `0` console error.
+  - Browser visual QA NV5 (`reaction`, `1280×800`, có `Đèn cồn`) — **Phát hiện 2 điểm UX cần chỉnh riêng**:
+    1. `burnerGroup` tại `(0.26, LAB_TOP_Y, 0.04)` nằm ngay dưới bàn tay/cổ tay phải lúc nghỉ và lúc bật lửa.
+    2. `PointLight(0xffa040, 2, 3.5)` của ngọn lửa quá sáng trên mặt bàn sáng, gây chói trắng quanh đèn cồn và 2 lọ bên phải (`final_step_12.png`).
+- Yêu cầu → test:
+  - Bỏ 2 `InstancedMesh` thừa trong `createTargetBeaker()` → `tests/glassware.test.ts` (4/4 Đạt).
+  - Tách bố cục PA1 & không che `Cốc phản ứng`/tay nghỉ → Browser QA NV1 (Đạt).
+  - Kiểm tra đèn cồn cháy thật → Browser QA NV5 (chạy đúng, phát hiện vị trí + độ sáng `PointLight`).
+- Lỗi hoặc cảnh báo mới: không có lỗi; cảnh báo Node `THREE_CJS_DEPRECATED` có sẵn từ trước khi chạy Vitest.
+- Chưa kiểm chứng: chỉnh vị trí `burnerGroup` và giảm `PointLight` (ngoài phạm vi đã duyệt lần này, chờ người dùng chốt).
+- Kết luận: Đạt (NV1 + test/build sạch; đề xuất 1 lượt nhỏ cho `Đèn cồn` ở NV5)
+
+## [2026-12-31 13:52] Thay thế 6 dụng cụ thí nghiệm 3D game-chemistry bằng lab-props.ts
+- Phạm vi: `game/game-chemistry/src/scene/lab-props.ts` (mới), `game/game-chemistry/src/scene/glassware.ts`, `game/game-chemistry/src/scene/tools.ts`, `game/game-chemistry/src/scene/mission-scene.ts`, `game/game-chemistry/tests/glassware.test.ts`, `game/game-chemistry/tests/tools.test.ts`, `game/game-chemistry/tests/hand-controller.test.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`
+- Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2, Chrome browser subagent (`http://127.0.0.1:4175/`, `1280×800`)
+- Lệnh đã chạy và kết quả:
+  - `npm --prefix .../game/game-chemistry run typecheck` — Đạt — không lỗi (sau khi bổ sung `setLiquidColor: vi.fn()` vào mock `InteractiveBottle` trong `tests/hand-controller.test.ts`).
+  - `npm --prefix .../game/game-chemistry test` — Đạt — `Test Files  24 passed (24)`, `Tests  102 passed (102)`, duration `6.63s`.
+  - `npm --prefix .../game/game-chemistry run build` — Đạt — `dist/index.html  771.44 kB │ gzip: 205.14 kB`, built in `1.40s`.
+  - `cp dist/index.html ... && sha256sum ...` — Đạt — 3 bản khớp 100%: `b963aea3eae090ef2c5726f4f627a531fcbc77c40f120b8fd57f8425aa3fb7f2`.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+  - Kiểm tra trực quan browser subagent `1280×800` (NV1 `identify`) — Đạt có ghi chú bố cục — `0` console error, `0` failed network requests; kính Fresnel, chất lỏng, nhãn `MẪU X`, hộp `QUỲ TÍM`, màn hình LCD `pH` & `DẪN ĐIỆN`, tư thế cầm dải quỳ `pinch` và cầm nghiêng lọ mẫu `side-grasp` đều render đẹp. Ghi nhận bố cục ngoài phạm vi: `phGroup` tại `x=0` che giữa cốc phản ứng, bàn tay trái nghỉ chạm mép hộp giấy quỳ, và chữ nhỏ trên LCD hơi mảnh ở xa.
+- Yêu cầu → test:
+  - `spoutAnchor.y = 0.132m` & dọn `CanvasTexture`/`material`/`geometry` đúng 1 lần → `tests/glassware.test.ts` (3/3 Đạt).
+  - `litmus.pickGroup.scale = (1,1,1)`, `+Z` contactAnchor, update pH/conductivity/lamp không lỗi → `tests/tools.test.ts` (3/3 Đạt).
+  - `InteractiveBottle.setLiquidColor` khớp `mission-scene.ts` & mock → `tests/hand-controller.test.ts`, `tests/mission-scene.test.ts` (Đạt).
+  - Visual check 3D + pickup → screenshot `final_step_12.png`.
+- Lỗi hoặc cảnh báo mới: không có lỗi; cảnh báo Node `THREE_CJS_DEPRECATED` có sẵn từ trước khi chạy Vitest.
+- Chưa kiểm chứng: nhiệm vụ `reaction` bật lửa đèn cồn thật trên browser (đã test `burner.setOn(true)`/`update(1.2)` bằng unit test), và build Flutter `frontend/build/*` (chỉ sync 2 file nguồn commit `frontend/assets/games/chemistry-lab/index.html` và `frontend/web/games/chemistry-lab.html`).
+- Kết luận: Đạt
+
 ## [2026-12-31 11:08] QA senior kiểm tra lại menu tech/chemistry vs music (read-only, sau P0+P1)
 
 - Scope: không sửa source trong lượt này; chỉ kiểm tra lại các thay đổi đã có trong working tree (`game/shared/game-core/src/intro-menu.css`, dist/sync 5 bản/game cho tech+chemistry, `QA.md`). Không đụng music, gameplay/bridge/lifecycle/storage, `design.md`, file ngoài scope. User đã cho phép append `QA.md` ("ok").

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBeaker, createSampleBottle } from './lab-props';
 
 export interface InteractiveBottle {
   id: string;
@@ -17,6 +18,7 @@ export interface InteractiveBottle {
   homePos: THREE.Vector3;
   homeQuat: THREE.Quaternion;
   setCapOpen: (open: boolean) => void;
+  setLiquidColor: (hexColor: string) => void;
   setSelected: (selected: boolean) => void;
   setVisible: (visible: boolean) => void;
 }
@@ -37,19 +39,13 @@ export interface TargetBeaker {
   setHighlight: (on: boolean) => void;
 }
 
-function createGlassMaterial(opacity = 0.28): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0xdff4ff,
-    transparent: true,
-    opacity,
-    roughness: 0.08,
-    metalness: 0.14,
-    depthWrite: false,
-  });
-}
+/** `lab-props.ts` dùng đơn vị `1 ≈ 10cm` → scale 0.10 giữ `R = 0.036m` khớp tay `side-grasp`. */
+const BOTTLE_SCALE = 0.1;
+/** `createBeaker` R=0.48, H=1.05 → scale 0.125 cho `R = 0.060m`, `H = 0.131m`. */
+const BEAKER_SCALE = 0.125;
 
 /**
- * Lọ hóa chất chuẩn mét thật 1:1 (~0.145m cao, r ≈ 0.036m — cầm vừa lòng bàn tay).
+ * Lọ hóa chất chuẩn mét thật 1:1 (~0.132m cao, r = 0.036m — cầm vừa lòng bàn tay).
  */
 export function createBottle(opts: {
   id: string;
@@ -62,31 +58,20 @@ export function createBottle(opts: {
   const group = new THREE.Group();
   group.position.copy(opts.position);
 
-  const glassMat = createGlassMaterial(0.32);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.036, 0.088, 22), glassMat);
-  body.position.y = 0.044;
-  body.castShadow = true;
-  group.add(body);
+  const prop = createSampleBottle({
+    title: opts.kind === 'sample' ? 'MẪU X' : opts.label,
+    sub: opts.kind === 'sample' ? 'Chưa xác định' : opts.formula,
+    color: opts.color,
+    level: 0.72,
+  });
+  prop.group.scale.setScalar(BOTTLE_SCALE);
+  group.add(prop.group);
 
-  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.033, 0.025, 22), glassMat);
-  shoulder.position.y = 0.1;
-  group.add(shoulder);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.017, 0.02, 18), glassMat);
-  neck.position.y = 0.122;
-  group.add(neck);
-
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.019, 0.019, 0.018, 18),
-    new THREE.MeshStandardMaterial({
-      color: opts.kind === 'sample' ? 0x334155 : 0x1e293b,
-      roughness: 0.45,
-      metalness: 0.2,
-    })
-  );
-  cap.position.y = 0.138;
-  cap.castShadow = true;
-  group.add(cap);
+  const liquidColor = new THREE.Color(opts.color);
+  prop.liquidMat.emissive.copy(liquidColor);
+  prop.liquidMat.emissiveIntensity = 0.14;
+  prop.liquidTopMat.emissive.copy(liquidColor);
+  prop.liquidTopMat.emissiveIntensity = 0.14;
 
   const spoutAnchor = new THREE.Object3D();
   spoutAnchor.position.set(0, 0.132, 0);
@@ -95,20 +80,6 @@ export function createBottle(opts: {
   const labelAnchor = new THREE.Object3D();
   labelAnchor.position.set(0, 0.165, 0);
   group.add(labelAnchor);
-
-  const liquidColor = new THREE.Color(opts.color);
-  const liquidMat = new THREE.MeshStandardMaterial({
-    color: liquidColor,
-    roughness: 0.2,
-    metalness: 0.04,
-    transparent: true,
-    opacity: 0.9,
-    emissive: liquidColor,
-    emissiveIntensity: 0.18,
-  });
-  const liquidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.032, 0.06, 20), liquidMat);
-  liquidMesh.position.y = 0.033;
-  group.add(liquidMesh);
 
   // Vòng halo nằm riêng trên mặt bàn (scene add riêng)
   const haloMat = new THREE.MeshBasicMaterial({
@@ -142,7 +113,7 @@ export function createBottle(opts: {
     color: opts.color,
     group,
     hitMesh,
-    liquidMesh,
+    liquidMesh: prop.liquidBody,
     haloMesh,
     spoutAnchor,
     labelAnchor,
@@ -150,11 +121,18 @@ export function createBottle(opts: {
     homePos,
     homeQuat,
     setCapOpen: (open: boolean) => {
-      cap.visible = !open;
+      prop.setOpen(open);
+    },
+    setLiquidColor: (hexColor: string) => {
+      prop.setLiquidColor(hexColor);
+      prop.liquidMat.emissive.set(hexColor);
+      prop.liquidTopMat.emissive.set(hexColor);
     },
     setSelected: (selected: boolean) => {
       haloMat.opacity = selected ? 0.85 : 0;
-      liquidMat.emissiveIntensity = selected ? 0.45 : 0.18;
+      const intensity = selected ? 0.42 : 0.14;
+      prop.liquidMat.emissiveIntensity = intensity;
+      prop.liquidTopMat.emissiveIntensity = intensity;
     },
     setVisible: (visible: boolean) => {
       group.visible = visible;
@@ -164,21 +142,27 @@ export function createBottle(opts: {
 }
 
 /**
- * Giải phóng toàn bộ geometry và material duy nhất của một lọ (bao gồm `haloMesh`),
- * tránh double-dispose vật liệu dùng chung giữa các phần thủy tinh.
+ * Giải phóng toàn bộ geometry, material và CanvasTexture (`map`) duy nhất của một lọ
+ * (bao gồm `haloMesh`), tránh double-dispose vật liệu dùng chung giữa các phần thủy tinh.
  */
 export function disposeBottle(bottle: Pick<InteractiveBottle, 'group' | 'haloMesh'>): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
 
   const collect = (obj: THREE.Object3D): void => {
     obj.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (mesh.geometry) geometries.add(mesh.geometry);
-      if (Array.isArray(mesh.material)) {
-        for (const m of mesh.material) materials.add(m);
-      } else if (mesh.material) {
-        materials.add(mesh.material);
+      const list = Array.isArray(mesh.material)
+        ? mesh.material
+        : mesh.material
+          ? [mesh.material]
+          : [];
+      for (const m of list) {
+        materials.add(m);
+        const map = (m as THREE.MeshStandardMaterial).map;
+        if (map) textures.add(map);
       }
     });
   };
@@ -187,59 +171,24 @@ export function disposeBottle(bottle: Pick<InteractiveBottle, 'group' | 'haloMes
   collect(bottle.haloMesh);
 
   for (const geo of geometries) geo.dispose();
+  for (const tex of textures) tex.dispose();
   for (const mat of materials) mat.dispose();
 }
 
 /**
- * Cốc phản ứng thủy tinh chuẩn mét thật 1:1 (r ≈ 0.062m, cao 0.132m).
+ * Cốc phản ứng thủy tinh chuẩn mét thật 1:1 (r ≈ 0.060m, cao ≈ 0.131m).
  */
 export function createTargetBeaker(position: THREE.Vector3): TargetBeaker {
   const group = new THREE.Group();
   group.position.copy(position);
 
-  const glassMat = createGlassMaterial(0.26);
-  const outer = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.062, 0.056, 0.132, 28, 1, true),
-    glassMat
-  );
-  outer.position.y = 0.066;
-  outer.castShadow = true;
-  group.add(outer);
-
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.062, 0.0038, 10, 28),
-    createGlassMaterial(0.55)
-  );
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.132;
-  group.add(rim);
-
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.056, 0.056, 0.005, 24),
-    createGlassMaterial(0.45)
-  );
-  base.position.y = 0.0025;
-  group.add(base);
+  const prop = createBeaker({ color: 0x38bdf8, level: 0, withEffects: false });
+  prop.group.scale.setScalar(BEAKER_SCALE);
+  group.add(prop.group);
 
   const labelAnchor = new THREE.Object3D();
   labelAnchor.position.set(0, 0.155, 0);
   group.add(labelAnchor);
-
-  const liquidMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    roughness: 0.18,
-    metalness: 0.06,
-    transparent: true,
-    opacity: 0.88,
-    emissive: 0x0ea5e9,
-    emissiveIntensity: 0.15,
-  });
-  const liquidGeo = new THREE.CylinderGeometry(0.055, 0.052, 0.11, 24);
-  const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
-  liquidMesh.position.y = 0.006;
-  liquidMesh.scale.y = 0.001;
-  liquidMesh.visible = false;
-  group.add(liquidMesh);
 
   const haloMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
@@ -260,11 +209,13 @@ export function createTargetBeaker(position: THREE.Vector3): TargetBeaker {
   hitMesh.userData = { interactType: 'beaker', id: 'target_beaker' };
   group.add(hitMesh);
 
+  const currentColor = new THREE.Color(0x38bdf8);
+
   const state: TargetBeaker = {
     group,
     hitMesh,
-    liquidMesh,
-    liquidMat,
+    liquidMesh: prop.liquidBody,
+    liquidMat: prop.liquidMat,
     haloMesh,
     labelAnchor,
     fillLevel: 0,
@@ -277,21 +228,18 @@ export function createTargetBeaker(position: THREE.Vector3): TargetBeaker {
     resetLiquid: () => {
       state.targetFill = 0;
       state.fillLevel = 0;
-      liquidMesh.scale.y = 0.001;
-      liquidMesh.visible = false;
+      prop.setLiquid(0);
     },
     update: (dt: number) => {
       const k = Math.min(1, dt * 4.5);
       state.fillLevel += (state.targetFill - state.fillLevel) * k;
-      liquidMat.color.lerp(state.targetColor, Math.min(1, dt * 3.2));
-      liquidMat.emissive.lerp(state.targetColor, Math.min(1, dt * 2.5));
-      if (state.fillLevel > 0.01) {
-        liquidMesh.visible = true;
-        liquidMesh.scale.y = state.fillLevel;
-        liquidMesh.position.y = 0.005 + state.fillLevel * 0.055;
-      } else {
-        liquidMesh.visible = false;
-      }
+      currentColor.lerp(state.targetColor, Math.min(1, dt * 3.2));
+      prop.setLiquidColor(currentColor);
+      prop.liquidMat.emissive.lerp(state.targetColor, Math.min(1, dt * 2.5));
+      prop.liquidMat.emissiveIntensity = state.fillLevel > 0.01 ? 0.12 : 0;
+      prop.liquidTopMat.emissive.copy(prop.liquidMat.emissive);
+      prop.liquidTopMat.emissiveIntensity = prop.liquidMat.emissiveIntensity;
+      prop.setLiquid(state.fillLevel);
     },
     setHighlight: (on: boolean) => {
       haloMat.opacity = on ? 0.85 : 0;

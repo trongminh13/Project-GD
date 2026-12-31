@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { createBottle, disposeBottle } from '../src/scene/glassware';
+import { createBottle, createTargetBeaker, disposeBottle } from '../src/scene/glassware';
 
 describe('glassware bottle spout & disposal', () => {
   it('places spoutAnchor flush with the open glass neck top (0.132m)', () => {
@@ -46,5 +46,35 @@ describe('glassware bottle spout & disposal', () => {
 
     for (const s of geoSpies) expect(s).toHaveBeenCalledTimes(1);
     for (const s of matSpies) expect(s).toHaveBeenCalledTimes(1);
+  });
+
+  it('disposes attached CanvasTexture maps once on disposeBottle()', () => {
+    const bottle = createBottle({
+      id: 'naoh',
+      kind: 'reagent',
+      label: 'NaOH',
+      formula: 'NaOH',
+      color: '#38bdf8',
+      position: new THREE.Vector3(),
+    });
+
+    const tex = new THREE.Texture();
+    const texSpy = vi.spyOn(tex, 'dispose');
+    const matA = new THREE.MeshStandardMaterial({ map: tex });
+    const matB = new THREE.MeshStandardMaterial({ map: tex });
+    bottle.group.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), matA));
+    bottle.group.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), matB));
+
+    disposeBottle(bottle);
+    expect(texSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates target beaker without unused InstancedMesh pools', () => {
+    const beaker = createTargetBeaker(new THREE.Vector3());
+    let instancedCount = 0;
+    beaker.group.traverse((obj) => {
+      if ((obj as THREE.InstancedMesh).isInstancedMesh) instancedCount += 1;
+    });
+    expect(instancedCount).toBe(0);
   });
 });

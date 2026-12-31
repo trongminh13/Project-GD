@@ -44,4 +44,33 @@ describe('createLabTools rinse timer cleanup', () => {
     expect(phHalo.color.getHex()).toBe(0x38bdf8);
     expect(phHalo.opacity).toBe(0);
   });
+
+  it('keeps litmus pickGroup scale at (1,1,1) and updates lab-props tools safely', () => {
+    const rig = createLabTools();
+    const litmus = rig.tools.litmus;
+
+    expect(litmus.pickGroup).toBeDefined();
+    expect(litmus.pickGroup!.scale.x).toBeCloseTo(1, 5);
+    expect(litmus.pickGroup!.scale.y).toBeCloseTo(1, 5);
+    expect(litmus.pickGroup!.scale.z).toBeCloseTo(1, 5);
+    expect(litmus.contactAnchor.position.z).toBeGreaterThan(0);
+
+    expect(() => {
+      rig.setLitmusProgress('đỏ', 0.5);
+      rig.setLitmusResult('xanh');
+      rig.resetLitmusFresh();
+      rig.setPhResult(2.9);
+      rig.setPhResult(12.4);
+      rig.setPhResult(null);
+      rig.setConductivityLevel('high');
+      rig.setConductivityLevel('low');
+      rig.setConductivityLevel('none');
+      rig.setConductivityResult(true);
+      rig.setConductivityResult(null);
+      rig.burner.setOn(true);
+      rig.burner.update(1.2);
+      rig.burner.setOn(false);
+      rig.resetResults();
+    }).not.toThrow();
+  });
 });
