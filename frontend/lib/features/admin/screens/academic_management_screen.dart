@@ -104,34 +104,34 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen>
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.error),
-                          ),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                            onPressed: _loadAll,
-                            child: const Text('Thử lại'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : TabBarView(
-                    controller: _tabController,
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildAcademicYearsTab(),
-                      _buildSubjectsTab(),
-                      _buildAssignmentsTab(),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.error),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: _loadAll,
+                        child: const Text('Thử lại'),
+                      ),
                     ],
                   ),
+                ),
+              )
+            : TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildAcademicYearsTab(),
+                  _buildSubjectsTab(),
+                  _buildAssignmentsTab(),
+                ],
+              ),
       ),
     );
   }
@@ -480,7 +480,7 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen>
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
                 title: Text(
-                  '$schoolClass • $subject',
+                  '$schoolClass | $subject',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text('Giáo viên: $teacher'),
@@ -597,7 +597,9 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen>
 
     if (confirmed == true) {
       try {
-        final teacher = _teachers.firstWhere((e) => e['id'] == selectedTeacherId);
+        final teacher = _teachers.firstWhere(
+          (e) => e['id'] == selectedTeacherId,
+        );
         final cls = _classes.firstWhere((e) => e['id'] == selectedClassId);
         final subj = _subjects.firstWhere((e) => e['id'] == selectedSubjectId);
 

@@ -903,7 +903,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '$_selectedDay • ${daySlots.length} tiết giảng dạy ${isTodayDay ? "• Hôm nay" : ""}',
+                  '$_selectedDay | ${daySlots.length} tiết giảng dạy ${isTodayDay ? "| Hôm nay" : ""}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
@@ -1515,12 +1515,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
     Widget buildBody(BuildContext ctx) {
       return SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            isDesktop ? 20 : 16,
-            20,
-            20,
-          ),
+          padding: EdgeInsets.fromLTRB(20, isDesktop ? 20 : 16, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1550,7 +1545,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${slot.day} • Tiết ${slot.period}',
+                      '${slot.day} | Tiết ${slot.period}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,

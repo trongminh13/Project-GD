@@ -17,11 +17,15 @@ import 'package:http/http.dart' as http;
 class TeacherMaterialsScreen extends StatefulWidget {
   final bool? demoModeOverride;
   final bool embedded;
+  final int refreshVersion;
+  final ApiClient? apiClient;
 
   const TeacherMaterialsScreen({
     super.key,
     this.demoModeOverride,
     this.embedded = false,
+    this.refreshVersion = 0,
+    this.apiClient,
   });
 
   @override
@@ -29,6 +33,8 @@ class TeacherMaterialsScreen extends StatefulWidget {
 }
 
 class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
+  ApiClient get _apiClient => widget.apiClient ?? ApiClient.instance;
+
   bool _isLoading = true;
   bool _isUploading = false;
   String? _errorMessage;
@@ -178,7 +184,17 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
+  @override
+  void didUpdateWidget(covariant TeacherMaterialsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshVersion != oldWidget.refreshVersion &&
+        !_isUploading &&
+        !_isLoading) {
+      _loadData(forceRefresh: true);
+    }
+  }
+
+  Future<void> _loadData({bool forceRefresh = false}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -228,21 +244,24 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     }
 
     try {
-      final res = await ApiClient.instance.get(
+      final res = await _apiClient.get(
         '/teacher/materials',
         policy: ApiTimeoutPolicy.fastRead,
+        useCache: !forceRefresh,
       );
-      final subjRes = await ApiClient.instance.get(
+      final subjRes = await _apiClient.get(
         '/subjects',
         policy: ApiTimeoutPolicy.fastRead,
+        useCache: !forceRefresh,
       );
 
       String detectedStorageMode = 'LOCAL';
       int detectedMaxUploadMb = 150;
       try {
-        final storageRes = await ApiClient.instance.get(
+        final storageRes = await _apiClient.get(
           '/teacher/materials/storage-status',
           policy: ApiTimeoutPolicy.fastRead,
+          useCache: !forceRefresh,
         );
         if (storageRes is Map) {
           detectedStorageMode = storageRes['cloudEnabled'] == true
@@ -260,9 +279,10 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       final classList = <Map<String, dynamic>>[];
       final seenClassIds = <int>{};
       try {
-        final authClassesRes = await ApiClient.instance.get(
+        final authClassesRes = await _apiClient.get(
           '/teacher/materials/classes',
           policy: ApiTimeoutPolicy.fastRead,
+          useCache: !forceRefresh,
         );
         if (authClassesRes is List) {
           for (final item in authClassesRes.whereType<Map>()) {
@@ -284,9 +304,10 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
         }
       } catch (_) {
         try {
-          final assignRaw = await ApiClient.instance.get(
+          final assignRaw = await _apiClient.get(
             '/teaching-assignments/me',
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           final assignRes = assignRaw is List
               ? assignRaw.whereType<Map>().toList()
@@ -355,6 +376,23 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       final errText = e.toString();
       final isUnauthorized =
           errText.contains('401') || errText.contains('UnauthorizedException');
+      if (forceRefresh && !isUnauthorized && _materials.isNotEmpty) {
+        setState(() {
+          _errorMessage = null;
+          _isLoading = false;
+        });
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Không thể làm mới danh sách tài liệu. Đang hiển thị dữ liệu cũ.',
+              style: TextStyle(color: Colors.white),
+            ),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       setState(() {
         _errorMessage = isUnauthorized
             ? 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ (401). Vui lòng đăng nhập lại bằng tài khoản Giáo viên thật.'
@@ -832,7 +870,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     int? createdMaterialId;
     try {
       // Bước 1: Xin V4 Signed PUT URL từ Backend (chỉ gửi metadata JSON nhỏ)
-      final initRes = await ApiClient.instance.post(
+      final initRes = await _apiClient.post(
         '/teacher/materials/upload/init',
         body: {
           'title': title,
@@ -871,7 +909,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       } catch (putErr) {
         if (createdMaterialId != null) {
           try {
-            await ApiClient.instance.delete(
+            await _apiClient.delete(
               '/teacher/materials/$createdMaterialId',
               policy: ApiTimeoutPolicy.mutation,
             );
@@ -894,7 +932,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       if (putRes.statusCode < 200 || putRes.statusCode >= 300) {
         if (createdMaterialId != null) {
           try {
-            await ApiClient.instance.delete(
+            await _apiClient.delete(
               '/teacher/materials/$createdMaterialId',
               policy: ApiTimeoutPolicy.mutation,
             );
@@ -913,7 +951,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
       }
 
       // Bước 3: Báo Backend xác nhận tệp %PDF- và khởi chạy tách trang nền
-      await ApiClient.instance.post(
+      await _apiClient.post(
         '/teacher/materials/$createdMaterialId/upload/confirm',
         body: const {},
         policy: ApiTimeoutPolicy.mutation,
@@ -932,7 +970,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     } catch (e) {
       if (createdMaterialId != null) {
         try {
-          await ApiClient.instance.delete(
+          await _apiClient.delete(
             '/teacher/materials/$createdMaterialId',
             policy: ApiTimeoutPolicy.mutation,
           );
@@ -983,7 +1021,7 @@ class _TeacherMaterialsScreenState extends State<TeacherMaterialsScreen> {
     }
 
     try {
-      await ApiClient.instance.delete(
+      await _apiClient.delete(
         '/teacher/materials/$id',
         policy: ApiTimeoutPolicy.mutation,
       );

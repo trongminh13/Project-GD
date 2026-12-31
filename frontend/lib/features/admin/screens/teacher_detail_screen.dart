@@ -58,9 +58,8 @@ class TeacherDetailScreen extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 30,
-                    backgroundColor: AppColors.secondaryOf(
-                      context,
-                    ).withValues(alpha: 0.1),
+                    backgroundColor: AppColors.secondaryOf(context)
+                        .withValues(alpha: 0.1),
                     child: Icon(
                       Icons.person,
                       size: 40,
@@ -74,7 +73,7 @@ class TeacherDetailScreen extends StatelessWidget {
                       children: [
                         Text(name, style: AppTextStyles.heading2(context)),
                         Text(
-                          'ID: $teacherId • Senior Teacher',
+                          'ID: $teacherId | Senior Teacher',
                           style: AppTextStyles.body(context),
                         ),
                       ],

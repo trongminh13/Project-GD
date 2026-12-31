@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/widgets/portal_cutout_bottom_bar.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/core/network/api_client.dart';
 import 'package:ashadeep/core/services/auth_service.dart';
 import 'package:ashadeep/core/services/homework_service.dart';
@@ -28,6 +30,9 @@ import 'package:ashadeep/features/student/screens/student_book_reader_screen.dar
 import 'package:ashadeep/features/teacher/screens/upload_marks_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_homework_list_screen.dart';
 import 'package:ashadeep/features/teacher/screens/teacher_leave_approval_screen.dart';
+import 'package:ashadeep/features/teacher/screens/teacher_materials_screen.dart';
+import 'package:ashadeep/features/admin/widgets/admin_collapsible_sidebar.dart';
+import 'package:ashadeep/features/student/widgets/dashboard/student_dashboard_sidebar.dart';
 import 'package:ashadeep/features/teacher/screens/timetable_screen.dart';
 
 class _FakeAuthService extends AuthService {
@@ -1170,6 +1175,1436 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.byType(StudentBookReaderScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Teacher Sync Data & Loading Overlay Tests', () {
+    testWidgets(
+      'TC-TEACHER-SYNC-01: Sync button shows loading overlay, semantics liveRegion, keeps label, disables duplicate tap and shows completion SnackBar',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        final gate = Completer<void>();
+        var requestCount = 0;
+
+        final mockClient = MockClient((request) async {
+          requestCount++;
+          if (requestCount > 6) {
+            await gate.future;
+          }
+          final path = request.url.path;
+          dynamic body;
+          if (path.endsWith('/profile')) {
+            body = {
+              'name': 'Cô Lê Thu Hà',
+              'schoolName': 'Trường Tiểu học Đại Việt',
+            };
+          } else if (path.endsWith('/teachers/me')) {
+            body = {'id': 2, 'name': 'Cô Lê Thu Hà'};
+          } else if (path.endsWith('/leave-requests/pending')) {
+            body = [
+              {'id': 1},
+            ];
+          } else {
+            body = [];
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(body)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(requestCount, equals(6));
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        final syncTextFinder = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Đồng bộ dữ liệu'),
+        );
+        expect(syncTextFinder, findsOneWidget);
+
+        await tester.tap(syncTextFinder);
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsOneWidget,
+        );
+        final semanticsWidget = tester.widget<Semantics>(
+          find.byKey(const Key('teacher_sync_loading_semantics')),
+        );
+        expect(semanticsWidget.properties.liveRegion, isTrue);
+        // Nhãn nút giữ nguyên, icon đổi sang SpokesSpinner
+        expect(syncTextFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.byType(SpokesSpinner),
+          ),
+          findsOneWidget,
+        );
+
+        final countDuringSync = requestCount;
+        // Bấm trùng vào vùng nút sync khi overlay & disable đang bật
+        await tester.tap(syncTextFinder, warnIfMissed: false);
+        await tester.pump();
+        expect(requestCount, equals(countDuringSync));
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+        expect(find.text('Đã đồng bộ dữ liệu mới nhất.'), findsOneWidget);
+      },
+    );
+
+    test(
+      'TC-TEACHER-SYNC-02: Demo mode sets totalEndpoints=0 and isTotalFailure=false',
+      () async {
+        FeatureFlags.useDemoFallback = true;
+        final ctx = await TeacherPortalService().fetchTeacherContext(
+          teacherId: 'GV-DEMO',
+          teacherName: 'Lê Thu Hà',
+        );
+
+        expect(ctx.isDemo, isTrue);
+        expect(ctx.totalEndpoints, equals(0));
+        expect(ctx.failedEndpoints, isEmpty);
+        expect(ctx.isTotalFailure, isFalse);
+        expect(ctx.hasPartialError, isFalse);
+        expect(ctx.hasUnauthorized, isFalse);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-03: Total API failure keeps old data, hides overlay and shows error SnackBar without raw paths',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var shouldFail = false;
+
+        final mockClient = MockClient((request) async {
+          if (shouldFail) {
+            return http.Response('Internal Error', 500);
+          }
+          final path = request.url.path;
+          dynamic body;
+          if (path.endsWith('/profile')) {
+            body = {
+              'name': 'Cô Lê Thu Hà',
+              'schoolName': 'Trường Tiểu học Đại Việt',
+            };
+          } else if (path.endsWith('/teachers/me')) {
+            body = {'id': 2, 'name': 'Cô Lê Thu Hà'};
+          } else if (path.endsWith('/leave-requests/pending')) {
+            body = [
+              {'id': 1},
+              {'id': 2},
+            ];
+          } else {
+            body = [];
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(body)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Cô Lê Thu Hà'), findsWidgets);
+
+        shouldFail = true;
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+        expect(find.text('Cô Lê Thu Hà'), findsWidgets);
+        expect(find.text('Đã đồng bộ dữ liệu mới nhất.'), findsNothing);
+        expect(
+          find.textContaining('Không thể đồng bộ dữ liệu'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('/profile'), findsNothing);
+        expect(find.textContaining('/leave-requests/pending'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-04: Partial failure reports friendly names and keeps old leave count',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var failLeaves = false;
+
+        final mockClient = MockClient((request) async {
+          final path = request.url.path;
+          if (failLeaves && path.endsWith('/leave-requests/pending')) {
+            return http.Response('Bad Gateway', 502);
+          }
+          dynamic body;
+          if (path.endsWith('/profile')) {
+            body = {
+              'name': 'Cô Lê Thu Hà',
+              'schoolName': 'Trường Tiểu học Đại Việt',
+            };
+          } else if (path.endsWith('/teachers/me')) {
+            body = {'id': 2, 'name': 'Cô Lê Thu Hà'};
+          } else if (path.endsWith('/leave-requests/pending')) {
+            body = [
+              {'id': 1},
+              {'id': 2},
+              {'id': 3},
+            ];
+          } else {
+            body = [];
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(body)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        final fakeApi = ApiClient.forTesting(
+          client: mockClient,
+          authService: _FakeAuthService(),
+          baseUrl: 'http://test.local/api',
+        );
+        TeacherPortalService(apiClient: fakeApi);
+
+        final partialBefore = await TeacherPortalService(
+          apiClient: fakeApi,
+        ).fetchTeacherContext(teacherId: '2', teacherName: 'Cô Lê Thu Hà');
+        expect(partialBefore.pendingLeaveCount, equals(3));
+
+        failLeaves = true;
+        final partialAfter = await TeacherPortalService(
+          apiClient: fakeApi,
+        ).fetchTeacherContext(
+          teacherId: '2',
+          teacherName: 'Cô Lê Thu Hà',
+          forceRefresh: true,
+        );
+        expect(partialAfter.hasPartialError, isTrue);
+        expect(partialAfter.isTotalFailure, isFalse);
+        expect(
+          partialAfter.friendlyFailedNames,
+          contains('đơn nghỉ chờ duyệt'),
+        );
+        expect(
+          partialAfter.friendlyFailedNames.any((n) => n.startsWith('/')),
+          isFalse,
+        );
+
+        failLeaves = false;
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        failLeaves = true;
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('đơn nghỉ chờ duyệt'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('/leave-requests/pending'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-05: 401 unauthorized shows session expired SnackBar with login action',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var return401 = false;
+
+        final mockClient = MockClient((request) async {
+          if (return401 && request.url.path.endsWith('/teachers/me')) {
+            return http.Response('Unauthorized', 401);
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(
+              request.url.path.endsWith('/profile')
+                  ? {'name': 'Cô Lê Thu Hà'}
+                  : [],
+            )),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        return401 = true;
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Phiên đăng nhập hết hạn'),
+          findsOneWidget,
+        );
+        expect(find.text('Đăng nhập lại'), findsOneWidget);
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-06: initState starts syncing without blocking overlay and shows spinner on button',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        final initGate = Completer<void>();
+
+        final mockClient = MockClient((request) async {
+          await initGate.future;
+          return http.Response.bytes(
+            utf8.encode(jsonEncode([])),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        expect(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.byType(SpokesSpinner),
+          ),
+          findsOneWidget,
+        );
+
+        initGate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.byType(SpokesSpinner),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-07: Sync timeout after 20s closes overlay and reports timeout error',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var hang = false;
+        final neverGate = Completer<void>();
+
+        final mockClient = MockClient((request) async {
+          if (hang) {
+            await neverGate.future;
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(
+              request.url.path.endsWith('/profile')
+                  ? {'name': 'Cô Lê Thu Hà'}
+                  : [],
+            )),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        hang = true;
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pump();
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsOneWidget,
+        );
+
+        await tester.pump(const Duration(seconds: 21));
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('quá thời gian chờ'),
+          findsOneWidget,
+        );
+
+        // Giải phóng future nền để test kết thúc sạch sẽ
+        neverGate.complete();
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-08: Sync increments ValueKey for Profile tab only, NOT Materials tab',
+      (tester) async {
+        FeatureFlags.useDemoFallback = true;
+        const storageChannel = MethodChannel(
+          'plugins.it_nomads.com/flutter_secure_storage',
+        );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(storageChannel, (call) async {
+          if (call.method == 'read') return 'mock_jwt_token_teacher';
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(storageChannel, null);
+        });
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Hồ sơ cá nhân'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final profileBefore = tester.widget<ProfileScreen>(
+          find.byType(ProfileScreen),
+        );
+        final profileStateBefore = tester.state(find.byType(ProfileScreen));
+
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final profileAfter = tester.widget<ProfileScreen>(
+          find.byType(ProfileScreen),
+        );
+        final profileStateAfter = tester.state(find.byType(ProfileScreen));
+        expect(profileAfter.key, isNot(equals(profileBefore.key)));
+        expect(identical(profileStateAfter, profileStateBefore), isFalse);
+
+        // Chuyển sang Tài liệu & Sách PDF: State phải giữ nguyên sau sync
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Tài liệu & Sách PDF'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final materialsFinder = find.byType(TeacherMaterialsScreen);
+        final materialsStateBefore = tester.state(materialsFinder);
+
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final materialsStateAfter = tester.state(materialsFinder);
+        expect(identical(materialsStateAfter, materialsStateBefore), isTrue);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-09: Mobile drawer sync closes drawer, shows overlay and Dark Mode renders cleanly',
+      (tester) async {
+        FeatureFlags.useDemoFallback = true;
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final tm = ThemeManager();
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>.value(
+            value: tm,
+            child: MaterialApp(
+              themeMode: ThemeMode.dark,
+              theme: ThemeData.light(),
+              darkTheme: ThemeData.dark(),
+              home: const TeacherDashboardScreen(
+                teacherId: 'GV-DEMO',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration(milliseconds: 250),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scaffoldState = tester.firstState<ScaffoldState>(
+          find.byType(Scaffold),
+        );
+        scaffoldState.openDrawer();
+        await tester.pumpAndSettle();
+
+        final drawerFinder = find.byKey(
+          const Key('teacher_mobile_drawer_sidebar'),
+        );
+        expect(drawerFinder, findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pump();
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsOneWidget,
+        );
+
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('teacher_sync_loading_overlay')),
+          findsNothing,
+        );
+        expect(find.text('Đã đồng bộ dữ liệu mới nhất.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-10: Short viewport (800x600) fits Teacher drawer items without obscuring Đồng bộ dữ liệu',
+      (tester) async {
+        FeatureFlags.useDemoFallback = true;
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scaffoldState = tester.firstState<ScaffoldState>(
+          find.byType(Scaffold),
+        );
+        scaffoldState.openDrawer();
+        await tester.pumpAndSettle();
+
+        final drawerFinder = find.byKey(
+          const Key('teacher_mobile_drawer_sidebar'),
+        );
+        expect(drawerFinder, findsOneWidget);
+
+        // Chiều cao hàng compact phải là 40px (không phải 44px hay 36px)
+        final syncRowFinder = find.ancestor(
+          of: find.descendant(
+            of: drawerFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+          matching: find.byType(InkWell),
+        );
+        expect(tester.getSize(syncRowFinder.first).height, 40.0);
+
+        // Bấm trực tiếp KHÔNG cần scroll thủ công
+        await tester.tap(
+          find.descendant(
+            of: drawerFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Đã đồng bộ dữ liệu mới nhất.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-11: Landscape phone (844x390) drawer shows Scrollbar, keeps 40px rows, and syncs after scroll',
+      (tester) async {
+        FeatureFlags.useDemoFallback = true;
+        tester.view.physicalSize = const Size(844, 390);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: 'GV-DEMO',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scaffoldState = tester.firstState<ScaffoldState>(
+          find.byType(Scaffold),
+        );
+        scaffoldState.openDrawer();
+        await tester.pumpAndSettle();
+
+        final drawerFinder = find.byKey(
+          const Key('teacher_mobile_drawer_sidebar'),
+        );
+        final scrollbarFinder = find.descendant(
+          of: drawerFinder,
+          matching: find.byType(Scrollbar),
+        );
+        expect(scrollbarFinder, findsOneWidget);
+        final scrollbarTheme = Theme.of(
+          tester.element(scrollbarFinder),
+        ).scrollbarTheme;
+        expect(
+          scrollbarTheme.thumbColor?.resolve({}),
+          equals(Colors.white.withValues(alpha: 0.56)),
+        );
+
+        final listViewFinder = find.descendant(
+          of: drawerFinder,
+          matching: find.byType(ListView),
+        );
+        final syncTextFinder = find.descendant(
+          of: drawerFinder,
+          matching: find.text('Đồng bộ dữ liệu'),
+        );
+        await tester.scrollUntilVisible(
+          syncTextFinder,
+          120,
+          scrollable: find.descendant(
+            of: listViewFinder,
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final syncRowFinder = find.ancestor(
+          of: syncTextFinder,
+          matching: find.byType(InkWell),
+        );
+        expect(tester.getSize(syncRowFinder.first).height, 40.0);
+
+        await tester.tap(syncTextFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Đã đồng bộ dữ liệu mới nhất.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-SIDEBAR-COMPACT-ADMIN: Admin sidebar on 800x600 uses 40px rows, shows Scrollbar, and reaches Đồng bộ dữ liệu',
+      (tester) async {
+        var syncTapped = false;
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.centerLeft,
+                child: AdminCollapsibleSidebar(
+                  adminName: 'Quản trị viên',
+                  adminSubtitle: 'Hệ thống',
+                  themeManager: ThemeManager(),
+                  onOpenDashboard: () {},
+                  onOpenStudents: () {},
+                  onOpenTeachers: () {},
+                  onOpenClasses: () {},
+                  onOpenAcademic: () {},
+                  onOpenTimetable: () {},
+                  onOpenTeacherAttendance: () {},
+                  onOpenReports: () {},
+                  onOpenNotices: () {},
+                  onOpenBulkImport: () {},
+                  onOpenAppearance: () {},
+                  onOpenProfile: () {},
+                  onOpenAuditLog: () {},
+                  onSyncData: () => syncTapped = true,
+                  onLogout: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('admin_pinned_sidebar'));
+        expect(
+          find.descendant(of: sidebarFinder, matching: find.byType(Scrollbar)),
+          findsOneWidget,
+        );
+
+        final listViewFinder = find.descendant(
+          of: sidebarFinder,
+          matching: find.byType(ListView),
+        );
+        final syncTextFinder = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Đồng bộ dữ liệu'),
+        );
+        await tester.scrollUntilVisible(
+          syncTextFinder,
+          120,
+          scrollable: find.descendant(
+            of: listViewFinder,
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final syncRowFinder = find.ancestor(
+          of: syncTextFinder,
+          matching: find.byType(InkWell),
+        );
+        expect(tester.getSize(syncRowFinder.first).height, 40.0);
+
+        await tester.tap(syncTextFinder);
+        await tester.pump();
+        expect(syncTapped, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-SIDEBAR-COMPACT-STUDENT: Student sidebar on 800x600 fits Đồng bộ dữ liệu without scrolling at 40px rows',
+      (tester) async {
+        var syncTapped = false;
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.centerLeft,
+                child: StudentDashboardSidebar(
+                  themeManager: ThemeManager(),
+                  studentName: 'Nguyễn Minh Anh',
+                  studentCode: 'HS3A01',
+                  className: 'Lớp 3A',
+                  selectedIndex: 0,
+                  unreadNoticesCount: 2,
+                  showInlineAppearance: false,
+                  isDrawerMode: false,
+                  onLogout: () {},
+                  onSelectTab: (_) {},
+                  onOpenAppearance: () {},
+                  onChangePassword: () {},
+                  onSupport: () {},
+                  onSync: () => syncTapped = true,
+                  onCloseDrawer: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('student_pinned_sidebar'));
+        final syncTextFinder = find.descendant(
+          of: sidebarFinder,
+          matching: find.text('Đồng bộ dữ liệu'),
+        );
+        final syncRowFinder = find.ancestor(
+          of: syncTextFinder,
+          matching: find.byType(InkWell),
+        );
+        expect(tester.getSize(syncRowFinder.first).height, 40.0);
+
+        // Bấm trực tiếp KHÔNG cần scroll
+        await tester.tap(syncTextFinder);
+        await tester.pump();
+        expect(syncTapped, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    test(
+      'TC-TEACHER-SYNC-12: parseTodayLessons filters today weekday (MONDAY..SUNDAY), sorts by period, and formats Tiết N without inventing clock times',
+      () {
+        final wednesday = DateTime(2026, 12, 30); // Thứ Tư = WEDNESDAY
+        expect(TeacherPortalService.weekdayEnumName(wednesday), 'WEDNESDAY');
+        expect(
+          TeacherPortalService.weekdayEnumName(DateTime(2026, 12, 28)),
+          'MONDAY',
+        );
+        expect(
+          TeacherPortalService.weekdayEnumName(DateTime(2027, 1, 3)),
+          'SUNDAY',
+        );
+
+        final parsed = TeacherPortalService.parseTodayLessons(
+          [
+            {
+              'dayOfWeek': 'MONDAY',
+              'periodNumber': 1,
+              'subjectName': 'Văn',
+              'className': '3-A',
+              'room': '101',
+            },
+            {
+              'dayOfWeek': 'WEDNESDAY',
+              'periodNumber': 4,
+              'subjectName': 'Tiếng Anh',
+              'className': '3-B',
+              'room': '202',
+            },
+            {
+              'dayOfWeek': 'wednesday',
+              'periodNumber': 2,
+              'subjectName': 'Toán',
+              'className': '3-A',
+              'room': '201',
+            },
+          ],
+          wednesday,
+        );
+
+        expect(parsed.length, 2);
+        expect(parsed[0]['period'], '2');
+        expect(parsed[0]['subject'], 'Toán');
+        expect(parsed[0]['time'], 'Tiết 2');
+        expect(parsed[0]['time'], isNot(contains(':')));
+        expect(parsed[1]['period'], '4');
+        expect(parsed[1]['time'], 'Tiết 4');
+      },
+    );
+
+    test(
+      'TC-TEACHER-SYNC-12B: fetchTeacherContext uses injected clock to filter today lessons deterministically',
+      () async {
+        FeatureFlags.useDemoFallback = false;
+        final fixedWednesday = DateTime(2026, 12, 30);
+
+        final mockClient = MockClient((request) async {
+          final path = request.url.path;
+          dynamic body = [];
+          if (path.endsWith('/profile')) {
+            body = {'name': 'Cô Lê Thu Hà'};
+          } else if (path.endsWith('/timetable/teacher/me')) {
+            body = [
+              {
+                'dayOfWeek': 'TUESDAY',
+                'periodNumber': 1,
+                'subjectName': 'Lịch sử',
+                'className': '3-A',
+                'room': '101',
+              },
+              {
+                'dayOfWeek': 'WEDNESDAY',
+                'periodNumber': 3,
+                'subjectName': 'Khoa học',
+                'className': '3-A',
+                'room': '203',
+              },
+            ];
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(body)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        final service = TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        final ctx = await service.fetchTeacherContext(
+          teacherId: '2',
+          teacherName: 'Cô Lê Thu Hà',
+          forceRefresh: true,
+          clock: () => fixedWednesday,
+        );
+
+        expect(ctx.pendingGradeCount, isNull);
+        expect(ctx.todayLessons, isNotNull);
+        expect(ctx.todayLessons!.length, 1);
+        expect(ctx.todayLessons!.first['subject'], 'Khoa học');
+        expect(ctx.todayLessons!.first['time'], 'Tiết 3');
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-13: Real API keeps pendingGradeCount=null and shows honest empty/error labels instead of fake metrics',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var failTimetable = true;
+
+        final mockClient = MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/timetable/teacher/me')) {
+            if (failTimetable) {
+              return http.Response.bytes(
+                utf8.encode(jsonEncode({'message': 'Bad gateway'})),
+                502,
+                headers: {'content-type': 'application/json; charset=utf-8'},
+              );
+            }
+            return http.Response.bytes(
+              utf8.encode(jsonEncode([])),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(
+                path.endsWith('/profile') ? {'name': 'Cô Lê Thu Hà'} : [],
+              ),
+            ),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Khi timetable lỗi và pendingGradeCount == null: Home hiện "Chưa có dữ liệu"
+        expect(find.text('Chưa có dữ liệu'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('teacher_web_notification_bell')));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa có số liệu bài chờ chấm'), findsOneWidget);
+        expect(find.text('Chưa có dữ liệu lịch dạy hôm nay'), findsOneWidget);
+        expect(find.text('Tất cả bài nộp đã được xử lý'), findsNothing);
+        expect(find.text('Hôm nay không có tiết dạy'), findsNothing);
+
+        // Đóng popover, sync lại khi timetable trả về [] thật
+        await tester.tapAt(const Offset(600, 400));
+        await tester.pumpAndSettle();
+        failTimetable = false;
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('teacher_pinned_sidebar')),
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('teacher_web_notification_bell')));
+        await tester.pumpAndSettle();
+        expect(find.text('Hôm nay không có tiết dạy'), findsOneWidget);
+        expect(find.text('Chưa có số liệu bài chờ chấm'), findsOneWidget);
+        expect(find.text('Tất cả bài nộp đã được xử lý'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-14: Increasing refreshVersion keeps State, calls API with useCache:false (no If-None-Match), and preserves old materials on non-401 refresh error',
+      (tester) async {
+        var materialsFetchCount = 0;
+        var failMaterials = false;
+        String? lastIfNoneMatchHeader;
+
+        final mockClient = MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/teacher/materials')) {
+            materialsFetchCount++;
+            lastIfNoneMatchHeader = request.headers['If-None-Match'];
+            if (failMaterials) {
+              return http.Response.bytes(
+                utf8.encode(jsonEncode({'message': 'Bad gateway'})),
+                502,
+                headers: {'content-type': 'application/json; charset=utf-8'},
+              );
+            }
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode([
+                  {
+                    'id': 201,
+                    'title': 'Sách Vật lý 10 (Lần $materialsFetchCount)',
+                    'subject': {'id': 11, 'name': 'Vật lý'},
+                    'files': [
+                      {
+                        'id': 2101,
+                        'educationLevel': 'high_school',
+                        'pageCount': 12,
+                        'renderStatus': 'READY',
+                      },
+                    ],
+                  },
+                ]),
+              ),
+              200,
+              headers: {
+                'content-type': 'application/json; charset=utf-8',
+                'etag': '"v$materialsFetchCount"',
+              },
+            );
+          }
+          if (path.endsWith('/teacher/materials/storage-status')) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({'cloudEnabled': false, 'maxUploadMb': 50}),
+              ),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode([])),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        final testClient = ApiClient.forTesting(
+          client: mockClient,
+          authService: _FakeAuthService(),
+          baseUrl: 'http://test.local/api',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TeacherMaterialsScreen(
+                embedded: true,
+                demoModeOverride: false,
+                apiClient: testClient,
+                refreshVersion: 0,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(materialsFetchCount, 1);
+        expect(find.text('Sách Vật lý 10 (Lần 1)'), findsOneWidget);
+        final stateBefore = tester.state(find.byType(TeacherMaterialsScreen));
+
+        // Tăng refreshVersion -> buộc gọi lại với useCache: false (KHÔNG gửi If-None-Match)
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TeacherMaterialsScreen(
+                embedded: true,
+                demoModeOverride: false,
+                apiClient: testClient,
+                refreshVersion: 1,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final stateAfter = tester.state(find.byType(TeacherMaterialsScreen));
+        expect(identical(stateAfter, stateBefore), isTrue);
+        expect(materialsFetchCount, 2);
+        expect(lastIfNoneMatchHeader, isNull);
+        expect(find.text('Sách Vật lý 10 (Lần 2)'), findsOneWidget);
+
+        // Khi forceRefresh lỗi 502 (không phải 401): giữ _materials cũ + hiện SnackBar lỗi
+        failMaterials = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TeacherMaterialsScreen(
+                embedded: true,
+                demoModeOverride: false,
+                apiClient: testClient,
+                refreshVersion: 2,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sách Vật lý 10 (Lần 2)'), findsOneWidget);
+        expect(
+          find.textContaining('Không thể làm mới danh sách tài liệu'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'TC-TEACHER-SYNC-15: Partial sync failure bumps materialsRefreshVersion (not Profile syncVersion); 401 and totalFailure do not bump it',
+      (tester) async {
+        FeatureFlags.useDemoFallback = false;
+        var mode = 'partial'; // 'partial' | '401' | 'total'
+
+        final mockClient = MockClient((request) async {
+          final path = request.url.path;
+          if (mode == 'total') {
+            return http.Response.bytes(
+              utf8.encode(jsonEncode({'message': 'Down'})),
+              500,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (mode == '401' && path.endsWith('/teachers/me')) {
+            return http.Response.bytes(
+              utf8.encode(jsonEncode({'message': 'Expired'})),
+              401,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (path.endsWith('/timetable/teacher/me')) {
+            return http.Response.bytes(
+              utf8.encode(jsonEncode({'message': 'Bad gateway'})),
+              502,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(
+                path.endsWith('/profile') ? {'name': 'Cô Lê Thu Hà'} : [],
+              ),
+            ),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        TeacherPortalService(
+          apiClient: ApiClient.forTesting(
+            client: mockClient,
+            authService: _FakeAuthService(),
+            baseUrl: 'http://test.local/api',
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ThemeManager>(
+            create: (_) => ThemeManager(),
+            child: const MaterialApp(
+              home: TeacherDashboardScreen(
+                teacherId: '2',
+                teacherName: 'Cô Lê Thu Hà',
+                syncMinDuration: Duration.zero,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sidebarFinder = find.byKey(const Key('teacher_pinned_sidebar'));
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Tài liệu & Sách PDF'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final tabsBefore = tester.widget<TeacherDashboardTabs>(
+          find.byType(TeacherDashboardTabs),
+        );
+        final materialsBefore = tester.widget<TeacherMaterialsScreen>(
+          find.byType(TeacherMaterialsScreen),
+        );
+        expect(tabsBefore.syncVersion, 0);
+        expect(materialsBefore.refreshVersion, 0);
+
+        // Partial failure (502 /timetable/teacher/me): materialsRefreshVersion tăng 1, syncVersion giữ 0
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester.widget<TeacherDashboardTabs>(find.byType(TeacherDashboardTabs))
+              .syncVersion,
+          0,
+        );
+        expect(
+          tester
+              .widget<TeacherMaterialsScreen>(find.byType(TeacherMaterialsScreen))
+              .refreshVersion,
+          1,
+        );
+
+        // 401: không tăng materialsRefreshVersion
+        mode = '401';
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester
+              .widget<TeacherMaterialsScreen>(find.byType(TeacherMaterialsScreen))
+              .refreshVersion,
+          1,
+        );
+
+        // Total failure: không tăng materialsRefreshVersion
+        mode = 'total';
+        await tester.tap(
+          find.descendant(
+            of: sidebarFinder,
+            matching: find.text('Đồng bộ dữ liệu'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester
+              .widget<TeacherMaterialsScreen>(find.byType(TeacherMaterialsScreen))
+              .refreshVersion,
+          1,
+        );
         expect(tester.takeException(), isNull);
       },
     );

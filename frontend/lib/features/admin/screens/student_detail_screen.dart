@@ -41,7 +41,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             AdminAccountActionCard(
               userId: widget.student.userId,
               displayName: widget.student.name,
-              username: widget.student.username ?? widget.student.admissionNumber,
+              username:
+                  widget.student.username ?? widget.student.admissionNumber,
               initialIsLocked: widget.student.isLocked,
             ),
             const SizedBox(height: 16),
@@ -82,9 +83,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             children: [
               CircleAvatar(
                 radius: 40,
-                backgroundColor: AppColors.primaryOf(
-                  context,
-                ).withValues(alpha: 0.1),
+                backgroundColor: AppColors.primaryOf(context)
+                    .withValues(alpha: 0.1),
                 backgroundImage: widget.student.photoUrl.startsWith('http')
                     ? NetworkImage(widget.student.photoUrl)
                     : AssetImage(widget.student.photoUrl) as ImageProvider,
@@ -125,9 +125,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             children: [
               Text(
                 'Số CCCD:',
-                style: AppTextStyles.body(
-                  context,
-                ).copyWith(fontWeight: FontWeight.bold),
+                style: AppTextStyles.body(context)
+                    .copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
                 children: [
@@ -135,11 +134,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                     _isCccdVisible
                         ? widget.student.cccd
                         : widget.student.cccd.length >= 9
-                        ? widget.student.cccd.replaceRange(
-                            0,
-                            9,
-                            'XXXX-XXXX-',
-                          )
+                        ? widget.student.cccd.replaceRange(0, 9, 'XXXX-XXXX-')
                         : widget.student.cccd.isNotEmpty
                         ? 'XXXX'
                         : 'N/A',
@@ -147,9 +142,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   ),
                   IconButton(
                     icon: Icon(
-                      _isCccdVisible
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                      _isCccdVisible ? Icons.visibility_off : Icons.visibility,
                       color: AppColors.primaryOf(context),
                     ),
                     onPressed: () {
@@ -173,9 +166,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       children: [
         Text(
           '$label:',
-          style: AppTextStyles.body(
-            context,
-          ).copyWith(fontWeight: FontWeight.bold),
+          style: AppTextStyles.body(context)
+              .copyWith(fontWeight: FontWeight.bold),
         ),
         Text(value, style: AppTextStyles.body(context)),
       ],
@@ -349,9 +341,8 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppColors.borderOf(context)),
                 ),
@@ -436,7 +427,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           ListTile(
             leading: const Icon(Icons.check_circle, color: AppColors.success),
             title: const Text('Đã đóng - Tháng 01/2026'),
-            subtitle: const Text('Chuyển khoản • 10/01/2026'),
+            subtitle: const Text('Chuyển khoản | 10/01/2026'),
             trailing: const Text(
               '1.500.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -445,7 +436,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           ListTile(
             leading: const Icon(Icons.check_circle, color: AppColors.success),
             title: const Text('Đã đóng - Tháng 12/2025'),
-            subtitle: const Text('Tiền mặt • 05/12/2025'),
+            subtitle: const Text('Tiền mặt | 05/12/2025'),
             trailing: const Text(
               '1.500.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -454,7 +445,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           ListTile(
             leading: const Icon(Icons.warning, color: AppColors.warning),
             title: const Text('Đóng muộn - Tháng 11/2025'),
-            subtitle: const Text('Đã đóng kèm phụ phí • 20/11/2025'),
+            subtitle: const Text('Đã đóng kèm phụ phí | 20/11/2025'),
             trailing: const Text(
               '1.550.000đ',
               style: TextStyle(fontWeight: FontWeight.bold),

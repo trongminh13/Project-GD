@@ -27,15 +27,17 @@ class TeacherDashboardTabs extends StatefulWidget {
   final SchoolClass? assignedClass;
   final List<SchoolClass> teachingClasses;
   final List<String> assignedSubjects;
-  final List<Map<String, String>> todayLessons;
+  final List<Map<String, String>>? todayLessons;
   final int pendingLeaveCount;
-  final int pendingGradeCount;
+  final int? pendingGradeCount;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onOpenAppearanceSettings;
   final ThemeManager? themeManager;
   final int? selectedIndex;
   final ValueChanged<int>? onTabChanged;
   final VoidCallback? onExitAppearance;
+  final int syncVersion;
+  final int materialsRefreshVersion;
 
   const TeacherDashboardTabs({
     super.key,
@@ -45,15 +47,17 @@ class TeacherDashboardTabs extends StatefulWidget {
     this.assignedClass,
     this.teachingClasses = const [],
     this.assignedSubjects = const [],
-    this.todayLessons = const [],
+    this.todayLessons,
     this.pendingLeaveCount = 0,
-    this.pendingGradeCount = 0,
+    this.pendingGradeCount,
     this.onRefresh,
     this.onOpenAppearanceSettings,
     this.themeManager,
     this.selectedIndex,
     this.onTabChanged,
     this.onExitAppearance,
+    this.syncVersion = 0,
+    this.materialsRefreshVersion = 0,
   });
 
   @override
@@ -193,10 +197,9 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       children: [
         Expanded(child: bodyContent),
         PortalCutoutBottomBar(
-          selectedIndex:
-              (_activeTabIndex >= 0 && _activeTabIndex <= 4)
-                  ? _activeTabIndex
-                  : -1,
+          selectedIndex: (_activeTabIndex >= 0 && _activeTabIndex <= 4)
+              ? _activeTabIndex
+              : -1,
           onTap: _selectTab,
           activeCutoutKeyPrefix: 'teacher_bottom_active_cutout_',
           items: List.generate(
@@ -236,155 +239,165 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: borderColor, width: 1)),
         ),
-      child: Row(
-        children: [
-          Tooltip(
-            message: 'Trang chủ',
-            child: InkWell(
-              onTap: () => _selectTab(0),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: activeColor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.home_rounded,
-                  size: 21,
-                  color: Colors.white,
+        child: Row(
+          children: [
+            Tooltip(
+              message: 'Trang chủ',
+              child: InkWell(
+                onTap: () => _selectTab(0),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.home_rounded,
+                    size: 21,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: widget.onTabChanged != null
-                ? Text(
-                    _activeTabIndex == 6
-                        ? 'Tài liệu & Sách PDF'
-                        : _activeTabIndex == 5
-                        ? 'Hồ sơ cá nhân'
-                        : _labels[_activeTabIndex.clamp(0, _labels.length - 1)],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: TeacherUiStyle.textMain(context),
-                    ),
-                  )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: List.generate(_labels.length, (index) {
-                        final selected = _activeTabIndex == index;
-                        final isMore = index == _labels.length - 1;
-                        return InkWell(
-                          onTap: () => _selectTab(index),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            height: 60,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: selected
-                                      ? activeColor
-                                      : Colors.transparent,
-                                  width: 2.5,
+            const SizedBox(width: 20),
+            Expanded(
+              child: widget.onTabChanged != null
+                  ? Text(
+                      _activeTabIndex == 6
+                          ? 'Tài liệu & Sách PDF'
+                          : _activeTabIndex == 5
+                          ? 'Hồ sơ cá nhân'
+                          : _labels[_activeTabIndex.clamp(
+                              0,
+                              _labels.length - 1,
+                            )],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: TeacherUiStyle.textMain(context),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: List.generate(_labels.length, (index) {
+                          final selected = _activeTabIndex == index;
+                          final isMore = index == _labels.length - 1;
+                          return InkWell(
+                            onTap: () => _selectTab(index),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              height: 60,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: selected
+                                        ? activeColor
+                                        : Colors.transparent,
+                                    width: 2.5,
+                                  ),
                                 ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _labels[index],
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: selected
-                                        ? activeColor
-                                        : idleTextColor,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _labels[index],
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? activeColor
+                                          : idleTextColor,
+                                    ),
                                   ),
-                                ),
-                                if (isMore) ...[
-                                  const SizedBox(width: 2),
-                                  Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 18,
-                                    color: selected
-                                        ? activeColor
-                                        : idleTextColor,
-                                  ),
+                                  if (isMore) ...[
+                                    const SizedBox(width: 2),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 18,
+                                      color: selected
+                                          ? activeColor
+                                          : idleTextColor,
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        }),
+                      ),
                     ),
+            ),
+            const SizedBox(width: 12),
+            InkWell(
+              onTap: () => _selectTab(1),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? activeColor.withValues(alpha: 0.16) : blueBg,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: activeColor.withValues(alpha: 0.22),
                   ),
-          ),
-          const SizedBox(width: 12),
-          InkWell(
-            onTap: () => _selectTab(1),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: isDark ? activeColor.withValues(alpha: 0.16) : blueBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: activeColor.withValues(alpha: 0.22)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.group_outlined, size: 16, color: activeColor),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.pendingLeaveCount > 0
-                        ? '${widget.pendingLeaveCount} đơn, ${_displayClassName(_activeAttendanceClass)}'
-                        : contextLabel,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.group_outlined, size: 16, color: activeColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      widget.pendingLeaveCount > 0
+                          ? '${widget.pendingLeaveCount} đơn, ${_displayClassName(_activeAttendanceClass)}'
+                          : contextLabel,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: activeColor,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
                       color: activeColor,
                     ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: activeColor,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _buildNotificationPopoverButton(
-            context,
-            isDark: isDark,
-            activeColor: activeColor,
-            idleTextColor: idleTextColor,
-          ),
-          if (widget.onOpenAppearanceSettings != null)
-            IconButton(
-              tooltip: 'Giao diện & Màu sắc',
-              onPressed: widget.onOpenAppearanceSettings,
-              icon: Icon(
-                Icons.fullscreen_rounded,
-                color: idleTextColor,
-                size: 22,
-              ),
+            const SizedBox(width: 8),
+            _buildNotificationPopoverButton(
+              context,
+              isDark: isDark,
+              activeColor: activeColor,
+              idleTextColor: idleTextColor,
             ),
-        ],
-      ),
+            if (widget.onOpenAppearanceSettings != null)
+              IconButton(
+                tooltip: 'Giao diện & Màu sắc',
+                onPressed: widget.onOpenAppearanceSettings,
+                icon: Icon(
+                  Icons.fullscreen_rounded,
+                  color: idleTextColor,
+                  size: 22,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -395,7 +408,8 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     required Color activeColor,
     required Color idleTextColor,
   }) {
-    final totalBadge = widget.pendingLeaveCount + widget.pendingGradeCount;
+    final totalBadge =
+        widget.pendingLeaveCount + (widget.pendingGradeCount ?? 0);
     final textMain = TeacherUiStyle.textMain(context);
     final textSub = TeacherUiStyle.textSub(context);
     final cardBg = TeacherUiStyle.cardBg(context);
@@ -508,9 +522,11 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
             icon: Icons.assignment_turned_in_outlined,
             accent: const Color(0xFFEA580C),
             title: 'Bài tập & Chấm điểm',
-            subtitle: widget.pendingGradeCount > 0
-                ? 'Có ${widget.pendingGradeCount} bài nộp đang chờ chấm'
-                : 'Tất cả bài nộp đã được xử lý',
+            subtitle: widget.pendingGradeCount == null
+                ? 'Chưa có số liệu bài chờ chấm'
+                : (widget.pendingGradeCount! > 0
+                      ? 'Có ${widget.pendingGradeCount} bài nộp đang chờ chấm'
+                      : 'Tất cả bài nộp đã được xử lý'),
             textMain: textMain,
             textSub: textSub,
           ),
@@ -522,9 +538,11 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
             icon: Icons.schedule_rounded,
             accent: const Color(0xFF2563EB),
             title: 'Lịch dạy hôm nay',
-            subtitle: widget.todayLessons.isNotEmpty
-                ? 'Hôm nay có ${widget.todayLessons.length} tiết giảng dạy'
-                : 'Hôm nay không có tiết dạy',
+            subtitle: widget.todayLessons == null
+                ? 'Chưa có dữ liệu lịch dạy hôm nay'
+                : (widget.todayLessons!.isNotEmpty
+                      ? 'Hôm nay có ${widget.todayLessons!.length} tiết giảng dạy'
+                      : 'Hôm nay không có tiết dạy'),
             textMain: textMain,
             textSub: textSub,
           ),
@@ -583,10 +601,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, color: textSub),
-              ),
+              Text(subtitle, style: TextStyle(fontSize: 12, color: textSub)),
             ],
           ),
         ),
@@ -605,9 +620,17 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
       case 4:
         return _buildMoreTab();
       case 5:
-        return const ProfileScreen(embedded: true);
+        return ProfileScreen(
+          key: ValueKey('teacher_profile_${widget.syncVersion}'),
+          embedded: true,
+        );
       case 6:
-        return const TeacherMaterialsScreen(embedded: true);
+        // Không gắn syncVersion key cho TeacherMaterialsScreen để tránh hủy
+        // trạng thái upload/form dở dang khi người dùng bấm Đồng bộ dữ liệu.
+        return TeacherMaterialsScreen(
+          embedded: true,
+          refreshVersion: widget.materialsRefreshVersion,
+        );
       case 7:
         if (widget.themeManager != null) {
           final isDesktop = ResponsiveWebFrame.isDesktop(context);
@@ -632,7 +655,8 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                     alignment: Alignment.centerLeft,
                     child: FilledButton.tonalIcon(
                       key: const Key('teacher_mobile_appearance_back_btn'),
-                      onPressed: widget.onExitAppearance ??
+                      onPressed:
+                          widget.onExitAppearance ??
                           () => widget.onTabChanged?.call(0),
                       icon: const Icon(Icons.arrow_back_rounded, size: 18),
                       label: const Text('Quay lại'),
@@ -690,11 +714,22 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                   assignedClass: assignedClass,
                   assignedSubjects: widget.assignedSubjects,
                   pendingLeaveCount: widget.pendingLeaveCount,
-                  todayLessonCount: widget.todayLessons.length,
+                  todayLessonCount: widget.todayLessons?.length ?? 0,
                   onTapSettings: widget.onOpenAppearanceSettings,
                 ),
               ),
-              if (widget.todayLessons.isNotEmpty) ...[
+              if (widget.todayLessons == null) ...[
+                const SizedBox(height: 16),
+                _staggeredBlock(
+                  tabIndex: 0,
+                  itemIndex: 1,
+                  child: _sectionCard(
+                    icon: Icons.schedule_rounded,
+                    title: 'Lịch dạy hôm nay',
+                    value: 'Chưa có dữ liệu',
+                  ),
+                ),
+              ] else if (widget.todayLessons!.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 _staggeredBlock(
                   tabIndex: 0,
@@ -764,10 +799,14 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                       if (isWideWeb)
                         Column(
                           children: [
-                            for (int i = 0; i < widget.todayLessons.length; i++)
+                            for (
+                              int i = 0;
+                              i < widget.todayLessons!.length;
+                              i++
+                            )
                               _buildWebLessonCard(
                                 context,
-                                widget.todayLessons[i],
+                                widget.todayLessons![i],
                                 i,
                                 primary: primary,
                                 textMain: textMain,
@@ -788,21 +827,27 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                           clipBehavior: Clip.antiAlias,
                           child: Column(
                             children: [
-                              for (int i = 0; i < widget.todayLessons.length; i++)
+                              for (
+                                int i = 0;
+                                i < widget.todayLessons!.length;
+                                i++
+                              )
                                 LessonRow(
                                   lessonIndex:
                                       int.tryParse(
-                                        widget.todayLessons[i]['period'] ?? '',
+                                        widget.todayLessons![i]['period'] ?? '',
                                       ) ??
                                       (i + 1),
                                   subject:
-                                      widget.todayLessons[i]['subject'] ?? '',
-                                  time: widget.todayLessons[i]['time'] ?? '',
+                                      widget.todayLessons![i]['subject'] ?? '',
+                                  time: widget.todayLessons![i]['time'] ?? '',
                                   teacher:
-                                      widget.todayLessons[i]['className'] ?? '',
-                                  room: widget.todayLessons[i]['room'] ?? '',
+                                      widget.todayLessons![i]['className'] ??
+                                      '',
+                                  room: widget.todayLessons![i]['room'] ?? '',
                                   isCompact: true,
-                                  hasDivider: i < widget.todayLessons.length - 1,
+                                  hasDivider:
+                                      i < widget.todayLessons!.length - 1,
                                 ),
                             ],
                           ),
@@ -1136,9 +1181,11 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
             child: _sectionCard(
               icon: Icons.menu_book_outlined,
               title: 'Soạn bài & giao bài',
-              value: widget.pendingGradeCount > 0
-                  ? 'Quản lý bài tập đã giao và ${widget.pendingGradeCount} bài nộp chờ chấm.'
-                  : 'Quản lý bài tập đã giao và bài nộp của học sinh.',
+              value: widget.pendingGradeCount == null
+                  ? 'Quản lý bài tập đã giao (chưa có số liệu bài chờ chấm).'
+                  : (widget.pendingGradeCount! > 0
+                        ? 'Quản lý bài tập đã giao và ${widget.pendingGradeCount} bài nộp chờ chấm.'
+                        : 'Quản lý bài tập đã giao và bài nộp của học sinh.'),
             ),
           ),
           const SizedBox(height: 12),
@@ -1183,37 +1230,41 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
                 tabIndex: 4,
                 itemIndex: 1,
                 child: GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: cols,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: ratio,
-                children: [
-                  _actionTile(
-                    'Duyệt đơn nghỉ',
-                    Icons.assignment_late_rounded,
-                    () => _open(const TeacherLeaveApprovalScreen()),
-                    badgeCount: widget.pendingLeaveCount,
-                  ),
-                  _actionTile('Thời khóa biểu', Icons.schedule, _openTimetable),
-                  _actionTile(
-                    'Hồ sơ cá nhân',
-                    Icons.person_outline,
-                    () => _open(const ProfileScreen()),
-                  ),
-                  _actionTile(
-                    'Nhập điểm',
-                    Icons.edit_outlined,
-                    _openUploadMarks,
-                  ),
-                  if (widget.onOpenAppearanceSettings != null)
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: ratio,
+                  children: [
                     _actionTile(
-                      'Giao diện & Màu sắc',
-                      Icons.palette_outlined,
-                      widget.onOpenAppearanceSettings!,
+                      'Duyệt đơn nghỉ',
+                      Icons.assignment_late_rounded,
+                      () => _open(const TeacherLeaveApprovalScreen()),
+                      badgeCount: widget.pendingLeaveCount,
                     ),
-                ],
+                    _actionTile(
+                      'Thời khóa biểu',
+                      Icons.schedule,
+                      _openTimetable,
+                    ),
+                    _actionTile(
+                      'Hồ sơ cá nhân',
+                      Icons.person_outline,
+                      () => _open(const ProfileScreen()),
+                    ),
+                    _actionTile(
+                      'Nhập điểm',
+                      Icons.edit_outlined,
+                      _openUploadMarks,
+                    ),
+                    if (widget.onOpenAppearanceSettings != null)
+                      _actionTile(
+                        'Giao diện & Màu sắc',
+                        Icons.palette_outlined,
+                        widget.onOpenAppearanceSettings!,
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -1299,7 +1350,7 @@ class _TeacherDashboardTabsState extends State<TeacherDashboardTabs> {
     final subtitle = [
       if (className.isNotEmpty) className,
       if (room.isNotEmpty) room,
-    ].join(' • ');
+    ].join(' | ');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

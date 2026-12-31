@@ -247,9 +247,8 @@ class MarksAccordionList extends StatelessWidget {
                             color: AppColors.successContainerOf(context),
                             borderRadius: BorderRadius.zero,
                             border: Border.all(
-                              color: AppColors.successOf(
-                                context,
-                              ).withValues(alpha: 0.4),
+                              color: AppColors.successOf(context)
+                                  .withValues(alpha: 0.4),
                             ),
                           ),
                           child: Text(
@@ -443,12 +442,12 @@ class MarksAccordionList extends StatelessWidget {
     if (semester == 3) {
       final yearComments = sub.semester2?.comments ?? sub.semester1?.comments;
       if (yearComments != null && yearComments.isNotEmpty) {
-        return 'Tổng kết cả năm: ${yearComments.join(' • ')}';
+        return 'Tổng kết cả năm: ${yearComments.join(' | ')}';
       }
       return 'Tổng kết năm học: Nắm vững kiến thức trọng tâm, rèn luyện kỹ năng toàn diện và đạt kết quả vững vàng.';
     }
     if (sem?.comments != null && sem!.comments!.isNotEmpty) {
-      return sem.comments!.join(' • ');
+      return sem.comments!.join(' | ');
     }
     return 'Học sinh nắm vững chuẩn kiến thức, tích cực phát biểu xây dựng bài.';
   }

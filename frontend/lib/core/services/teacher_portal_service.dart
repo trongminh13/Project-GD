@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:ashadeep/core/config/feature_flags.dart';
 import 'package:ashadeep/core/enums/education_level.dart';
 import 'package:ashadeep/core/network/api_client.dart';
+import 'package:ashadeep/core/network/api_exceptions.dart';
 import 'package:ashadeep/core/network/api_timeout_policy.dart';
 import 'package:ashadeep/core/models/school_class.dart';
 import 'package:ashadeep/core/models/student.dart';
@@ -17,10 +19,39 @@ class TeacherPortalContext {
   final SchoolClass? assignedClass;
   final List<SchoolClass> teachingClasses;
   final List<String> assignedSubjects;
-  final List<Map<String, String>> todayLessons;
+  final List<Map<String, String>>? todayLessons;
   final int pendingLeaveCount;
-  final int pendingGradeCount;
+  final int? pendingGradeCount;
   final bool isDemo;
+  final List<String> failedEndpoints;
+  final int totalEndpoints;
+  final bool hasUnauthorized;
+
+  static const Map<String, String> endpointFriendlyNames = {
+    '/profile': 'hồ sơ cá nhân',
+    '/teachers/me': 'thông tin giáo viên',
+    '/classes': 'danh sách lớp',
+    '/teaching-assignments/me': 'phân công giảng dạy',
+    '/leave-requests/pending': 'đơn nghỉ chờ duyệt',
+    '/timetable/teacher/me': 'lịch dạy hôm nay',
+  };
+
+  static String friendlyNameFor(String endpoint) {
+    return endpointFriendlyNames[endpoint] ?? 'dữ liệu hệ thống';
+  }
+
+  bool get isTotalFailure =>
+      totalEndpoints > 0 && failedEndpoints.length >= totalEndpoints;
+
+  bool get hasPartialError =>
+      totalEndpoints > 0 &&
+      failedEndpoints.isNotEmpty &&
+      failedEndpoints.length < totalEndpoints;
+
+  bool get hasErrors => failedEndpoints.isNotEmpty || hasUnauthorized;
+
+  List<String> get friendlyFailedNames =>
+      failedEndpoints.map(friendlyNameFor).toList();
 
   const TeacherPortalContext({
     required this.teacherId,
@@ -32,10 +63,13 @@ class TeacherPortalContext {
     this.assignedClass,
     this.teachingClasses = const [],
     this.assignedSubjects = const [],
-    this.todayLessons = const [],
+    this.todayLessons,
     this.pendingLeaveCount = 0,
-    this.pendingGradeCount = 0,
+    this.pendingGradeCount,
     this.isDemo = false,
+    this.failedEndpoints = const [],
+    this.totalEndpoints = 0,
+    this.hasUnauthorized = false,
   });
 }
 
@@ -69,11 +103,68 @@ class TeacherPortalService {
     return names[(now.weekday - 1).clamp(0, 6)];
   }
 
+  /// Ánh xạ DateTime.weekday (1..7) sang định dạng dayOfWeek của Backend (MONDAY..SUNDAY).
+  static String weekdayEnumName(DateTime now) {
+    const names = [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
+    ];
+    return names[(now.weekday - 1).clamp(0, 6)];
+  }
+
+  /// Lọc và chuẩn hóa lịch dạy hôm nay từ dữ liệu `/timetable/teacher/me` (không bịa giờ học).
+  static List<Map<String, String>> parseTodayLessons(
+    List<dynamic> rawSlots,
+    DateTime now,
+  ) {
+    final targetDay = weekdayEnumName(now);
+    final matched = <Map<String, dynamic>>[];
+    for (final item in rawSlots) {
+      if (item is! Map) continue;
+      final day = item['dayOfWeek']?.toString().trim().toUpperCase() ?? '';
+      if (day != targetDay) continue;
+      matched.add(Map<String, dynamic>.from(item));
+    }
+    matched.sort((a, b) {
+      final pa = int.tryParse(a['periodNumber']?.toString() ?? '') ?? 999;
+      final pb = int.tryParse(b['periodNumber']?.toString() ?? '') ?? 999;
+      return pa.compareTo(pb);
+    });
+    return matched.map((slot) {
+      final periodRaw = slot['periodNumber']?.toString().trim() ?? '';
+      final period = periodRaw.isNotEmpty ? periodRaw : '?';
+      final subject = slot['subjectName']?.toString().trim() ?? '';
+      final className = slot['className']?.toString().trim() ?? '';
+      final room = slot['room']?.toString().trim() ?? '';
+      return {
+        'period': period,
+        'subject': subject.isNotEmpty ? subject : 'Tiết học',
+        'time': periodRaw.isNotEmpty ? 'Tiết $periodRaw' : 'Chưa rõ tiết',
+        'className': className,
+        'room': room,
+      };
+    }).toList();
+  }
+
+  void _logSyncError(String endpoint, Object code) {
+    debugPrint(
+      '[TeacherPortalService] Sync failed: endpoint=$endpoint, code=$code',
+    );
+  }
+
   /// Nạp ngữ cảnh giáo viên từ Backend hoặc dữ liệu mẫu khi bật DEMO_MODE.
   Future<TeacherPortalContext> fetchTeacherContext({
     required String teacherId,
     required String teacherName,
+    bool forceRefresh = false,
+    DateTime Function()? clock,
   }) async {
+    final resolvedClock = clock ?? DateTime.now;
     final resolvedId = teacherId.trim();
     final resolvedName = teacherName.trim().isEmpty
         ? 'Giáo viên'
@@ -88,36 +179,63 @@ class TeacherPortalService {
       );
     }
 
+    const totalEndpoints = 6;
+    final failedEndpoints = <String>[];
+    var hasUnauthorized = false;
+
+    void recordFailure(String endpoint, Object error) {
+      failedEndpoints.add(endpoint);
+      if (error is UnauthorizedException) {
+        hasUnauthorized = true;
+        _logSyncError(endpoint, error.statusCode);
+      } else if (error is ApiException) {
+        _logSyncError(endpoint, error.statusCode);
+      } else {
+        _logSyncError(endpoint, error.runtimeType.toString());
+      }
+    }
+
     Map<String, dynamic>? profile;
     Map<String, dynamic>? myTeacher;
     List<SchoolClass> classes = [];
     List<dynamic> assignments = [];
     List<dynamic> pendingLeaves = [];
+    List<Map<String, String>>? todayLessons;
 
     await Future.wait([
       () async {
+        const endpoint = '/profile';
         try {
           final res = await _apiClient.get(
-            '/profile',
+            endpoint,
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           if (res is Map<String, dynamic>) profile = res;
-        } catch (_) {}
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
       }(),
       () async {
+        const endpoint = '/teachers/me';
         try {
           final res = await _apiClient.get(
-            '/teachers/me',
+            endpoint,
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           if (res is Map<String, dynamic>) myTeacher = res;
-        } catch (_) {}
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
       }(),
       () async {
+        const endpoint = '/classes';
         try {
           final res = await _apiClient.get(
-            '/classes',
+            endpoint,
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           if (res is List) {
             classes = res
@@ -125,25 +243,50 @@ class TeacherPortalService {
                 .map((m) => SchoolClass.fromJson(m))
                 .toList();
           }
-        } catch (_) {}
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
       }(),
       () async {
+        const endpoint = '/teaching-assignments/me';
         try {
           final res = await _apiClient.get(
-            '/teaching-assignments/me',
+            endpoint,
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           if (res is List) assignments = res;
-        } catch (_) {}
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
       }(),
       () async {
+        const endpoint = '/leave-requests/pending';
         try {
           final res = await _apiClient.get(
-            '/leave-requests/pending',
+            endpoint,
             policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
           );
           if (res is List) pendingLeaves = res;
-        } catch (_) {}
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
+      }(),
+      () async {
+        const endpoint = '/timetable/teacher/me';
+        try {
+          final res = await _apiClient.get(
+            endpoint,
+            policy: ApiTimeoutPolicy.fastRead,
+            useCache: !forceRefresh,
+          );
+          if (res is List) {
+            todayLessons = parseTodayLessons(res, resolvedClock());
+          }
+        } catch (e) {
+          recordFailure(endpoint, e);
+        }
       }(),
     ]);
 
@@ -271,10 +414,14 @@ class TeacherPortalService {
       assignedClass: assignedClass,
       teachingClasses: teachingClassesMap.values.toList(),
       assignedSubjects: subjectLabels.toList(),
-      todayLessons: const [],
+      todayLessons: todayLessons,
       pendingLeaveCount: pendingLeaves.length,
-      pendingGradeCount: 0,
+      // Để null trên API thật cho tới khi BE có endpoint /teacher/homework/submissions/pending-count (Phase 2b).
+      pendingGradeCount: null,
       isDemo: false,
+      failedEndpoints: List.unmodifiable(failedEndpoints),
+      totalEndpoints: totalEndpoints,
+      hasUnauthorized: hasUnauthorized,
     );
   }
 

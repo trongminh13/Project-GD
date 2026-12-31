@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
@@ -90,11 +91,7 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
 
         if (bytes != null) {
           request.files.add(
-            http.MultipartFile.fromBytes(
-              'file',
-              bytes,
-              filename: fileName,
-            ),
+            http.MultipartFile.fromBytes('file', bytes, filename: fileName),
           );
         } else {
           request.files.add(
@@ -233,7 +230,7 @@ class _BulkImportScreenState extends State<BulkImportScreen> {
                             final col = err['field'] ?? '';
                             final msg = err['message'] ?? '';
                             return Text(
-                              '• [$sheet - Dòng $row] ($col): $msg',
+                              '| [$sheet - Dòng $row] ($col): $msg',
                               style: const TextStyle(
                                 color: AppColors.error,
                                 fontSize: 13,

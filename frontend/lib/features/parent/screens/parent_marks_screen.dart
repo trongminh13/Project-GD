@@ -64,7 +64,8 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
       return;
     }
 
-    final data = await (widget.marksService ?? MarksService()).getStudentMarkbook(sid);
+    final data = await (widget.marksService ?? MarksService())
+        .getStudentMarkbook(sid);
     if (mounted) {
       setState(() {
         _markbook = data;
@@ -151,7 +152,7 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
                   ),
                   Center(
                     child: Text(
-                      'Năm học: ${markbook.academicYear ?? "2026-2027"} • Học kỳ ${_selectedSemester == 3 ? "Cả năm" : (_selectedSemester == 2 ? "II" : "I")}',
+                      'Năm học: ${markbook.academicYear ?? "2026-2027"} | Học kỳ ${_selectedSemester == 3 ? "Cả năm" : (_selectedSemester == 2 ? "II" : "I")}',
                       style: AppTypography.body(
                         level,
                         fontSize: 12,
@@ -169,7 +170,7 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
                     ),
                   ),
                   Text(
-                    'Mã học sinh: ${markbook.studentAdmissionNumber ?? "—"} • Lớp: ${markbook.className ?? "—"}',
+                    'Mã học sinh: ${markbook.studentAdmissionNumber ?? "—"} | Lớp: ${markbook.className ?? "—"}',
                     style: AppTypography.body(level, color: Colors.black87),
                   ),
                   Text(
@@ -296,7 +297,7 @@ class _ParentMarksScreenState extends State<ParentMarksScreen>
                     ),
                   ),
                   Text(
-                    'Xếp loại học lực: ${markbook.overallClassification ?? "—"} • Rèn luyện: ${markbook.conduct ?? "Tốt"}',
+                    'Xếp loại học lực: ${markbook.overallClassification ?? "—"} | Rèn luyện: ${markbook.conduct ?? "Tốt"}',
                     style: AppTypography.body(level, color: Colors.black87),
                   ),
                   if (markbook.honorTitle != null &&

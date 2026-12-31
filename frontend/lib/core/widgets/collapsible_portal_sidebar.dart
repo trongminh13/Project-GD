@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/theme/theme_manager.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 
 /// Mô tả một mục điều hướng trong [CollapsiblePortalSidebar].
 class PortalSidebarItem {
@@ -9,6 +10,8 @@ class PortalSidebarItem {
   final String label;
   final int badgeCount;
   final VoidCallback? onTap;
+  final bool isLoading;
+  final bool enabled;
 
   const PortalSidebarItem({
     required this.id,
@@ -17,6 +20,8 @@ class PortalSidebarItem {
     required this.label,
     this.badgeCount = 0,
     this.onTap,
+    this.isLoading = false,
+    this.enabled = true,
   });
 }
 
@@ -77,6 +82,7 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
     with SingleTickerProviderStateMixin {
   bool _isExpanded = true;
   late final AnimationController _expandController;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -91,6 +97,7 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _expandController.dispose();
     super.dispose();
   }
@@ -178,66 +185,93 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
                   ),
                 ),
                 SafeArea(
-                  child: Column(
-                    children: [
-                      _buildHeader(),
-                      Divider(
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          children: [
-                            for (int i = 0; i < widget.primaryItems.length; i++)
-                              _buildMenuItem(
-                                item: widget.primaryItems[i],
-                                staggerIndex: i,
-                                activeBgColor: activeBgColor,
-                                activeFgColor: activeFgColor,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isCompactHeight = constraints.maxHeight <= 620;
+                      final listView = ListView(
+                        controller: _scrollController,
+                        padding: EdgeInsets.symmetric(
+                          vertical: isCompactHeight ? 6 : 12,
+                        ),
+                        children: [
+                          for (int i = 0; i < widget.primaryItems.length; i++)
+                            _buildMenuItem(
+                              item: widget.primaryItems[i],
+                              staggerIndex: i,
+                              activeBgColor: activeBgColor,
+                              activeFgColor: activeFgColor,
+                              compact: isCompactHeight,
+                            ),
+                          if (widget.themeManager != null ||
+                              widget.utilityItems.isNotEmpty)
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: isCompactHeight ? 4 : 8,
                               ),
-                            if (widget.themeManager != null ||
-                                widget.utilityItems.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
+                              child: Divider(
+                                height: 1,
+                                color: Colors.white.withValues(alpha: 0.14),
+                              ),
+                            ),
+                          if (widget.themeManager != null)
+                            _buildDarkModeItem(
+                              staggerIndex: widget.primaryItems.length,
+                              compact: isCompactHeight,
+                            ),
+                          for (int j = 0; j < widget.utilityItems.length; j++)
+                            _buildMenuItem(
+                              item: widget.utilityItems[j],
+                              staggerIndex:
+                                  widget.primaryItems.length +
+                                  (widget.themeManager != null ? 1 : 0) +
+                                  j,
+                              activeBgColor: activeBgColor,
+                              activeFgColor: activeFgColor,
+                              compact: isCompactHeight,
+                            ),
+                        ],
+                      );
+
+                      return Column(
+                        children: [
+                          _buildHeader(compact: isCompactHeight),
+                          Divider(
+                            height: 1,
+                            color: Colors.white.withValues(alpha: 0.12),
+                          ),
+                          Expanded(
+                            child: Theme(
+                              data: Theme.of(context).copyWith(
+                                scrollbarTheme: ScrollbarThemeData(
+                                  thumbColor: WidgetStatePropertyAll(
+                                    Colors.white.withValues(alpha: 0.56),
+                                  ),
                                 ),
-                                child: Divider(
-                                  height: 1,
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                ),
                               ),
-                            if (widget.themeManager != null)
-                              _buildDarkModeItem(
-                                staggerIndex: widget.primaryItems.length,
+                              child: Scrollbar(
+                                controller: _scrollController,
+                                thumbVisibility: isCompactHeight,
+                                child: listView,
                               ),
-                            for (int j = 0; j < widget.utilityItems.length; j++)
-                              _buildMenuItem(
-                                item: widget.utilityItems[j],
-                                staggerIndex:
-                                    widget.primaryItems.length +
-                                    (widget.themeManager != null ? 1 : 0) +
-                                    j,
-                                activeBgColor: activeBgColor,
-                                activeFgColor: activeFgColor,
-                              ),
+                            ),
+                          ),
+                          if (widget.onLogout != null) ...[
+                            Divider(
+                              height: 1,
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            _buildBottomLogoutPill(
+                              staggerIndex:
+                                  widget.primaryItems.length +
+                                  widget.utilityItems.length +
+                                  1,
+                              compact: isCompactHeight,
+                            ),
                           ],
-                        ),
-                      ),
-                      if (widget.onLogout != null) ...[
-                        Divider(
-                          height: 1,
-                          color: Colors.white.withValues(alpha: 0.12),
-                        ),
-                        _buildBottomLogoutPill(
-                          staggerIndex:
-                              widget.primaryItems.length +
-                              widget.utilityItems.length +
-                              1,
-                        ),
-                      ],
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -302,16 +336,22 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({bool compact = false}) {
     if (!_isExpanded && !widget.isDrawerMode) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: compact ? 10 : 16),
         child: Center(child: _buildSquareToggleButton(size: 36)),
       );
     }
 
+    final avatarSize = compact ? 32.0 : 38.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 10, 12),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        compact ? 8 : 14,
+        10,
+        compact ? 8 : 12,
+      ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
@@ -320,8 +360,8 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: avatarSize,
+                height: avatarSize,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
@@ -329,7 +369,11 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
                     color: Colors.white.withValues(alpha: 0.22),
                   ),
                 ),
-                child: Icon(widget.avatarIcon, color: Colors.white, size: 20),
+                child: Icon(
+                  widget.avatarIcon,
+                  color: Colors.white,
+                  size: compact ? 18 : 20,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -378,70 +422,85 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
     required int staggerIndex,
     required Color activeBgColor,
     required Color activeFgColor,
+    bool compact = false,
   }) {
+    final itemHeight = compact ? 40.0 : 44.0;
     final selected = widget.selectedItemId == item.id;
+    final isDisabled = !item.enabled || item.isLoading;
     final fgColor = selected
         ? activeFgColor
-        : Colors.white.withValues(alpha: 0.88);
+        : Colors.white.withValues(alpha: isDisabled ? 0.56 : 0.88);
     final labelWidth = widget.expandedWidth - 58;
 
-    Widget content = InkWell(
-      onTap: () {
-        if (item.onTap != null) {
-          item.onTap!();
-        } else {
-          widget.onSelectItem?.call(item);
-        }
-      },
-      borderRadius: const BorderRadius.horizontal(left: Radius.circular(22)),
-      child: SizedBox(
-        height: 44,
-        child: Row(
-          children: [
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 48,
-              height: 44,
-              child: Center(
-                child: item.badgeCount > 0
-                    ? Badge.count(
-                        count: item.badgeCount,
-                        child: Icon(
-                          selected
-                              ? (item.activeIcon ?? item.icon)
-                              : item.icon,
-                          size: 20,
-                          color: fgColor,
-                        ),
-                      )
-                    : Icon(
-                        selected ? (item.activeIcon ?? item.icon) : item.icon,
-                        size: 20,
+    Widget leadingIcon;
+    if (item.isLoading) {
+      leadingIcon = ExcludeSemantics(
+        child: SpokesSpinner(size: 18, color: fgColor),
+      );
+    } else if (item.badgeCount > 0) {
+      leadingIcon = Badge.count(
+        count: item.badgeCount,
+        child: Icon(
+          selected ? (item.activeIcon ?? item.icon) : item.icon,
+          size: 20,
+          color: fgColor,
+        ),
+      );
+    } else {
+      leadingIcon = Icon(
+        selected ? (item.activeIcon ?? item.icon) : item.icon,
+        size: 20,
+        color: fgColor,
+      );
+    }
+
+    Widget content = Semantics(
+      enabled: !isDisabled,
+      button: true,
+      label: item.isLoading ? '${item.label}, đang tải' : item.label,
+      child: InkWell(
+        onTap: isDisabled
+            ? null
+            : () {
+                if (item.onTap != null) {
+                  item.onTap!();
+                } else {
+                  widget.onSelectItem?.call(item);
+                }
+              },
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(22)),
+        child: SizedBox(
+          height: itemHeight,
+          child: Row(
+            children: [
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 48,
+                height: itemHeight,
+                child: Center(child: leadingIcon),
+              ),
+              Expanded(
+                child: _buildStaggeredLabel(
+                  staggerIndex: staggerIndex,
+                  maxLabelWidth: labelWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 2, right: 12),
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                         color: fgColor,
                       ),
-              ),
-            ),
-            Expanded(
-              child: _buildStaggeredLabel(
-                staggerIndex: staggerIndex,
-                maxLabelWidth: labelWidth,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 2, right: 12),
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: fgColor,
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -455,26 +514,27 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: EdgeInsets.symmetric(vertical: compact ? 1 : 2),
       child: _isExpanded
           ? content
           : Tooltip(message: item.label, child: content),
     );
   }
 
-  Widget _buildDarkModeItem({required int staggerIndex}) {
+  Widget _buildDarkModeItem({required int staggerIndex, bool compact = false}) {
+    final itemHeight = compact ? 40.0 : 44.0;
     final tm = widget.themeManager!;
     final labelWidth = widget.expandedWidth - 58;
     final content = InkWell(
       onTap: () => tm.toggleTheme(),
       child: SizedBox(
-        height: 44,
+        height: itemHeight,
         child: Row(
           children: [
             const SizedBox(width: 10),
             SizedBox(
               width: 48,
-              height: 44,
+              height: itemHeight,
               child: Center(
                 child: Icon(
                   tm.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
@@ -524,21 +584,28 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: EdgeInsets.symmetric(vertical: compact ? 1 : 2),
       child: _isExpanded
           ? content
           : Tooltip(message: 'Chế độ Tối', child: content),
     );
   }
 
-  Widget _buildBottomLogoutPill({required int staggerIndex}) {
+  Widget _buildBottomLogoutPill({
+    required int staggerIndex,
+    bool compact = false,
+  }) {
+    final pillHeight = compact ? 36.0 : 42.0;
     final labelWidth = widget.expandedWidth - 66;
     final button = InkWell(
       onTap: widget.onLogout,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        height: 42,
-        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        height: pillHeight,
+        margin: EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: compact ? 6 : 10,
+        ),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
@@ -546,10 +613,10 @@ class _CollapsiblePortalSidebarState extends State<CollapsiblePortalSidebar>
         ),
         child: Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: 46,
-              height: 42,
-              child: Center(
+              height: pillHeight,
+              child: const Center(
                 child: Icon(
                   Icons.logout_rounded,
                   size: 19,

@@ -115,8 +115,16 @@ void main() {
         );
 
         expect(find.text('Em có biết?'), findsOneWidget);
+        expect(
+          find.textContaining('Chạm bong bóng để xem câu khác'),
+          findsNothing,
+        );
         final cardFinder = find.byKey(const ValueKey('did_you_know_card'));
         expect(cardFinder, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('wakeup_status_box')),
+          findsOneWidget,
+        );
 
         final firstFact = _currentFactText(tester, cardFinder);
 
@@ -452,15 +460,26 @@ void main() {
             expect(viewport.width - orbRect.center.dx, closeTo(113.4, 1.0));
             expect(viewport.height - orbRect.center.dy, closeTo(113.4, 1.0));
 
-            if (viewport == const Size(844, 390)) {
-              final cancelRect = tester.getRect(find.text('Hủy'));
-              expect(
-                cancelRect.bottom,
-                lessThanOrEqualTo(viewport.height),
-                reason:
-                    'Expected Hủy button to stay visible without scrolling on 844x390',
-              );
-            }
+            final statusRect = tester.getRect(
+              find.byKey(const ValueKey('wakeup_status_box')),
+            );
+            final cancelRect = tester.getRect(find.text('Hủy'));
+            expect(
+              statusRect.left,
+              lessThan(viewport.width * 0.2),
+              reason: 'Expected compact status box anchored to the left edge',
+            );
+            expect(
+              cancelRect.center.dx,
+              lessThan(viewport.width * 0.5),
+              reason: 'Expected Hủy button on the left side',
+            );
+            expect(
+              cancelRect.bottom,
+              lessThanOrEqualTo(viewport.height),
+              reason:
+                  'Expected Hủy button to stay visible without scrolling on ${viewport.width}x${viewport.height}',
+            );
           }
         }
       },

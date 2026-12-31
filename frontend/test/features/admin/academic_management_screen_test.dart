@@ -14,9 +14,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: AcademicManagementScreen(academicService: service),
-          ),
+          MaterialApp(home: AcademicManagementScreen(academicService: service)),
         );
         await tester.pumpAndSettle();
 
@@ -48,7 +46,7 @@ void main() {
       // Switch to Assignments tab and verify existing assignment renders
       await tester.tap(find.byKey(const ValueKey('tab_assignments')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('10A1 • Toán học'), findsOneWidget);
+      expect(find.textContaining('10A1 | Toán học'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       addTearDown(tester.view.resetPhysicalSize);
