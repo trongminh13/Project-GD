@@ -39,6 +39,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _desktopFormKey = GlobalKey<FormState>();
   final _idController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _mobilePasswordFocusNode = FocusNode();
+  final _desktopPasswordFocusNode = FocusNode();
 
   late final AuthService _authService = widget.authService ?? AuthService();
   bool _isLoading = false;
@@ -129,10 +131,13 @@ class _LoginScreenState extends State<LoginScreen> {
     _hideWakeupOverlay();
     _idController.dispose();
     _passwordController.dispose();
+    _mobilePasswordFocusNode.dispose();
+    _desktopPasswordFocusNode.dispose();
     super.dispose();
   }
 
   void _handleLogin(GlobalKey<FormState> formKey) async {
+    if (_isLoading) return;
     if (formKey.currentState?.validate() ?? false) {
       _loginWithPassword();
     }
@@ -449,6 +454,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     final borderRadius = BorderRadius.circular(10);
     const inputBorderColor = Color(0xFFCBD5E1);
+    final passwordFocusNode = formKey == _desktopFormKey
+        ? _desktopPasswordFocusNode
+        : _mobilePasswordFocusNode;
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -615,8 +623,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.next,
               autocorrect: false,
               enableSuggestions: false,
+              onFieldSubmitted: (_) => passwordFocusNode.requestFocus(),
               onChanged: (_) {
                 if (_loginErrorMessage != null) {
                   _updateUi(() => _loginErrorMessage = null);
@@ -634,9 +644,12 @@ class _LoginScreenState extends State<LoginScreen> {
             // Boxtext: Mật khẩu
             TextFormField(
               controller: _passwordController,
+              focusNode: passwordFocusNode,
+              textInputAction: TextInputAction.done,
               obscureText: !_isPasswordVisible,
               autocorrect: false,
               enableSuggestions: false,
+              onFieldSubmitted: (_) => _handleLogin(formKey),
               onChanged: (_) {
                 if (_loginErrorMessage != null) {
                   _updateUi(() => _loginErrorMessage = null);

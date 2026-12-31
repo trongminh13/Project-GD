@@ -189,17 +189,20 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
               ),
             ),
             SafeArea(
-              child: Center(
+              child: Align(
+                alignment: isShortLandscape
+                    ? const Alignment(0, -0.78)
+                    : (isCompact
+                        ? const Alignment(0, -0.45)
+                        : const Alignment(0, -0.28)),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.symmetric(
                     horizontal: isCompact ? 18 : 28,
-                    vertical: isShortLandscape
-                        ? 6
-                        : (isCompact ? 14 : 24),
+                    vertical: isShortLandscape ? 8 : 16,
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: isShortLandscape ? 660 : 620,
+                      maxWidth: isShortLandscape ? 580 : 620,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -221,11 +224,11 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
                         ExcludeSemantics(
                           child: SizedBox(
                             width: isShortLandscape
-                                ? 88
-                                : (isCompact ? 144 : 180),
+                                ? 92
+                                : (isCompact ? 136 : 168),
                             height: isShortLandscape
-                                ? 72
-                                : (isCompact ? 118 : 148),
+                                ? 76
+                                : (isCompact ? 112 : 138),
                             child: Lottie.asset(
                               ServerWakeupOverlay.kLiveChatbotAsset,
                               fit: BoxFit.contain,
@@ -234,119 +237,148 @@ class _ServerWakeupOverlayState extends State<ServerWakeupOverlay>
                             ),
                           ),
                         ),
-                        SizedBox(height: isShortLandscape ? 2 : 6),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xBD121A38)
-                                : const Color(0xB8FFF6DC),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0x598AB4F8)
-                                  : const Color(0x3817110F),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isShortLandscape ? 16 : 22,
-                              vertical: isShortLandscape ? 5 : 10,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  widget.title,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: isShortLandscape
-                                        ? 14
-                                        : (isCompact ? 15 : 17),
-                                    fontWeight: FontWeight.w800,
-                                    color: statusInk,
-                                    height: isShortLandscape ? 1.2 : 1.32,
-                                    shadows: textShadows,
-                                  ),
-                                ),
-                                SizedBox(height: isShortLandscape ? 2 : 4),
-                                Text(
-                                  widget.subtitle,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: isShortLandscape ? 12 : 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: statusMuted,
-                                    height: isShortLandscape ? 1.2 : 1.38,
-                                    shadows: textShadows,
-                                  ),
-                                ),
-                                SizedBox(height: isShortLandscape ? 5 : 10),
-                                _FourColorProgressBar(
-                                  controller: _barController,
-                                  disableAnimations: disableAnimations,
-                                ),
-                                if (elapsedSeconds != null &&
-                                    elapsedSeconds >= 5) ...[
-                                  SizedBox(height: isShortLandscape ? 2 : 6),
-                                  Text(
-                                    'Đã chờ ${elapsedSeconds}s',
-                                    style: TextStyle(
-                                      fontSize: isShortLandscape ? 11 : 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: statusMuted,
-                                      shadows: textShadows,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          height: isShortLandscape
-                              ? 6
-                              : (isCompact ? 14 : 20),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: widget.onCancel,
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: isShortLandscape ? 16 : 18,
-                          ),
-                          label: const Text(
-                            'Hủy',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: Size(
-                              isShortLandscape ? 132 : 140,
-                              isShortLandscape ? 40 : 46,
-                            ),
-                            foregroundColor: bubbleInk,
-                            backgroundColor: bubbleBg,
-                            side: BorderSide(color: bubbleBorder, width: 2.2),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isShortLandscape ? 22 : 28,
-                              vertical: isShortLandscape ? 8 : 12,
-                            ),
-                            shape: const StadiumBorder(),
-                            elevation: 0,
-                          ),
-                        ),
-                        SizedBox(height: isShortLandscape ? 4 : 8),
-                        Text(
-                          'Nếu mạng yếu hoặc mất kết nối, bấm Hủy để kiểm tra Wi-Fi/4G.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: isShortLandscape ? 11 : 12,
-                            fontWeight: FontWeight.w600,
-                            color: statusMuted.withValues(alpha: 0.94),
-                            height: isShortLandscape ? 1.2 : 1.35,
-                            shadows: textShadows,
-                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: SafeArea(
+                minimum: EdgeInsets.only(
+                  left: isCompact ? 12 : 18,
+                  bottom: isShortLandscape ? 10 : 16,
+                  right: 16,
+                ),
+                child: ConstrainedBox(
+                  key: const ValueKey('wakeup_status_box'),
+                  constraints: BoxConstraints(
+                    maxWidth: math.min(
+                      isShortLandscape ? 270.0 : (isCompact ? 260.0 : 282.0),
+                      math.max(180.0, size.width - 28.0),
+                    ),
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xC7121A38)
+                          : const Color(0xC7FFF6DC),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0x668AB4F8)
+                            : const Color(0x4717110F),
+                        width: 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0A0F22).withValues(alpha: 0.16),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
                       ],
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isShortLandscape ? 12 : 14,
+                        vertical: isShortLandscape ? 8 : 10,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              fontSize: isShortLandscape ? 12.5 : 13,
+                              fontWeight: FontWeight.w800,
+                              color: statusInk,
+                              height: 1.24,
+                              shadows: textShadows,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle,
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              fontSize: isShortLandscape ? 11 : 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: statusMuted,
+                              height: 1.25,
+                              shadows: textShadows,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          _FourColorProgressBar(
+                            controller: _barController,
+                            disableAnimations: disableAnimations,
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: widget.onCancel,
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                ),
+                                label: const Text(
+                                  'Hủy',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(88, 34),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: bubbleInk,
+                                  backgroundColor: bubbleBg,
+                                  side: BorderSide(
+                                    color: bubbleBorder,
+                                    width: 1.8,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 6,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  elevation: 0,
+                                ),
+                              ),
+                              if (elapsedSeconds != null && elapsedSeconds >= 5)
+                                Text(
+                                  'Đã chờ ${elapsedSeconds}s',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusMuted,
+                                    shadows: textShadows,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Nếu mạng yếu hoặc mất kết nối, bấm Hủy để kiểm tra Wi-Fi/4G.',
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: statusMuted.withValues(alpha: 0.92),
+                              height: 1.24,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -500,8 +532,6 @@ class _FactSpeechBubble extends StatelessWidget {
     final tailHeight = isShortLandscape ? 14.0 : 20.0;
     final eyebrowColor =
         isDark ? const Color(0xFFFFD56B) : const Color(0xFFC2410C);
-    final hintColor =
-        isDark ? const Color(0xFFC7D2FE) : const Color(0xFF5C4B43);
 
     return Semantics(
       button: true,
@@ -578,16 +608,6 @@ class _FactSpeechBubble extends StatelessWidget {
                       color: bubbleInk,
                       height: isShortLandscape ? 1.24 : 1.36,
                     ),
-                  ),
-                ),
-                SizedBox(height: isShortLandscape ? 4 : 10),
-                Text(
-                  'Chạm bong bóng để xem câu khác · Tự đổi mỗi 9s',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: isShortLandscape ? 11 : 12,
-                    fontWeight: FontWeight.w600,
-                    color: hintColor,
                   ),
                 ),
               ],
@@ -698,11 +718,11 @@ class _FourColorProgressBar extends StatelessWidget {
       transform: Matrix4.skewX(-0.21), // ~ -12deg
       alignment: Alignment.center,
       child: Container(
-        width: 210,
-        height: 16,
+        width: 176,
+        height: 12,
         decoration: BoxDecoration(
           color: Colors.white,
-          border: Border.all(color: const Color(0xFF17110F), width: 2.5),
+          border: Border.all(color: const Color(0xFF17110F), width: 2.0),
         ),
         clipBehavior: Clip.hardEdge,
         child: LayoutBuilder(

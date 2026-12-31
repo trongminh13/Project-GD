@@ -314,7 +314,8 @@ class TeacherIdentityCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.08 : 0.06),
+            color: const Color(0xFF3B82F6)
+                .withValues(alpha: isDark ? 0.08 : 0.06),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -375,7 +376,7 @@ class TeacherIdentityCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Giáo viên • ${EducationLevelHelper.getShortTitle(level)}',
+                  'Giáo viên | ${EducationLevelHelper.getShortTitle(level)}',
                   style: TextStyle(fontSize: 13, color: textSub),
                 ),
                 const SizedBox(height: 12),

@@ -100,8 +100,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                     selected: isSelected,
                     onSelected: (_) {
                       setState(() {
-                        _selectedAction =
-                            entry.key.isEmpty ? null : entry.key;
+                        _selectedAction = entry.key.isEmpty ? null : entry.key;
                       });
                       _loadLogs();
                     },
@@ -114,128 +113,117 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.error),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _loadLogs,
+                            child: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _logs.isEmpty
+                ? const Center(child: Text('Chưa có nhật ký thao tác nào.'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _logs.length,
+                    itemBuilder: (context, index) {
+                      final log = _logs[index];
+                      final actor =
+                          log['actorUsername']?.toString() ?? 'SYSTEM';
+                      final isSystem = actor == 'SYSTEM';
+                      final action = log['action']?.toString() ?? '';
+                      final details = log['details']?.toString() ?? '';
+
+                      return Card(
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        margin: const EdgeInsets.only(bottom: 12),
                         child: Padding(
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(14),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: AppColors.error),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    Text(
+                                      action,
+                                      style: AppTextStyles.heading2(context)
+                                          .copyWith(fontSize: 15),
+                                    ),
+                                    Chip(
+                                      label: Text(
+                                        log['actorRole']?.toString() ??
+                                            'SYSTEM',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      backgroundColor: isSystem
+                                          ? AppColors.warning
+                                          : AppColors.primaryOf(context),
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                onPressed: _loadLogs,
-                                child: const Text('Thử lại'),
+                              if (details.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  details,
+                                  style: AppTextStyles.body(context),
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_outline,
+                                    size: 14,
+                                    color: AppColors.textTertiaryOf(context),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      '$actor | ${_formatDate(log['createdAt'])}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textTertiaryOf(
+                                          context,
+                                        ),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      )
-                    : _logs.isEmpty
-                        ? const Center(
-                            child: Text('Chưa có nhật ký thao tác nào.'),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _logs.length,
-                            itemBuilder: (context, index) {
-                              final log = _logs[index];
-                              final actor =
-                                  log['actorUsername']?.toString() ?? 'SYSTEM';
-                              final isSystem = actor == 'SYSTEM';
-                              final action = log['action']?.toString() ?? '';
-                              final details = log['details']?.toString() ?? '';
-
-                              return Card(
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: Wrap(
-                                          alignment:
-                                              WrapAlignment.spaceBetween,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          children: [
-                                            Text(
-                                              action,
-                                              style: AppTextStyles.heading2(
-                                                context,
-                                              ).copyWith(fontSize: 15),
-                                            ),
-                                            Chip(
-                                              label: Text(
-                                                log['actorRole']?.toString() ??
-                                                    'SYSTEM',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              backgroundColor: isSystem
-                                                  ? AppColors.warning
-                                                  : AppColors.primaryOf(
-                                                      context,
-                                                    ),
-                                              padding: EdgeInsets.zero,
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (details.isNotEmpty) ...[
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          details,
-                                          style: AppTextStyles.body(context),
-                                        ),
-                                      ],
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.person_outline,
-                                            size: 14,
-                                            color: AppColors.textTertiaryOf(
-                                              context,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Expanded(
-                                            child: Text(
-                                              '$actor • ${_formatDate(log['createdAt'])}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textTertiaryOf(
-                                                  context,
-                                                ),
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

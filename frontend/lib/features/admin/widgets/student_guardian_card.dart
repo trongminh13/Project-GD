@@ -69,7 +69,10 @@ class _StudentGuardianCardState extends State<StudentGuardianCard> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: const Text('Gắn phụ huynh cho học sinh'),
           content: SingleChildScrollView(
             child: Column(
@@ -108,9 +111,7 @@ class _StudentGuardianCardState extends State<StudentGuardianCard> {
                       onChanged: (v) =>
                           setDialogState(() => isPrimary = v ?? false),
                     ),
-                    const Expanded(
-                      child: Text('Phụ huynh liên hệ chính'),
-                    ),
+                    const Expanded(child: Text('Phụ huynh liên hệ chính')),
                   ],
                 ),
               ],
@@ -271,8 +272,7 @@ class _StudentGuardianCardState extends State<StudentGuardianCard> {
                                       color: Colors.white,
                                     ),
                                   ),
-                                  backgroundColor:
-                                      AppColors.primaryOf(context),
+                                  backgroundColor: AppColors.primaryOf(context),
                                   padding: EdgeInsets.zero,
                                   visualDensity: VisualDensity.compact,
                                 ),
@@ -280,7 +280,7 @@ class _StudentGuardianCardState extends State<StudentGuardianCard> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${_relationshipLabel(g['relationship']?.toString())} • ${g['phone'] ?? ''}',
+                            '${_relationshipLabel(g['relationship']?.toString())} | ${g['phone'] ?? ''}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],

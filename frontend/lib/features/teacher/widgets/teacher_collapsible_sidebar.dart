@@ -13,6 +13,7 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
   final VoidCallback onSyncData;
   final VoidCallback onLogout;
   final bool isDrawerMode;
+  final bool isSyncing;
 
   const TeacherCollapsibleSidebar({
     super.key,
@@ -25,6 +26,7 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
     required this.onLogout,
     this.themeManager,
     this.isDrawerMode = false,
+    this.isSyncing = false,
   });
 
   String? get _selectedItemId {
@@ -118,6 +120,8 @@ class TeacherCollapsibleSidebar extends StatelessWidget {
           id: 'sync',
           icon: Icons.sync_rounded,
           label: 'Đồng bộ dữ liệu',
+          isLoading: isSyncing,
+          enabled: !isSyncing,
           onTap: onSyncData,
         ),
       ],

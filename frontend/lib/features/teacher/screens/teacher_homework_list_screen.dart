@@ -284,9 +284,7 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                   )
                 else if (!snapshot.hasData || snapshot.data!.isEmpty)
                   const Expanded(
-                    child: Center(
-                      child: Text('Chưa có học sinh nào nộp bài.'),
-                    ),
+                    child: Center(child: Text('Chưa có học sinh nào nộp bài.')),
                   )
                 else
                   Expanded(
@@ -294,8 +292,7 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                       itemCount: snapshot.data!.length,
                       separatorBuilder: (_, _) => const Divider(),
                       itemBuilder: (ctx, idx) {
-                        final sub =
-                            snapshot.data![idx] as Map<String, dynamic>;
+                        final sub = snapshot.data![idx] as Map<String, dynamic>;
                         final subId = sub['id'] as int;
                         final student =
                             sub['student'] as Map<String, dynamic>? ?? {};
@@ -321,12 +318,10 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
                           ),
                           title: Text(
                             studentName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            'Tự động: $autoScore đ • Trạng thái: $sText',
+                            'Tự động: $autoScore đ | Trạng thái: $sText',
                           ),
                           trailing: status == 'SUBMITTED'
                               ? ElevatedButton(
@@ -488,8 +483,7 @@ class _TeacherHomeworkListScreenState extends State<TeacherHomeworkListScreen>
           child: AppEmptyCard(
             icon: Icons.assignment_outlined,
             title: 'Chưa có bài tập nào được giao cho lớp',
-            message:
-                'Chọn một bài tập trong tab "Kho Bài Tập" và nhấn "Giao bài cho Lớp".',
+            message: 'Chọn một bài tập trong tab "Kho Bài Tập" và nhấn "Giao bài cho Lớp".',
           ),
         ),
       );

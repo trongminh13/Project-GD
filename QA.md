@@ -1,3 +1,194 @@
+## [2026-12-31 10:52] Rà soát Gate & `try/catch` luồng Google Cloud / `createMaterial` (chỉ đọc, chưa sửa backend/bucket/CORS)
+- Phạm vi: chỉ đọc `MaterialController.java`, `MaterialPageController.java`, `MaterialService.java`, `GcsMaterialBlobStore.java`, `GcsConfig.java`, `PdfPreRenderJob.java`, `SchoolAccessPolicy.java`, `GlobalExceptionHandler.java`, `material_pdf_page_image_source.dart`, `teacher_materials_screen.dart`, `scripts/run-backend-gcs.sh`; cập nhật `QA.md`. Không sửa backend/frontend/bucket/CORS, không đụng file key JSON.
+- Môi trường: rà soát mã nguồn tĩnh (local Linux, chưa có stack trace Render, SQL `material_files`, hay backup CORS live).
+- Lệnh đã chạy và kết quả:
+  - Không chạy build/test mới vì không sửa mã nguồn; các lệnh kiểm tra tĩnh (`grep`, `git status --short -- backend/ scripts/ database/`, `test -f` đường dẫn key local từ `run-backend-gcs.sh`) xác nhận backend/scripts/database sạch và `Astra/json-key/qa-project-505105-c6bcff5abeec.json` tồn tại ngoài `Project-GD`.
+- Phát hiện đã chốt theo dõi (**Tất cả đang đánh dấu: chưa tái hiện / chưa sửa**):
+  1. **`getBatchPageSignedUrls` / `getPageAccess` (chưa tái hiện):** chưa chặn `pages.size() > 8` hoặc trang `< 1` (reader FE chỉ gửi tối đa 4 trang/batch); thiếu `try/catch (StorageException)` có `log.error(..., ex)` nguyên stack trace (không dùng `try/catch` để che lỗi `500`).
+  2. **`POST /api/teacher/materials` (`MaterialService.createMaterial` — ưu tiên cao sau lỗi `500`, chưa tái hiện):**
+     - (a) Không gọi `resolveAndValidateTargetClasses`, dùng `saveTargetClasses` nên tài khoản `TEACHER` có thể gán tài liệu vào **bất kỳ lớp nào**.
+     - (b) `validateFileUrl` chấp nhận mọi `http://`/`https://` tùy ý, kết hợp `downloadFile` trả **`302 Redirect`** thẳng sang `fileUrl` (nguy cơ open redirect).
+     - Kế hoạch khi có lệnh: Bước 1 viết test tái hiện (đỏ) cho (a) và (b); Bước 2 vá (a) bằng `resolveAndValidateTargetClasses`, (b) chờ chủ dự án chọn chặn hẳn hay chỉ `https` + allowlist + hiện link thay vì redirect.
+  3. **Direct Upload dung lượng & `confirmDirectPdfUpload` (chưa tái hiện):**
+     - Chưa kiểm gate trạng thái `DRAFT` + `UPLOADING` trước khi confirm; thiếu `try/catch (StorageException)` quanh `generateRawPdfUploadSignedUrl` và `readRawPdfHeaderBytes`.
+     - Chốt tạm **chưa** ký `x-goog-content-length-range` (tránh gãy CORS/upload Web khi bucket live chưa cho phép header này); hướng đề xuất là bắt buộc `fileSize > 0` ở `/init` + kiểm dung lượng object thật qua metadata ở `/confirm` (vượt ngưỡng thì xóa blob + đánh dấu lỗi).
+     - FE `teacher_materials_screen.dart` chưa gán `createdMaterialId = null` ngay sau `/confirm` thành công, tự `DELETE` khi lỗi mạng ở `/confirm`, và có 3 khối `catch (_) {}` rỗng ở rollback + 2 khối ở `_loadData`.
+  4. **GCS startup & ký URL (chưa tái hiện):** giữ fail-fast ở `verifyBucketOnStartup`, bổ sung log phân biệt `StorageException.getCode()` (`401/403`, `404`, mạng); kiểm tra `ServiceAccountSigner` cho cả `signGetUrl` lẫn `generateRawPdfUploadSignedUrl`.
+  5. **Vệ sinh key local:** `scripts/run-backend-gcs.sh` trỏ tới `Astra/json-key/qa-project-505105-c6bcff5abeec.json` (đang dùng, **không đụng**); file dư `database/migrations/qa-project-505105-1f304b979d01.json` do chủ dự án tự dời ra ngoài repo và kiểm IAM mức dùng gần nhất trước khi vô hiệu hóa.
+  6. **Hoãn sang Phase 4:** `writer.dispose()` trong `finally` + `markFailed` an toàn ở `PdfPreRenderJob`, job dọn `DRAFT`/`UPLOADING` > 24h (`@EnableScheduling`), bảng dead-letter `V22__...`, đồng bộ TTL signed URL động trên reader (hiện gán cứng `55` phút).
+- Lỗi hoặc cảnh báo mới: có (ghi nhận các mục bảo mật/gate ở trên ở trạng thái chưa tái hiện).
+- Chưa kiểm chứng: toàn bộ mục 1–4 và 6 chưa tái hiện bằng test tự động hoặc runtime thật; đang chờ chủ dự án gửi stack trace Spring/Render, SQL `material_files` (`id IN (1..6)`), và nội dung 2 lệnh backup CORS.
+- Kết luận: **Chưa đạt** (ghi nhận audit / backlog, chưa sửa backend/bucket/CORS).
+
+## [2026-12-31 10:21] Phase 3b — Scrollbar sáng, bộ đếm riêng Tab 6, tiêm `apiClient` & đóng băng FE Giáo viên
+- Phạm vi: `frontend/lib/core/widgets/collapsible_portal_sidebar.dart`, `frontend/lib/core/services/teacher_portal_service.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `QA.md`.
+- Backup ngoài repo trước sửa: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup_phase3b.patch` (937K).
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart` (`teacher_materials_screen.dart` dùng `AppColors.error` từ `utils/constants.dart`).
+- Lệnh đã chạy và kết quả:
+  - Red-phase Phase 3b (`--name "TC-TEACHER-SYNC-11|TC-TEACHER-SYNC-14|TC-TEACHER-SYNC-15"`) — Không đạt đúng kỳ vọng (`No named parameter with the name 'apiClient'`).
+  - `flutter analyze --no-pub` (vòng 1) — Không đạt (`AppColors.errorOf` không tồn tại ở `utils/constants.dart`; đổi sang `AppColors.error`).
+  - `flutter analyze --no-pub lib/core/widgets/collapsible_portal_sidebar.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart lib/features/teacher/screens/teacher_materials_screen.dart test/widgets/teacher_dashboard_nav_test.dart` (vòng 2) — Đạt — `No issues found! (ran in 6.5s)`.
+  - Targeted tests vòng 1 (`TC-TEACHER-SYNC-11|14|15`) — Không đạt (`+2 -1`: `TC-TEACHER-SYNC-15` `pumpAndSettle timed out` do spinner của Tab 6 gọi `ApiClient.instance` không mock; đổi sang `pump(300ms)`).
+  - Targeted tests vòng 2 (`TC-TEACHER-SYNC-11|14|15`) — Đạt — `00:04 +3: All tests passed!`.
+  - `flutter test --no-pub` (full suite) — Đạt — `02:36 +549: All tests passed!` (2m46s, exit code 0).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - `Scrollbar` `thumbColor = Colors.white.withValues(alpha: 0.56)` (hằng màu sáng sẵn có trong sidebar) → `TC-TEACHER-SYNC-11`.
+  - Tiêm `apiClient` tùy chọn vào `TeacherMaterialsScreen` + kiểm chứng thật `useCache: false` (gọi lại lần 2, KHÔNG gửi `If-None-Match`) + giữ `_materials` cũ kèm SnackBar khi `forceRefresh` lỗi 502 (không phải 401; giữ hành vi `_errorMessage` khi tải lần đầu hoặc `_materials` rỗng) → `TC-TEACHER-SYNC-14`.
+  - Bộ đếm `_materialsRefreshVersion` riêng cho Tab 6 (tăng cả khi lỗi một phần `/timetable/teacher/me`, KHÔNG tăng khi 401/`isTotalFailure`), giữ nguyên `_syncVersion` cho Tab Hồ sơ → `TC-TEACHER-SYNC-15`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng:
+  - Lỗi 500 `signed-urls` (sách 3, 5, 6): chưa sửa backend (giả thuyết NPE `Map.of` yếu đi vì `V4` khai báo `version INT NOT NULL DEFAULT 1`); chờ SQL `material_files` + stack trace thật.
+  - Live GCS bucket CORS (`--format="json(cors_config)"` + `gsutil cors get`).
+  - Nhìn bằng mắt màn giáo viên ở `800×600` và `844×390` (Light & Dark Mode).
+  - File key JSON `database/migrations/qa-project-505105-1f304b979d01.json` (chủ dự án tự dời ra ngoài repo).
+- Trạng thái: **Đóng băng FE Giáo viên**. Phase 2b (BE `pending-count`) & Phase 4 (job dọn rác, `V22__...`) tách ticket làm sau.
+- Kết luận: **Đạt**
+
+## [2026-12-31 10:06] Chốt full suite sau tinh chỉnh Phase 2a (`548/548`) & grep toàn repo
+- Phạm vi: Không sửa mã nguồn; chỉ kiểm chứng bổ sung cho đợt `[2026-12-31 09:55]` và cập nhật `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `grep -rn --exclude-dir=.git --exclude-dir=build --exclude-dir=.dart_tool "Chưa tải được số bài chờ chấm" /home/dotrongminh/Documents/CTY-GIAODUC-DAIVIET/Astra/Project-GD/` — Đạt — 0 kết quả trong mã nguồn/test (chỉ còn 2 dòng lịch sử trong `QA.md`).
+  - `flutter test --no-pub` (full suite) — Đạt — `02:32 +548: All tests passed!` (2m41s, exit code 0).
+- Yêu cầu → test:
+  - `weekdayEnumName` biên ngày `weekday=1 -> MONDAY` (`DateTime(2026, 12, 28)`) và `weekday=7 -> SUNDAY` (`DateTime(2027, 1, 3)`) → đã có sẵn và đạt trong `TC-TEACHER-SYNC-12`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: giữ nguyên như mục `[2026-12-31 09:55]` (`TC-TEACHER-SYNC-14` chưa kiểm chứng `useCache: false`, lỗi 500 `signed-urls` chờ SQL + stack trace, CORS bucket live).
+- Kết luận: **Đạt**
+
+## [2026-12-31 09:55] Tinh chỉnh Phase 2a ("Chưa có số liệu bài chờ chấm", tiêm `clock` cố định) và ghi nhận QA `TC-TEACHER-SYNC-14` / `signed-urls` 500
+- Phạm vi: `frontend/lib/core/services/teacher_portal_service.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `QA.md`.
+- Backup ngoài repo trước sửa: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup_polish_2a.patch` (931K).
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/services/teacher_portal_service.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 7.8s)`.
+  - `flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `00:22 +44: All tests passed!`.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Đổi `"Chưa tải được số bài chờ chấm"` → `"Chưa có số liệu bài chờ chấm"` (tránh hiểu nhầm lỗi thường trực trước khi có Phase 2b) → `TC-TEACHER-SYNC-13`.
+  - Tiêm đồng hồ cố định `DateTime Function()? clock` (mặc định `DateTime.now`) vào `TeacherPortalService.fetchTeacherContext` để lọc `MONDAY..SUNDAY` tất định trong test → `TC-TEACHER-SYNC-12B`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng:
+  - **`TC-TEACHER-SYNC-14` chưa kiểm chứng làm mới thật (`useCache: false`):** test chạy với `demoModeOverride: true` nên mới xác nhận giữ nguyên `State` và bật `_isLoading` khi tăng `refreshVersion`, chưa xác nhận request HTTP thật bỏ qua cache.
+  - **Lỗi 500 `signed-urls` (sách 3, 5, 6):** ứng viên số 1 là `NullPointerException` tại `Map.of("urls", urls, "version", mf.getVersion())` khi `version` DB là `NULL`. Chưa sửa backend; đang chờ kết quả SQL và stack trace từ chủ dự án. Khi có dữ liệu sẽ đề xuất tách 2 phần: (a) migration/câu `UPDATE` dữ liệu (xin phép riêng + backup trước), (b) sửa mã tránh `Map.of` với giá trị có thể `null` / dùng giá trị mặc định kèm test.
+- Kết luận: **Đạt** (phạm vi tinh chỉnh Phase 2a; chưa chạy lại full suite sau bản sửa nhỏ 4 file, đã đạt 547/547 ở lượt `09:49`).
+
+## [2026-12-31 09:49] Follow-up Portal Giáo viên (Phase 1 sidebar compact 40px, Phase 2a bỏ số liệu giả FE + nối TKB thật, Phase 3 refreshVersion Tab 6) & Audit Hạng mục 0/0b/Flyway
+- Phạm vi: `frontend/lib/core/widgets/collapsible_portal_sidebar.dart`, `frontend/lib/core/services/teacher_portal_service.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/lib/features/teacher/screens/teacher_materials_screen.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `QA.md`.
+- Backup ngoài repo trước từng phase:
+  - Phase 1: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup_phase1.patch` (881K)
+  - Phase 2a: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup_phase2a.patch` (902K)
+  - Phase 3: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup_phase3.patch` (920K)
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`. Không có `gcloud`/`gsutil`, không có backend Java đang chạy hay `application-local.properties` trên máy này.
+- Lệnh đã chạy và kết quả:
+  - Red-phase Phase 1 (`flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart --name "TC-TEACHER-SYNC-10|TC-TEACHER-SYNC-11|TC-SIDEBAR-COMPACT"`) — Không đạt đúng kỳ vọng (`+0 -4`): hàng cao `44.0` thay vì `40.0`, thiếu `Scrollbar`, Student item 11 chưa dựng trong viewport `800×600`.
+  - Green-phase Phase 1 (sau khi sửa `collapsible_portal_sidebar.dart` và lọc đúng `Scrollable` dọc trong test) — Đạt — `00:04 +4: All tests passed!`.
+  - Phase 2a tests (`--name "TC-TEACHER-SYNC-12|TC-TEACHER-SYNC-13"`) — Đạt — `00:03 +2: All tests passed!` (`[TeacherPortalService] Sync failed: endpoint=/timetable/teacher/me, code=502`).
+  - `flutter analyze --no-pub lib/core/widgets/collapsible_portal_sidebar.dart lib/core/services/teacher_portal_service.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart lib/features/teacher/screens/teacher_materials_screen.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 9.6s)`.
+  - Targeted tests vòng 1 (`teacher_dashboard_nav_test.dart`, `admin_dashboard_test.dart`, `student_dashboard_nav_test.dart`, `responsive_layout_test.dart`) — Không đạt (`+90 -1`): `TC-TEACHER-SYNC-01` cũ vẫn chặn `if (requestCount > 5)` và `expect(requestCount, equals(5))` nên request thứ 6 (`/timetable/teacher/me`) bị treo tới timeout 20s và retry thành `8`. Đã cập nhật test sang `6` endpoint.
+  - `flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart` (vòng 2) — Đạt — `00:26 +43: All tests passed!`.
+  - `flutter test --no-pub` (full suite) — Đạt — `02:41 +547: All tests passed!` (2m51s, exit code 0).
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Phase 1: `CollapsiblePortalSidebar` compact (`<= 620px`), hàng `40px`, `Scrollbar(thumbVisibility: isCompactHeight)`, test cả Teacher/Admin/Student → `TC-TEACHER-SYNC-10`, `TC-TEACHER-SYNC-11`, `TC-SIDEBAR-COMPACT-ADMIN`, `TC-SIDEBAR-COMPACT-STUDENT`.
+  - Phase 2a: FE-only nullable `todayLessons` / `pendingGradeCount`, nối `GET /timetable/teacher/me`, ánh xạ `MONDAY..SUNDAY`, hiển thị `"Tiết N"` (không bịa giờ), `null` coi là `0` ở badge kèm `"Chưa tải được số bài chờ chấm"` / `"Chưa có dữ liệu lịch dạy hôm nay"` / `"Chưa có dữ liệu"` → `TC-TEACHER-SYNC-01`, `TC-TEACHER-SYNC-12`, `TC-TEACHER-SYNC-13`.
+  - Phase 3: `refreshVersion` truyền xuống `TeacherMaterialsScreen` (KHÔNG `ValueKey`), bỏ qua khi `_isUploading` hoặc `_isLoading`, `useCache: !forceRefresh` → `TC-TEACHER-SYNC-08`, `TC-TEACHER-SYNC-14`.
+- Ghi nhận Audit Hạng mục 0 / 0b / Phase 4:
+  - **Hạng mục 0 (CORS):** Máy local thiếu `gcloud`/`gsutil`; chưa kiểm tra/sửa bucket live. Đã ghi lệnh `--format="json(cors_config)"` và `gsutil cors get` (backup ngoài repo, phải gộp cấu hình khi `update --cors-file`).
+  - **Hạng mục 0b (`signed-urls` 500 sách 3, 5, 6):** File key JSON tại `database/migrations/qa-project-505105-1f304b979d01.json` (KHÔNG đọc/in/di chuyển — khuyến nghị dời ra ngoài repo). Không có backend local chạy hay biến `GCP_*`/`GOOGLE_APPLICATION_CREDENTIALS` trong shell. `GcsConfig.gcpCredentials()` dùng `${GCP_CREDENTIALS_LOCATION:}` (chặn `classpath:`), rỗng thì fallback `GoogleCredentials.getApplicationDefault()`. Rà tĩnh `MaterialPageController.getBatchPageSignedUrls`: 3 điểm có thể gây 500 — (1) `Map.of("urls", urls, "version", mf.getVersion())` ném `NullPointerException` nếu `version` DB là `NULL`; (2) `StorageException` trong `resolveExistingPageKey` (`storage.get(...)`); (3) `signer.signUrl(...)` lỗi signing key nếu credentials không phải `ServiceAccountSigner`.
+  - **Phase 4 (Flyway xác nhận):** Thư mục thật là `backend/school-backend/src/main/resources/db/migration/` (`spring.flyway.locations=classpath:db/migration`), migration mới nhất là **`V21__rename_aadhaar_to_cccd.sql`** → migration tiếp theo phải đặt **`V22__...`** (không phải `V2`).
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: live GCS bucket CORS, stack trace Render & DB thực tế của file 3, 5, 6 vs 1, 2, 4; kiểm tra trực quan Chrome/mobile thật; `TC-TEACHER-SYNC-14` kiểm chứng qua `demoModeOverride: true` (chưa mock trực tiếp `ApiClient.instance` do `TeacherMaterialsScreen` gọi singleton).
+- Ticket tách riêng (làm sau): Phase 2b (`GET /api/teacher/homework/submissions/pending-count` đếm `SUBMITTED` theo ReBAC GVCN/phân công năm hiện tại); Phase 4 (job dọn `DRAFT`/`UPLOADING` > 24h, dead-letter `V22__...`, giảm TTL signed URL kèm auto-refresh).
+- Kết luận: **Đạt**
+
+## [2026-12-31 09:20] Sửa nút "Đồng bộ dữ liệu" (role Giáo viên) và thêm màn loading overlay
+- Phạm vi: `frontend/lib/core/services/teacher_portal_service.dart`, `frontend/lib/core/widgets/collapsible_portal_sidebar.dart`, `frontend/lib/features/teacher/widgets/teacher_collapsible_sidebar.dart`, `frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart`, `frontend/lib/features/teacher/widgets/teacher_dashboard_tabs.dart`, `frontend/test/widgets/teacher_dashboard_nav_test.dart`, `QA.md`.
+- Backup trước sửa: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/backup.patch` (822K, ngoài repo). Không đụng thay đổi chưa commit của chủ dự án.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`.
+- Lệnh đã chạy và kết quả:
+  - Test-first (trước khi sửa production): `flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart --plain-name "Teacher Sync Data"` — Không đạt (đúng kỳ vọng Red phase: thiếu `syncMinDuration`, `totalEndpoints`, `failedEndpoints`, `isTotalFailure`, `hasPartialError`, `hasUnauthorized`, `forceRefresh`).
+  - `flutter analyze --no-pub lib/core/services/teacher_portal_service.dart lib/core/widgets/collapsible_portal_sidebar.dart lib/features/teacher/widgets/teacher_collapsible_sidebar.dart lib/features/teacher/screens/teacher_dashboard_screen.dart lib/features/teacher/widgets/teacher_dashboard_tabs.dart test/widgets/teacher_dashboard_nav_test.dart` — Đạt — `No issues found! (ran in 8.3s)`.
+  - `flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart test/widgets/responsive_layout_test.dart test/widgets/student_dashboard_nav_test.dart` (vòng 1) — Không đạt — `78 passed, 1 failed` (`TC-TEACHER-SYNC-09` do viewport mặc định `800×600` đặt mục `Đồng bộ dữ liệu` ở `y=550` bị che bởi nút Đăng xuất dưới đáy drawer; đã chỉnh test sang viewport mobile thật `390×844`).
+  - `flutter test --no-pub test/widgets/teacher_dashboard_nav_test.dart` (vòng 2) — Đạt — `00:18 +36: All tests passed!`.
+  - `flutter test --no-pub` (full suite) — Đạt — `02:17 +540: All tests passed!` (2m25s, exit code 0).
+  - `git diff --check` — Đạt (exit code 0, không có lỗi khoảng trắng).
+- Yêu cầu → test:
+  - Overlay mờ + thẻ gọn (`SpokesSpinner`), `Semantics(liveRegion: true)`, giữ nguyên nhãn `'Đồng bộ dữ liệu'`, disable + spinner khi sync, chặn bấm trùng → `TC-TEACHER-SYNC-01`, `TC-TEACHER-SYNC-09`.
+  - Demo mode `totalEndpoints == 0`, `isTotalFailure == false` → `TC-TEACHER-SYNC-02`.
+  - Lỗi toàn bộ 5 API: giữ dữ liệu cũ, tắt overlay, báo lỗi không lộ đường dẫn raw → `TC-TEACHER-SYNC-03`.
+  - Lỗi một phần (502 `/leave-requests/pending`): giữ số đơn nghỉ cũ, báo tên thân thiện `'đơn nghỉ chờ duyệt'`, không lộ path raw → `TC-TEACHER-SYNC-04`.
+  - Lỗi 401: báo `'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.'` kèm action `'Đăng nhập lại'` → `TC-TEACHER-SYNC-05`.
+  - `initState` đặt `_isSyncing = true` (không overlay), nút hiện spinner + disable nếu bấm sớm → `TC-TEACHER-SYNC-06`.
+  - Timeout 20s tự tắt overlay + báo lỗi quá thời gian chờ → `TC-TEACHER-SYNC-07`.
+  - Chỉ gắn `ValueKey('teacher_profile_${widget.syncVersion}')` cho tab Hồ sơ; KHÔNG đổi key tab Tài liệu & Sách PDF → `TC-TEACHER-SYNC-08`.
+  - `syncMinDuration` mặc định `500ms` (chỉ áp dụng khi thành công toàn phần; test truyền `Duration.zero`) và `RefreshIndicator` dùng chung `_isSyncing` (không overlay) → `TC-TEACHER-SYNC-01`, `TC-TEACHER-SYNC-09`.
+- Theo dõi (Follow-up):
+  - **Việc cần sửa (Defect — UI responsive):**
+    - **Mục "Đồng bộ dữ liệu" trên màn hình thấp (`<= 600px`, điện thoại nằm ngang) bị nút Đăng xuất che:** Trong `CollapsiblePortalSidebar`, ở khung test `800×600`, mục `'Đồng bộ dữ liệu'` trong `ListView` cuộn tới `y=550` và bị nút Đăng xuất ghim đáy che khuất nếu không cuộn (đã tái hiện ở vòng 1 của `TC-TEACHER-SYNC-09`; trên mobile dọc `390×844` và desktop `>= 768px` hiển thị bình thường). Cần sửa layout/scroll padding hoặc tách action/thu gọn spacing trên viewport thấp (`<= 600px`).
+  - **Ticket đề xuất (số liệu giả trên API thật — Dashboard Giáo viên):**
+    - `TeacherPortalService.fetchTeacherContext` đang trả cứng `todayLessons: const []` và `pendingGradeCount: 0` trên API thật, khiến UI hiện sai sự thật (`"Hôm nay không có tiết dạy"` / `"Tất cả bài nộp đã được xử lý"`). Đề xuất tách ticket: đổi thành nullable hiển thị `"Chưa có dữ liệu"` hoặc nối API thật (`GET /api/timetable/teacher/me` đã có sẵn; bổ sung `GET /api/teacher/homework/submissions/pending-count`).
+  - **Tab Tài liệu & Sách PDF (`TeacherMaterialsScreen`, tab 6):** Cố ý KHÔNG gắn `ValueKey(syncVersion)` vì component giữ trạng thái `_isUploading` và form upload trực tiếp lên GCS (khởi tạo lại sẽ hủy thao tác đang dở). Cần thiết kế callback refresh nhẹ hoặc nút tải lại riêng bên trong tab nếu muốn cập nhật danh sách từ nút sidebar mà không mất state upload.
+  - **Theo dõi (làm sau — Google Cloud / Backend):**
+    - Job dọn bản ghi `DRAFT`/`UPLOADING` quá **24 giờ** + blob GCS liên quan khi giáo viên đóng tab/mất mạng giữa chừng (callback `DELETE` từ client không chạy).
+    - Ghi lại các tác vụ xóa blob thất bại (dead-letter / bảng đối soát retry) thay vì chỉ `log.error` sau `MAX_RETRIES = 2` trong `MaterialBlobCleanupListener`.
+    - Cân nhắc giảm thời hạn URL ký (hiện mặc định `120` phút, cache signer theo block giờ + `Cache-Control: private, max-age=3600` cho JPEG trang) **cùng lúc với** cơ chế làm mới URL ký trước hạn (Pha 1).
+    - **CORS bucket GCS:** Chưa kiểm chứng được bucket live do máy local thiếu `gcloud`/`gsutil`. Lưu ý file `scripts/gcs-cors.json` trong repo chỉ có `http://localhost:*` và **thiếu method `PUT` + origin Vercel production** — không áp file này đè lên bucket; phải backup cấu hình hiện tại trước khi sửa bucket/CORS.
+    - Xóa file trực tiếp trên Google Cloud Console không làm hỏng nút **Đồng bộ dữ liệu** (vì 5 API đồng bộ chỉ đọc DB), nhưng mở/tải PDF đó sẽ gặp 404 / lỗi render fallback.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa kiểm tra thao tác click thực tế trên trình duyệt Chrome/mobile thật với backend + GCS production thật.
+- Kết luận: **Đạt**
+
+## [2026-12-31 00:20] Hallmark audit + fix P0/P1 menu tech/chemistry (đã được phép "đồng ý P0+P1")
+
+- Phạm vi: `game/shared/game-core/src/intro-menu.css`, `QA.md`; rebuild+sync dist/frontend copies cho tech+chemistry (5 bản/game). Không đụng music, gameplay/bridge/lifecycle/storage, `design.md`, không commit/push. Backup: `/tmp/opencode/backup-hallmark-menu-p0p1-20261230/`.
+- Audit trước sửa (CDP 844×393, dist): tech `.gm-intro-preview` `content-box` phình `382×278` (vượt cột giữa 348×236, chạm 2 cột bên) → CTA `"▶ Bắt đầu thực hành"` `bottom=401.5` > viewport `393` (bị cắt ~8px); chem danh sách 5 nhiệm vụ `scrollHeight 559 > clientHeight 343` (phải cuộn trong menu, khác music `339/339`). Nguyên nhân P0: `game/game-tech/src/ui/hud.css` chỉ reset `box-sizing` cho `.hud-root`, không có global reset như chemistry.
+- Fix: thêm `box-sizing: border-box` tự thân cho `.gm-intro-overlay, .gm-intro-overlay *`; rút gọn 1 dòng (ellipsis) title/subtitle item trái + `gap: 4px` cho `.gm-intro-list` + `overflow-y: hidden` cho cột phải; mô tả đầy đủ mục đang chọn vẫn hiển thị ở khung xem trước.
+- Môi trường: Linux local, Node 22, Vite/Vitest, Hallmark sloplint v2.0.0, Chrome Headless 157 (CDP 9230, 844×393).
+- Lệnh đã chạy và kết quả:
+  - `sloplint intro-menu.css --genre playful` — `clean. 0 FAIL, 0 REFLEX, 0 WARN` (trước và sau sửa).
+  - `cd game/game-tech && npm run typecheck && npm test && npm run build` — Đạt (16 file / 50 tests PASS, build PASS).
+  - `cd game/game-chemistry && npm run typecheck && npm test && npm run build` — Đạt (24 file / 100 tests PASS, build PASS).
+  - Sync 5 bản/game — Đạt.
+  - CDP sau sửa (844×393): cả tech & chem `boxSizing=border-box`, preview `[248,60,348,236]`, CTA `[302,308,240,52] bottom=360 ≤ 393`, leftScroll tech `164/164`, chem `337/337` (không còn cuộn), `loadingHidden=true`, `hasError=false`, `ready=true`; cột phải `overflow-y: hidden` nên không thanh cuộn (chênh 1px subpixel vô hại).
+  - `git diff --check` — Đạt. Secret scan — `NO_SECRETS`.
+- Requirement → test mapping: P0 CTA không bị cắt / preview đúng 348×236 → CDP geometry; P1 danh sách 5 nhiệm vụ không cuộn → CDP leftScroll; không hồi quy hook/handler → unit test 2 game.
+- New errors or warnings: none.
+- Unverified: đọc ảnh bằng mắt (model không nhận image input), WebView/mobile thật; doc-header/handler mới như `?`, "Nghe mẫu", toast vẫn không có do không có wiring (đã báo chủ sở hữu, không tự thêm).
+- Kết luận: **Đạt** cho P0+P1 + rebuild/sync/QA automated.
+
+## [2026-12-31 08:53] Thêm xử lý phím Enter (Next/Done) và chặn gửi trùng trên `LoginScreen`
+- Phạm vi: `frontend/lib/features/auth/screens/login_screen.dart`, `frontend/test/features/auth/login_screen_enter_test.dart` *(tạo mới)*, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/features/auth/screens/login_screen.dart test/features/auth/login_screen_enter_test.dart` — Đạt — `No issues found! (ran in 13.7s)` *(sau khi bỏ import dư `package:flutter/services.dart` trong test)*.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/widgets/responsive_layout_test.dart` (chạy gộp trong `task-10158`) — Đạt — **`23/23` đạt**.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/features/auth/login_screen_enter_test.dart` (sau khi sửa mock path sang `/auth/signin`) — Đạt — **`+1: All tests passed!`**.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - 2 `FocusNode` riêng (`_mobilePasswordFocusNode`, `_desktopPasswordFocusNode`, đã `dispose()`); `if (_isLoading) return;` ngay đầu `_handleLogin`; xác nhận `AppLoadingButton` bọc `ElevatedButton` và form dùng thẳng `TextFormField`; Enter/Next chuyển focus sang mật khẩu, Enter/Done gọi đăng nhập và bỏ qua gửi trùng khi đang loading → `login_screen_enter_test.dart` + `responsive_layout_test.dart`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa thử tương tác phím Enter trực tiếp trên trình duyệt Chrome/mobile bàn phím thật.
+- Kết luận: **Đạt**
+
+
+## [2026-12-31 08:43] Tinh chỉnh bố cục `ServerWakeupOverlay`: bỏ dòng hint trong bong bóng, dời & thu gọn box trạng thái + nút `Hủy` sang góc dưới trái
+- Phạm vi: `frontend/lib/core/intro/server_wakeup_overlay.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`.
+- Môi trường: Linux local, Flutter SDK (`--no-pub`), `package:material_ui/material_ui.dart`, preview render bằng font `Carlito`.
+- Lệnh đã chạy và kết quả:
+  - `flutter analyze --no-pub lib/core/intro/server_wakeup_overlay.dart test/core/intro/server_wakeup_overlay_test.dart` — Đạt — `No issues found! (ran in 6.6s)`.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart test/core/intro/live_chatbot_fab_test.dart test/data/did_you_know_test.dart` — Đạt — **`+16: All tests passed!`**.
+  - `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub .../scratch/preview_wakeup_test.dart` — Đạt — đã mở kiểm tra cả 6 ảnh (`1280×720`, `390×844`, `844×390` × Light/Dark): bong bóng gọn, không còn dòng `"Chạm bong bóng..."`, box trạng thái + nút `Hủy` + `Đã chờ 12s` gọn ở góc dưới trái, không đè `Live chatbot` hay `corner_loading_orb`, không overflow.
+  - `git diff --check` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Xóa dòng `"Chạm bong bóng để xem câu khác · Tự đổi mỗi 9s"` → `server_wakeup_overlay_test.dart` (`findsNothing`).
+  - Box `wakeup_status_box` + nút `Hủy` neo sát góc dưới trái và nhỏ gọn → `server_wakeup_overlay_test.dart` (`statusRect.left < width * 0.2`, `cancelRect.center.dx < width * 0.5`, `cancelRect.bottom <= height` trên 3 viewport) + 6 ảnh PNG.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa rebuild `flutter build web` sau đợt tinh chỉnh bố cục này và chưa kiểm tra trực tiếp trên trình duyệt/WebView Android/iOS thật.
+- Kết luận: **Đạt**
+
+
 ## [2026-12-30 16:39] Bắt lỗi bất đồng bộ `loadFlutterAsset` và bổ sung test mock `WebViewPlatform` cho `DesertBackdrop`
 - Phạm vi: `frontend/lib/core/intro/desert_backdrop_io.dart`, `frontend/test/core/intro/server_wakeup_overlay_test.dart`, `QA.md`.
 - Môi trường: Linux local, Flutter SDK (`--no-pub`), `fake_webview_platform.dart` (`TargetPlatform.android` giả lập).
@@ -5045,7 +5236,7 @@
 
 ## [2026-12-07 14:09] Đổi toàn bộ cụm "Liên cấp" sang Giáo dục Đại Việt (lần 1 — 2 test Desktop/Laptop cần đổi findsNWidgets(2))
 - Phạm vi:
-  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi Sticky Header dòng 179 & Hero eyebrow dòng 340 sang `'GIÁO DỤC ĐẠI VIỆT'`, Section 2 `'Về Giáo dục\nĐại Việt'` & `'Giáo dục Đại Việt kết nối...'`, Footer `'Giáo dục Đại Việt • Hà Nội'`)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi Sticky Header dòng 179 & Hero eyebrow dòng 340 sang `'GIÁO DỤC ĐẠI VIỆT'`, Section 2 `'Về Giáo dục\nĐại Việt'` & `'Giáo dục Đại Việt kết nối...'`, Footer `'Giáo dục Đại Việt | Hà Nội'`)
   - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — đổi dòng 380 sang `'GIÁO DỤC ĐẠI VIỆT'`)
   - `frontend/lib/features/student/widgets/sheets/student_account_dialogs.dart` (Sửa — đổi dòng 195 `'Trường Phổ thông Liên cấp Đại Việt'` → `'Giáo dục Đại Việt'`)
   - `frontend/lib/features/student/widgets/tabs/student_home_tab.dart` (Sửa — đổi dòng 585 `'Đại Việt School Portal · Hệ thống Giáo dục Liên cấp Đại Việt'` → `'Đại Việt School Portal · Giáo dục Đại Việt'`)
@@ -5065,7 +5256,7 @@
 
 ## [2026-12-07 13:58] Đồng bộ thương hiệu Trường Liên cấp Đại Việt (lần 1 — phát hiện test Mobile cần cập nhật assertion)
 - Phạm vi:
-  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi `'GIÁO DỤC ĐẠI VIỆT'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` trên Sticky Header, Section 2 `'Về Trường Liên cấp\nĐại Việt'`, đoạn mô tả `'Trường học Liên cấp Đại Việt...'`, Footer `'Trường Liên cấp Đại Việt • Hà Nội'`)
+  - `frontend/lib/features/auth/widgets/web_portal_landing.dart` (Sửa — đổi `'GIÁO DỤC ĐẠI VIỆT'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` trên Sticky Header, Section 2 `'Về Trường Liên cấp\nĐại Việt'`, đoạn mô tả `'Trường học Liên cấp Đại Việt...'`, Footer `'Trường Liên cấp Đại Việt | Hà Nội'`)
   - `frontend/lib/features/auth/screens/login_screen.dart` (Sửa — đổi `'HỆ THỐNG GIÁO DỤC'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` trên thẻ đăng nhập)
   - `frontend/test/widgets/responsive_layout_test.dart` (Sửa — đổi `'GIÁO DỤC ĐẠI VIỆT'` → `'TRƯỜNG LIÊN CẤP ĐẠI VIỆT'` ở các dòng 66, 87, 288)
 - Môi trường: Linux, Flutter 3.47.6 (channel stable)
@@ -6611,7 +6802,7 @@
 - Môi trường: Linux, Flutter 3.47.6 stable (Dart 3.13.5 toolchain), `dart --version` = 3.14.1 stable, local.
 - Lệnh đã chạy và kết quả:
   - `dart format --output=none --set-exit-if-changed <3 file Dart>` — **Đạt** — `Formatted 3 files (0 changed) in 0.05 seconds.`, exit 0
-  - `flutter analyze` — **Failed (ngoài scope)** — exit 1, `2 issues found. (ran in 8.4s)`; verbatim: `info • 'groupValue' is deprecated ... • lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 • deprecated_member_use`, `info • 'onChanged' is deprecated ... • :327:23 • deprecated_member_use`. Không còn warning nào từ `teacher_dashboard_tabs.dart`.
+  - `flutter analyze` — **Failed (ngoài scope)** — exit 1, `2 issues found. (ran in 8.4s)`; verbatim: `info | 'groupValue' is deprecated ... | lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 | deprecated_member_use`, `info | 'onChanged' is deprecated ... | :327:23 | deprecated_member_use`. Không còn warning nào từ `teacher_dashboard_tabs.dart`.
   - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — **Đạt** — `00:03 +5: All tests passed!`, exit 0 (cả 5 TC-TEACHER-NAV-01…05)
   - `git diff --check -- <3 file Dart>` — **Đạt** — exit 0
   - `git diff --check -- QA.md` — **Lỗi có sẵn** — trước entry: `QA.md:3671: new blank line at EOF.`; sau entry: `QA.md:3690: new blank line at EOF.` (exit 2)
@@ -6630,7 +6821,7 @@
 - Môi trường: Linux, Flutter 3.47.6 stable (toolchain Dart 3.13.5), `dart --version` = 3.14.1 stable, local; B2 được duyệt override riêng cho lượt này
 - Lệnh đã chạy và kết quả:
   - `dart format --output=none --set-exit-if-changed lib/features/teacher/screens/teacher_dashboard_screen.dart` — **Đạt** — `Formatted 1 file (0 changed) in 0.02 seconds.`, exit 0
-  - `flutter analyze` — **Failed** — exit 1, `4 issues found. (ran in 6.5s)`; verbatim: `warning • The '!' will have no effect because the receiver can't be null. Try removing the '!' operator • lib/features/teacher/widgets/teacher_dashboard_tabs.dart:206:35 • unnecessary_non_null_assertion`, tương tự `:256:39`; `info • 'groupValue' is deprecated and shouldn't be used. ... • lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 • deprecated_member_use`, tương tự `:327:23`. **Không còn** lỗi import `teacher_dashboard_tabs.dart` như log launch ban đầu.
+  - `flutter analyze` — **Failed** — exit 1, `4 issues found. (ran in 6.5s)`; verbatim: `warning | The '!' will have no effect because the receiver can't be null. Try removing the '!' operator | lib/features/teacher/widgets/teacher_dashboard_tabs.dart:206:35 | unnecessary_non_null_assertion`, tương tự `:256:39`; `info | 'groupValue' is deprecated and shouldn't be used. ... | lib/features/teacher/screens/teacher_create_homework_screen.dart:326:23 | deprecated_member_use`, tương tự `:327:23`. **Không còn** lỗi import `teacher_dashboard_tabs.dart` như log launch ban đầu.
   - `flutter test test/widgets/teacher_dashboard_nav_test.dart` — **Failed** — exit 1, `00:03 +3 -2: Some tests failed.`; verbatim: `The finder "Found 2 widgets with text "Điểm danh"... ambiguously found multiple matching widgets` tại `test/widgets/teacher_dashboard_nav_test.dart:60:22`; `Expected: at least one matching candidate` / `Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing GVCN lớp 3A: []>` tại `:79:9`. TC-01, TC-02, TC-05 passed.
   - `git diff --check -- frontend/lib/features/teacher/screens/teacher_dashboard_screen.dart` — **Đạt** — exit 0
 - Yêu cầu → test:

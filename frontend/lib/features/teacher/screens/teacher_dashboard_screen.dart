@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import 'package:ashadeep/core/theme/theme_manager.dart';
 import 'package:ashadeep/core/widgets/app_shell.dart';
 import 'package:ashadeep/core/widgets/demo_mode_banner.dart';
 import 'package:ashadeep/core/widgets/responsive_web_frame.dart';
+import 'package:ashadeep/core/widgets/spokes_spinner.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_collapsible_sidebar.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_dashboard_tabs.dart';
 import 'package:ashadeep/features/teacher/widgets/teacher_identity_card.dart';
@@ -23,6 +25,7 @@ import 'package:ashadeep/features/teacher/screens/timetable_screen.dart';
 class TeacherDashboardScreen extends StatefulWidget {
   final String teacherId;
   final String teacherName;
+  final Duration syncMinDuration;
 
   static const String demoTeacherId = 'GV-DEMO';
   static const String demoTeacherName = 'Lê Thu Hà';
@@ -31,6 +34,7 @@ class TeacherDashboardScreen extends StatefulWidget {
     super.key,
     this.teacherId = '',
     this.teacherName = '',
+    this.syncMinDuration = const Duration(milliseconds: 500),
   });
 
   String get resolvedTeacherId {
@@ -55,15 +59,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   SchoolClass? _assignedClass;
   List<SchoolClass> _teachingClasses = [];
   List<String> _assignedSubjects = [];
-  List<Map<String, String>> _todayLessons = [];
+  List<Map<String, String>>? _todayLessons;
   String _displayName = '';
   String _resolvedTeacherId = '';
   String _schoolName = '';
   int _pendingLeaveCount = 0;
-  int _pendingGradeCount = 0;
+  int? _pendingGradeCount;
   int _selectedTabIndex = 0;
   int _previousTabIndex = 0;
   DateTime? _lastPressedAt;
+  bool _isSyncing = false;
+  bool _showSyncOverlay = false;
+  int _syncVersion = 0;
+  int _materialsRefreshVersion = 0;
+
+  static const Duration _syncTimeout = Duration(seconds: 20);
 
   @override
   void initState() {
@@ -71,7 +81,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     _displayName = widget.resolvedTeacherName;
     _resolvedTeacherId = widget.resolvedTeacherId;
     _initSyncDefaults();
-    _loadTeacherDataAsync();
+    _isSyncing = true;
+    _loadTeacherDataAsync(fromInit: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Future.microtask(() {
@@ -141,45 +152,275 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     _assignedSubjects = subjectSet.toList();
   }
 
-  Future<void> _loadTeacherDataAsync() async {
-    final ctx = await _portalService.fetchTeacherContext(
-      teacherId: widget.resolvedTeacherId,
-      teacherName: widget.resolvedTeacherName,
-    );
+  void _showSyncSnackBar(
+    String message, {
+    Color? backgroundColor,
+    SnackBarAction? action,
+    Duration duration = const Duration(seconds: 3),
+  }) {
     if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white),
+        ),
+        backgroundColor: backgroundColor ?? AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        action: action,
+      ),
+    );
+  }
 
-    setState(() {
-      if (widget.teacherName.trim().isEmpty && ctx.isDemo) {
-        // Giữ tên ngắn chuẩn widget test nếu caller không truyền tên riêng
-        _displayName = widget.resolvedTeacherName;
-      } else {
-        _displayName = ctx.teacherName;
+  Future<void> _loadTeacherDataAsync({
+    bool fromInit = false,
+    bool showOverlay = false,
+    bool showFeedback = false,
+    bool forceRefresh = false,
+  }) async {
+    if (!fromInit) {
+      if (_isSyncing) {
+        _showSyncSnackBar(
+          'Đang đồng bộ dữ liệu, vui lòng đợi...',
+          duration: const Duration(seconds: 2),
+        );
+        return;
       }
-      if (ctx.teacherId.isNotEmpty) {
-        _resolvedTeacherId = ctx.teacherId;
-      }
-      _schoolName = ctx.schoolName;
-      if (ctx.assignedClass != null) {
-        _assignedClass = ctx.assignedClass;
-      }
-      if (ctx.teachingClasses.isNotEmpty) {
-        _teachingClasses = ctx.teachingClasses;
-      }
-      if (ctx.assignedSubjects.isNotEmpty) {
-        _assignedSubjects = ctx.assignedSubjects;
-      }
-      _todayLessons = ctx.todayLessons;
-      _pendingLeaveCount = ctx.pendingLeaveCount;
-      _pendingGradeCount = ctx.pendingGradeCount;
-    });
+      setState(() {
+        _isSyncing = true;
+        _showSyncOverlay = showOverlay;
+      });
+    }
 
-    final tm = _tryReadThemeManager(listen: false);
-    if (tm != null && _assignedClass != null) {
-      final level = EducationLevelHelper.fromGrade(_assignedClass?.grade);
-      if (tm.educationLevel != level) {
-        tm.setEducationLevel(level);
+    final startedAt = DateTime.now();
+    try {
+      final ctx = await _portalService
+          .fetchTeacherContext(
+            teacherId: widget.resolvedTeacherId,
+            teacherName: widget.resolvedTeacherName,
+            forceRefresh: forceRefresh,
+          )
+          .timeout(_syncTimeout);
+      if (!mounted) return;
+
+      final isFullSuccess =
+          !ctx.isTotalFailure && !ctx.hasPartialError && !ctx.hasUnauthorized;
+
+      if (showOverlay && isFullSuccess && widget.syncMinDuration > Duration.zero) {
+        final elapsed = DateTime.now().difference(startedAt);
+        final remaining = widget.syncMinDuration - elapsed;
+        if (remaining > Duration.zero) {
+          await Future.delayed(remaining);
+          if (!mounted) return;
+        }
+      }
+
+      if (ctx.hasUnauthorized) {
+        _showSyncSnackBar(
+          'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.',
+          backgroundColor: AppColors.errorOf(context),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Đăng nhập lại',
+            textColor: Colors.white,
+            onPressed: _logout,
+          ),
+        );
+        return;
+      }
+
+      if (ctx.isTotalFailure) {
+        if (showFeedback || showOverlay) {
+          _showSyncSnackBar(
+            'Không thể đồng bộ dữ liệu. Vui lòng kiểm tra kết nối và thử lại.',
+            backgroundColor: AppColors.errorOf(context),
+            duration: const Duration(seconds: 4),
+          );
+        }
+        return;
+      }
+
+      final failed = ctx.failedEndpoints.toSet();
+      final profileOk = !failed.contains('/profile');
+      final teacherOk = !failed.contains('/teachers/me');
+      final classesOk = !failed.contains('/classes');
+      final assignmentsOk = !failed.contains('/teaching-assignments/me');
+      final leavesOk = !failed.contains('/leave-requests/pending');
+      final timetableOk = !failed.contains('/timetable/teacher/me');
+
+      setState(() {
+        if (teacherOk || profileOk) {
+          if (widget.teacherName.trim().isEmpty && ctx.isDemo) {
+            // Giữ tên ngắn chuẩn widget test nếu caller không truyền tên riêng
+            _displayName = widget.resolvedTeacherName;
+          } else {
+            _displayName = ctx.teacherName;
+          }
+        }
+        if (teacherOk && ctx.teacherId.isNotEmpty) {
+          _resolvedTeacherId = ctx.teacherId;
+        }
+        if (profileOk) {
+          _schoolName = ctx.schoolName;
+        }
+        if (classesOk && ctx.assignedClass != null) {
+          _assignedClass = ctx.assignedClass;
+        }
+        if ((classesOk || assignmentsOk) && ctx.teachingClasses.isNotEmpty) {
+          _teachingClasses = ctx.teachingClasses;
+        }
+        if (assignmentsOk && ctx.assignedSubjects.isNotEmpty) {
+          _assignedSubjects = ctx.assignedSubjects;
+        }
+        if (timetableOk) {
+          _todayLessons = ctx.todayLessons;
+        }
+        if (ctx.isDemo) {
+          _pendingGradeCount = ctx.pendingGradeCount;
+        } else if (isFullSuccess) {
+          _pendingGradeCount = null;
+        }
+        if (showFeedback || showOverlay) {
+          _materialsRefreshVersion++;
+          if (isFullSuccess) {
+            _syncVersion++;
+          }
+        }
+        if (leavesOk) {
+          _pendingLeaveCount = ctx.pendingLeaveCount;
+        }
+      });
+
+      final tm = _tryReadThemeManager(listen: false);
+      if (tm != null && _assignedClass != null) {
+        final level = EducationLevelHelper.fromGrade(_assignedClass?.grade);
+        if (tm.educationLevel != level) {
+          tm.setEducationLevel(level);
+        }
+      }
+
+      if (showFeedback || showOverlay) {
+        if (ctx.hasPartialError) {
+          final missing = ctx.friendlyFailedNames.join(', ');
+          _showSyncSnackBar(
+            'Đã đồng bộ một phần. Chưa tải được: $missing.',
+            backgroundColor: AppColors.warningTextOf(context),
+            duration: const Duration(seconds: 5),
+          );
+        } else {
+          _showSyncSnackBar('Đã đồng bộ dữ liệu mới nhất.');
+        }
+      }
+    } on TimeoutException {
+      debugPrint(
+        '[TeacherDashboardScreen] Sync timed out after ${_syncTimeout.inSeconds}s',
+      );
+      if (mounted && (showFeedback || showOverlay)) {
+        _showSyncSnackBar(
+          'Đồng bộ dữ liệu quá thời gian chờ. Vui lòng thử lại.',
+          backgroundColor: AppColors.errorOf(context),
+          duration: const Duration(seconds: 4),
+        );
+      }
+    } catch (e) {
+      debugPrint(
+        '[TeacherDashboardScreen] Sync failed unexpectedly: ${e.runtimeType}',
+      );
+      if (mounted && (showFeedback || showOverlay)) {
+        _showSyncSnackBar(
+          'Không thể đồng bộ dữ liệu. Vui lòng thử lại.',
+          backgroundColor: AppColors.errorOf(context),
+          duration: const Duration(seconds: 4),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSyncing = false;
+          _showSyncOverlay = false;
+        });
       }
     }
+  }
+
+  Widget _buildSyncLoadingOverlay(BuildContext context) {
+    final isDark = TeacherUiStyle.isDark(context);
+    final primary = TeacherUiStyle.primary(context);
+    final cardBg = TeacherUiStyle.cardBg(context);
+    final textMain = TeacherUiStyle.textMain(context);
+    final textSub = TeacherUiStyle.textSub(context);
+    final borderColor = TeacherUiStyle.subtleBorder(context);
+
+    return Positioned.fill(
+      key: const Key('teacher_sync_loading_overlay'),
+      child: Stack(
+        children: [
+          ModalBarrier(
+            dismissible: false,
+            color: (isDark ? Colors.black : const Color(0xFF0F172A))
+                .withValues(alpha: isDark ? 0.56 : 0.36),
+          ),
+          Center(
+            child: Semantics(
+              key: const Key('teacher_sync_loading_semantics'),
+              liveRegion: true,
+              label: 'Đang đồng bộ dữ liệu. Vui lòng đợi trong giây lát.',
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 300),
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 22,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: borderColor),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ExcludeSemantics(
+                        child: SpokesSpinner(size: 32, color: primary),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Đang đồng bộ dữ liệu...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Vui lòng đợi trong giây lát',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: textSub),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -195,7 +436,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final themeManager = _tryReadThemeManager(listen: true);
     final isDark = TeacherUiStyle.isDark(context);
     final isDesktop = ResponsiveWebFrame.isDesktop(context);
-    final totalNotificationBadge = _pendingLeaveCount + _pendingGradeCount;
+    final totalNotificationBadge =
+        _pendingLeaveCount + (_pendingGradeCount ?? 0);
     final bgImagePath =
         themeManager?.bgImagePath ?? ThemeManager.paperBackdropKey;
 
@@ -220,31 +462,38 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                       const DemoModeBanner(),
                       Expanded(
                         child: TeacherDashboardTabs(
-                teacherId: _resolvedTeacherId.isNotEmpty
-                    ? _resolvedTeacherId
-                    : widget.resolvedTeacherId,
-                teacherName: _displayName.isNotEmpty
-                    ? _displayName
-                    : widget.resolvedTeacherName,
-                schoolName: _schoolName,
-                assignedClass: _assignedClass,
-                teachingClasses: _teachingClasses,
-                assignedSubjects: _assignedSubjects,
-                todayLessons: _todayLessons,
-                pendingLeaveCount: _pendingLeaveCount,
-                pendingGradeCount: _pendingGradeCount,
-                onRefresh: _loadTeacherDataAsync,
-                selectedIndex: _selectedTabIndex,
-                onTabChanged: (idx) => setState(() {
-                  _selectedTabIndex = idx;
-                  if (idx != 7) _previousTabIndex = idx;
-                }),
-                onExitAppearance: () =>
-                    setState(() => _selectedTabIndex = _previousTabIndex),
-                onOpenAppearanceSettings: themeManager != null
-                    ? _showAppearanceBottomSheet
-                    : null,
-                themeManager: themeManager,
+                          teacherId: _resolvedTeacherId.isNotEmpty
+                              ? _resolvedTeacherId
+                              : widget.resolvedTeacherId,
+                          teacherName: _displayName.isNotEmpty
+                              ? _displayName
+                              : widget.resolvedTeacherName,
+                          schoolName: _schoolName,
+                          assignedClass: _assignedClass,
+                          teachingClasses: _teachingClasses,
+                          assignedSubjects: _assignedSubjects,
+                          todayLessons: _todayLessons,
+                          pendingLeaveCount: _pendingLeaveCount,
+                          pendingGradeCount: _pendingGradeCount,
+                          syncVersion: _syncVersion,
+                          materialsRefreshVersion: _materialsRefreshVersion,
+                          onRefresh: () => _loadTeacherDataAsync(
+                            showOverlay: false,
+                            showFeedback: true,
+                            forceRefresh: true,
+                          ),
+                          selectedIndex: _selectedTabIndex,
+                          onTabChanged: (idx) => setState(() {
+                            _selectedTabIndex = idx;
+                            if (idx != 7) _previousTabIndex = idx;
+                          }),
+                          onExitAppearance: () => setState(
+                            () => _selectedTabIndex = _previousTabIndex,
+                          ),
+                          onOpenAppearanceSettings: themeManager != null
+                              ? _showAppearanceBottomSheet
+                              : null,
+                          themeManager: themeManager,
                         ),
                       ),
                     ],
@@ -336,7 +585,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           }
         }
       },
-      child: responsiveContent,
+      child: Stack(
+        children: [
+          responsiveContent,
+          if (_showSyncOverlay) _buildSyncLoadingOverlay(context),
+        ],
+      ),
     );
   }
 
@@ -417,7 +671,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
-  Widget _buildTeacherDrawer(ThemeManager? themeManager, {bool docked = false}) {
+  Widget _buildTeacherDrawer(
+    ThemeManager? themeManager, {
+    bool docked = false,
+  }) {
     final name = _displayName.isNotEmpty
         ? _displayName
         : widget.resolvedTeacherName;
@@ -437,15 +694,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     if (docked) {
       return TeacherCollapsibleSidebar(
         teacherName: name,
-        teacherSubtitle: 'Mã GV: $resolvedId • $classText',
+        teacherSubtitle: 'Mã GV: $resolvedId | $classText',
         selectedTabIndex: _selectedTabIndex,
         themeManager: themeManager,
+        isSyncing: _isSyncing,
         onSelectTab: (idx) => setState(() {
           _selectedTabIndex = idx;
           if (idx != 7) _previousTabIndex = idx;
         }),
         onOpenAppearance: _showAppearanceBottomSheet,
-        onSyncData: _loadTeacherDataAsync,
+        onSyncData: () => _loadTeacherDataAsync(
+          showOverlay: true,
+          showFeedback: true,
+          forceRefresh: true,
+        ),
         onLogout: _logout,
       );
     }
@@ -457,9 +719,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       child: TeacherCollapsibleSidebar(
         isDrawerMode: true,
         teacherName: name,
-        teacherSubtitle: 'Mã GV: $resolvedId • $classText',
+        teacherSubtitle: 'Mã GV: $resolvedId | $classText',
         selectedTabIndex: _selectedTabIndex,
         themeManager: themeManager,
+        isSyncing: _isSyncing,
         onSelectTab: (idx) {
           closeDrawerIfModal();
           setState(() {
@@ -473,7 +736,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         },
         onSyncData: () {
           closeDrawerIfModal();
-          _loadTeacherDataAsync();
+          _loadTeacherDataAsync(
+            showOverlay: true,
+            showFeedback: true,
+            forceRefresh: true,
+          );
         },
         onLogout: () {
           closeDrawerIfModal();
@@ -499,7 +766,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final textSub = TeacherUiStyle.textSub(context);
     final primary = TeacherUiStyle.primary(context);
     final borderColor = TeacherUiStyle.subtleBorder(context);
-    final totalBadge = _pendingLeaveCount + _pendingGradeCount;
+    final totalBadge = _pendingLeaveCount + (_pendingGradeCount ?? 0);
     final resolvedId = _resolvedTeacherId.isNotEmpty
         ? _resolvedTeacherId
         : widget.resolvedTeacherId;
@@ -610,10 +877,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   icon: Icons.assignment_turned_in_outlined,
                   accent: const Color(0xFFEA580C),
                   title: 'Bài tập & Chấm điểm',
-                  subtitle: _pendingGradeCount > 0
-                      ? 'Có $_pendingGradeCount bài nộp đang chờ chấm'
-                      : 'Tất cả bài nộp đã được xử lý',
-                  badgeCount: _pendingGradeCount,
+                  subtitle: _pendingGradeCount == null
+                      ? 'Chưa có số liệu bài chờ chấm'
+                      : (_pendingGradeCount! > 0
+                            ? 'Có $_pendingGradeCount bài nộp đang chờ chấm'
+                            : 'Tất cả bài nộp đã được xử lý'),
+                  badgeCount: _pendingGradeCount ?? 0,
                   textMain: textMain,
                   textSub: textSub,
                   borderColor: borderColor,
@@ -632,9 +901,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   icon: Icons.schedule_rounded,
                   accent: const Color(0xFF2563EB),
                   title: 'Lịch dạy hôm nay',
-                  subtitle: _todayLessons.isNotEmpty
-                      ? 'Hôm nay có ${_todayLessons.length} tiết giảng dạy'
-                      : 'Hôm nay không có tiết dạy',
+                  subtitle: _todayLessons == null
+                      ? 'Chưa có dữ liệu lịch dạy hôm nay'
+                      : (_todayLessons!.isNotEmpty
+                            ? 'Hôm nay có ${_todayLessons!.length} tiết giảng dạy'
+                            : 'Hôm nay không có tiết dạy'),
                   badgeCount: 0,
                   textMain: textMain,
                   textSub: textSub,
@@ -742,5 +1013,4 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
   }
-
 }

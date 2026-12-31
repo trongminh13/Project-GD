@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ashadeep/core/models/markbook.dart';
 import 'package:ashadeep/core/theme/app_colors.dart';
+
 import 'marks_a4_print_preview.dart';
 
 /// Header Trang bìa Sổ học bạ Quốc gia
@@ -84,7 +85,7 @@ class MarksNationalHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'HỌC BẠ ĐIỆN TỬ • NĂM HỌC ${_display(markbook.academicYear)}',
+                      'HỌC BẠ ĐIỆN TỬ | NĂM HỌC ${_display(markbook.academicYear)}',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -131,7 +132,7 @@ class MarksNationalHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Mã HS: ${_display(markbook.studentAdmissionNumber)} • Lớp: ${_display(markbook.className)}',
+                      'Mã HS: ${_display(markbook.studentAdmissionNumber)} | Lớp: ${_display(markbook.className)}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSub,

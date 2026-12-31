@@ -249,8 +249,16 @@ class _WebPortalLandingState extends State<WebPortalLanding>
   void _openMobileNavMenu(BuildContext context) {
     final items = <({String label, IconData icon, GlobalKey target})>[
       (label: 'Trang chủ', icon: Icons.home_outlined, target: _heroKey),
-      (label: 'Chương trình', icon: Icons.menu_book_outlined, target: _programsKey),
-      (label: 'Tư vấn', icon: Icons.support_agent_outlined, target: _consultKey),
+      (
+        label: 'Chương trình',
+        icon: Icons.menu_book_outlined,
+        target: _programsKey,
+      ),
+      (
+        label: 'Tư vấn',
+        icon: Icons.support_agent_outlined,
+        target: _consultKey,
+      ),
       (label: 'Sự kiện', icon: Icons.event_outlined, target: _eventsKey),
       (label: 'Tin tức', icon: Icons.newspaper_outlined, target: _newsKey),
       (label: 'Liên hệ', icon: Icons.call_outlined, target: _contactKey),
@@ -674,12 +682,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
           children: [
             Positioned.fill(top: 64, child: Container(color: _kSurfaceWhite)),
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPad,
-                0,
-                horizontalPad,
-                12,
-              ),
+              padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 12),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -691,8 +694,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                           children: [
                             _EducationFeatureCard(
                               title: 'Học trực tuyến & Tại lớp',
-                              description:
-                                  'Lịch học linh hoạt, bài tập tương tác và tài liệu chuẩn theo từng cấp lớp.',
+                              description: 'Lịch học linh hoạt, bài tập tương tác và tài liệu chuẩn theo từng cấp lớp.',
                               actionLabel: 'Vào cổng học sinh',
                               expandBody: false,
                               onTap: () => widget.onOpenLogin(
@@ -702,8 +704,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             const SizedBox(height: 16),
                             _EducationFeatureCard(
                               title: 'Quản lý & Giảng dạy số',
-                              description:
-                                  'Điểm danh theo buổi học, nhập điểm học bạ điện tử TT22 & TT27 nhanh chóng.',
+                              description: 'Điểm danh theo buổi học, nhập điểm học bạ điện tử TT22 & TT27 nhanh chóng.',
                               actionLabel: 'Vào cổng giáo viên',
                               expandBody: false,
                               onTap: () => widget.onOpenLogin(
@@ -713,8 +714,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             const SizedBox(height: 16),
                             _EducationFeatureCard(
                               title: 'Thư viện & Kết nối gia đình',
-                              description:
-                                  'Sách giáo khoa điện tử lật trang cùng thông báo tức thì tới phụ huynh.',
+                              description: 'Sách giáo khoa điện tử lật trang cùng thông báo tức thì tới phụ huynh.',
                               actionLabel: 'Vào cổng phụ huynh',
                               expandBody: false,
                               onTap: () => widget.onOpenLogin(
@@ -730,8 +730,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               Expanded(
                                 child: _EducationFeatureCard(
                                   title: 'Học trực tuyến & Tại lớp',
-                                  description:
-                                      'Lịch học linh hoạt, bài tập tương tác và tài liệu chuẩn theo từng cấp lớp.',
+                                  description: 'Lịch học linh hoạt, bài tập tương tác và tài liệu chuẩn theo từng cấp lớp.',
                                   actionLabel: 'Vào cổng học sinh',
                                   onTap: () => widget.onOpenLogin(
                                     presetRole: UserRole.student,
@@ -742,8 +741,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               Expanded(
                                 child: _EducationFeatureCard(
                                   title: 'Quản lý & Giảng dạy số',
-                                  description:
-                                      'Điểm danh theo buổi học, nhập điểm học bạ điện tử TT22 & TT27 nhanh chóng.',
+                                  description: 'Điểm danh theo buổi học, nhập điểm học bạ điện tử TT22 & TT27 nhanh chóng.',
                                   actionLabel: 'Vào cổng giáo viên',
                                   onTap: () => widget.onOpenLogin(
                                     presetRole: UserRole.teacher,
@@ -754,8 +752,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               Expanded(
                                 child: _EducationFeatureCard(
                                   title: 'Thư viện & Kết nối gia đình',
-                                  description:
-                                      'Sách giáo khoa điện tử lật trang cùng thông báo tức thì tới phụ huynh.',
+                                  description: 'Sách giáo khoa điện tử lật trang cùng thông báo tức thì tới phụ huynh.',
                                   actionLabel: 'Vào cổng phụ huynh',
                                   onTap: () => widget.onOpenLogin(
                                     presetRole: UserRole.parent,
@@ -783,8 +780,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
         statRight: '32 Lớp',
         badge: 'Cấp 1–3',
         title: 'Hồ sơ Học sinh',
-        desc:
-            'Theo dõi thời khóa biểu, bài tập về nhà, điểm kiểm tra và học bạ trực tuyến từng học kỳ.',
+        desc: 'Theo dõi thời khóa biểu, bài tập về nhà, điểm kiểm tra và học bạ trực tuyến từng học kỳ.',
         role: UserRole.student,
       ),
       (
@@ -793,8 +789,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
         statRight: '14 Tổ CM',
         badge: 'Giảng dạy',
         title: 'Đội ngũ Giáo viên',
-        desc:
-            'Soạn bài tập, chấm điểm nhanh, điểm danh lớp phụ trách và duyệt đơn xin nghỉ phép.',
+        desc: 'Soạn bài tập, chấm điểm nhanh, điểm danh lớp phụ trách và duyệt đơn xin nghỉ phép.',
         role: UserRole.teacher,
       ),
       (
@@ -803,8 +798,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
         statRight: '24/7',
         badge: 'Đồng hành',
         title: 'Phụ huynh & Gia đình',
-        desc:
-            'Nắm bắt chuyên cần, học phí, đánh giá rèn luyện và thông báo họp phụ huynh tức thì.',
+        desc: 'Nắm bắt chuyên cần, học phí, đánh giá rèn luyện và thông báo họp phụ huynh tức thì.',
         role: UserRole.parent,
       ),
       (
@@ -813,8 +807,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
         statRight: '3 Cấp',
         badge: 'Học liệu số',
         title: 'Thư viện SGK tương tác',
-        desc:
-            'Kho sách giáo khoa số hóa lật trang 2 mặt rõ nét phục vụ tra cứu và tự học mọi lúc.',
+        desc: 'Kho sách giáo khoa số hóa lật trang 2 mặt rõ nét phục vụ tra cứu và tự học mọi lúc.',
         role: UserRole.student,
       ),
     ];
@@ -831,8 +824,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             children: [
               const _SectionCenteredTitle(
                 title: 'Phân hệ & Chương trình Nổi bật',
-                subtitle:
-                    'Không gian số chuyên biệt cho học sinh, giáo viên và phụ huynh trong toàn trường.',
+                subtitle: 'Không gian số chuyên biệt cho học sinh, giáo viên và phụ huynh trong toàn trường.',
               ),
               const SizedBox(height: 44),
               LayoutBuilder(
@@ -939,15 +931,13 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                                 _DarkFeatureHighlight(
                                   icon: Icons.school_outlined,
                                   title: 'Giáo viên tận tâm',
-                                  body:
-                                      'Đội ngũ giáo viên chuẩn sư phạm theo dõi, phản hồi bài làm chi tiết mỗi ngày.',
+                                  body: 'Đội ngũ giáo viên chuẩn sư phạm theo dõi, phản hồi bài làm chi tiết mỗi ngày.',
                                 ),
                                 SizedBox(height: 20),
                                 _DarkFeatureHighlight(
                                   icon: Icons.verified_outlined,
                                   title: 'Học bạ chuẩn TT22 & TT27',
-                                  body:
-                                      'Lưu trữ minh bạch điểm số, nhận xét năng lực phẩm chất và phiếu báo học kỳ.',
+                                  body: 'Lưu trữ minh bạch điểm số, nhận xét năng lực phẩm chất và phiếu báo học kỳ.',
                                 ),
                               ],
                             )
@@ -959,8 +949,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                                   child: _DarkFeatureHighlight(
                                     icon: Icons.school_outlined,
                                     title: 'Giáo viên tận tâm',
-                                    body:
-                                        'Đội ngũ giáo viên chuẩn sư phạm theo dõi, phản hồi bài làm chi tiết mỗi ngày.',
+                                    body: 'Đội ngũ giáo viên chuẩn sư phạm theo dõi, phản hồi bài làm chi tiết mỗi ngày.',
                                   ),
                                 ),
                                 SizedBox(width: 24),
@@ -968,8 +957,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                                   child: _DarkFeatureHighlight(
                                     icon: Icons.verified_outlined,
                                     title: 'Học bạ chuẩn TT22 & TT27',
-                                    body:
-                                        'Lưu trữ minh bạch điểm số, nhận xét năng lực phẩm chất và phiếu báo học kỳ.',
+                                    body: 'Lưu trữ minh bạch điểm số, nhận xét năng lực phẩm chất và phiếu báo học kỳ.',
                                   ),
                                 ),
                               ],
@@ -1004,8 +992,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             _ConsultInputField(
                               controller: _consultNameCtrl,
                               hintText: 'Họ và tên phụ huynh / học sinh',
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty)
+                              validator: (v) => (v == null || v.trim().isEmpty)
                                   ? 'Vui lòng nhập họ tên'
                                   : null,
                             ),
@@ -1032,9 +1019,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               ),
                               decoration: InputDecoration(
                                 filled: true,
-                                fillColor: Colors.white.withValues(
-                                  alpha: 0.96,
-                                ),
+                                fillColor: Colors.white.withValues(alpha: 0.96),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
@@ -1168,8 +1153,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             children: [
               const _SectionCenteredTitle(
                 title: 'Sự kiện & Hoạt động Nhà trường',
-                subtitle:
-                    'Ngày hội trải nghiệm, họp phụ huynh và hội thảo học đường dành cho học sinh.',
+                subtitle: 'Ngày hội trải nghiệm, họp phụ huynh và hội thảo học đường dành cho học sinh.',
               ),
               const SizedBox(height: 44),
               MediaQuery.sizeOf(context).width < 768
@@ -1182,8 +1166,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             imagePath: 'images/bg_hallway.jpg',
                             date: '15 Tháng 09, 2026',
                             title: 'Ngày hội Định hướng Học sinh đầu cấp',
-                            description:
-                                'Tham quan cơ sở vật chất, gặp gỡ giáo viên chủ nhiệm và làm quen tài khoản cổng trường.',
+                            description: 'Tham quan cơ sở vật chất, gặp gỡ giáo viên chủ nhiệm và làm quen tài khoản cổng trường.',
                             onTap: () => widget.onOpenLogin(),
                           ),
                         ),
@@ -1195,8 +1178,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                             imagePath: 'images/bg_study_desk.jpg',
                             date: '20 Tháng 11, 2026',
                             title: 'Tuần lễ Học liệu số & Trải nghiệm STEM',
-                            description:
-                                'Trưng bày sản phẩm học tập sáng tạo và giới thiệu thư viện sách giáo khoa tương tác.',
+                            description: 'Trưng bày sản phẩm học tập sáng tạo và giới thiệu thư viện sách giáo khoa tương tác.',
                             onTap: () => widget.onOpenLogin(),
                           ),
                         ),
@@ -1212,8 +1194,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               imagePath: 'images/bg_hallway.jpg',
                               date: '15 Tháng 09, 2026',
                               title: 'Ngày hội Định hướng Học sinh đầu cấp',
-                              description:
-                                  'Tham quan cơ sở vật chất, gặp gỡ giáo viên chủ nhiệm và làm quen tài khoản cổng trường.',
+                              description: 'Tham quan cơ sở vật chất, gặp gỡ giáo viên chủ nhiệm và làm quen tài khoản cổng trường.',
                               onTap: () => widget.onOpenLogin(),
                             ),
                           ),
@@ -1227,8 +1208,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                               imagePath: 'images/bg_study_desk.jpg',
                               date: '20 Tháng 11, 2026',
                               title: 'Tuần lễ Học liệu số & Trải nghiệm STEM',
-                              description:
-                                  'Trưng bày sản phẩm học tập sáng tạo và giới thiệu thư viện sách giáo khoa tương tác.',
+                              description: 'Trưng bày sản phẩm học tập sáng tạo và giới thiệu thư viện sách giáo khoa tương tác.',
                               onTap: () => widget.onOpenLogin(),
                             ),
                           ),
@@ -1258,15 +1238,13 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                     _ReviewCard(
                       author: 'Chị Nguyễn Minh Tâm · Phụ huynh khối Tiểu học',
                       stars: 5,
-                      quote:
-                          'Hằng ngày gia đình xem được lịch học, điểm chuyên cần và nhận xét của cô giáo ngay trên cổng thông tin, rất an tâm khi đồng hành cùng con.',
+                      quote: 'Hằng ngày gia đình xem được lịch học, điểm chuyên cần và nhận xét của cô giáo ngay trên cổng thông tin, rất an tâm khi đồng hành cùng con.',
                     ),
                     SizedBox(height: 24),
                     _ReviewCard(
                       author: 'Thầy Trần Quốc Bảo · Tổ trưởng chuyên môn THCS',
                       stars: 5,
-                      quote:
-                          'Việc giao bài tập trực tuyến, điểm danh theo tiết và tổng hợp học bạ Thông tư 22 & 27 giúp giáo viên tiết kiệm nhiều thời gian tổng hợp.',
+                      quote: 'Việc giao bài tập trực tuyến, điểm danh theo tiết và tổng hợp học bạ Thông tư 22 & 27 giúp giáo viên tiết kiệm nhiều thời gian tổng hợp.',
                     ),
                   ],
                 )
@@ -1277,17 +1255,16 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                       child: _ReviewCard(
                         author: 'Chị Nguyễn Minh Tâm · Phụ huynh khối Tiểu học',
                         stars: 5,
-                        quote:
-                            'Hằng ngày gia đình xem được lịch học, điểm chuyên cần và nhận xét của cô giáo ngay trên cổng thông tin, rất an tâm khi đồng hành cùng con.',
+                        quote: 'Hằng ngày gia đình xem được lịch học, điểm chuyên cần và nhận xét của cô giáo ngay trên cổng thông tin, rất an tâm khi đồng hành cùng con.',
                       ),
                     ),
                     SizedBox(width: 32),
                     Expanded(
                       child: _ReviewCard(
-                        author: 'Thầy Trần Quốc Bảo · Tổ trưởng chuyên môn THCS',
+                        author:
+                            'Thầy Trần Quốc Bảo · Tổ trưởng chuyên môn THCS',
                         stars: 5,
-                        quote:
-                            'Việc giao bài tập trực tuyến, điểm danh theo tiết và tổng hợp học bạ Thông tư 22 & 27 giúp giáo viên tiết kiệm nhiều thời gian tổng hợp.',
+                        quote: 'Việc giao bài tập trực tuyến, điểm danh theo tiết và tổng hợp học bạ Thông tư 22 & 27 giúp giáo viên tiết kiệm nhiều thời gian tổng hợp.',
                       ),
                     ),
                   ],
@@ -1386,29 +1363,25 @@ class _WebPortalLandingState extends State<WebPortalLanding>
         image: 'images/bg_study_desk.jpg',
         meta: '12 Th10, 2026 | Ban biên tập',
         title: 'Xây dựng thói quen tự học hiệu quả tại nhà',
-        summary:
-            'Chia nhỏ thời gian ôn tập theo từng môn giúp học sinh ghi nhớ kiến thức bền vững hơn.',
+        summary: 'Chia nhỏ thời gian ôn tập theo từng môn giúp học sinh ghi nhớ kiến thức bền vững hơn.',
       ),
       (
         image: 'images/school_bg.jpg',
         meta: '28 Th09, 2026 | Tổ chuyên môn',
         title: 'Điểm mới trong đánh giá học bạ điện tử',
-        summary:
-            'Hướng dẫn cách xem nhận xét quá trình và đánh giá định kỳ chuẩn Thông tư 22 & 27.',
+        summary: 'Hướng dẫn cách xem nhận xét quá trình và đánh giá định kỳ chuẩn Thông tư 22 & 27.',
       ),
       (
         image: 'images/bg_students.jpg',
         meta: '14 Th09, 2026 | Công tác học sinh',
         title: '5 kỹ năng khai thác thư viện SGK tương tác',
-        summary:
-            'Sử dụng chế độ đọc lật trang và ghi chú nhanh để chuẩn bị bài trước khi đến lớp.',
+        summary: 'Sử dụng chế độ đọc lật trang và ghi chú nhanh để chuẩn bị bài trước khi đến lớp.',
       ),
       (
         image: 'images/bg_campus.jpg',
         meta: '02 Th09, 2026 | Văn phòng trường',
         title: 'Lịch tập huấn sử dụng cổng thông tin đầu năm',
-        summary:
-            'Phụ huynh và học sinh khối đầu cấp có thể kích hoạt tài khoản trực tiếp qua số điện thoại.',
+        summary: 'Phụ huynh và học sinh khối đầu cấp có thể kích hoạt tài khoản trực tiếp qua số điện thoại.',
       ),
     ];
 
@@ -1424,8 +1397,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             children: [
               const _SectionCenteredTitle(
                 title: 'Tin tức & Góc học tập',
-                subtitle:
-                    'Cập nhật thông báo chuyên môn, mẹo học tập và hoạt động nổi bật trong nhà trường.',
+                subtitle: 'Cập nhật thông báo chuyên môn, mẹo học tập và hoạt động nổi bật trong nhà trường.',
               ),
               const SizedBox(height: 44),
               LayoutBuilder(
@@ -1782,7 +1754,7 @@ class _WebPortalLandingState extends State<WebPortalLanding>
                     child: Padding(
                       padding: EdgeInsets.only(right: 16),
                       child: Text(
-                        '© 2026 Hệ thống Giáo dục Đại Việt • Cổng Thông Tin & Học Bạ Điện Tử.',
+                        '© 2026 Hệ thống Giáo dục Đại Việt | Cổng Thông Tin & Học Bạ Điện Tử.',
                         style: TextStyle(fontSize: 12.5, color: Colors.white60),
                       ),
                     ),
@@ -1884,17 +1856,17 @@ class _WebPortalLandingState extends State<WebPortalLanding>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '• Học sinh & Giáo viên: Nhập mã tài khoản và mật khẩu do Nhà trường cấp.',
+                '| Học sinh & Giáo viên: Nhập mã tài khoản và mật khẩu do Nhà trường cấp.',
                 style: TextStyle(fontSize: 14, height: 1.5, color: _kTextBody),
               ),
               SizedBox(height: 8),
               Text(
-                '• Phụ huynh: Đăng nhập bằng số điện thoại đã đăng ký hoặc dùng chức năng "Quên mật khẩu?" để nhận OTP.',
+                '| Phụ huynh: Đăng nhập bằng số điện thoại đã đăng ký hoặc dùng chức năng "Quên mật khẩu?" để nhận OTP.',
                 style: TextStyle(fontSize: 14, height: 1.5, color: _kTextBody),
               ),
               SizedBox(height: 8),
               Text(
-                '• Học sinh đăng nhập lần đầu cần cập nhật mật khẩu mới trước khi vào trang học tập.',
+                '| Học sinh đăng nhập lần đầu cần cập nhật mật khẩu mới trước khi vào trang học tập.',
                 style: TextStyle(fontSize: 14, height: 1.5, color: _kTextBody),
               ),
             ],
