@@ -175,9 +175,7 @@ export function createMissionScene(deps: MissionSceneDeps): MissionScene {
 
     if (mission.kind === 'identify') {
       const sample = findSample(mission.targetId);
-      const mat = sampleBottle.liquidMesh.material as THREE.MeshStandardMaterial;
-      mat.color.set(sample.color);
-      mat.emissive.set(sample.color);
+      sampleBottle.setLiquidColor(sample.color);
       sampleBottle.setVisible(true);
       sampleBottle.group.position.copy(sampleBottle.homePos);
       sampleBottle.group.quaternion.copy(sampleBottle.homeQuat);

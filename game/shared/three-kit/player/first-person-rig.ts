@@ -9,6 +9,8 @@ export interface ReachOptions {
   grabQuat?: THREE.Quaternion;
   gripOffsetLocal?: THREE.Vector3;
   approachOffset?: THREE.Vector3;
+  /** Keep current held finger pose instead of opening the hand during transport. */
+  keepPose?: boolean;
 }
 
 export interface FirstPersonRigOptions {
@@ -241,29 +243,45 @@ export class FirstPersonRig {
     const wristGoal = worldTarget.clone().sub(gripOffsetWorld);
     const approachWorld = wristGoal.clone().add(approachOffset);
 
-    // Phase 1: open hand and move above target
-    arm.hand.setPose('open', 0.18);
-    await this.tweens.to(
-      0.34,
-      (t) => {
-        arm.wristTarget.lerpVectors(startPos, approachWorld, t);
-        arm.wristOrientTarget.slerpQuaternions(startQuat, grabQuat, t);
-        this.lean = THREE.MathUtils.lerp(startLean, neededLean, t);
-      },
-      Easing.easeOutCubic
-    );
+    const hasApproach = approachOffset.lengthSq() > 1e-8;
+    // Phase 1: open hand (unless keeping held grip) and move toward target
+    if (!opts.keepPose) {
+      arm.hand.setPose('open', 0.18);
+    }
+    if (hasApproach) {
+      await this.tweens.to(
+        0.34,
+        (t) => {
+          arm.wristTarget.lerpVectors(startPos, approachWorld, t);
+          arm.wristOrientTarget.slerpQuaternions(startQuat, grabQuat, t);
+          this.lean = THREE.MathUtils.lerp(startLean, neededLean, t);
+        },
+        Easing.easeOutCubic
+      );
+      // Phase 2: descend to grip point
+      await this.tweens.to(
+        0.16,
+        (t) => {
+          arm.wristTarget.lerpVectors(approachWorld, wristGoal, t);
+        },
+        Easing.easeInOutSine
+      );
+    } else {
+      await this.tweens.to(
+        0.26,
+        (t) => {
+          arm.wristTarget.lerpVectors(startPos, wristGoal, t);
+          arm.wristOrientTarget.slerpQuaternions(startQuat, grabQuat, t);
+          this.lean = THREE.MathUtils.lerp(startLean, neededLean, t);
+        },
+        Easing.easeOutCubic
+      );
+    }
 
-    // Phase 2: descend to grip point and close fingers
-    await this.tweens.to(
-      0.16,
-      (t) => {
-        arm.wristTarget.lerpVectors(approachWorld, wristGoal, t);
-      },
-      Easing.easeInOutSine
-    );
-
-    arm.hand.setPose(gripPose, 0.18);
-    await this.tweens.delay(0.16);
+    if (!opts.keepPose) {
+      arm.hand.setPose(gripPose, 0.18);
+      await this.tweens.delay(0.16);
+    }
     this.handBusy[side] = false;
   }
 

@@ -15,7 +15,7 @@ export function getSideGraspQuat(side: HandSide): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(mat);
 }
 
-export const DEFAULT_POUR_TILT_RAD = 1.6;
+export const DEFAULT_POUR_TILT_RAD = 1.18;
 
 /**
  * Xây dựng basis cổ tay theo trực giác thế giới:

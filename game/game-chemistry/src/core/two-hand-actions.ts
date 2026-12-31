@@ -79,7 +79,11 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
       beaker.group.position.y + 0.04,
       beaker.group.position.z
     );
-    await rig.reachTo('right', pourWorld, 'power', { grabQuat: baseWristQuat });
+    await rig.reachTo('right', pourWorld, 'power', {
+      grabQuat: baseWristQuat,
+      approachOffset: new THREE.Vector3(),
+      keepPose: true,
+    });
     if (!deps.isEpochValid(epoch)) return false;
     if (!isPourAngleReady(DEFAULT_POUR_TILT_RAD)) return false;
 
@@ -148,11 +152,12 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
           bottle.spoutAnchor.getWorldPosition(spout);
 
           startWristQuat = arm.wristOrientTarget.clone();
-          // Switch the inspecting arm to manual mode without changing its current pose.
+          // Switch the inspecting arm to manual mode without changing its current pose or opening fingers.
           await rig.reachTo(pourSide, socket, 'power', {
             grabQuat: startWristQuat.clone(),
             gripOffsetLocal: arm.hand.gripSocket.position.clone(),
             approachOffset: new THREE.Vector3(),
+            keepPose: true,
           });
           const liveBottle = deps.getHeldBottle();
           const liveTool = deps.getHeldTool();
@@ -231,10 +236,10 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
 
     const tool = deps.getHeldTool();
     const isPh = toolId === 'ph';
-    // Tay trái giữ hộp đo pH ngay bên trái miệng cốc (x = -0.046) để đầu điện cực (+0.046 local)
-    // chúc thẳng xuống chính giữa cốc và ngập vào dung dịch (~7mm dưới mặt thoáng).
+    // Cả đầu đo pH và đo dẫn điện đều dựng thẳng đứng với cảm biến/điện cực ở đáy (-Y) tại tâm x=0.
+    // Giữ nguyên hướng thẳng đứng trong thế giới khi cổ tay trái hạ xuống giữa miệng cốc.
     const dipWorld = new THREE.Vector3(
-      beaker.group.position.x + (isPh ? -0.046 : -0.02),
+      beaker.group.position.x,
       beaker.group.position.y + (isPh ? 0.135 : 0.138),
       beaker.group.position.z + 0.018
     );
@@ -247,14 +252,16 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
         tool.group.quaternion.copy(savedToolLocalQuat);
       }
     };
-    if (isPh && tool) {
-      // Tính quaternion & vị trí cục bộ trong gripSocket để trục +Y của pH chúc xuống (-Y thế giới)
-      const worldToolDown = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0));
-      const dipLocalQuat = dipWristQuat.clone().invert().multiply(worldToolDown);
+    if (tool) {
+      const dipLocalQuat = dipWristQuat.clone().invert();
       tool.group.quaternion.copy(dipLocalQuat);
       tool.group.position.copy(getSocketLocalPosition(tool.gripLocal, dipLocalQuat));
     }
-    await rig.reachTo('left', dipWorld, 'power', { grabQuat: dipWristQuat });
+    await rig.reachTo('left', dipWorld, 'power', {
+      grabQuat: dipWristQuat,
+      approachOffset: new THREE.Vector3(0, 0.04, 0),
+      keepPose: true,
+    });
     if (!deps.isEpochValid(epoch)) {
       restoreToolPose();
       return;
@@ -282,7 +289,10 @@ export function createTwoHandActions(deps: TwoHandActionDeps): TwoHandActions {
       toolsRig.setConductivityLevel(level);
       if (level === 'high') fx.triggerElectricSpark(rinsePos);
       await tweens.to(0.6, () => {}, Easing.linear);
-      if (!deps.isEpochValid(epoch)) return;
+      if (!deps.isEpochValid(epoch)) {
+        restoreToolPose();
+        return;
+      }
       hud.notify(Zap, TOOL_LABELS.conductivity, testRes.text);
     }
 

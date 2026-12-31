@@ -36,6 +36,7 @@ function makeMockBottle(id = 'unknown_sample'): InteractiveBottle {
     homePos: new THREE.Vector3(0, 0.75, -0.16),
     homeQuat: new THREE.Quaternion(),
     setCapOpen: vi.fn(),
+    setLiquidColor: vi.fn(),
     setSelected: vi.fn(),
     setVisible: vi.fn(),
   };

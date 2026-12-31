@@ -240,7 +240,7 @@ export function createHandController(deps: HandControllerDeps): HandController {
       }
 
       // Khi tay đối diện đang cầm dụng cụ -> reset góc xoay trước khi vào tư thế 2 tay
-      if (heldTool) inspectSpinner.reset(heldTool.group);
+      if (heldTool) inspectSpinner.reset(getToolTargetObject(heldTool));
       const gripLocal = getBottleGripLocal(side);
       bottle.group.updateMatrixWorld(true);
       const gripWorld = gripLocal.clone().applyMatrix4(bottle.group.matrixWorld);

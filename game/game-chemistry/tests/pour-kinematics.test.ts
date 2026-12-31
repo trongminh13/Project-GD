@@ -22,6 +22,8 @@ function makeMockArm(upperLength = 0.36, foreLength = 0.34) {
   wristNode.add(spoutAnchor);
 
   const arm: PourArmLike = {
+    side: 'right',
+    poleOffset: new THREE.Vector3(0.34, -0.25, 0.08),
     shoulderAnchor,
     root,
     upperLength,
@@ -75,6 +77,44 @@ describe('pour-kinematics helpers', () => {
     const finalSpout = spoutAnchor.getWorldPosition(new THREE.Vector3());
     expect(finalSpout.distanceTo(targetMouth)).toBeLessThan(0.001);
     expect(arm.wristOrientTarget.angleTo(endQ)).toBeLessThan(0.001);
+    expect(arm.poleOffset!.y).toBeGreaterThan(-0.2);
+
+    await returnWristUpright(arm, tweens, endQ, startQ, 0.18, () => true);
+    expect(arm.poleOffset!.x).toBeCloseTo(0.34, 5);
+    expect(arm.poleOffset!.y).toBeCloseTo(-0.25, 5);
+    expect(arm.poleOffset!.z).toBeCloseTo(0.08, 5);
+  });
+
+  it('does not accumulate poleOffset when tiltWristAndAlignSpout runs twice without returnWristUpright', async () => {
+    const { arm, spoutAnchor } = makeMockArm();
+    const startQ = getSideGraspQuat('right');
+    const endQ = computeWorldPourWristQuat(startQ, 'right', 1.18);
+    const targetMouth = new THREE.Vector3(0.05, 0.96, 0.15);
+
+    const tweens = {
+      to: vi.fn(async (_dur: number, onUpdate: (t: number) => void) => {
+        onUpdate(0);
+        onUpdate(1);
+      }),
+    };
+
+    const opts = {
+      arm,
+      tweens,
+      getBottle: () => ({ spoutAnchor }),
+      startWristQuat: startQ,
+      endWristQuat: endQ,
+      targetMouthPos: targetMouth,
+      duration: 0.25,
+      isEpochValid: () => true,
+    };
+
+    await tiltWristAndAlignSpout(opts);
+    await tiltWristAndAlignSpout(opts);
+
+    expect(arm.poleOffset!.x).toBeCloseTo(0.4, 5);
+    expect(arm.poleOffset!.y).toBeCloseTo(-0.06, 5);
+    expect(arm.poleOffset!.z).toBeCloseTo(0.08, 5);
   });
 
   it('skips wrist updates when epoch becomes invalid during tilt or return', async () => {

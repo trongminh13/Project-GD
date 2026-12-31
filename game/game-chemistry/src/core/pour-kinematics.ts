@@ -5,7 +5,10 @@ import type { InteractiveBottle } from '../scene/glassware';
 export type PourArmLike = Pick<
   Arm,
   'shoulderAnchor' | 'root' | 'upperLength' | 'foreLength' | 'wristTarget' | 'wristOrientTarget' | 'solve'
->;
+> & {
+  side?: 'left' | 'right';
+  poleOffset?: THREE.Vector3;
+};
 
 export interface TiltAlignOptions {
   arm: PourArmLike;
@@ -46,6 +49,11 @@ export function clampWristToReach(
   return candidate;
 }
 
+/** Trả về `poleOffset` nghỉ mặc định khớp với `Arm` trong `shared/three-kit/player/arm.ts`. */
+function getRestPoleOffset(side?: 'left' | 'right'): THREE.Vector3 {
+  return new THREE.Vector3(side === 'left' ? -0.34 : 0.34, -0.25, 0.08);
+}
+
 /**
  * Xoay đồng thời cổ tay (và chai gắn trong `gripSocket`) từ `startWristQuat` sang `endWristQuat`,
  * đồng thời trượt `spoutAnchor` mượt về đúng `targetMouthPos` trong phạm vi tầm với.
@@ -59,26 +67,43 @@ export async function tiltWristAndAlignSpout(opts: TiltAlignOptions): Promise<vo
   syncArm(arm);
   const startMouthPos = new THREE.Vector3();
   initialBottle.spoutAnchor.getWorldPosition(startMouthPos);
+  const restPole = getRestPoleOffset(arm.side);
+  const startPole = arm.poleOffset ? arm.poleOffset.clone() : null;
+  const sideSign = arm.side === 'left' ? -1 : 1;
+  const raisedPole = new THREE.Vector3(
+    restPole.x + 0.06 * sideSign,
+    restPole.y + 0.19,
+    restPole.z
+  );
   const curSpout = new THREE.Vector3();
   const desiredMouth = new THREE.Vector3();
   const candidate = new THREE.Vector3();
 
-  await tweens.to(
-    duration,
-    (t) => {
-      const current = getBottle();
-      if (!isEpochValid() || !current) return;
-      arm.wristOrientTarget.slerpQuaternions(startWristQuat, endWristQuat, t);
-      syncArm(arm);
-      current.spoutAnchor.getWorldPosition(curSpout);
-      desiredMouth.lerpVectors(startMouthPos, targetMouthPos, t);
-      candidate.copy(arm.wristTarget).add(desiredMouth).sub(curSpout);
-      clampWristToReach(arm, candidate);
-      arm.wristTarget.copy(candidate);
-      syncArm(arm);
-    },
-    Easing.easeOutCubic
-  );
+  try {
+    await tweens.to(
+      duration,
+      (t) => {
+        const current = getBottle();
+        if (!isEpochValid() || !current) return;
+        arm.wristOrientTarget.slerpQuaternions(startWristQuat, endWristQuat, t);
+        if (arm.poleOffset && startPole) {
+          arm.poleOffset.lerpVectors(startPole, raisedPole, t);
+        }
+        syncArm(arm);
+        current.spoutAnchor.getWorldPosition(curSpout);
+        desiredMouth.lerpVectors(startMouthPos, targetMouthPos, t);
+        candidate.copy(arm.wristTarget).add(desiredMouth).sub(curSpout);
+        clampWristToReach(arm, candidate);
+        arm.wristTarget.copy(candidate);
+        syncArm(arm);
+      },
+      Easing.easeOutCubic
+    );
+  } finally {
+    if ((!isEpochValid() || !getBottle()) && arm.poleOffset) {
+      arm.poleOffset.copy(restPole);
+    }
+  }
 }
 
 /** Trả cổ tay từ góc nghiêng về tư thế thẳng đứng trước khi nhả hoặc thu tay. */
@@ -90,13 +115,24 @@ export async function returnWristUpright(
   duration: number,
   isEpochValid: () => boolean
 ): Promise<void> {
-  await tweens.to(
-    duration,
-    (t) => {
-      if (!isEpochValid()) return;
-      arm.wristOrientTarget.slerpQuaternions(fromQuat, toQuat, t);
-      syncArm(arm);
-    },
-    Easing.easeOutCubic
-  );
+  const startPole = arm.poleOffset ? arm.poleOffset.clone() : null;
+  const restPole = startPole !== null ? getRestPoleOffset(arm.side) : null;
+  try {
+    await tweens.to(
+      duration,
+      (t) => {
+        if (!isEpochValid()) return;
+        arm.wristOrientTarget.slerpQuaternions(fromQuat, toQuat, t);
+        if (arm.poleOffset && startPole && restPole) {
+          arm.poleOffset.lerpVectors(startPole, restPole, t);
+        }
+        syncArm(arm);
+      },
+      Easing.easeOutCubic
+    );
+  } finally {
+    if (arm.poleOffset && restPole) {
+      arm.poleOffset.copy(restPole);
+    }
+  }
 }

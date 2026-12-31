@@ -99,7 +99,11 @@ export function createLabActions(deps: LabActionsDeps): LabActions {
         beaker.group.position.z
       );
 
-      await rig.reachTo(side, pourApproachWorld, 'power', { grabQuat: baseWristQuat });
+      await rig.reachTo(side, pourApproachWorld, 'power', {
+        grabQuat: baseWristQuat,
+        approachOffset: new THREE.Vector3(),
+        keepPose: true,
+      });
       if (!hands.isEpochValid(epoch)) return;
       if (!isPourAngleReady(DEFAULT_POUR_TILT_RAD)) return;
 
@@ -229,10 +233,17 @@ export function createLabActions(deps: LabActionsDeps): LabActions {
       toolsRig.burner.setOn(res.heatOn);
       const burnerPos = new THREE.Vector3();
       toolsRig.burner.group.getWorldPosition(burnerPos);
-      burnerPos.y += 0.08;
+      burnerPos.y += 0.065;
+      burnerPos.z += 0.025;
       hands.setBusy(true);
       const epoch = hands.getEpoch();
-      void rig.reachTo('right', burnerPos, 'point').then(async () => {
+      void rig
+        .reachTo('right', burnerPos, 'point', {
+          grabEuler: new THREE.Euler(Math.PI * 0.32, 0, Math.PI + 0.25),
+          gripOffsetLocal: new THREE.Vector3(0, 0.08, -0.02),
+          approachOffset: new THREE.Vector3(0.02, 0.05, 0.04),
+        })
+        .then(async () => {
         if (!hands.isEpochValid(epoch)) return;
         await rig.returnToRest('right');
         if (!hands.isEpochValid(epoch)) return;

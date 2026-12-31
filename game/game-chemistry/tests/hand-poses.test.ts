@@ -83,6 +83,9 @@ describe('hand-poses helpers', () => {
   });
 
   it('rotates the pouring wrist downward toward center for both hands', () => {
+    expect(DEFAULT_POUR_TILT_RAD).toBeGreaterThan(0.9);
+    expect(DEFAULT_POUR_TILT_RAD).toBeLessThanOrEqual(1.25);
+
     const rightBase = getSideGraspQuat('right');
     const rightPour = computeWorldPourWristQuat(rightBase, 'right', DEFAULT_POUR_TILT_RAD);
     const rightPalm = new THREE.Vector3(0, 0, 1).applyQuaternion(rightPour);
@@ -91,7 +94,7 @@ describe('hand-poses helpers', () => {
     );
     expect(rightPalm.y).toBeLessThan(-0.9);
     expect(rightBottleUp.x).toBeLessThan(-0.9);
-    expect(rightBottleUp.y).toBeLessThanOrEqual(0);
+    expect(rightBottleUp.y).toBeLessThan(0.5);
 
     const leftBase = getSideGraspQuat('left');
     const leftPour = computeWorldPourWristQuat(leftBase, 'left', DEFAULT_POUR_TILT_RAD);
@@ -101,6 +104,6 @@ describe('hand-poses helpers', () => {
     );
     expect(leftPalm.y).toBeLessThan(-0.9);
     expect(leftBottleUp.x).toBeGreaterThan(0.9);
-    expect(leftBottleUp.y).toBeLessThanOrEqual(0);
+    expect(leftBottleUp.y).toBeLessThan(0.5);
   });
 });
