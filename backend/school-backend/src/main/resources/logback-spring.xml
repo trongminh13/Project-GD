@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p --- [%15.15t] %-40.40logger{39} : %replace(%m){'(?i)((?:X-Goog-Signature|X-Goog-Credential|X-Goog-Algorithm|X-Goog-Date|X-Goog-Expires|X-Goog-SignedHeaders|signature|access_token|token)=|Authorization:\s*Bearer\s+)[^\s&amp;\x22\x27&lt;&gt;]+','$1&lt;redacted&gt;'}%replace(%wEx){'(?i)((?:X-Goog-Signature|X-Goog-Credential|X-Goog-Algorithm|X-Goog-Date|X-Goog-Expires|X-Goog-SignedHeaders|signature|access_token|token)=|Authorization:\s*Bearer\s+)[^\s&amp;\x22\x27&lt;&gt;]+','$1&lt;redacted&gt;'}%nopex%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

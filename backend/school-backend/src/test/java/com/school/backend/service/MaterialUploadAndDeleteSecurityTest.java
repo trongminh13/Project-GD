@@ -414,4 +414,139 @@ class MaterialUploadAndDeleteSecurityTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verifyNoInteractions(materialBlobStore);
     }
+
+    @Test
+    void createMaterial_enforcesTargetClassAuthorizationForTeachersAndAllowsAdminWithExistingClass() {
+        User uA = new User();
+        uA.setUsername("gv_a");
+        Teacher teacherA = new Teacher();
+        teacherA.setId(10L);
+        teacherA.setUser(uA);
+
+        Teacher teacherB = new Teacher();
+        teacherB.setId(20L);
+
+        Subject subject = new Subject();
+        subject.setId(1L);
+
+        SchoolClass classOfA = new SchoolClass();
+        classOfA.setId(100L);
+        classOfA.setGrade("3");
+        classOfA.setSection("A");
+        classOfA.setHomeroomTeacher(teacherA);
+
+        SchoolClass classOfB = new SchoolClass();
+        classOfB.setId(200L);
+        classOfB.setGrade("4");
+        classOfB.setSection("B");
+        classOfB.setHomeroomTeacher(teacherB);
+
+        when(teacherRepository.findByUserUsername("gv_a")).thenReturn(Optional.of(teacherA));
+        when(subjectRepository.findById(1L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(200L)).thenReturn(Optional.of(classOfB));
+        when(teachingAssignmentRepository
+                .findByTeacherIdAndSchoolClassIdAndAcademicYearIsCurrentTrue(10L, 200L))
+                .thenReturn(List.of());
+
+        com.school.backend.payload.request.MaterialCreateRequest reqUnauthorized =
+                new com.school.backend.payload.request.MaterialCreateRequest();
+        reqUnauthorized.setSubjectId(1L);
+        reqUnauthorized.setTitle("Trái quyền");
+        reqUnauthorized.setTargetClassIds(List.of(200L));
+
+        assertThrows(AccessDeniedException.class,
+                () -> materialService.createMaterial(reqUnauthorized, "gv_a", false));
+        verify(materialRepository, never()).save(any());
+
+        when(schoolClassRepository.findById(100L)).thenReturn(Optional.of(classOfA));
+        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> {
+            Material m = inv.getArgument(0);
+            m.setId(55L);
+            return m;
+        });
+        when(materialRepository.findById(55L)).thenReturn(Optional.of(new Material()));
+
+        com.school.backend.payload.request.MaterialCreateRequest reqOwn =
+                new com.school.backend.payload.request.MaterialCreateRequest();
+        reqOwn.setSubjectId(1L);
+        reqOwn.setTitle("Đúng lớp");
+        reqOwn.setTargetClassIds(List.of(100L));
+        assertNotNull(materialService.createMaterial(reqOwn, "gv_a", false));
+
+        assertNotNull(materialService.createMaterial(reqUnauthorized, "gv_a", true));
+        verify(materialClassRepository, times(2)).save(any());
+
+        com.school.backend.payload.request.MaterialCreateRequest reqMissingClass =
+                new com.school.backend.payload.request.MaterialCreateRequest();
+        reqMissingClass.setSubjectId(1L);
+        reqMissingClass.setTitle("Lớp không tồn tại");
+        reqMissingClass.setTargetClassIds(List.of(999L));
+        when(schoolClassRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(ResponseStatusException.class,
+                () -> materialService.createMaterial(reqMissingClass, "gv_a", true));
+    }
+
+    @Test
+    void uploadMaterialPdf_allowsAdminWithTeacherProfileForAnyExistingClass() throws Exception {
+        User uAdmin = new User();
+        uAdmin.setUsername("admin_gv");
+        Teacher adminTeacher = new Teacher();
+        adminTeacher.setId(1L);
+        adminTeacher.setUser(uAdmin);
+
+        Teacher otherTeacher = new Teacher();
+        otherTeacher.setId(99L);
+
+        Subject subject = new Subject();
+        subject.setId(2L);
+
+        SchoolClass otherClass = new SchoolClass();
+        otherClass.setId(300L);
+        otherClass.setGrade("5");
+        otherClass.setSection("A");
+        otherClass.setHomeroomTeacher(otherTeacher);
+
+        when(teacherRepository.findByUserUsername("admin_gv")).thenReturn(Optional.of(adminTeacher));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(300L)).thenReturn(Optional.of(otherClass));
+        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> {
+            Material m = inv.getArgument(0);
+            m.setId(77L);
+            return m;
+        });
+        when(materialFileRepository.save(any(MaterialFile.class))).thenAnswer(inv -> {
+            MaterialFile mf = inv.getArgument(0);
+            mf.setId(770L);
+            return mf;
+        });
+        when(materialRepository.findById(77L)).thenReturn(Optional.of(new Material()));
+
+        MockMultipartFile pdfFile = new MockMultipartFile(
+                "file", "toan5.pdf", "application/pdf", createMinimalValidPdfBytes());
+
+        Material created = materialService.uploadMaterialPdf(
+                "admin_gv", "Toán 5", null, 2L, List.of(300L), "primary", pdfFile, true);
+        assertNotNull(created);
+        verify(materialClassRepository, times(1)).save(any());
+    }
+
+    @Test
+    void getMyMaterials_adminReturnsSortedByCreatedAtDescAndIdDesc() {
+        Authentication adminAuth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "admin", "pw", List.of(new SimpleGrantedAuthority("ADMIN")));
+        when(materialRepository.findAll(any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of());
+
+        materialService.getMyMaterials(adminAuth);
+
+        ArgumentCaptor<org.springframework.data.domain.Sort> sortCaptor =
+                ArgumentCaptor.forClass(org.springframework.data.domain.Sort.class);
+        verify(materialRepository).findAll(sortCaptor.capture());
+        List<org.springframework.data.domain.Sort.Order> orders = sortCaptor.getValue().toList();
+        assertEquals(2, orders.size());
+        assertEquals("createdAt", orders.get(0).getProperty());
+        assertEquals(org.springframework.data.domain.Sort.Direction.DESC, orders.get(0).getDirection());
+        assertEquals("id", orders.get(1).getProperty());
+        assertEquals(org.springframework.data.domain.Sort.Direction.DESC, orders.get(1).getDirection());
+    }
 }

@@ -1,3 +1,71 @@
+## [2026-12-31 16:43] Xác minh DB sạch astra_test_tmp (247/247) & JSON fileSize ở /upload/init
+- Phạm vi: `backend/school-backend/src/test/java/com/school/backend/controller/MaterialControllerInitUploadTest.java` (mới) và kiểm chứng toàn bộ backend trên DB PostgreSQL sạch `astra_test_tmp`.
+- Môi trường: Linux local, Java 17, Spring Boot 3.5.0, Maven (`./mvnw test -o`), PostgreSQL `localhost:5432/astra_test_tmp` (tạo mới từ `TEMPLATE template0`).
+- Lệnh đã chạy và kết quả:
+  - `DB_URL=jdbc:postgresql://localhost:5432/astra_test_tmp ./mvnw test -o` — Đạt — `Tests run: 247, Failures: 0, Errors: 0, Skipped: 0` (`01:13 min`), gồm `MaterialControllerInitUploadTest` (`1/1`), `MaterialPageStreamingTest` (`4/4`), `MaterialOptimizationTest` (`3/3`), `SecurityReBACTest` (`17/17`), `TransactionRollbackRealTest` (`4/4`) và toàn bộ unit/MockMvc test.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - FE gửi `'fileSize'` khớp `DirectUploadInitRequest.fileSize` → `MaterialControllerInitUploadTest` (MockMvc, `1/1` Đạt).
+  - Chứng minh 8 lỗi ở lượt trước (`ashadeep_school_test`) là do dữ liệu DB test trùng sẵn, không có hồi quy → full suite trên `astra_test_tmp` (`247/247` Đạt).
+- Lỗi hoặc cảnh báo mới: không có.
+- Chưa kiểm chứng:
+  - **Chưa sửa nguyên nhân lỗi `500` sách `3/5/6`**; chưa chạy Bước 0 trên Render/Postgres thật; chưa triển khai `1D + 1E` và `1C`.
+- Kết luận: Đạt
+
+## [2026-12-31 16:37] Pha 1 Nhóm 1A (tinh chỉnh) + Nhóm 1B & 1F + Full Backend Suite
+- Phạm vi:
+  - 1A: `backend/school-backend/src/main/resources/logback-spring.xml`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/test/java/com/school/backend/config/LogbackRedactionTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/GcsMaterialBlobStoreTest.java`
+  - 1B + 1F: `backend/school-backend/src/main/java/com/school/backend/controller/MaterialController.java`, `backend/school-backend/src/main/java/com/school/backend/service/MaterialService.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialUploadAndDeleteSecurityTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/MaterialServiceDirectUploadTest.java`
+- Môi trường: Linux local, Java 17, Spring Boot 3.5.0, Maven (`./mvnw test -o`), PostgreSQL `localhost:5432/ashadeep_school_test` đang bật
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -o -Dtest=LogbackRedactionTest,MaterialPageControllerValidationTest,GcsMaterialBlobStoreTest,MaterialPageServiceMemoryTest,MaterialUploadAndDeleteSecurityTest,MaterialServiceDirectUploadTest` — Đạt — `Tests run: 59, Failures: 0, Errors: 0, Skipped: 0` (`LogbackRedactionTest`: 1/1, `MaterialPageControllerValidationTest`: 10/10, `GcsMaterialBlobStoreTest`: 16/16, `MaterialPageServiceMemoryTest`: 13/13, `MaterialUploadAndDeleteSecurityTest`: 13/13, `MaterialServiceDirectUploadTest`: 6/6), `12.452 s`.
+  - `./mvnw test -o` — Không đạt 8/246 do dữ liệu DB test trùng sẵn (`238/246` Đạt, `1` Failure, `7` Errors):
+    - `SecurityReBACTest.testTeacher_CannotInputMarksForUnassignedSubject`: `IncorrectResultSizeDataAccessException` (500 thay vì 403).
+    - `MaterialPageStreamingTest` (4/4 lỗi ở `setUp:118`) & `MaterialOptimizationTest` (3/3 lỗi ở `ensureTextbook:150`): `IncorrectResultSizeDataAccessException: Query did not return a unique result: 2 results were returned` trên `localhost:5432/ashadeep_school_test`.
+    - Các `@SpringBootTest` khác (`SchoolBackendApplicationTests`, `TransactionRollbackRealTest`, `AuthSignupSecurityTest`, `StudentSecurityMatrixTest`, `AuthSecurityFilterChainTest`, v.v.) và toàn bộ unit/MockMvc test Đạt.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - `logback-spring.xml` include `defaults.xml`, `<charset>UTF-8</charset>`, 1 pass `%replace` trên `%m` và `%wEx` + `%nopex`, chỉ `ConsoleAppender` → `LogbackRedactionTest` (1/1 Đạt).
+  - `verifyBucketOnStartup` dùng 1 daemon thread + `Future.get(10s)`, fail-fast với `401/403/404`, chỉ `WARN` khi timeout hoặc lỗi mạng/`503` → `GcsMaterialBlobStoreTest` (16/16 Đạt).
+  - `createMaterial`, `uploadMaterialPdf`, `initDirectPdfUpload` dùng chung `resolveAndValidateTargetClasses(..., isAdmin)`; `ADMIN` có hồ sơ GV được gắn lớp bất kỳ tồn tại trong DB; `getMyMaterials` Admin sort `createdAt DESC, id DESC` → `MaterialUploadAndDeleteSecurityTest` (13/13 Đạt) & `MaterialServiceDirectUploadTest` (6/6 Đạt).
+- Lỗi hoặc cảnh báo mới: 8 lỗi `IncorrectResultSizeDataAccessException` có sẵn do trùng dòng trong `ashadeep_school_test` (không do code vừa sửa).
+- Chưa kiểm chứng:
+  - **Chưa sửa nguyên nhân lỗi `500` sách `3/5/6`**; chưa chạy Bước 0 trên Render/Postgres thật; chưa chạy `1D + 1E` và `1C`.
+  - Chưa chạy test trên một database PostgreSQL sạch dùng một lần (ví dụ `astra_test_tmp`).
+- Kết luận: Đạt cho phạm vi unit/MockMvc `1A` và `1B+1F`; full suite có 8 lỗi dữ liệu DB trùng trên `ashadeep_school_test`.
+
+## [2026-12-31 15:52] Pha 1 Nhóm 1A (hoàn thiện): Logback %replace + %nopex, giới hạn mảng thô & dọn log lặp
+- Phạm vi: `backend/school-backend/src/main/resources/logback-spring.xml`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialPageController.java`, `backend/school-backend/src/test/java/com/school/backend/config/LogbackRedactionTest.java`, `backend/school-backend/src/test/java/com/school/backend/controller/MaterialPageControllerValidationTest.java`
+- Môi trường: Linux local, Java 17, Spring Boot 3.5.0, Maven (`./mvnw test -o`), Mockito + MockMvc standalone + Logback `JoranConfigurator`
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -o -Dtest=LogbackRedactionTest,MaterialPageControllerValidationTest,GcsMaterialBlobStoreTest,MaterialPageServiceMemoryTest` — Đạt — `Tests run: 39, Failures: 0, Errors: 0, Skipped: 0` (`LogbackRedactionTest`: 1/1, `MaterialPageControllerValidationTest`: 10/10, `GcsMaterialBlobStoreTest`: 15/15, `MaterialPageServiceMemoryTest`: 13/13), total time `14.138 s`.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - Logback `%replace` trên cả `%m` và `%wEx` kèm `%nopex` ở cuối pattern che `X-Goog-Signature`, `X-Goog-Credential`, `token`, `Authorization: Bearer ...` và không in đúp stack trace → `LogbackRedactionTest` (1/1 Đạt).
+  - Chặn sớm mảng thô `pages.size() > limit * 4` (`33` phần tử trùng → `400`), dùng `resolveVersion(mf)` trong `ETag` của `getPage`, `handleRenderBusy` trả `LinkedHashMap` kèm `success: false` và phòng thủ `message == null`, bỏ log lặp `StorageUpstreamException` ở controller → `MaterialPageControllerValidationTest` (10/10 Đạt).
+  - Truyền `fileId` vào `signGetUrl` để log đủ `fileId`, giữ fail-fast `verifyBucketOnStartup` kèm timeout `4s` → `GcsMaterialBlobStoreTest` (15/15 Đạt).
+- Lỗi hoặc cảnh báo mới: không có.
+- Chưa kiểm chứng:
+  - Chưa chạy Bước 0 (Render Logs thật, 2 câu SQL trên PostgreSQL, kiểm tra `/pages/1` trên Vercel, `gcloud storage buckets describe`).
+  - **Chưa sửa nguyên nhân lỗi `500` sách `3/5/6`**; chưa chạy `@SpringBootTest` trên PostgreSQL local.
+- Kết luận: Đạt
+
+## [2026-12-31 15:40] Pha 1 Nhóm 1 (1A): Phòng thủ GCS, giới hạn batch signed-urls và kiểm tra signer
+- Phạm vi: `backend/school-backend/src/main/java/com/school/backend/exception/StorageUpstreamException.java`, `backend/school-backend/src/main/java/com/school/backend/exception/StorageSigningUnavailableException.java`, `backend/school-backend/src/main/java/com/school/backend/exception/GlobalExceptionHandler.java`, `backend/school-backend/src/main/java/com/school/backend/service/GcsMaterialBlobStore.java`, `backend/school-backend/src/main/java/com/school/backend/controller/MaterialPageController.java`, `backend/school-backend/src/test/java/com/school/backend/controller/MaterialPageControllerValidationTest.java`, `backend/school-backend/src/test/java/com/school/backend/service/GcsMaterialBlobStoreTest.java`
+- Môi trường: Linux local, Java 17, Spring Boot 3.5.0, Maven (`./mvnw test -o`), Mockito + MockMvc standalone (không có PostgreSQL chạy ở local)
+- Lệnh đã chạy và kết quả:
+  - `./mvnw test -o -Dtest=MaterialPageControllerValidationTest,GcsMaterialBlobStoreTest,MaterialPageServiceMemoryTest` — Đạt — `Tests run: 37, Failures: 0, Errors: 0, Skipped: 0` (`MaterialPageControllerValidationTest`: 9/9, `GcsMaterialBlobStoreTest`: 15/15, `MaterialPageServiceMemoryTest`: 13/13), total time `30.710 s`.
+  - `git diff --check` — Đạt — không lỗi whitespace.
+- Yêu cầu → test:
+  - Lọc trang ngoài biên (`[0,1,2,3]` → `[1,2,3]`; `[9,10,11,12]` với 10 trang → `[9,10]`), khử trùng lặp/sắp xếp trước khi kiểm trần 8 trang, chặn rỗng/`null`/không phải số nguyên (`HttpMessageNotReadableException` → `400`), `pageCount == null` không NPE, `version == null` → `1`, áp biên cho `getPageAccess` → `MaterialPageControllerValidationTest` (9/9 Đạt, kèm header `Origin` và CORS `Access-Control-Allow-Origin`).
+  - Phân loại `StorageException` (`401/403` = `AUTH_PERMISSION`, `404` = `NOT_FOUND`, `0/>=500/IO` = `NETWORK_OR_SERVER`) → `502` + `errorCode: STORAGE_UNAVAILABLE`, cắt query string khỏi thông điệp log; kiểm `ServiceAccountSigner` → `500` + `errorCode: STORAGE_SIGNING_UNAVAILABLE`; `verifyBucketOnStartup` chỉ `WARN` khi credentials không ký được nhưng vẫn fail-fast khi bucket lỗi → `GcsMaterialBlobStoreTest` (15/15 Đạt).
+- Lỗi hoặc cảnh báo mới:
+  - Không có lỗi build/test; `log.error(..., ex)` in stack trace trong log test khi truyền `StorageException` có query string giả lập ở `cause.getMessage()` (chỉ xuất hiện trong log server, không lộ ra response body).
+- Chưa kiểm chứng:
+  - Đã bổ sung log/phòng thủ để lộ nguyên nhân; **chưa sửa nguyên nhân lỗi `500` sách `3/5/6`** (chờ stack trace thật + SQL).
+  - Hành vi với GCS thật, CORS live trên Render/Vercel, và `@SpringBootTest` trên PostgreSQL (máy local không chạy PostgreSQL).
+- Kết luận: Đạt
+
 ## [2026-12-31 14:46] Sửa 5 lỗi cầm nắm, nhấc, rót, nhúng pH/dẫn điện & chạm đèn cồn
 - Phạm vi: `game/shared/three-kit/player/first-person-rig.ts`, `game/game-chemistry/src/core/two-hand-actions.ts`, `game/game-chemistry/src/core/lab-actions.ts`, `game/game-chemistry/src/core/hand-controller.ts`, `game/game-chemistry/tests/three-kit.test.ts`, `frontend/assets/games/chemistry-lab/index.html`, `frontend/web/games/chemistry-lab.html`
 - Môi trường: Linux local, Node 22, TypeScript, Vite 8.4.6, Vitest 5.1.2

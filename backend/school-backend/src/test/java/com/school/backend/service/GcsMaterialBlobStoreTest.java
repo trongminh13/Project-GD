@@ -6,9 +6,12 @@ import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
+import com.google.cloud.storage.StorageException;
 import com.school.backend.config.GcsConfig;
 import com.school.backend.controller.MaterialPageController;
 import com.school.backend.entity.MaterialFile;
+import com.school.backend.exception.StorageSigningUnavailableException;
+import com.school.backend.exception.StorageUpstreamException;
 import com.school.backend.security.SchoolAccessPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -287,5 +290,107 @@ class GcsMaterialBlobStoreTest {
                 BlobId.of("astra-private-materials", "materials/raw/primary/42/source.pdf"),
                 infoCaptor.getValue().getBlobId());
         assertEquals("application/pdf", infoCaptor.getValue().getContentType());
+    }
+
+    @Test
+    void gcsMaterialBlobStore_generatePageSignedUrl_wrapsStorageExceptionAndClassifiesCode() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        when(storage.get(any(BlobId.class)))
+                .thenThrow(new StorageException(403, "Access denied for https://storage.googleapis.com/b/o?X-Goog-Signature=SECRET123"));
+
+        StorageUpstreamException ex = assertThrows(
+                StorageUpstreamException.class,
+                () -> store.generatePageSignedUrl(42L, "secondary", 1));
+        assertEquals(403, ex.getHttpCode());
+        assertEquals("AUTH_PERMISSION", ex.getCategory());
+        assertEquals("STORAGE_UNAVAILABLE", ex.getErrorCode());
+        assertFalse(ex.getSanitizedMessage().contains("SECRET123"), "Không được giữ query string chứa chữ ký trong log detail");
+        assertFalse(ex.getMessage().contains("astra-private-materials"), "Không lộ tên bucket trong thông điệp người dùng");
+
+        reset(storage);
+        when(storage.get(any(BlobId.class))).thenThrow(new StorageException(404, "Not found"));
+        assertEquals("NOT_FOUND", assertThrows(
+                StorageUpstreamException.class,
+                () -> store.generatePageSignedUrl(42L, "secondary", 1)).getCategory());
+
+        reset(storage);
+        when(storage.get(any(BlobId.class))).thenThrow(new StorageException(0, "Connection timed out"));
+        assertEquals("NETWORK_OR_SERVER", assertThrows(
+                StorageUpstreamException.class,
+                () -> store.generatePageSignedUrl(42L, "secondary", 1)).getCategory());
+
+        reset(storage);
+        when(storage.get(any(BlobId.class))).thenThrow(new StorageException(503, "Backend unavailable"));
+        assertEquals("NETWORK_OR_SERVER", assertThrows(
+                StorageUpstreamException.class,
+                () -> store.generatePageSignedUrl(42L, "secondary", 1)).getCategory());
+    }
+
+    @Test
+    void gcsMaterialBlobStore_signGetUrlAndUploadUrl_rejectNonServiceAccountSignerCredentials() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        StorageSigningUnavailableException getEx = assertThrows(
+                StorageSigningUnavailableException.class,
+                () -> store.signGetUrl("materials/pages/secondary/42/p0001.jpg"));
+        assertEquals("STORAGE_SIGNING_UNAVAILABLE", getEx.getErrorCode());
+        assertNotNull(getEx.getCredentialsType());
+
+        StorageSigningUnavailableException putEx = assertThrows(
+                StorageSigningUnavailableException.class,
+                () -> store.generateRawPdfUploadSignedUrl(42L, "secondary", "application/pdf", 15L));
+        assertEquals("STORAGE_SIGNING_UNAVAILABLE", putEx.getErrorCode());
+        verify(storage, never()).signUrl(any(BlobInfo.class), anyLong(), any(), any(Storage.SignUrlOption[].class));
+    }
+
+    @Test
+    void gcsMaterialBlobStore_verifyBucketOnStartup_warnsOnlyWhenCredentialsCannotSign() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+        when(storage.list(eq("astra-private-materials"), any(Storage.BlobListOption.class)))
+                .thenReturn(mock(Page.class));
+
+        // Credentials mock không triển khai ServiceAccountSigner -> chỉ cảnh báo, KHÔNG fail-fast
+        assertDoesNotThrow(store::verifyBucketOnStartup);
+    }
+
+    @Test
+    void gcsMaterialBlobStore_verifyBucketOnStartup_failsFastWithClassifiedStorageException() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "denied-bucket");
+        when(storage.list(eq("denied-bucket"), any(Storage.BlobListOption.class)))
+                .thenThrow(new StorageException(403, "Caller does not have storage.objects.list"));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, store::verifyBucketOnStartup);
+        assertTrue(ex.getMessage().contains("denied-bucket"));
+        assertTrue(ex.getMessage().contains("AUTH_PERMISSION"));
+
+        reset(storage);
+        when(storage.list(eq("denied-bucket"), any(Storage.BlobListOption.class)))
+                .thenThrow(new StorageException(404, "Bucket not found"));
+        IllegalStateException notFoundEx = assertThrows(IllegalStateException.class, store::verifyBucketOnStartup);
+        assertTrue(notFoundEx.getMessage().contains("NOT_FOUND"));
+    }
+
+    @Test
+    void gcsMaterialBlobStore_verifyBucketOnStartup_warnsOnlyOnNetworkOrTimeout() {
+        GcsMaterialBlobStore store = new GcsMaterialBlobStore(storage, credentials);
+        ReflectionTestUtils.setField(store, "privateBucket", "astra-private-materials");
+
+        when(storage.list(eq("astra-private-materials"), any(Storage.BlobListOption.class)))
+                .thenThrow(new StorageException(503, "Temporary backend outage"));
+        assertDoesNotThrow(store::verifyBucketOnStartup);
+
+        reset(storage);
+        store.startupBucketCheckTimeoutMs = 50L;
+        when(storage.list(eq("astra-private-materials"), any(Storage.BlobListOption.class)))
+                .thenAnswer(inv -> {
+                    Thread.sleep(300L);
+                    return mock(Page.class);
+                });
+        assertDoesNotThrow(store::verifyBucketOnStartup);
     }
 }

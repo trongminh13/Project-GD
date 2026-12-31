@@ -1,6 +1,7 @@
 package com.school.backend.service;
 
 import com.google.api.gax.paging.Page;
+import com.google.auth.ServiceAccountSigner;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.BlobId;
@@ -8,8 +9,11 @@ import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Bucket;
 import com.google.cloud.storage.HttpMethod;
 import com.google.cloud.storage.Storage;
+import com.google.cloud.storage.StorageException;
 import com.google.cloud.storage.StorageOptions;
 import com.school.backend.enums.EducationLevel;
+import com.school.backend.exception.StorageSigningUnavailableException;
+import com.school.backend.exception.StorageUpstreamException;
 import com.school.backend.util.MaterialPathUtils;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +32,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Slf4j
 @Service
@@ -56,11 +65,124 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
         this.credentials = credentials;
     }
 
+    private static final long DEFAULT_STARTUP_BUCKET_CHECK_TIMEOUT_MS = 10_000L;
+    long startupBucketCheckTimeoutMs = DEFAULT_STARTUP_BUCKET_CHECK_TIMEOUT_MS;
+
     @PostConstruct
     public void verifyBucketOnStartup() {
-        // Dùng storage.objects.list (có trong Storage Object Admin) thay vì storage.buckets.get
-        storage.list(privateBucket, Storage.BlobListOption.pageSize(1));
+        // Dùng 1 daemon thread + Future.get(10s) để không treo port scan Render khi DNS/TLS/OAuth2 chậm
+        ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "gcs-startup-check");
+            t.setDaemon(true);
+            return t;
+        });
+        try {
+            Future<?> checkFuture = executor.submit(
+                    () -> storage.list(privateBucket, Storage.BlobListOption.pageSize(1)));
+            checkFuture.get(startupBucketCheckTimeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException ex) {
+            log.warn("[STORAGE] Quá thời gian kiểm tra GCS bucket={} sau {}ms; tiếp tục khởi động (sẽ kiểm tra lại khi phục vụ request).",
+                    privateBucket, startupBucketCheckTimeoutMs, ex);
+            return;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("[STORAGE] Kiểm tra GCS bucket={} bị gián đoạn; tiếp tục khởi động.", privateBucket, ex);
+            return;
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof StorageException storageEx) {
+                String category = classifyStorageError(storageEx);
+                String detail = sanitizeForLog(storageEx.getMessage());
+                int code = storageEx.getCode();
+                if (code == 401 || code == 403 || code == 404) {
+                    log.error("[STORAGE] Không thể truy cập GCS bucket={} (category={}, httpCode={}, type={}, detail={})",
+                            privateBucket, category, code, storageEx.getClass().getSimpleName(), detail, storageEx);
+                    throw new IllegalStateException(
+                            "Không thể truy cập GCS bucket " + privateBucket
+                                    + " (category=" + category + ", httpCode=" + code + ")",
+                            storageEx);
+                }
+                log.warn("[STORAGE] Lỗi mạng/máy chủ tạm thời khi kiểm tra GCS bucket={} (category={}, httpCode={}, detail={}); tiếp tục khởi động.",
+                        privateBucket, category, code, detail, storageEx);
+                return;
+            }
+            if (cause instanceof RuntimeException runtimeEx) {
+                throw runtimeEx;
+            }
+            throw new IllegalStateException("Không thể kiểm tra GCS bucket " + privateBucket, cause);
+        } finally {
+            executor.shutdownNow();
+        }
+        // Chỉ cảnh báo (không fail-fast) nếu credentials không ký được URL vì đường stream PDF không cần ký
+        if (!(credentials instanceof ServiceAccountSigner)) {
+            String credType = credentials != null ? credentials.getClass().getSimpleName() : "null";
+            log.warn("[STORAGE] Credentials loại {} không triển khai ServiceAccountSigner; chức năng ký Signed URL sẽ lỗi cấu hình (stream PDF vẫn hoạt động).",
+                    credType);
+        }
         log.info("[STORAGE] Active provider = GCS (bucket={})", privateBucket);
+    }
+
+    static String classifyStorageError(StorageException ex) {
+        int code = ex.getCode();
+        if (code == 401 || code == 403) {
+            return "AUTH_PERMISSION";
+        }
+        if (code == 404) {
+            return "NOT_FOUND";
+        }
+        if (code == 0 || code >= 500 || hasIoCause(ex)) {
+            return "NETWORK_OR_SERVER";
+        }
+        return "STORAGE_HTTP_" + code;
+    }
+
+    private static boolean hasIoCause(Throwable throwable) {
+        Throwable cur = throwable.getCause();
+        while (cur != null) {
+            if (cur instanceof IOException) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    static String sanitizeForLog(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String redacted = raw.replaceAll("\\?[^\\s\"'<>]*", "?<redacted>");
+        redacted = redacted.replaceAll(
+                "(?i)(X-Goog-Signature|X-Goog-Credential|signature|access_token|token)=[^\\s&\"'<>]+",
+                "$1=<redacted>");
+        return redacted.length() > 240 ? redacted.substring(0, 240) + "..." : redacted;
+    }
+
+    StorageUpstreamException wrapAndLogStorageException(
+            String operation, String objectPath, Long fileId, StorageException ex) {
+        String category = classifyStorageError(ex);
+        String detail = sanitizeForLog(ex.getMessage());
+        log.error("[GCS] {} thất bại (category={}, httpCode={}, fileId={}, bucket={}, object={}, type={}, detail={})",
+                operation, category, ex.getCode(), fileId, privateBucket, objectPath,
+                ex.getClass().getSimpleName(), detail, ex);
+        return new StorageUpstreamException(
+                ex.getCode(),
+                category,
+                ex.getClass().getSimpleName(),
+                detail,
+                "Không thể truy cập kho lưu trữ tài liệu lúc này. Vui lòng thử lại sau.",
+                ex);
+    }
+
+    void requireSigningCredentials(String operation) {
+        if (!(credentials instanceof ServiceAccountSigner)) {
+            String credType = credentials != null ? credentials.getClass().getSimpleName() : "null";
+            log.error("[GCS] Không thể ký URL ({}): credentials loại {} không hỗ trợ ServiceAccountSigner.",
+                    operation, credType);
+            throw new StorageSigningUnavailableException(
+                    credType,
+                    "Cấu hình ký liên kết lưu trữ chưa sẵn sàng.");
+        }
     }
 
     @Override
@@ -148,33 +270,50 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
 
     @Override
     public Optional<String> generatePageSignedUrl(Long fileId, String educationLevel, int pageNumber) {
-        return resolveExistingPageKey(fileId, educationLevel, pageNumber).map(this::signGetUrl);
+        try {
+            return resolveExistingPageKey(fileId, educationLevel, pageNumber)
+                    .map(key -> signGetUrl(key, fileId));
+        } catch (StorageException ex) {
+            String objectPath = fileId != null ? pageObjectKey(fileId, educationLevel, pageNumber) : "unknown";
+            throw wrapAndLogStorageException("generatePageSignedUrl", objectPath, fileId, ex);
+        }
     }
 
     @Override
     public Optional<String> generateRawPdfSignedUrl(Long fileId, String educationLevel, String safeFileName) {
-        return resolveExistingRawPdfKey(fileId, educationLevel, safeFileName).map(this::signGetUrl);
+        try {
+            return resolveExistingRawPdfKey(fileId, educationLevel, safeFileName)
+                    .map(key -> signGetUrl(key, fileId));
+        } catch (StorageException ex) {
+            String objectPath = fileId != null ? rawPdfObjectKey(fileId, educationLevel) : "unknown";
+            throw wrapAndLogStorageException("generateRawPdfSignedUrl", objectPath, fileId, ex);
+        }
     }
 
     @Override
     public Optional<String> generateRawPdfUploadSignedUrl(
             Long fileId, String educationLevel, String contentType, long ttlMinutes) {
         if (fileId == null) return Optional.empty();
+        requireSigningCredentials("generateRawPdfUploadSignedUrl");
         String key = rawPdfObjectKey(fileId, educationLevel);
         String resolvedContentType = StringUtils.hasText(contentType) ? contentType.trim() : "application/pdf";
         long effectiveTtl = ttlMinutes > 0 ? ttlMinutes : 15L;
         BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, key))
                 .setContentType(resolvedContentType)
                 .build();
-        URL signedUrl = storage.signUrl(
-                blobInfo,
-                effectiveTtl,
-                TimeUnit.MINUTES,
-                Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
-                Storage.SignUrlOption.withV4Signature(),
-                Storage.SignUrlOption.withContentType()
-        );
-        return Optional.of(signedUrl.toString());
+        try {
+            URL signedUrl = storage.signUrl(
+                    blobInfo,
+                    effectiveTtl,
+                    TimeUnit.MINUTES,
+                    Storage.SignUrlOption.httpMethod(HttpMethod.PUT),
+                    Storage.SignUrlOption.withV4Signature(),
+                    Storage.SignUrlOption.withContentType()
+            );
+            return Optional.of(signedUrl.toString());
+        } catch (StorageException ex) {
+            throw wrapAndLogStorageException("generateRawPdfUploadSignedUrl", key, fileId, ex);
+        }
     }
 
     @Override
@@ -278,16 +417,25 @@ public class GcsMaterialBlobStore implements MaterialBlobStore {
     }
 
     String signGetUrl(String objectKey) {
+        return signGetUrl(objectKey, null);
+    }
+
+    String signGetUrl(String objectKey, Long fileId) {
+        requireSigningCredentials("signGetUrl");
         Storage signer = getOrCreateHourlySigner(Instant.now());
         BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(privateBucket, objectKey)).build();
-        URL signedUrl = signer.signUrl(
-                blobInfo,
-                signedUrlTtlMinutes,
-                TimeUnit.MINUTES,
-                Storage.SignUrlOption.withV4Signature(),
-                Storage.SignUrlOption.httpMethod(HttpMethod.GET)
-        );
-        return signedUrl.toString();
+        try {
+            URL signedUrl = signer.signUrl(
+                    blobInfo,
+                    signedUrlTtlMinutes,
+                    TimeUnit.MINUTES,
+                    Storage.SignUrlOption.withV4Signature(),
+                    Storage.SignUrlOption.httpMethod(HttpMethod.GET)
+            );
+            return signedUrl.toString();
+        } catch (StorageException ex) {
+            throw wrapAndLogStorageException("signGetUrl", objectKey, fileId, ex);
+        }
     }
 
     Storage getOrCreateHourlySigner(Instant now) {

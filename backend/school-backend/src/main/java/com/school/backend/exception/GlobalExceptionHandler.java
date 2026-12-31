@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -107,6 +108,38 @@ public class GlobalExceptionHandler {
         body.put("success", false);
         body.put("message", ex.getMessage() != null ? ex.getMessage() : "Không tìm thấy dữ liệu yêu cầu.");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+        log.warn("Malformed request body (HttpMessageNotReadableException): {}", ex.getMostSpecificCause().getMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", false);
+        body.put("message", "Dữ liệu gửi lên không hợp lệ.");
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(StorageUpstreamException.class)
+    public ResponseEntity<Map<String, Object>> handleStorageUpstream(StorageUpstreamException ex) {
+        log.error("Storage upstream failure (errorCode={}, category={}, httpCode={}, type={}, detail={})",
+                ex.getErrorCode(), ex.getCategory(), ex.getHttpCode(), ex.getExceptionType(), ex.getSanitizedMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", false);
+        body.put("errorCode", ex.getErrorCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(body);
+    }
+
+    @ExceptionHandler(StorageSigningUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleStorageSigningUnavailable(StorageSigningUnavailableException ex) {
+        // Dùng 500 (kèm errorCode) thay vì 503 để tránh đụng ngữ nghĩa "server bận render PDF" phía FE
+        log.error("Storage signing unavailable (errorCode={}, credentialsType={})",
+                ex.getErrorCode(), ex.getCredentialsType());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", false);
+        body.put("errorCode", ex.getErrorCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 
     @ExceptionHandler(Exception.class)

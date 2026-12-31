@@ -9,6 +9,7 @@ import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,11 @@ public class MaterialService {
 
     @Transactional
     public Material createMaterial(MaterialCreateRequest req, String teacherUsername) {
+        return createMaterial(req, teacherUsername, false);
+    }
+
+    @Transactional
+    public Material createMaterial(MaterialCreateRequest req, String teacherUsername, boolean isAdmin) {
         Teacher teacher = teacherRepository.findByUserUsername(teacherUsername)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -79,6 +85,9 @@ public class MaterialService {
 
         Subject subject = subjectRepository.findById(req.getSubjectId())
                 .orElseThrow(() -> new IllegalArgumentException("Môn học không tồn tại."));
+
+        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(
+                teacher, req.getTargetClassIds(), isAdmin);
 
         Material m = new Material();
         m.setSubject(subject);
@@ -104,7 +113,15 @@ public class MaterialService {
             }
         }
 
-        saveTargetClasses(saved, req.getTargetClassIds());
+        for (SchoolClass sc : authorizedClasses) {
+            MaterialClass mc = new MaterialClass();
+            mc.setMaterial(saved);
+            mc.setSchoolClass(sc);
+            MaterialClass savedMc = materialClassRepository.save(mc);
+            if (saved.getTargetClasses() != null) {
+                saved.getTargetClasses().add(savedMc);
+            }
+        }
 
         return materialRepository.findById(saved.getId()).orElse(saved);
     }
@@ -129,6 +146,20 @@ public class MaterialService {
             List<Long> classIds,
             String requestedEducationLevel,
             MultipartFile file) throws IOException {
+        return uploadMaterialPdf(
+                teacherUsername, title, description, subjectId, classIds, requestedEducationLevel, file, false);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Material uploadMaterialPdf(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String requestedEducationLevel,
+            MultipartFile file,
+            boolean isAdmin) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn tệp PDF để tải lên.");
         }
@@ -144,7 +175,7 @@ public class MaterialService {
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
 
-        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds);
+        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds, isAdmin);
         if (authorizedClasses.size() > 1) {
             long distinctLevelCount = authorizedClasses.stream()
                     .map(sc -> com.school.backend.enums.EducationLevel.fromGrade(sc.getGrade()).toStorageFolder())
@@ -252,6 +283,23 @@ public class MaterialService {
             String originalFileName,
             Long fileSizeBytes,
             long maxUploadBytes) {
+        return initDirectPdfUpload(
+                teacherUsername, title, description, subjectId, classIds,
+                requestedEducationLevel, originalFileName, fileSizeBytes, maxUploadBytes, false);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> initDirectPdfUpload(
+            String teacherUsername,
+            String title,
+            String description,
+            Long subjectId,
+            List<Long> classIds,
+            String requestedEducationLevel,
+            String originalFileName,
+            Long fileSizeBytes,
+            long maxUploadBytes,
+            boolean isAdmin) {
         if (!blobStore().isCloudEnabled()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -280,7 +328,7 @@ public class MaterialService {
         Subject subject = subjectRepository.findById(subjectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Môn học không tồn tại."));
 
-        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds);
+        List<SchoolClass> authorizedClasses = resolveAndValidateTargetClasses(teacher, classIds, isAdmin);
         if (authorizedClasses.size() > 1) {
             long distinctLevelCount = authorizedClasses.stream()
                     .map(sc -> com.school.backend.enums.EducationLevel.fromGrade(sc.getGrade()).toStorageFolder())
@@ -449,7 +497,7 @@ public class MaterialService {
         return normalized != null ? normalized : "shared";
     }
 
-    private List<SchoolClass> resolveAndValidateTargetClasses(Teacher teacher, List<Long> classIds) {
+    private List<SchoolClass> resolveAndValidateTargetClasses(Teacher teacher, List<Long> classIds, boolean isAdmin) {
         if (classIds == null || classIds.isEmpty()) {
             return List.of();
         }
@@ -458,7 +506,7 @@ public class MaterialService {
             if (classId == null) continue;
             SchoolClass sc = schoolClassRepository.findById(classId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lớp học không tồn tại."));
-            if (!isTeacherAuthorizedForClass(teacher, sc)) {
+            if (!isAdmin && !isTeacherAuthorizedForClass(teacher, sc)) {
                 throw new AccessDeniedException("Bạn không có quyền gắn tài liệu cho lớp này.");
             }
             result.add(sc);
@@ -589,7 +637,8 @@ public class MaterialService {
 
     public List<Material> getMyMaterials(Authentication auth) {
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()))) {
-            return materialRepository.findAll();
+            return materialRepository.findAll(
+                    Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         }
         return getMyMaterials(auth != null ? auth.getName() : null);
     }

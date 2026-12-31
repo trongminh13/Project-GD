@@ -64,11 +64,16 @@ public class MaterialController {
         }
     }
 
+    private static boolean hasAdminAuthority(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ADMIN".equals(a.getAuthority()));
+    }
+
     @PostMapping("/teacher/materials")
     @PreAuthorize("hasAuthority('TEACHER') or hasAuthority('ADMIN')")
     public ResponseEntity<Material> createMaterial(@RequestBody MaterialCreateRequest req) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return ResponseEntity.ok(materialService.createMaterial(req, auth.getName()));
+        return ResponseEntity.ok(materialService.createMaterial(req, auth.getName(), hasAdminAuthority(auth)));
     }
 
     @PostMapping(value = "/teacher/materials/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -82,7 +87,8 @@ public class MaterialController {
             @RequestParam("file") MultipartFile file) throws IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return ResponseEntity.status(HttpStatus.CREATED).body(materialService.uploadMaterialPdf(
-                auth.getName(), title, description, subjectId, classIds, educationLevel, file));
+                auth.getName(), title, description, subjectId, classIds, educationLevel, file,
+                hasAdminAuthority(auth)));
     }
 
     @PostMapping("/teacher/materials/upload/init")
@@ -99,7 +105,8 @@ public class MaterialController {
                 req != null ? req.educationLevel() : null,
                 req != null ? req.fileName() : null,
                 req != null ? req.fileSize() : null,
-                maxBytes);
+                maxBytes,
+                hasAdminAuthority(auth));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

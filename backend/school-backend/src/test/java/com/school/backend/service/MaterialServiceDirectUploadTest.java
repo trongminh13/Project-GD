@@ -116,6 +116,42 @@ class MaterialServiceDirectUploadTest {
     }
 
     @Test
+    void initDirectPdfUpload_allowsAdminWithTeacherProfileForAnyExistingClass() {
+        Teacher otherTeacher = new Teacher();
+        otherTeacher.setId(99L);
+        SchoolClass otherClass = new SchoolClass();
+        otherClass.setId(2L);
+        otherClass.setGrade("2");
+        otherClass.setSection("B");
+        otherClass.setHomeroomTeacher(otherTeacher);
+
+        when(materialBlobStore.isCloudEnabled()).thenReturn(true);
+        when(teacherRepository.findByUserUsername("T001")).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(4L)).thenReturn(Optional.of(subject));
+        when(schoolClassRepository.findById(2L)).thenReturn(Optional.of(otherClass));
+        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> {
+            Material m = inv.getArgument(0);
+            m.setId(101L);
+            return m;
+        });
+        when(materialFileRepository.save(any(MaterialFile.class))).thenAnswer(inv -> {
+            MaterialFile mf = inv.getArgument(0);
+            mf.setId(201L);
+            return mf;
+        });
+        when(materialClassRepository.save(any(MaterialClass.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(materialBlobStore.generateRawPdfUploadSignedUrl(201L, "primary", "application/pdf", 15L))
+                .thenReturn(Optional.of("https://storage.googleapis.com/test-bucket/signed-put-admin"));
+
+        Map<String, Object> res = materialService.initDirectPdfUpload(
+                "T001", "SGK Admin", null, 4L, List.of(2L), "primary",
+                "admin.pdf", 1024L, 150L * 1024L * 1024L, true);
+
+        assertEquals(101L, res.get("materialId"));
+        assertEquals("https://storage.googleapis.com/test-bucket/signed-put-admin", res.get("uploadUrl"));
+    }
+
+    @Test
     void confirmDirectPdfUpload_validPdfHeader_publishesAndTriggersPreRender() throws Exception {
         Material m = new Material();
         m.setId(99L);
