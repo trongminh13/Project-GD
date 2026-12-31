@@ -1,3 +1,51 @@
+## [2026-12-31 11:08] QA senior kiểm tra lại menu tech/chemistry vs music (read-only, sau P0+P1)
+
+- Scope: không sửa source trong lượt này; chỉ kiểm tra lại các thay đổi đã có trong working tree (`game/shared/game-core/src/intro-menu.css`, dist/sync 5 bản/game cho tech+chemistry, `QA.md`). Không đụng music, gameplay/bridge/lifecycle/storage, `design.md`, file ngoài scope. User đã cho phép append `QA.md` ("ok").
+
+- Environment: Linux local, Node 22, Vite/Vitest, Hallmark sloplint v2.0.0, Chrome Headless 157 (CDP 9231, 844×393 + 390×844), git repo (không chạy lệnh Git ghi).
+
+- Commands run and results:
+  - `git status --short` / `git diff --stat -- game/shared/game-core/src/intro-menu.css frontend/web/games/{tech-lab,chemistry-lab}.html frontend/assets/games/{tech-lab,chemistry-lab}/index.html QA.md` — Đạt (đọc) — xác nhận working tree có nhiều file ngoài scope do user; diff thuộc scope P0+P1 chỉ gồm `intro-menu.css` + 4 frontend copies + `QA.md` (106 ins/9 del theo diff stat).
+  - `git diff --check` — Đạt — không output.
+  - `sha256sum` 5 bản/game (dist + web + assets + build/flutter_assets + build/unit_test_assets) cho music/tech/chemistry — Đạt — music `8533a274dc22aa91e25d40758801b285dd632d185d91f90b0fd70b203d25ad27`, tech `a376590c2b4062d94f577824f808a8fab153d3e7f0b30a0c5f175e780130201e`, chemistry `6e68332c1d36fc1a74a80f10795f5b23840120b5a7bab711f0aece19d02cec13` (mỗi game 5/5 khớp).
+  - `cd game/game-music && npm run typecheck && npm test` — Đạt — `Test Files  11 passed (11)`, `Tests  57 passed (57)`.
+  - `cd game/game-chemistry && npm run typecheck && npm test` — Đạt — `Test Files  24 passed (24)`, `Tests  100 passed (100)`.
+  - `cd game/game-tech && npm run typecheck && npm test` (lần 1) — **Flaky/không kết luận pass** — typecheck PASS; test summary: `Test Files  1 failed | 15 passed (16)`, `Tests  1 failed | 49 passed (50)`. Primary error không bắt được trong lần này (output bị cắt/chi phối bởi `THREE_CJS_DEPRECATED` warnings; grep summary không có block "Failed Tests").
+  - `cd game/game-tech && npm test` (lần 2, xác nhận flaky) — Đạt — `Test Files  16 passed (16)`, `Tests  50 passed (50)`. Theo Rule 10: flaky test không được đếm là passed; không rerun thêm để "chasing".
+  - `sloplint intro-menu.css --genre playful` (Hallmark v2.0.0) — Đạt — `clean. 0 FAIL, 0 REFLEX, 0 WARN across 1 file(s)`.
+  - `sloplint intro-sequence.css --genre playful` — Ghi nhận baseline (ngoài scope) — `19 FAIL, 1 WARN across 1 file(s)`.
+  - CDP smoke (Chrome headless 9231, stub `window.FlutterBridge`) @844×393: music stage `[0,2,844,390]`, preview `336×236`, CTA bottom `376`, left/right scroll `338/338`,`282/282`, `loadingHidden=true, hasError=false, ready=true`. Tech stage `[0,2,844,390]`, preview `348×236`, CTA `[302,308,240,52] bottom=360`, left/right `164/164`,`174/173`, `loadingHidden/hasError/ready=true/false/true`. Chem stage `[0,2,844,390]`, preview `348×236`, CTA bottom `360`, left/right `337/337`,`174/173`, `loadingHidden/hasError/ready=true/false/true`. — Đạt.
+  - CDP interact: click item đầu ở tech/chem cập nhật tagline đúng mục chọn — Đạt.
+  - CDP early (~450ms) + portrait (390×844): logo layer `z=260` on, gate `z=280`, menu `z=150`, loading music `200`/tech+chem `100`; portrait gate active `z=280` cho cả 3 game — Đạt (z-index gate/logo nằm trên menu, dưới loading).
+  - Secret scan scope files (`intro-menu.css`, 4 frontend game copies): `grep -nEi "(api[_-]?key|secret\s*[:=]|password\s*[:=]|sk-[A-Za-z0-9]{20,}|BEGIN .*PRIVATE KEY)" ...` — Đạt — `NO_SECRETS`.
+
+- Requirement → test mapping:
+  - P0 CTA tech không bị cắt / preview đúng 348×236 → CDP geometry 844×393.
+  - P1 danh sách 5 nhiệm vụ chemistry không cuộn → CDP `leftScroll 337/337`.
+  - Không hồi quy hook/handler → unit test tech/chem/music + CDP interact.
+  - Gate/logo z-index đúng sau fix trước đó → CDP early + portrait.
+
+- New errors or warnings: game-tech có 1 test flaky (fail lần 1, pass lần 2, không bắt được primary error) — chưa điều tra; không sửa trong lượt này.
+
+- Unverified: WebView/mobile thật; cảm nhận thị giác real device (model không đọc ảnh). Affordance chỉ có ở music (`?`, "Nghe mẫu", toast, canvas demo) chưa có ở tech/chem do không có wiring (ngoài scope). Key `sessionStorage` intro chưa đổi `_v2` (chưa được duyệt).
+
+- Kết luận: **Đạt (với lưu ý flaky)** — P0/P1 đã xác nhận không tái diễn; automated QA đạt; game-tech có flaky test cần điều tra riêng nếu user yêu cầu.
+
+## [2026-12-31 11:20] Bỏ vòng tròn nền trong `wakeup_loading.json`, căn tâm & phóng quả địa cầu khớp diện tích cũ
+- Phạm vi: `frontend/assets/intro/animations/wakeup_loading.json`, `QA.md`.
+- Backup ngoài repo trước sửa: `/home/dotrongminh/.gemini/antigravity/brain/0f68d509-5cff-43d1-8885-009cf0574325/scratch/wakeup_loading.json.bak`.
+- Môi trường: Linux local, Python 3, Flutter SDK (`--no-pub`).
+- Lệnh đã chạy và kết quả:
+  - `python3` kiểm tra `wakeup_loading.json` — Đạt — `comp_0` còn `['flight', 'may', 'loading 2']` (đã bỏ `Shape Layer 1`), `loading 2` đặt `p=[118.5, 118.5, 0]`, `s=[108.3, 108.3, 100]`.
+  - `flutter test --no-pub test/core/intro/server_wakeup_overlay_test.dart .../scratch/preview_wakeup_test.dart` — Đạt — `00:06 +10: All tests passed!`.
+  - Mở kiểm tra trực quan 3 ảnh vừa render (`scratch/post_desktop_light.png`, `scratch/post_mobile_light.png`, `scratch/post_landscape_dark.png`) — Đạt: mất hẳn vòng tròn xám/viền trắng, lộ nguyên quả địa cầu xoay đúng tâm góc dưới phải, mây & máy bay giữ nguyên, không che `Live chatbot` hay bong bóng `"Em có biết?"`.
+  - `git diff --check -- frontend/assets/intro/animations/wakeup_loading.json` — Đạt (exit code 0).
+- Yêu cầu → test:
+  - Bỏ bọc tròn nền, lộ nguyên quả địa cầu đúng tâm & diện tích cũ, không che chatbot → `server_wakeup_overlay_test.dart` + ảnh `scratch/post_*.png`.
+- Lỗi hoặc cảnh báo mới: không.
+- Chưa kiểm chứng: chưa chạy `flutter build web` và chưa kiểm thử trực tiếp trên trình duyệt/thiết bị thật.
+- Kết luận: **Đạt**
+
 ## [2026-12-31 10:52] Rà soát Gate & `try/catch` luồng Google Cloud / `createMaterial` (chỉ đọc, chưa sửa backend/bucket/CORS)
 - Phạm vi: chỉ đọc `MaterialController.java`, `MaterialPageController.java`, `MaterialService.java`, `GcsMaterialBlobStore.java`, `GcsConfig.java`, `PdfPreRenderJob.java`, `SchoolAccessPolicy.java`, `GlobalExceptionHandler.java`, `material_pdf_page_image_source.dart`, `teacher_materials_screen.dart`, `scripts/run-backend-gcs.sh`; cập nhật `QA.md`. Không sửa backend/frontend/bucket/CORS, không đụng file key JSON.
 - Môi trường: rà soát mã nguồn tĩnh (local Linux, chưa có stack trace Render, SQL `material_files`, hay backup CORS live).
